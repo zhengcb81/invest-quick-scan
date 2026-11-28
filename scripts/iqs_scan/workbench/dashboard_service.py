@@ -16,6 +16,7 @@ import secrets
 import threading
 import time
 from urllib.parse import parse_qs, urlencode, urlsplit
+from ..foundation.api import operation_state_root, record_operation_failure
 from .dashboard_locks import control_lock, ControlBusyError
 from .dashboard_owner import valid_timeout_seconds, TIMEOUT_SECONDS_MAX
 from .dashboard_membership_request import (
@@ -228,8 +229,6 @@ class DashboardService:
         try:
             self._load()
         except (ProductError, OSError) as error:
-            from ..foundation.api import operation_state_root, record_operation_failure
-
             code = error.code if isinstance(error, ProductError) else "dashboard_config_unreadable"
             record_operation_failure(error, "dashboard.config", code=code,
                                      refusal=isinstance(error, ProductError) and error.status < 500,
@@ -772,8 +771,6 @@ class DashboardService:
         return result
 
     def _record_partial_failure(self, error, stage):
-        from ..foundation.api import record_operation_failure
-
         failure = record_operation_failure(error, stage, code=getattr(error, "code", "owner_unavailable"),
                                            directory=self.config["state_root"])
         return {"recorded": failure["recorded"], "details_ref": failure.get("details_ref")}
@@ -846,12 +843,10 @@ class DashboardService:
         return self._setup()
 
     def record_transport_refusal(self, code, *, error=None):
-        from ..foundation.api import record_operation_failure
         return record_operation_failure(error, "http.transport", code=code, refusal=True,
                                         directory=self.config["state_root"])
 
     def record_transport_delivery_failure(self, status, *, error):
-        from ..foundation.api import record_operation_failure
         return record_operation_failure(error, "http.response", code="response_delivery_failed",
                                         directory=self.config["state_root"], substep=f"status-{status}")
 
@@ -878,7 +873,6 @@ class DashboardService:
                 result = view._dispatch(method, target, body)
             return 200, {'ok': True, 'data': redact(result), 'elapsed_ms': round((time.monotonic()-started)*1000)}
         except Exception as exc:
-            from ..foundation.api import record_operation_failure
             known = isinstance(exc, ProductError) or hasattr(exc, "code")
             status = getattr(exc, "status", 500) if known else 500
             code = getattr(exc, "code", "internal_error")
