@@ -2,10 +2,9 @@
 
 Two families ship in this lab:
 
-* ``legacy-min-ttl/1.0.0`` — the frozen production rule, restated only as an
-  adapter: ``valid_until = min(observed_at+TTL, information_as_of+TTL)``.
-  The default path must stay differentially identical to the frozen stockwiki
-  implementation (see legacy_oracle.py / parity harness).
+* ``legacy-min-ttl/1.0.0`` — the frozen C04 reference rule. ``valid_until = min(observed_at+TTL, information_as_of+TTL)``.
+  IQS evaluates its own C04 value contract and compares it with fixed
+  reference values from the frozen StockWiki implementation.
 * ``semantic-clocks/0.1.0-candidate`` — per-clock candidate rules with
   conservative fallbacks. Candidate-only: never production reuse.
 

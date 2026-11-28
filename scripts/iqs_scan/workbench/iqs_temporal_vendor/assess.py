@@ -5,9 +5,8 @@
 
 No I/O; the caller supplies the real clock explicitly. The policy version is
 chosen explicitly inside ``question_policy["policy_selection"]``; unknown
-versions are named refusals. The legacy path delegates freshness math through
-the configured, public StockWiki value interface; the
-candidate path never promotes old data to fresh and never treats
+versions are named refusals. The legacy path uses the IQS C04 value contract.
+The candidate path never promotes old data to fresh and never treats
 observation/import time or model self-claims as verification.
 """
 
@@ -17,11 +16,10 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
+from iqs_scan.foundation.work_contract import API_PROTOCOL as C04_API_PROTOCOL
+from iqs_scan.foundation.work_contract import freshness_status, ttl_valid_until
+
 from .errors import TimeSemanticsError, bad
-from .legacy_oracle import (
-    legacy_freshness_status,
-    legacy_ttl_valid_until,
-)
 from .policy import (
     CANDIDATE_FAMILY,
     CANDIDATE_VERSION,
@@ -299,10 +297,10 @@ def _legacy_legs(obs: dict[str, Any], ttl_hours: int) -> str | None:
         return None
     information_stamp = info if "T" in info else info + "T00:00:00Z"
     legs = [
-        legacy_ttl_valid_until(obs["observed_at"], ttl_hours),
-        legacy_ttl_valid_until(information_stamp, ttl_hours),
+        ttl_valid_until(obs["observed_at"], ttl_hours),
+        ttl_valid_until(information_stamp, ttl_hours),
     ]
-    return min(legs, key=lambda v: _parse_utc(v))
+    return min(legs, key=_parse_utc)
 
 
 def _clock_reading(obs: dict[str, Any], clock: str) -> Any:
@@ -556,7 +554,7 @@ def assess_reuse(
     now_dt = _parse_utc(now_utc)
     if not isinstance(information_cutoff, str) or not _ISO_DATE.fullmatch(information_cutoff):
         raise bad("cutoff_invalid", repr(information_cutoff)[:60])
-    cutoff_date = _parse_date_only(information_cutoff)
+    _parse_date_only(information_cutoff)
 
     family, version, ttl_hours, clock_rules = _resolve_selection(question_policy)
 
@@ -593,12 +591,11 @@ def assess_reuse(
             "event_invalidated_at": observation.get("event_invalidated_at"),
         }
         try:
-            freshness = legacy_freshness_status(meta, now_utc)
+            freshness = freshness_status(meta, now_utc)
         except TimeSemanticsError:
             raise
         except ValueError as exc:
-            # Frozen FreshnessPlanError is re-namespaced so the CLI contract
-            # (named refusal, exit 2) holds on the legacy path too (F-05).
+            # Preserve the named legacy refusal at the assessment boundary.
             raise bad(getattr(exc, "error_code", "legacy_freshness_error"), str(exc)[:120]) from exc
         decision, reasons = _legacy_decision_map(freshness, observation["answer"]["status"])
     else:
@@ -689,7 +686,7 @@ def assess_reuse(
         "event_invalidated_at": observation.get("event_invalidated_at"),
     }
     try:
-        legacy_freshness = legacy_freshness_status(legacy_meta, now_utc)
+        legacy_freshness = freshness_status(legacy_meta, now_utc)
     except TimeSemanticsError:
         raise
     except ValueError as exc:
@@ -730,7 +727,7 @@ def assess_reuse(
             "valid_until": legacy_valid_until,
             "decision": legacy_decision,
             "reasons": legacy_reasons,
-            "oracle": "stockwiki.quick_scan_freshness",
+            "oracle": C04_API_PROTOCOL,
         },
     }
 

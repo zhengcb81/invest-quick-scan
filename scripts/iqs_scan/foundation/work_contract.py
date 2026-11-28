@@ -12,7 +12,7 @@ import re
 
 API_PROTOCOL = "iqs.work-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
-    "API_PROTOCOL", "PUBLIC_API_EXPORTS", "freshness_status", "parse_utc",
+    "API_PROTOCOL", "PUBLIC_API_EXPORTS", "freshness_status", "parse_utc", "ttl_valid_until",
 })
 
 
@@ -39,6 +39,14 @@ def parse_utc(value: str) -> datetime:
     if parsed.utcoffset() != timedelta(0):
         raise ValueError("timestamp must be UTC")
     return parsed
+
+
+def ttl_valid_until(observed_at: str, ttl_hours: int) -> str:
+    """Return the C04 TTL endpoint in its original whole-second UTC format."""
+    if isinstance(ttl_hours, bool) or not isinstance(ttl_hours, int) or ttl_hours < 1:
+        raise ValueError("ttl_hours must be a positive integer")
+    expiry = parse_utc(observed_at) + timedelta(hours=ttl_hours)
+    return expiry.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _information_date(value):
