@@ -45,10 +45,6 @@ from .search_receipt import (
     from_response as build_search_receipt,
     validate as validate_search_receipt,
 )
-from .work_contract import (
-    parse_utc,
-    freshness_status,
-)
 from .metric_coordinates import (
     metric_coordinate,
     validate_metric_coordinates,

@@ -16,8 +16,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
-from iqs_scan.foundation.work_contract import API_PROTOCOL as C04_API_PROTOCOL
-from iqs_scan.foundation.work_contract import freshness_status, ttl_valid_until
+from iqs_scan.foundation.api import WORK_CONTRACT_PROTOCOL, freshness_status, ttl_valid_until
 
 from .errors import TimeSemanticsError, bad
 from .policy import (
@@ -727,7 +726,7 @@ def assess_reuse(
             "valid_until": legacy_valid_until,
             "decision": legacy_decision,
             "reasons": legacy_reasons,
-            "oracle": C04_API_PROTOCOL,
+            "oracle": WORK_CONTRACT_PROTOCOL,
         },
     }
 

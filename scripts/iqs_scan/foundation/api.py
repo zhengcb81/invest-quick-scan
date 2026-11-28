@@ -27,6 +27,8 @@ from .runtime_feedback import (
     record_operation_checkpoint,
     run_diagnostic_command,
 )
+from .work_contract import API_PROTOCOL as WORK_CONTRACT_PROTOCOL
+from .work_contract import freshness_status, parse_utc, ttl_valid_until
 
 
 def __getattr__(name):
@@ -48,6 +50,7 @@ API_PROTOCOL = "iqs.foundation-api/1.0.0"
 
 __all__ = (
     "API_PROTOCOL",
+    "WORK_CONTRACT_PROTOCOL",
     "ControlBusyError",
     "control_lock",
     "FEEDBACK_ATTEMPT_ENV",
@@ -87,6 +90,7 @@ __all__ = (
     "module_digest",
     "observation_schema_for",
     "parse_utc",
+    "ttl_valid_until",
     "parse_version",
     "profile_descriptor",
     "question_definition_sha256",
