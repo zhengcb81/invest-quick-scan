@@ -12,7 +12,9 @@ import threading
 import time
 import uuid
 
-from ..foundation.api import operation_scope, record_operation_failure, replace_after_readers_close
+from ..foundation.api import (
+    operation_scope, read_owned_operation_failure, record_operation_failure, replace_after_readers_close,
+)
 from .dashboard_locks import control_lock, ControlBusyError
 
 
@@ -255,8 +257,19 @@ class DeliveryJobs:
     def _launch(self,job_id):
         current=self._threads.get(job_id)
         if current is not None and current.is_alive(): return
-        thread=threading.Thread(target=self._run,args=(job_id,),daemon=True)
-        self._threads[job_id]=thread;thread.start()
+        try:
+            thread = threading.Thread(target=self._run, args=(job_id,), daemon=True)
+            self._threads[job_id] = thread
+            thread.start()
+        except RuntimeError as error:
+            self._threads.pop(job_id, None)
+            diagnostic = self._worker_failure(error, job_id, "delivery_worker_start_failed")
+            error.details = {"failure_diagnostic": diagnostic}
+            raise
+
+    def _worker_failure(self, error, job_id, code):
+        with operation_scope(job_id, self.session, recoverable=True):
+            return record_operation_failure(error, "delivery.worker", directory=self.diagnostic_root, code=code)
 
     def _run(self,job_id):
         path=self._path(job_id)
@@ -316,15 +329,16 @@ class DeliveryJobs:
                 record.update(state='completed' if all(row['state']=='delivered' for row in record['entries']) else 'partial',finished_at=_now())
                 self._write(path,record)
         except (ControlBusyError, OSError, DeliveryJobError) as error:
-            record_operation_failure(error, "delivery.worker", directory=self.diagnostic_root,
-                                     code=getattr(error, "code", "delivery_worker_unconfirmed"), run_id=job_id)
+            self._worker_failure(error, job_id, getattr(error, "code", "delivery_worker_unconfirmed"))
         finally: self._threads.pop(job_id,None)
 
     def get(self,job_id):
         record=self._read(self._path(job_id),allow_completed_history=True);thread=self._threads.get(job_id)
         if record['state']=='running' and (record['session']!=self.session or thread is None or not thread.is_alive()):
             record["state"] = "needs_original_inspection"
-            record["failure_diagnostic"] = record_operation_failure(
+            diagnostic = read_owned_operation_failure(
+                self.diagnostic_root, job_id, record["session"], "delivery.worker")
+            record["failure_diagnostic"] = diagnostic or record_operation_failure(
                 None, "delivery.recovery", code="worker_state_unknown", directory=self.diagnostic_root,
                 run_id=job_id, attempt_id=record["session"], disposition="unknown")
         record['allowed_actions']=['resume','abandon'] if record['state'] in {'partial','needs_original_inspection'} else []

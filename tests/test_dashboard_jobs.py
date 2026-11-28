@@ -77,6 +77,54 @@ def test_read_after_restart_never_reapplies_unknown_preparation(setup):
     assert preparer.apply_count==1
 
 
+@pytest.mark.parametrize(("retain", "outbox"), [(True, True), (True, False), (False, False)])
+def test_prepare_thread_start_failure_is_cold_read_by_the_original_job(tmp_path, monkeypatch, retain, outbox):
+    preparer, registrations = Preparer(), []
+    diagnostics = tmp_path / "diagnostics"
+    external = tmp_path / "external"
+    if not retain:
+        diagnostics.write_bytes(b"native sink unavailable")
+    if not outbox:
+        external.write_bytes(b"external sink unavailable")
+    monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(external))
+    callback = registrations.append
+    jobs = PreparationJobs(preparer, tmp_path / "jobs", callback, diagnostic_root=diagnostics)
+
+    def unavailable(self):
+        raise RuntimeError("can't start new thread")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(threading.Thread, "start", unavailable)
+        with pytest.raises(RuntimeError, match="can't start new thread") as failure:
+            jobs.submit(SELECTION)
+
+    original_path, = jobs.state_root.glob("prepjob_*.json")
+    original = original_path.read_bytes()
+    cold = PreparationJobs(preparer, jobs.state_root, callback, diagnostic_root=diagnostics)
+    job_id = original_path.stem
+    result = cold.get(job_id)
+    assert result["state"] == "needs_original_inspection"
+    assert not jobs._threads
+    if retain:
+        assert result["error_code"] == "preparation_worker_start_failed"
+        diagnostic = result["failure_diagnostic"]
+        assert (diagnostic["native_run_id"], diagnostic["native_attempt_id"]) == (job_id, jobs.session)
+        assert diagnostic["observation"]["step_id"].startswith("prepare.worker")
+        assert diagnostic["chain"][0]["type"] == "RuntimeError"
+        assert diagnostic["chain"][0]["frames"][-1]["function"] == "unavailable"
+        assert "can't start new thread" not in str(diagnostic)
+        assert diagnostic["feedback_recorded"] is outbox
+        assert failure.value.details["failure_diagnostic"] == diagnostic
+    else:
+        assert result["error_code"] == "worker_state_unknown"
+        assert "failure_diagnostic" not in result
+    attached = cold.submit(SELECTION)
+    assert attached["attached"] and attached["job"] == result
+    assert original_path.read_bytes() == original
+    assert preparer.apply_count == 0 and not registrations
+
+
 def test_active_reads_persisted_state_without_asking_the_owner(setup, monkeypatch):
     jobs, preparer, _ = setup
     job_id = jobs.submit(SELECTION)['job']['job_id']

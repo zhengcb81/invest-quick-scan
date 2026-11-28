@@ -108,9 +108,15 @@ class PreparationJobs:
                         **payload, 'state':'preparing', 'created_at':_now(), 'session':self.session,
                         'model_dispatch_started': False}
                     self._write(path, record)
-                thread = threading.Thread(target=self._run, args=(path, record, dict(payload)), daemon=True)
-                self._threads[job_id] = thread
-                thread.start()
+                try:
+                    thread = threading.Thread(target=self._run, args=(path, record, dict(payload)), daemon=True)
+                    self._threads[job_id] = thread
+                    thread.start()
+                except RuntimeError as error:
+                    self._threads.pop(job_id, None)
+                    diagnostic = self._diagnose(error, record, "prepare.worker", "preparation_worker_start_failed")
+                    error.details = {"failure_diagnostic": diagnostic}
+                    raise
                 return {'attached': False, 'job': dict(record), 'API_requests': 0}
         except ControlBusyError as source_error:
             raise DashboardJobError('preparation_control_busy', '另一准备操作正在记录，请刷新状态。', 409) from source_error

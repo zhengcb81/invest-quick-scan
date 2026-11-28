@@ -44,6 +44,53 @@ def test_duplicate_delivery_attaches_and_reads_remain_available_during_native_io
     assert result['financial_accuracy_proven'] is False
 
 
+@pytest.mark.parametrize(("retain", "outbox"), [(True, True), (True, False), (False, False)])
+def test_delivery_thread_start_failure_is_cold_read_by_the_original_job(tmp_path, monkeypatch, retain, outbox):
+    calls = []
+    diagnostics = tmp_path / "diagnostics"
+    external = tmp_path / "external"
+    if not retain:
+        diagnostics.write_bytes(b"native sink unavailable")
+    if not outbox:
+        external.write_bytes(b"external sink unavailable")
+    monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(external))
+    arguments = (Execution(), tmp_path / "jobs", "a" * 64, calls.append, lambda _: None)
+    jobs = DeliveryJobs(*arguments, diagnostic_root=diagnostics)
+
+    def unavailable(self):
+        raise RuntimeError("can't start new thread")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(threading.Thread, "start", unavailable)
+        with pytest.raises(RuntimeError, match="can't start new thread") as failure:
+            jobs.submit({"bundle_id": "A"})
+
+    original_path, = jobs.state_root.glob("deliveryjob_*.json")
+    original = original_path.read_bytes()
+    cold = DeliveryJobs(*arguments, diagnostic_root=diagnostics)
+    job_id = original_path.stem
+    result = cold.get(job_id)
+    assert result["state"] == "needs_original_inspection"
+    assert not jobs._threads
+    diagnostic = result["failure_diagnostic"]
+    if retain:
+        assert diagnostic["observation"]["actual"] == "delivery_worker_start_failed"
+        assert (diagnostic["native_run_id"], diagnostic["native_attempt_id"]) == (job_id, jobs.session)
+        assert diagnostic["observation"]["step_id"].startswith("delivery.worker")
+        assert diagnostic["chain"][0]["type"] == "RuntimeError"
+        assert diagnostic["chain"][0]["frames"][-1]["function"] == "unavailable"
+        assert "can't start new thread" not in str(diagnostic)
+        assert diagnostic["feedback_recorded"] is outbox
+        assert failure.value.details["failure_diagnostic"] == diagnostic
+    else:
+        assert not diagnostic["recorded"]
+        assert "details_ref" not in diagnostic
+    attached = cold.submit({"bundle_id": "A"})
+    assert attached["attached"] and attached["job"] == result
+    assert original_path.read_bytes() == original and not calls
+
+
 def test_partial_batch_resume_only_retries_pending_exact_original_packages(tmp_path):
     execution=Execution();calls=[];retry=False
     def deliver(bundle):
@@ -173,7 +220,13 @@ def test_restart_finishes_durable_delivered_entries_after_final_marker_crash(tmp
         write(path, value)
     monkeypatch.setattr(original, '_write', crash_final_marker)
     jid = original.submit({'bundle_id':'A'})['job']['job_id']
-    assert settled(original, jid)['state'] == 'needs_original_inspection'
+    interrupted = settled(original, jid)
+    assert interrupted["state"] == "needs_original_inspection"
+    failure = interrupted["failure_diagnostic"]
+    assert failure["observation"]["actual"] == "delivery_worker_unconfirmed"
+    assert (failure["native_run_id"], failure["native_attempt_id"]) == (jid, original.session)
+    assert failure["chain"][0]["type"] == "OSError"
+    assert failure["chain"][0]["frames"][-1]["function"] == "crash_final_marker"
     raw = json.loads(original._path(jid).read_bytes())
     assert raw['state'] == 'running' and raw['entries'][0]['state'] == 'delivered'
     receiver_calls = []
