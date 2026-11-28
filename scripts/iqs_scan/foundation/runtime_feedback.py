@@ -16,7 +16,12 @@ import uuid
 
 from .feedback_io import FEEDBACK_SCHEMA, append_feedback
 from .json_io import atomic_write_json, physical_path
-from .runtime_log import append_operation_checkpoint, append_operation_failure, read_operation_trace
+from .runtime_log import (
+    append_operation_checkpoint,
+    append_operation_failure,
+    read_operation_failures,
+    read_operation_trace,
+)
 from .process_logs import redact_diagnostic_text
 
 OWNER = "invest-quick-scan"
@@ -241,19 +246,47 @@ def read_operation_failure(directory, reference, *, republish=False):
     return record
 
 
+def _recover_owned_failure(rows, native, step_ids, reference):
+    """Project the retained cause without inventing a successful sidecar delivery."""
+    restored = None
+    for row in rows:
+        if ((row.get("native_run_id"), row.get("native_attempt_id")) != native
+                or row.get("step_id") not in step_ids or row.get("state") != "failed"
+                or row.get("details_ref") not in (None, reference)
+                or not all(isinstance(row.get(key), str) for key in ("run_id", "attempt_id", "code", "version"))
+                or not isinstance(row.get("chain"), list)):
+            continue
+        observed = {key: row[key] for key in ("owner", "run_id", "attempt_id", "step_id", "version")}
+        observed["actual"] = row["code"]
+        candidate = {"observation": observed, "chain": row["chain"], "recorded": True,
+                     "native_run_id": native[0], "native_attempt_id": native[1]}
+        if restored is not None and restored != candidate:
+            return None
+        restored = candidate
+    return restored
+
+
 def read_owned_operation_failure(directory, run_id, attempt_id, *steps):
     """Look up a prior failure by the durable owning job and attempt, without delivery or execution."""
+    native = (run_id, attempt_id)
+    rows = None
     for step in steps:
         reference = _diagnostic_reference(run_id, attempt_id, step)
+        step_ids = (step, step + "/" + reference.removeprefix(REFERENCE))
         try:
             record = read_operation_failure(directory, reference)
             observed = record["observation"]
             if (observed["owner"] == OWNER and isinstance(observed["actual"], str) and record.get("recorded") is True
-                    and observed["step_id"] in {step, step + "/" + reference.removeprefix(REFERENCE)}
-                    and (record.get("native_run_id"), record.get("native_attempt_id")) == (run_id, attempt_id)):
+                    and observed["step_id"] in step_ids and isinstance(record.get("chain"), list)
+                    and (record.get("native_run_id"), record.get("native_attempt_id")) == native):
                 return record
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            continue
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
+            pass
+        if rows is None:
+            rows = read_operation_failures(Path(directory), OWNER, run_id, attempt_id)
+        restored = _recover_owned_failure(rows, native, step_ids, reference)
+        if restored is not None:
+            return restored
     return None
 
 

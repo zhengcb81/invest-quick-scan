@@ -90,8 +90,17 @@ def append_operation_checkpoint(directory, payload):
 
 def read_operation_trace(directory, owner, run, attempt):
     """Read the retained owner trace without locks, retries or feedback writes."""
+    return _read_records(directory, owner, run, attempt, ("runtime-events.jsonl", "runtime-failures.jsonl"))
+
+
+def read_operation_failures(directory, owner, run, attempt):
+    """Read only original causes, separately from the public lifecycle checkpoints."""
+    return _read_records(directory, owner, run, attempt, ("runtime-failures.jsonl",))
+
+
+def _read_records(directory, owner, run, attempt, filenames):
     events = []
-    for filename in ("runtime-events.jsonl", "runtime-failures.jsonl"):
+    for filename in filenames:
         for suffix in (".2", ".1", ".rotating", ""):
             path = physical_path(directory / (filename + suffix))
             try:
@@ -114,6 +123,7 @@ def read_operation_trace(directory, owner, run, attempt):
                                 continue
                             row.setdefault("state", "failed")
                             events.append((instant, row))
-            except FileNotFoundError:
+            except OSError:
+                # Rotation or an unavailable file cannot hide the readable generations.
                 continue
     return [row for _, row in sorted(events, key=lambda entry: entry[0])]
