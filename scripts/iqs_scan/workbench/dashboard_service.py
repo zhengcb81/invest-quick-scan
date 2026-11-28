@@ -850,6 +850,11 @@ class DashboardService:
         return record_operation_failure(error, "http.transport", code=code, refusal=True,
                                         directory=self.config["state_root"])
 
+    def record_transport_delivery_failure(self, status, *, error):
+        from ..foundation.api import record_operation_failure
+        return record_operation_failure(error, "http.response", code="response_delivery_failed",
+                                        directory=self.config["state_root"], substep=f"status-{status}")
+
     def dispatch(self, method, target, body=None):
         """Return an HTTP status and JSON envelope; authentication is transport-owned."""
         started = time.monotonic()

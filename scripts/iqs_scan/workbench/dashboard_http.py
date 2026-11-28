@@ -5,6 +5,8 @@ import hmac
 import json
 from urllib.parse import urlsplit
 
+from ..foundation.api import operation_scope
+
 MAX_BODY = 1024 * 1024
 
 
@@ -24,16 +26,26 @@ def _unique_object(pairs):
 def product_handler(base_handler, service):
     """Extend a static handler; no listener, database or model client is created here."""
     class ProductHandler(base_handler):
+        def handle_one_request(self):
+            with operation_scope():
+                super().handle_one_request()
+
         def _reply(self, status, payload):
             raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf8')
-            self.send_response(status)
-            self.send_header('Content-Type', 'application/json; charset=utf-8')
-            self.send_header('Content-Length', str(len(raw)))
-            self.send_header('Cache-Control', 'no-store')
-            self.send_header('X-Content-Type-Options', 'nosniff')
-            self.end_headers()
-            if self.command != 'HEAD':
-                self.wfile.write(raw)
+            try:
+                self.send_response(status)
+                self.send_header('Content-Type', 'application/json; charset=utf-8')
+                self.send_header('Content-Length', str(len(raw)))
+                self.send_header('Cache-Control', 'no-store')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.end_headers()
+                if self.command != 'HEAD':
+                    self.wfile.write(raw)
+            except OSError as error:
+                # The owner has already decided the result. The peer can no
+                # longer receive it, so retain the transport error without retry.
+                self.close_connection = True
+                service.record_transport_delivery_failure(status, error=error)
 
         def _deny(self, status, code, message, *, error=None):
             if hasattr(service, "record_transport_refusal"):

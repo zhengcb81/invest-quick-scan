@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from dashboard_http import product_handler
-from dashboard_service import DashboardService
+from dashboard_service import DashboardService, ProductError
 from dashboard_owner import DashboardOwnerError
 
 
@@ -21,6 +21,112 @@ class LoopbackServer(http.server.ThreadingHTTPServer):
         # Keep the literal loopback fixture independent of DNS and OS settings.
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address
+
+
+@pytest.mark.parametrize(("status", "retain"), [(200, True), (409, True), (200, False)])
+def test_real_peer_reset_during_json_delivery_preserves_original_owner_failure(tmp_path, monkeypatch, capsys, status, retain):
+    import os
+    import select
+    import socket
+    import struct
+
+    from iqs_scan.foundation.api import read_operation_failure
+
+    native = tmp_path / "native"
+    outbox = tmp_path / "outbox"
+    if not retain:
+        native.write_bytes(b"native sink unavailable")
+        outbox.write_bytes(b"external sink unavailable")
+    for key in ("RESEARCH_FEEDBACK_RUN_ID", "RESEARCH_FEEDBACK_ATTEMPT_ID", "RESEARCH_FEEDBACK_OUT"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(outbox))
+
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    dispatched, started, unhandled = [], [], []
+
+    class FixtureService(DashboardService):
+        def _dispatch(self, method, path, body):
+            dispatched.append((method, path))
+            entered.set()
+            if not release.wait(4):
+                raise TimeoutError("test did not arrange the peer reset")
+            if status == 409:
+                raise ProductError("fixture_original_refusal", "fixture private value", 409)
+            return {"data": "fixture"}
+
+    class BaseHandler(http.server.BaseHTTPRequestHandler):
+        def send_response(self, code, message=None):
+            started.append(code)
+            return super().send_response(code, message)
+
+        def log_message(self, *args):
+            pass
+
+    class Server(LoopbackServer):
+        accepted_socket = None
+
+        def process_request_thread(self, request, client_address):
+            self.accepted_socket = request
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                finished.set()
+
+        def handle_error(self, request, client_address):
+            unhandled.append(sys.exc_info()[0].__name__)
+            super().handle_error(request, client_address)
+
+    config = tmp_path / "dashboard.json"
+    config.write_text(json.dumps({"state_root": str(native)}), encoding="utf-8")
+    handler = product_handler(BaseHandler, FixtureService(tmp_path, config_path=config))
+    with Server(("127.0.0.1", 0), handler) as server:
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .03}, daemon=True)
+        worker.start()
+        try:
+            with socket.create_connection(server.server_address, timeout=3) as peer:
+                port = server.server_address[1]
+                request = f"GET /api/product/fixture HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+                peer.sendall(request.encode("ascii"))
+                assert entered.wait(3)
+                peer.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                struct.pack("HH" if os.name == "nt" else "ii", 1, 0))
+            assert select.select([server.accepted_socket], [], [], 3)[0]
+            release.set()
+            assert finished.wait(3)
+        finally:
+            release.set()
+            server.shutdown()
+            worker.join(3)
+        assert not worker.is_alive()
+
+    assert dispatched == [("GET", "/api/product/fixture")]
+    assert started == [status]
+    stderr = capsys.readouterr().err
+    if not retain:
+        assert stderr.count("IQS failure tracking incomplete") == 1
+        assert native.read_bytes() == b"native sink unavailable"
+        assert outbox.read_bytes() == b"external sink unavailable"
+    else:
+        receipts = [json.loads(path.read_bytes()) for path in (native / "diagnostics").glob("*.jsonl")]
+        response, = [row for row in receipts if row["observation"]["actual"] == "response_delivery_failed"]
+        reference = response["observation"]["details_ref"]
+        assert read_operation_failure(native, reference) == response
+        chain = response["chain"]
+        assert chain[0]["family"] == "OSError" and isinstance(chain[0]["errno"], int)
+        assert "_reply" in [frame["function"] for frame in chain[0]["frames"]]
+        assert response["observation"]["step_id"] == f"http.response/status-{status}"
+        assert response["recorded"] and response["feedback_recorded"]
+        assert len(list(outbox.glob("*.ready"))) == (2 if status == 409 else 1)
+        if status == 409:
+            refusal, = [row for row in receipts if row["observation"]["actual"] == "fixture_original_refusal"]
+            for key in ("run_id", "attempt_id"):
+                assert response["observation"][key] == refusal["observation"][key]
+            assert refusal["observation"]["refusal_code"] == "fixture_original_refusal"
+            assert refusal["observation"]["step_id"] == "http.request"
+            assert refusal["chain"][0]["type"] == "ProductError"
+            assert "fixture private value" not in str(refusal)
+        assert "IQS failure tracking incomplete" not in stderr
+    assert not unhandled and "Traceback" not in stderr
 
 
 class Owner:
