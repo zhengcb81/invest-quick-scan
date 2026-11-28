@@ -61,6 +61,7 @@ class DeliveryJobs:
         self.fingerprint_profile=fingerprint_profile
         self.deployment_fingerprints={**(deployment_fingerprints or {}),fingerprint_profile:deployment_sha256}
         self.session=uuid.uuid4().hex; self._threads={}
+        self._dispatch_lock = threading.RLock()
         self.receiver_status = receiver_status
 
     @staticmethod
@@ -239,39 +240,44 @@ class DeliveryJobs:
         job_id='deliveryjob_'+_digest(selection)[:32];path=self._path(job_id)
         self.state_root.mkdir(parents=True,exist_ok=True)
         try:
-            with control_lock(self.state_root/'delivery-control.lock'):
+            with self._dispatch_lock, control_lock(self.state_root/'delivery-control.lock'):
                 if path.exists(): return {'attached':True,'job':self.get(job_id),'API_requests':0}
                 record={'protocol':'iqs.delivery_job/1.0.0','job_id':job_id,'deployment_sha256':self.deployment_sha256,
                     'deployment_fingerprint_profile':self.fingerprint_profile,
                     'selection':payload,'entries':entries,'state':'running','session':self.session,
+                    'worker_attempt_id':uuid.uuid4().hex,
                     'created_at':_now(),'partial_batch_selection':len(candidates)!=len(original),
                     'model_calls':0,'financial_accuracy_proven':False}
                 if callable(self.receiver_status):
                     record['receiver'] = None  # Frozen by actual status in the worker, outside the UI lock.
                 self._write(path,record)
-                self._launch(job_id)
+                self._launch(job_id, record['worker_attempt_id'])
                 return {'attached':False,'job':record,'status':'accepted','API_requests':0}
         except ControlBusyError as source_error:
             raise DeliveryJobError('delivery_control_busy','另一交付操作正在登记，请刷新。') from source_error
 
-    def _launch(self,job_id):
-        current=self._threads.get(job_id)
-        if current is not None and current.is_alive(): return
+    def _launch(self, job_id, attempt_id):
+        # Both callers hold _dispatch_lock and have persisted this attempt.
         try:
-            thread = threading.Thread(target=self._run, args=(job_id,), daemon=True)
-            self._threads[job_id] = thread
+            thread = threading.Thread(target=self._run, args=(job_id, attempt_id), daemon=True)
+            self._threads[job_id] = (attempt_id, thread)
             thread.start()
-        except RuntimeError as error:
+        except Exception as error:
             self._threads.pop(job_id, None)
-            diagnostic = self._worker_failure(error, job_id, "delivery_worker_start_failed")
+            diagnostic = self._attempt_failure(
+                error, job_id, attempt_id, "delivery.worker", code="delivery_worker_start_failed",
+            )
             error.details = {"failure_diagnostic": diagnostic}
             raise
 
-    def _worker_failure(self, error, job_id, code):
-        with operation_scope(job_id, self.session, recoverable=True):
-            return record_operation_failure(error, "delivery.worker", directory=self.diagnostic_root, code=code)
+    def _attempt_failure(self, error, job_id, attempt_id, stage, *, code, substep=None, disposition="deviation"):
+        with operation_scope(job_id, attempt_id, recoverable=True):
+            return record_operation_failure(
+                error, stage, directory=self.diagnostic_root, code=code, substep=substep,
+                disposition=disposition,
+            )
 
-    def _run(self,job_id):
+    def _run(self, job_id, attempt_id):
         path=self._path(job_id)
         try:
             with control_lock(path.with_suffix('.lock')):
@@ -279,7 +285,7 @@ class DeliveryJobs:
                 # A queued worker may acquire this lock only after an explicit
                 # abandon, or after another worker completed the same record.
                 # Terminal durable state wins over a stale in-memory schedule.
-                if record['state'] in {'completed','abandoned'}:
+                if record['state'] in {'completed','abandoned'} or record.get('worker_attempt_id') != attempt_id:
                     return
                 if self._completed_history({**record,'state':'completed'}):
                     # All original accepted outcomes were committed before a
@@ -293,8 +299,9 @@ class DeliveryJobs:
                     self._check_receiver(record)
                 except Exception as error:
                     code = getattr(error, "code", "delivery_receiver_unavailable")
-                    record["failure_diagnostic"] = record_operation_failure(
-                        error, "delivery.receiver", code=code, run_id=job_id, directory=self.diagnostic_root)
+                    record["failure_diagnostic"] = self._attempt_failure(
+                        error, job_id, attempt_id, "delivery.receiver", code=code,
+                    )
                     for entry in record['entries']:
                         if entry['state'] != 'delivered':
                             entry.update(state='pending', error_code=getattr(error, 'code', 'delivery_receiver_unavailable'))
@@ -310,7 +317,8 @@ class DeliveryJobs:
                             raise DeliveryJobError('delivery_bundle_changed','交付输入发生变化。')
                         entry.update(state='importing')
                         self._write(path,record)
-                        with operation_scope(job_id, entry["bundle_id"]):
+                        scope_attempt = f"{attempt_id}.{entry['bundle_id']}"
+                        with operation_scope(job_id, scope_attempt, recoverable=True):
                             outcome = self.deliver_scope(entry["bundle_id"])
                         items=outcome.get('items',[])
                         summary={'status':outcome['status'],'package_count':len(items),
@@ -321,26 +329,41 @@ class DeliveryJobs:
                             outcome=summary,observed_at=_now())
                     except Exception as exc:
                         code = getattr(exc, "code", "delivery_interrupted")
-                        diagnostic = record_operation_failure(
-                            exc, "delivery.scope", code=code, directory=self.diagnostic_root,
-                            run_id=job_id, attempt_id=entry["bundle_id"])
+                        diagnostic = self._attempt_failure(
+                            exc, job_id, attempt_id, "delivery.scope", code=code, substep=entry["bundle_id"],
+                        )
                         entry.update(state='pending', error_code=code, observed_at=_now(), failure_diagnostic=diagnostic)
                     self._write(path,record)
                 record.update(state='completed' if all(row['state']=='delivered' for row in record['entries']) else 'partial',finished_at=_now())
                 self._write(path,record)
-        except (ControlBusyError, OSError, DeliveryJobError) as error:
-            self._worker_failure(error, job_id, getattr(error, "code", "delivery_worker_unconfirmed"))
-        finally: self._threads.pop(job_id,None)
+        except Exception as error:
+            self._attempt_failure(
+                error, job_id, attempt_id, "delivery.worker",
+                code=getattr(error, "code", "delivery_worker_unconfirmed"),
+            )
+        finally:
+            with self._dispatch_lock:
+                if self._threads.get(job_id, (None, None))[1] is threading.current_thread():
+                    self._threads.pop(job_id)
+
+    def _has_worker(self, job_id, attempt_id):
+        worker = self._threads.get(job_id)
+        return worker is not None and worker[0] == attempt_id and worker[1].is_alive()
 
     def get(self,job_id):
-        record=self._read(self._path(job_id),allow_completed_history=True);thread=self._threads.get(job_id)
-        if record['state']=='running' and (record['session']!=self.session or thread is None or not thread.is_alive()):
+        with self._dispatch_lock:
+            record = self._read(self._path(job_id), allow_completed_history=True)
+            # Historical receipts used the session as the observation key.
+            attempt_id = record.get('worker_attempt_id', record.get('session'))
+            orphaned = record['state'] == 'running' and (
+                record['session'] != self.session or not self._has_worker(job_id, attempt_id)
+            )
+        if orphaned:
             record["state"] = "needs_original_inspection"
-            diagnostic = read_owned_operation_failure(
-                self.diagnostic_root, job_id, record["session"], "delivery.worker")
-            record["failure_diagnostic"] = diagnostic or record_operation_failure(
-                None, "delivery.recovery", code="worker_state_unknown", directory=self.diagnostic_root,
-                run_id=job_id, attempt_id=record["session"], disposition="unknown")
+            diagnostic = read_owned_operation_failure(self.diagnostic_root, job_id, attempt_id, "delivery.worker")
+            record["failure_diagnostic"] = diagnostic or self._attempt_failure(
+                None, job_id, attempt_id, "delivery.recovery", code="worker_state_unknown", disposition="unknown",
+            )
         record['allowed_actions']=['resume','abandon'] if record['state'] in {'partial','needs_original_inspection'} else []
         record['counts']={'scopes':len(record['entries']),'delivered_scopes':sum(row['state']=='delivered' for row in record['entries'])}
         record['notice']='交付只复用原封存字节与ACK；completed表示所选范围已对账，不等于全池或金融审查通过。'
@@ -390,18 +413,21 @@ class DeliveryJobs:
         if action not in {'resume','abandon'}: raise DeliveryJobError('delivery_action_invalid','不支持该交付操作。',400)
         path=self._path(job_id)
         try:
-            with control_lock(path.with_suffix('.lock')):
-                record=self._read(path)
-                if record['state'] in {'completed','abandoned'}: return self.get(job_id)
-                if action=='abandon':
-                    record.update(state='abandoned',abandoned_at=_now())
-                else:
-                    # Each pending entry is checked in the worker immediately
-                    # before its native import. An unavailable neighbour or an
-                    # old delivered registration cannot block independent work.
-                    record.update(state='running',session=self.session)
-                self._write(path,record)
-            if action=='resume': self._launch(job_id)
+            with self._dispatch_lock:
+                with control_lock(path.with_suffix('.lock')):
+                    record=self._read(path)
+                    if record['state'] in {'completed','abandoned'}: return self.get(job_id)
+                    if action=='abandon':
+                        record.update(state='abandoned',abandoned_at=_now())
+                    else:
+                        if record['state'] == 'running' and self._has_worker(job_id, record.get('worker_attempt_id')):
+                            return self.get(job_id)
+                        # The lease session can outlive retries. Allocate a new
+                        # durable occurrence only when actually scheduling work.
+                        record.update(state='running', session=self.session, worker_attempt_id=uuid.uuid4().hex)
+                    self._write(path,record)
+                if action=='resume':
+                    self._launch(job_id, record['worker_attempt_id'])
             return self.get(job_id)
         except ControlBusyError as source_error:
             raise DeliveryJobError('delivery_still_running','原交付仍在进行，请等其安全完成，不重复派发。') from source_error

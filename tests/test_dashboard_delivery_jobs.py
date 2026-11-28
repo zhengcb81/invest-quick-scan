@@ -76,7 +76,7 @@ def test_delivery_thread_start_failure_is_cold_read_by_the_original_job(tmp_path
     diagnostic = result["failure_diagnostic"]
     if retain:
         assert diagnostic["observation"]["actual"] == "delivery_worker_start_failed"
-        assert (diagnostic["native_run_id"], diagnostic["native_attempt_id"]) == (job_id, jobs.session)
+        assert (diagnostic["native_run_id"], diagnostic["native_attempt_id"]) == (job_id, result["worker_attempt_id"])
         assert diagnostic["observation"]["step_id"].startswith("delivery.worker")
         assert diagnostic["chain"][0]["type"] == "RuntimeError"
         assert diagnostic["chain"][0]["frames"][-1]["function"] == "unavailable"
@@ -90,6 +90,93 @@ def test_delivery_thread_start_failure_is_cold_read_by_the_original_job(tmp_path
     assert attached["attached"] and attached["job"] == result
     assert original_path.read_bytes() == original and not calls
 
+
+def test_same_host_retry_keeps_each_worker_failure(tmp_path, monkeypatch):
+    from scripts.iqs_scan.foundation.api import read_owned_operation_failure
+
+    calls = []
+    arguments = (Execution(), tmp_path / "jobs", "a" * 64, calls.append, lambda _: None)
+    diagnostics = tmp_path / "diagnostics"
+    jobs = DeliveryJobs(*arguments, diagnostic_root=diagnostics)
+    monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(tmp_path / "feedback"))
+
+    class RetryStartError(RuntimeError):
+        pass
+
+    def fail_first(self):
+        raise RuntimeError("first synthetic worker launch failure")
+
+    def fail_retry(self):
+        raise RetryStartError("different synthetic worker launch failure")
+
+    with monkeypatch.context() as fault:
+        fault.setattr(threading.Thread, "start", fail_first)
+        with pytest.raises(RuntimeError):
+            jobs.submit({"bundle_id": "A"})
+
+    path, = jobs.state_root.glob("deliveryjob_*.json")
+    job_id = path.stem
+    first = DeliveryJobs(*arguments, diagnostic_root=diagnostics).get(job_id)["failure_diagnostic"]
+
+    with monkeypatch.context() as fault:
+        fault.setattr(threading.Thread, "start", fail_retry)
+        with pytest.raises(RetryStartError):
+            jobs.control(job_id, "resume")
+
+    result = DeliveryJobs(*arguments, diagnostic_root=diagnostics).get(job_id)
+    second = result["failure_diagnostic"]
+    assert not calls and not jobs._threads
+    assert result["state"] == "needs_original_inspection"
+    assert first["native_run_id"] == second["native_run_id"] == job_id
+    assert second["chain"][0]["type"] == "RetryStartError"
+    assert second["chain"][0]["frames"][-1]["function"] == "fail_retry"
+    assert first["native_attempt_id"] != second["native_attempt_id"]
+    assert first["details_ref"] != second["details_ref"]
+    assert read_owned_operation_failure(
+        diagnostics, job_id, first["native_attempt_id"], "delivery.worker",
+    ) == first
+
+@pytest.mark.parametrize("stage", ["receiver", "scope"])
+def test_supervised_retry_keeps_each_delivery_stage_cause(tmp_path, monkeypatch, stage):
+    monkeypatch.setenv("RESEARCH_FEEDBACK_RUN_ID", "original-supervisor-run")
+    monkeypatch.setenv("RESEARCH_FEEDBACK_ATTEMPT_ID", "original-supervisor-attempt")
+    monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(tmp_path / "feedback"))
+    failures = iter((TimeoutError("first owner failure"), PermissionError("later owner failure")))
+
+    def fail(*args):
+        raise next(failures)
+
+    def delivered(bundle):
+        return {"status": "delivered"}
+
+    def receiver():
+        return {"available": True, "store_id": "original-store"}
+
+    jobs = DeliveryJobs(
+        Execution(), tmp_path / "jobs", "a" * 64, fail if stage == "scope" else delivered,
+        lambda _: None, receiver_status=fail if stage == "receiver" else receiver,
+        diagnostic_root=tmp_path / "diagnostics",
+    )
+    job = jobs.submit({"bundle_id": "A"})["job"]["job_id"]
+
+    def inspect():
+        record = settled(jobs, job)
+        assert record["state"] == "partial"
+        failing = record if stage == "receiver" else record["entries"][0]
+        return failing["failure_diagnostic"]
+
+    first = inspect()
+    jobs.control(job, "resume")
+    second = inspect()
+
+    assert first["chain"][0]["type"] == "TimeoutError"
+    assert second["chain"][0]["type"] == "PermissionError"
+    assert first["details_ref"] != second["details_ref"]
+    assert first["native_run_id"] == second["native_run_id"] == job
+    assert first["native_attempt_id"] != second["native_attempt_id"]
+    assert second["observation"]["run_id"] == "original-supervisor-run"
 
 def test_partial_batch_resume_only_retries_pending_exact_original_packages(tmp_path):
     execution=Execution();calls=[];retry=False
@@ -182,13 +269,14 @@ def test_deferred_worker_does_not_restart_abandoned_job(tmp_path, monkeypatch):
     calls, queued = [], []
     jobs = DeliveryJobs(Execution(), tmp_path, '6'*64,
         lambda key: calls.append(key) or {'status':'delivered'}, lambda _: None)
-    monkeypatch.setattr(jobs, '_launch', queued.append)
-    jid = jobs.submit({'bundle_id':'A'})['job']['job_id']
-    assert queued == [jid]
+    monkeypatch.setattr(jobs, '_launch', lambda job_id, attempt_id: queued.append((job_id, attempt_id)))
+    submitted = jobs.submit({'bundle_id':'A'})['job']
+    jid = submitted['job_id']
+    assert queued == [(jid, submitted['worker_attempt_id'])]
     assert jobs.control(jid, 'abandon')['state'] == 'abandoned'
     before = jobs._path(jid).read_bytes()
     # A previously queued worker only reaches its durable lock after abandon.
-    jobs._run(jid)
+    jobs._run(jid, jobs.get(jid)["worker_attempt_id"])
     assert calls == []
     assert jobs.get(jid)['state'] == 'abandoned'
     assert jobs._path(jid).read_bytes() == before
@@ -202,7 +290,7 @@ def test_stale_worker_preserves_completed_job_without_new_receiver_io(tmp_path):
     assert settled(jobs,jid)['state'] == 'completed'
     before = jobs._path(jid).read_bytes()
     jobs.receiver_status = lambda: pytest.fail('Completed worker must not inspect a new receiver')
-    jobs._run(jid)
+    jobs._run(jid, jobs.get(jid)["worker_attempt_id"])
     assert jobs._path(jid).read_bytes() == before
     assert calls == ['A']
 
@@ -224,7 +312,7 @@ def test_restart_finishes_durable_delivered_entries_after_final_marker_crash(tmp
     assert interrupted["state"] == "needs_original_inspection"
     failure = interrupted["failure_diagnostic"]
     assert failure["observation"]["actual"] == "delivery_worker_unconfirmed"
-    assert (failure["native_run_id"], failure["native_attempt_id"]) == (jid, original.session)
+    assert (failure["native_run_id"], failure["native_attempt_id"]) == (jid, interrupted["worker_attempt_id"])
     assert failure["chain"][0]["type"] == "OSError"
     assert failure["chain"][0]["frames"][-1]["function"] == "crash_final_marker"
     raw = json.loads(original._path(jid).read_bytes())
