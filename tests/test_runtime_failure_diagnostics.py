@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sqlite3
 import threading
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -165,10 +166,11 @@ def test_delivery_worker_records_owner_failure_while_preserving_original_job(tmp
 
     jobs = DeliveryJobs(Execution(), tmp_path, "b" * 64, fail, lambda _: None)
     job = jobs.submit({"bundle_id": "original"})["job"]
-    worker = jobs._threads.get(job["job_id"])
-    if worker:
-        worker.join(5)
+    deadline = time.monotonic() + 5
     final = jobs.get(job["job_id"])
+    while final["state"] == "running" and time.monotonic() < deadline:
+        time.sleep(0.01)
+        final = jobs.get(job["job_id"])
     assert final["state"] == "partial" and final["model_calls"] == 0
     assert final["entries"][0]["error_code"] == "delivery_interrupted"
     assert final["entries"][0]["failure_diagnostic"]["recorded"] is True
