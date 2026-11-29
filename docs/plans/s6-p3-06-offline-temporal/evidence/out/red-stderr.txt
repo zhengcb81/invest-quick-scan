@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "C:\Temp\s6a\iqs36\docs\plans\s6-p3-06-offline-temporal\evidence\red_probe_program.py", line 21, in <module>
+    from iqs_scan.foundation.api import API_PROTOCOL, WORK_CONTRACT_PROTOCOL, freshness_status, ttl_valid_until
+ModuleNotFoundError: No module named 'iqs_scan'

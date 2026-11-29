@@ -1,0 +1,22 @@
+{
+  "card": "s6-p3-06-offline-temporal",
+  "phase": "1-RED-and-GREEN-pair",
+  "recorded_at_utc": "2026-11-29",
+  "baseline_commit": "773dd5f0c577603f3ff199d0710d2490f54f0fee",
+  "probe_program": "docs/plans/s6-p3-06-offline-temporal/evidence/red_probe_program.py",
+  "red": {
+    "command": "python -I -S -B <repo>/docs/plans/s6-p3-06-offline-temporal/evidence/red_probe_program.py  (cwd: empty temp dir, repo absent from sys.path)",
+    "expected": "RED before this card: actual iqs_temporal_vendor/assess.py path unreachable in a hermetic process",
+    "actual_exit": 1,
+    "actual_stderr_tail": "ModuleNotFoundError: No module named 'iqs_scan'",
+    "meaning": "No PEP 621 install entry exists at the baseline; the only working entry is the scripts-dir sys.path bypass."
+  },
+  "green": {
+    "command": "<clean-venv>/Scripts/python.exe -I -B <repo>/docs/plans/s6-p3-06-offline-temporal/evidence/red_probe_program.py  (cwd: empty temp dir, wheel iqs_scan-0.1.0 installed offline with --no-index --no-deps)",
+    "actual_exit": 0,
+    "meaning": "The same actual assess path runs from the clean install: neighbor modules refused, packaged resources read from site-packages, legacy C04 parity fresh/reuse_candidate, dashboard shadow projection evaluated.",
+    "artifacts": ["green-stdout.txt", "green-stderr.txt"]
+  },
+  "stdout_file": "red-stdout.txt",
+  "stderr_file": "red-stderr.txt"
+}
