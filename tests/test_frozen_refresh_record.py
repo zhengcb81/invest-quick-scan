@@ -7,7 +7,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-import refresh_contract as refresh
+from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import inputs, preview
 from test_refresh_ordered_routes import ordered_inputs
 

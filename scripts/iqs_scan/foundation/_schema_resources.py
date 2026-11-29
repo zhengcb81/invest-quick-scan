@@ -5,7 +5,7 @@ from __future__ import annotations
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 
 def schema_resources() -> Traversable:
@@ -21,4 +21,8 @@ def schema_resources() -> Traversable:
 
 
 def read_schema_json(relative: str) -> dict:
-    return json.loads(schema_resources().joinpath(*relative.split("/")).read_text(encoding="utf-8"))
+    """Read canonical JSON from a relative path inside the shipped schema bundle."""
+    location = PurePosixPath(relative)
+    if location.is_absolute() or ".." in location.parts or "\\" in relative or ":" in relative:
+        raise ValueError("schema path must be relative to the bundled schemas")
+    return json.loads(schema_resources().joinpath(*location.parts).read_text(encoding="utf-8"))

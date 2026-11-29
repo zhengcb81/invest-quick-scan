@@ -9,6 +9,7 @@ from .feedback_io import (
     diagnose_feedback,
     feedback_path,
 )
+from ._schema_resources import read_schema_json as read_bundled_schema
 from .json_io import physical_path, replace_after_readers_close
 from .file_lock import ControlBusyError, control_lock
 from .process_logs import read_process_log, redact_diagnostic_text, redacted_output_lines, register_process_log
@@ -58,6 +59,7 @@ __all__ = (
     "FEEDBACK_RUN_ENV",
     "FEEDBACK_SCHEMA",
     "RuntimeArgumentParser",
+    "read_bundled_schema",
     "child_feedback_environment",
     "JsonSchemaValidationError",
     "ROUTE_SCHEMA",

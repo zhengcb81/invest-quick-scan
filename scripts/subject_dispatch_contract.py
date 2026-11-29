@@ -1,6 +1,23 @@
-"""Compatibility entry for iqs_scan.query.subject_dispatch_contract."""
-import sys
+"""Legacy IQS entry for the versioned query capability."""
 
-from iqs_scan.query import subject_dispatch_contract as _implementation
+from iqs_scan.query.subject_dispatch_contract import (
+    API_PROTOCOL,
+    PUBLIC_API_EXPORTS,
+    PROTOCOL,
+    digest,
+    validate_dispatch_request,
+    validate_receipt,
+    bind_original,
+    query_request,
+)
 
-sys.modules[__name__] = _implementation
+__all__ = [
+    "API_PROTOCOL",
+    "PUBLIC_API_EXPORTS",
+    "PROTOCOL",
+    "digest",
+    "validate_dispatch_request",
+    "validate_receipt",
+    "bind_original",
+    "query_request",
+]

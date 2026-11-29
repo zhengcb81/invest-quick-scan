@@ -74,6 +74,7 @@
       "test_workbench_background_processes.py"
     ],
     "integration": [
+      "test_query_refresh_entrypoints.py",
       "test_tool_entrypoints.py",
       "test_workbench_entrypoints.py",
       "test_question_entrypoints.py",

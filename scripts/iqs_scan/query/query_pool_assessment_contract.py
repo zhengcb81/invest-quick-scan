@@ -4,9 +4,7 @@ Reuses the original raw index/response invariants. Consumer requests contain
 neither audit receipts nor field TTL/policy. No financial truth certification.
 """
 
-from iqs_scan import REPO_ROOT
 import copy
-import json
 import re
 from pathlib import Path
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
@@ -14,8 +12,9 @@ from . import query_pool_contract as raw
 from . import query_contract as profiles
 from .query_field_assessment import LEVELS
 from iqs_scan.foundation.api import canonical_bytes
+from iqs_scan.foundation.api import read_bundled_schema
 
-SCHEMA=json.loads((REPO_ROOT/'schemas/quick_scan/query-pool-qualified.schema.json').read_bytes())
+SCHEMA=read_bundled_schema("quick_scan/query-pool-qualified.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
 FIELDS={'information_as_of','valid_until','validity_status','minimum_check_level',
     'check_level','check_level_receipt_id','qualification_status','screening_eligible'}

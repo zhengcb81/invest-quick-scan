@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.query.refresh_contract_cli."""
-import sys
+"""Legacy IQS entry for the versioned query capability."""
 
-from iqs_scan.query import refresh_contract_cli as _implementation
+from iqs_scan.query.refresh_contract_cli import main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

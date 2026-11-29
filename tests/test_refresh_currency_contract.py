@@ -1,7 +1,7 @@
 """Explicit currency dialect; synthetic protocol inputs, no execution."""
 import copy
 import pytest
-import refresh_contract as refresh
+from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import inputs,preview
 
 

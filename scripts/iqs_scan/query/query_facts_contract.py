@@ -14,7 +14,6 @@ answer semantics) before projection; no second fact store, no network, no
 owner store access.
 """
 
-from iqs_scan import REPO_ROOT
 import base64
 import copy
 import json
@@ -26,10 +25,10 @@ from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from . import query_contract as core
 from . import query_vendor_contract as vendor
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import read_bundled_schema
 
-_SCHEMA_DIR = REPO_ROOT / 'schemas/quick_scan'
-SCHEMA = json.loads((_SCHEMA_DIR / 'query-facts-v2.7.schema.json').read_bytes())
-SCHEMA_28 = json.loads((_SCHEMA_DIR / 'query-facts-v2.8.schema.json').read_bytes())
+SCHEMA = read_bundled_schema("quick_scan/query-facts-v2.7.schema.json")
+SCHEMA_28 = read_bundled_schema("quick_scan/query-facts-v2.8.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
 VALIDATOR_28=Draft202012Validator(SCHEMA_28,format_checker=FormatChecker())
 PROTOCOL='stockwiki.c06_facts_query/1.0.0'

@@ -1,6 +1,41 @@
-"""Compatibility entry for iqs_scan.query.query_contract."""
-import sys
+"""Legacy IQS entry for the versioned query capability."""
 
-from iqs_scan.query import query_contract as _implementation
+from iqs_scan.query.query_contract import (
+    API_PROTOCOL,
+    PUBLIC_API_EXPORTS,
+    MAX_OBSERVATION_BYTES,
+    ProfileQueryDialect,
+    parse_utc_timestamp,
+    query_sha256,
+    seal_response,
+    observation_variant_key,
+    index_subject_refs,
+    original_observation,
+    validate_original_semantics,
+    validate_owner_observation_reference,
+    validate_subject_ref_shape,
+    validate_request,
+    validate_response,
+    profile_query_schema,
+    load_document,
+)
 
-sys.modules[__name__] = _implementation
+__all__ = [
+    "API_PROTOCOL",
+    "PUBLIC_API_EXPORTS",
+    "MAX_OBSERVATION_BYTES",
+    "ProfileQueryDialect",
+    "parse_utc_timestamp",
+    "query_sha256",
+    "seal_response",
+    "observation_variant_key",
+    "index_subject_refs",
+    "original_observation",
+    "validate_original_semantics",
+    "validate_owner_observation_reference",
+    "validate_subject_ref_shape",
+    "validate_request",
+    "validate_response",
+    "profile_query_schema",
+    "load_document",
+]

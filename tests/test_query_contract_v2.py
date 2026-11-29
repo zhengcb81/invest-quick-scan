@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-import query_contract as qc
+from iqs_scan.query import query_contract as qc
 
 
 def test_frozen_read_time_can_precede_replay_request_but_never_its_response():

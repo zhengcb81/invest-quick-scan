@@ -2,8 +2,8 @@
 import copy
 
 import pytest
-import subject_dispatch_contract as dc
-import query_contract as qc
+from iqs_scan.query import subject_dispatch_contract as dc
+from iqs_scan.query import query_contract as qc
 import test_vendor_http_identity_profile as profile_fixture
 from test_query_contract_v2 import SUBJECT
 
@@ -71,7 +71,7 @@ def test_physical_attempt_mismatch_does_not_bind(values):
 
 def query_pair(values):
     import test_query_contract_v2 as old
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
     d,o,t=copy.deepcopy(values);request,response,owner=old.advanced_pair()
     request['schema_version']=response['schema_version']='2.6.0'
     request['payload']['field_ids']=[o['field_id']]
@@ -86,7 +86,7 @@ def query_pair(values):
 
 
 def test_query26_roundtrip_retains_original_and_explicit_profile(values):
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
     request,response,owner=query_pair(values)
     vendor.validate_response(response,expected_request=request,expected_owner=owner)
     row=response['result']['profiles'][0]['observations'][0]
@@ -121,7 +121,7 @@ def test_facts_query_retains_native_vendor_observation_and_execution_binding(val
 
 def test_query26_keeps_legacy_observation_and_rejects_foreign_snapshot():
     from test_query_contract_v2 import advanced_pair, observation
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
 
     request, response, owner = advanced_pair()
     request['schema_version'] = response['schema_version'] = '2.6.0'
@@ -135,7 +135,7 @@ def test_query26_keeps_legacy_observation_and_rejects_foreign_snapshot():
 
 
 def test_query26_profile_selection_does_not_replace_raw_hash_validation(values):
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
 
     _, response, _ = query_pair(values)
     row = response['result']['profiles'][0]['observations'][0]
@@ -145,7 +145,7 @@ def test_query26_profile_selection_does_not_replace_raw_hash_validation(values):
 
 
 def test_enclosing_contract_cannot_mutate_shared_query_schemas():
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
 
     for dialect in (qc, vendor):
         snapshot = dialect.profile_query_schema()
@@ -199,7 +199,7 @@ def test_profile_dialects_cannot_use_private_contract_helpers():
 
 @pytest.mark.parametrize('field',['execution_response_id','execution_response_sha256','execution_receipt_sha256','execution_request_payload_sha256'])
 def test_query26_self_hashing_binding_does_not_override_owner_or_execution(values,field):
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
     request,response,owner=query_pair(values)
     binding=response['result']['profiles'][0]['observations'][0]['subject_binding'];binding[field]='9'*64
     # Even a matching presented owner reference cannot replace original execution.
@@ -211,7 +211,7 @@ def test_query26_self_hashing_binding_does_not_override_owner_or_execution(value
 
 
 def test_query26_unsupported_wire_profile_does_not_become_empty_coverage(values):
-    import query_vendor_contract as vendor
+    from iqs_scan.query import query_vendor_contract as vendor
     request,response,owner=query_pair(values);row=response['result']['profiles'][0]['observations'][0]
     row['observation_wire_profile']='stockwiki-portable-observation/1.0.0'
     response=vendor.seal_response(response,request=request)

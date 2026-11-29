@@ -5,14 +5,13 @@ the current W15 plan, membership, policy and original QA budget quote. This
 module has no databases, authentication, queue, model client or HTTP execution.
 """
 
-from iqs_scan import REPO_ROOT
 
 import copy
-import json
 from datetime import timedelta
 from pathlib import Path
 
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import read_bundled_schema
 from . import query_contract as query
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from .query_vendor_contract import profile_query_schema as vendor_profile_query_schema
@@ -25,37 +24,13 @@ PUBLIC_API_EXPORTS = frozenset({
     "validate_preview", "validate_request", "validate_frozen_record",
 })
 
-SCHEMA = json.loads(
-    (REPO_ROOT / "schemas/quick_scan/refresh-v1.schema.json").read_bytes()
-)
-CURRENCY_SCHEMA = json.loads(
-    (
-        REPO_ROOT / "schemas/quick_scan/refresh-v1.1.schema.json"
-    ).read_bytes()
-)
-CONTROL_SCHEMA = json.loads(
-    (
-        REPO_ROOT / "schemas/quick_scan/refresh-v1.2.schema.json"
-    ).read_bytes()
-)
-TARGET_SCHEMA = json.loads(
-    (
-        REPO_ROOT / "schemas/quick_scan/refresh-v1.3.schema.json"
-    ).read_bytes()
-)
-EXPOSURE_SCHEMA = json.loads(
-    (
-        REPO_ROOT / "schemas/quick_scan/refresh-v1.4.schema.json"
-    ).read_bytes()
-)
-PROFILE_EXPOSURE_SCHEMA = json.loads(
-    (
-        REPO_ROOT / "schemas/quick_scan/refresh-v1.5.schema.json"
-    ).read_bytes()
-)
-ORDERED_SCHEMA = json.loads(
-    (REPO_ROOT / "schemas/quick_scan/refresh-v1.6.schema.json").read_bytes()
-)
+SCHEMA = read_bundled_schema("quick_scan/refresh-v1.schema.json")
+CURRENCY_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.1.schema.json")
+CONTROL_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.2.schema.json")
+TARGET_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.3.schema.json")
+EXPOSURE_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.4.schema.json")
+PROFILE_EXPOSURE_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.5.schema.json")
+ORDERED_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.6.schema.json")
 REGISTRY = Registry().with_resources(
     [
         (s["$id"], Resource.from_contents(s))

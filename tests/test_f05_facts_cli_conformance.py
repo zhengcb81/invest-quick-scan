@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 import module_contract
-import query_facts_contract as fc
+from iqs_scan.query import query_facts_contract as fc
 from test_query_facts_contract import (digest, fact_request, fact_observation,
                                        fact_pair, strict_pair,
                                        three_counterparty_pair)

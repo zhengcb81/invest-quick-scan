@@ -1,16 +1,15 @@
 """Closed read-only capabilities 1.1; support never implies answer coverage."""
 
-from iqs_scan import REPO_ROOT
 import copy
-import json
 import re
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from . import query_contract as profiles
 from . import query_pool_scope_contract as scoped
 from iqs_scan.foundation.api import canonical_bytes, module_digest as digest
+from iqs_scan.foundation.api import read_bundled_schema
 
-SCHEMA = json.loads((REPO_ROOT / 'schemas/quick_scan/query-capabilities.schema.json').read_bytes())
+SCHEMA = read_bundled_schema("quick_scan/query-capabilities.schema.json")
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 MAX_BYTES = 8 * 1024 * 1024
 WIRES = [dict(schema_version='2.0.0', operations=['get_profiles']),

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import read_bundled_schema
 from iqs_scan.answers import api as standard_answers
 from referencing import Registry, Resource
 
@@ -23,12 +24,12 @@ PUBLIC_API_EXPORTS = frozenset({
     "validate_subject_ref_shape", "validate_request", "validate_response",
     "profile_query_schema", "load_document",
 })
-_PROFILE_SCHEMA=json.loads((ROOT/'schemas/quick_scan/query-v2.schema.json').read_bytes())
+_PROFILE_SCHEMA=read_bundled_schema("quick_scan/query-v2.schema.json")
 _PROFILE_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA,format_checker=FormatChecker())
 _SUBJECT_REF_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA['$defs']['SubjectRef'],format_checker=FormatChecker())
 MAX_INPUT_BYTES=8*1024*1024
 MAX_OBSERVATION_BYTES=512*1024
-_ANSWER_SCHEMA=json.loads((ROOT/'schemas/answer-content.schema.json').read_bytes())
+_ANSWER_SCHEMA=read_bundled_schema("answer-content.schema.json")
 _ANSWER_REGISTRY=Registry().with_resource(_ANSWER_SCHEMA['$id'],Resource.from_contents(_ANSWER_SCHEMA))
 
 
@@ -40,7 +41,7 @@ def _portable_schema(schema, schema_id):
     return portable
 
 
-_PORTABLE_SCHEMA=_portable_schema(json.loads((ROOT/'schemas/observation.schema.json').read_bytes()),
+_PORTABLE_SCHEMA=_portable_schema(read_bundled_schema("observation.schema.json"),
                                   'urn:iqs:stockwiki-portable-observation:1')
 _ORIGINAL_VALIDATOR=Draft202012Validator(_PORTABLE_SCHEMA,registry=_ANSWER_REGISTRY,format_checker=FormatChecker())
 

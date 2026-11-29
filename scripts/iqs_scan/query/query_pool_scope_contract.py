@@ -4,9 +4,7 @@ Scope selection is a consumer request, never a claim of field applicability.
 Distinct company/subject/scope counts and field denominators remain explicit.
 """
 
-from iqs_scan import REPO_ROOT
 import copy
-import json
 import re
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
@@ -14,8 +12,9 @@ from . import query_contract as profiles
 from . import query_pool_contract as raw
 from . import query_pool_assessment_contract as assessed
 from iqs_scan.foundation.api import canonical_bytes
+from iqs_scan.foundation.api import read_bundled_schema
 
-SCHEMA = json.loads((REPO_ROOT / 'schemas/quick_scan/query-pool-scoped.schema.json').read_bytes())
+SCHEMA = read_bundled_schema("quick_scan/query-pool-scoped.schema.json")
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
 SELECTION_KEYS = ('field_ids', 'information_cutoff', 'model_filter', 'field_scope_selection')
 SCOPE_KEYS = {'scope_counts', 'field_scope_coverage', 'scope_inventory_sha256'}

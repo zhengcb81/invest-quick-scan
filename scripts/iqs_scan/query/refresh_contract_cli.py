@@ -4,7 +4,6 @@ import json
 import sys
 from pathlib import Path
 from iqs_scan.foundation import api as module_contract
-from . import refresh_contract as contract
 
 PROTOCOL='iqs.refresh_validation/1.0.0'
 
@@ -14,6 +13,7 @@ def main(argv=None):
     parser.add_argument('--input',type=Path,required=True)
     parser.add_argument('--operation',choices=('request','policy','preview','validate-preview','targets','frozen-record'),required=True)
     args=parser.parse_args(argv)
+    from . import refresh_contract as contract
     try:
         if args.input == Path('-'):
             raw = sys.stdin.buffer.read(contract.MAX_BYTES + 1)

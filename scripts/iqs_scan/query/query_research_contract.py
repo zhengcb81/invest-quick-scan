@@ -1,16 +1,15 @@
 """Pure scoped research lead projection; missing provenance never proves independence."""
 
-from iqs_scan import REPO_ROOT
 import copy
-import json
 from pathlib import Path
 from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
 from . import query_contract as core
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import read_bundled_schema
 from iqs_scan.foundation.api import independent_support
 
-SCHEMA=json.loads((REPO_ROOT/'schemas/quick_scan/query-research.schema.json').read_bytes())
+SCHEMA=read_bundled_schema("quick_scan/query-research.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
 MAX_BYTES=16*1024*1024
 MAX_CLOSURE_DEPTH=256

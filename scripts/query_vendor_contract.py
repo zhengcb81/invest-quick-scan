@@ -1,6 +1,25 @@
-"""Compatibility entry for iqs_scan.query.query_vendor_contract."""
-import sys
+"""Legacy IQS entry for the versioned query capability."""
 
-from iqs_scan.query import query_vendor_contract as _implementation
+from iqs_scan.query.query_vendor_contract import (
+    API_PROTOCOL,
+    PUBLIC_API_EXPORTS,
+    ProfileQueryDialect,
+    profile_query_schema,
+    query_sha256,
+    original_observation,
+    seal_response,
+    validate_request,
+    validate_response,
+)
 
-sys.modules[__name__] = _implementation
+__all__ = [
+    "API_PROTOCOL",
+    "PUBLIC_API_EXPORTS",
+    "ProfileQueryDialect",
+    "profile_query_schema",
+    "query_sha256",
+    "original_observation",
+    "seal_response",
+    "validate_request",
+    "validate_response",
+]

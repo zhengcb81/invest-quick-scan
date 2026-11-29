@@ -1,14 +1,14 @@
 """Capabilities1.2 adds explicit execution support, never financial coverage."""
 
-from iqs_scan import REPO_ROOT
 import copy,json
 from pathlib import Path
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
 from . import query_capabilities_contract as base
 from iqs_scan.foundation import api as observation_profiles
+from iqs_scan.foundation.api import read_bundled_schema
 from iqs_scan.foundation.api import canonical_bytes
 from .query_contract import parse_utc_timestamp
-SCHEMA=json.loads((REPO_ROOT/'schemas/quick_scan/query-capabilities-v1.2.schema.json').read_bytes())
+SCHEMA=read_bundled_schema("quick_scan/query-capabilities-v1.2.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
 
 def _shape(value):

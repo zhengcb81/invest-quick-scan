@@ -71,3 +71,12 @@ B6 的洁净安装首先暴露缺少 jsonschema。用本机已有真实轮子安
 29 个可执行辅助命令的唯一实现本来位于 iqs_scan.tools。原文件导入会隐式替换整个模块对象，使本仓调用者经旧名拿到内部对象。六个独立进程复现模块替换。StockWiki 真正使用正式的身份验证文件和路由校验文件，仍按原命令执行。唯一没有文件命令的 deployment_contract 旧名只供本仓测试，调用者迁到实际 owner 后删除该旧别名。
 
 普通身份校验还曾直接从 REPO_ROOT 读取请求 schema。在空目录的真实 wheel 中，补齐已有可选依赖仍返回 validator_unavailable。移用 foundation 的既有资源逻辑后，同一有效请求可从源码文件和无源码依赖的安装 owner 获得完全相同的结果。公共 API 只提供身份请求契约，包的通用资源定位仍由 foundation 封装。
+
+
+## 查询、刷新入口的资源与运行责任
+
+查询和刷新旧文件都在导入时替换模块对象，且还未解析参数就加载验证依赖。真实空目录 wheel 已安装 workbench extra 时，仍会从 venv 的 Lib/schemas 读取不存在的 query-v2 契约。两个文件入口的帮助文字与错误参数必须在工作负载加载前可用。查询和刷新真正执行时共享 foundation 的内建 schema 读取路径。部署资料仍由原运行位置或显式 root 决定。
+
+StockWiki 实际通过子进程消费 query 和 refresh 文件。StockQA 除刷新读桥外，其现行组合夹具仍使用 query_contract、query_vendor_contract、subject_dispatch_contract 的明确 Python 操作。五个外部入口保留原调用，11 个仅属内部的平铺名称删除。
+
+StockQA 的现行原生组合仍通过固定的 W15 producer 读取 IQS 问题包。B8 移除替换时，旧命令未保留 renderer 的版本和摘要，并依赖给兼容模块写 ROOT 来切换发布位置。独立提交保留已实际使用的 renderer 操作，并让问题组合明确传递发布根。

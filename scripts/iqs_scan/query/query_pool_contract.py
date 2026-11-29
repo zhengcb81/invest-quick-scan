@@ -1,17 +1,15 @@
 """Named 2.1 pool wire; independent owner context, never financial certification."""
 
-from iqs_scan import REPO_ROOT
 import copy
-import json
 import re
 from datetime import date
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from . import query_contract as profiles
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import read_bundled_schema
 
-ROOT=REPO_ROOT
-SCHEMA=json.loads((ROOT/'schemas/quick_scan/query-pool.schema.json').read_bytes())
+SCHEMA=read_bundled_schema("quick_scan/query-pool.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
 MAX_INDEX_BYTES=64*1024*1024
 MAX_RESPONSE_BYTES=8*1024*1024

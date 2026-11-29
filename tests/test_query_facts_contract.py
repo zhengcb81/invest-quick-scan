@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-import query_contract as qc
-import query_facts_contract as fc
+from iqs_scan.query import query_contract as qc
+from iqs_scan.query import query_facts_contract as fc
 
 
 SCHEMA_SHA256 = 'cd3e03417289a99f5194263603ead6d954fd601b875cd3d5c08a74505ba8cbad'

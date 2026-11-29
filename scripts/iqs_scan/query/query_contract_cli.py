@@ -3,7 +3,6 @@ from ..foundation.api import RuntimeArgumentParser
 import json
 from pathlib import Path
 
-from . import query_contract as contract
 from iqs_scan.foundation import api as module_contract
 
 PROTOCOL='iqs.query_validation/1.0.0'
@@ -138,12 +137,13 @@ def main(argv=None):
                 result=pool.validate_response(**value)
         elif args.operation in ('request','query-hash'):
             if set(value)!={'request'}:raise ValueError('query_contract_input_fields')
-            selected=contract
+            from . import query_contract as selected
             if value['request'].get('schema_version')=='2.6.0':
                 from . import query_vendor_contract as selected
             selected.validate_request(value['request'])
             result=(value['request'] if args.operation=='request' else selected.query_sha256(value['request']))
         elif args.operation=='originals':
+            from . import query_contract as contract
             selected=contract
             if value.get('query_schema_version')=='2.6.0':
                 if set(value)!={'rows','query_schema_version'}:raise ValueError('query_contract_input_fields')
@@ -169,7 +169,7 @@ def main(argv=None):
                     'receipt':receipt,'binding_input_sha256':module_contract.module_digest(binding_input),'binding':binding})
         else:
             if set(value)!={'response','request','owner'}:raise ValueError('query_contract_input_fields')
-            selected=contract
+            from . import query_contract as selected
             if value['request'].get('schema_version')=='2.6.0':
                 from . import query_vendor_contract as selected
             response=(selected.seal_response(value['response'],request=value['request'])

@@ -87,3 +87,11 @@
 - [x] 将身份请求的内建 schema 交给已有 foundation 资源读取者，源码和 wheel 消费同一 schema 与 wire。原参数诊断仍可独立于可选依赖运行。
 - [x] 验收原文件、空环境 wheel、StockWiki 真实 producer 和现有架构检查。保留原 CI 范围和基线。
 - [ ] ROOT 独审、叠加 B9 的托管回归修订并运行同版 CI。剩余 73 处替换式入口中，优先安排确有外仓消费者的 query 与 execution 公开表面，继续用实际消费者复验。工具编排的部分原文件命令仍依赖显式源码部署，安装版服务和早期诊断归属继续按原计划处理。
+
+
+## P3-06B11 查询、刷新与历史组合调用
+
+- [x] 保留 StockWiki 和 StockQA 使用的 query_contract_cli.py、refresh_contract_cli.py 文件地址，以及旧 StockQA 组合调用所需的三套显式 Python 查询操作。旧文件停止替换模块对象。本仓测试直接调用自己的契约 owner。
+- [x] 在解析实际操作后加载验证实现，通过 foundation 读取既有的内建 schema。原发布文件、版本与线协议照常使用。
+- [x] 单独交付旧 W15 producer 的实际组合问题。问题组合明确接收发布根，从已有文件命令获得 renderer 版本和摘要。
+- [ ] ROOT 将 B11 叠加 B9 托管修复、B10 和独立 W15 修复后审查及运行同版 CI。下一批剩余 57 处替换式入口主要在 experiments 和 execution。发布组合还要覆盖实际部署的指标注册表，当前旧 query 的原始观察语义仍从部署源码仓根下的 questions 读取指标版本。

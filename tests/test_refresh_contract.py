@@ -1,8 +1,8 @@
 """Synthetic controlled-refresh boundaries, never proof of financial accuracy."""
 import copy
 import pytest
-import query_contract as query
-import refresh_contract as refresh
+from iqs_scan.query import query_contract as query
+from iqs_scan.query import refresh_contract as refresh
 from test_query_contract_v2 import pair
 
 

@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-import query_contract as core
-import query_capabilities_contract as caps
-import query_capabilities_vendor_contract as vendor
+from iqs_scan.query import query_contract as core
+from iqs_scan.query import query_capabilities_contract as caps
+from iqs_scan.query import query_capabilities_vendor_contract as vendor
 
 READ_AT = '2026-10-09T21:01:00Z'
 STORE = 'STORE_SYNTHETIC_C06'

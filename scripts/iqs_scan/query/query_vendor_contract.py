@@ -1,13 +1,12 @@
 """Query 2.6 selects an explicit original observation profile."""
 
-from iqs_scan import REPO_ROOT
 import copy
-import json
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
 from iqs_scan.foundation.api import observation_schema_for as schema_for
+from iqs_scan.foundation.api import read_bundled_schema
 from .query_contract import ProfileQueryDialect, query_sha256, seal_response
 
 API_PROTOCOL = "iqs.query-vendor-contract-api/1.0.0"
@@ -19,7 +18,7 @@ PUBLIC_API_EXPORTS = frozenset({
 __all__ = ['profile_query_schema', 'query_sha256', 'original_observation',
            'seal_response', 'validate_request', 'validate_response']
 
-_SCHEMA = json.loads((REPO_ROOT / 'schemas/quick_scan/query-v2.6.schema.json').read_bytes())
+_SCHEMA = read_bundled_schema("quick_scan/query-v2.6.schema.json")
 _VALIDATOR = Draft202012Validator(_SCHEMA, format_checker=FormatChecker())
 _WIRE_PROFILES = {
     '1.1.0': 'stockwiki-portable-observation/1.0.0',
