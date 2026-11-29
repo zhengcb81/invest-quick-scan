@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import roster_status  # noqa: E402
+from iqs_scan.tools import roster_status  # noqa: E402
 
 
 def build_workspace(root: Path):

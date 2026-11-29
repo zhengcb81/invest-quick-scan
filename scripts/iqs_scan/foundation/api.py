@@ -84,6 +84,7 @@ __all__ = (
     "core_construct_ids",
     "exchange_sha256",
     "freshness_status",
+    "identity_cli_request_schema",
     "identity_schema_for_wire_profile",
     "independent_support",
     "metric_coordinate",

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import run_tests as runner
+from iqs_scan.tools import run_tests as runner
 
 
 def test_real_pytest_process_denies_network_removes_key_and_cleans_own_temp(tmp_path, monkeypatch):

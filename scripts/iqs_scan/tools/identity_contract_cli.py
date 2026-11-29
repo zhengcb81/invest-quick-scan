@@ -5,8 +5,6 @@ authenticate caller-supplied trust context or certify a StockWiki producer.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 from ..foundation.api import RuntimeArgumentParser
 import json
 import sys
@@ -18,14 +16,11 @@ from jsonschema import ValidationError as JsonSchemaValidationError
 from referencing import Registry, Resource
 
 
-ROOT = REPO_ROOT
 SCHEMA_VERSION = "2.2.0"
 CLI_VERSION = "1.2.0"
 DEFAULT_WIRE_PROFILE = "stockwiki-g2b/1.0.0"
 WIRE_PROFILES = ("legacy", DEFAULT_WIRE_PROFILE, "stockwiki-g2b/1.1.0")
 MAX_INPUT_BYTES = 1_048_576
-REQUEST_SCHEMA_PATH = ROOT / "schemas" / "quick_scan" / "identity-cli-request.schema.json"
-IDENTITY_SCHEMA_PATH = ROOT / "schemas" / "quick_scan" / "identity.schema.json"
 
 
 class _InputFailure(Exception):
@@ -62,7 +57,7 @@ def _json_pointer(parts: Any) -> str:
 def _load_schemas(wire_profile: str) -> tuple[dict[str, Any], dict[str, Any], Registry]:
     from iqs_scan.foundation import api as cv
 
-    request_schema = json.loads(REQUEST_SCHEMA_PATH.read_text(encoding="utf-8"))
+    request_schema = cv.identity_cli_request_schema()
     identity_schema = cv.identity_schema_for_wire_profile(wire_profile)
     registry = Registry().with_resource(
         identity_schema["$id"], Resource.from_contents(identity_schema)

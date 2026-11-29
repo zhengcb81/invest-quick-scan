@@ -23,6 +23,7 @@ from .module_contract import (
 )
 from .contract_validation import (
     JsonSchemaValidationError,
+    identity_cli_request_schema,
     identity_schema_for_wire_profile,
     validate_analysis_subject,
     validate_entity,

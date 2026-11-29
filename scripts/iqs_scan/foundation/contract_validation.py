@@ -25,6 +25,7 @@ API_PROTOCOL = "iqs.content-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "JsonSchemaValidationError",
     "validate_parsed_answer", "validate_entity", "identity_schema_for_wire_profile",
+    "identity_cli_request_schema",
     "validate_analysis_subject", "validate_work_item",
 })
 
@@ -36,6 +37,11 @@ IDENTITY_WIRE_PROFILE_SCHEMA = read_schema_json("quick_scan/identity-wire-profil
 STOCKWIKI_G2B_COMPACT_WIRE_PROFILE = "stockwiki-g2b/1.1.0"
 IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA = read_schema_json("quick_scan/identity-wire-profile-1.1.schema.json")
 STOCKWIKI_G2B_WIRE_PROFILES = frozenset({STOCKWIKI_G2B_WIRE_PROFILE, STOCKWIKI_G2B_COMPACT_WIRE_PROFILE})
+
+
+def identity_cli_request_schema() -> dict:
+    """Return the request schema shipped with this version of the identity contract."""
+    return read_schema_json("quick_scan/identity-cli-request.schema.json")
 
 
 def identity_schema_for_wire_profile(wire_profile: str | None = None) -> dict:

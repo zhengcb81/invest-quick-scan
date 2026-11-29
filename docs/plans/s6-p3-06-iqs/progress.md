@@ -78,3 +78,9 @@
 - 最终定点源码的原兼容入口、原工作进程拒绝、测试清单和原静态扫描共 14 项通过。见 workbench-final-contracts.xml。最终别名全量差异见 workbench-final-alias-delta.json。
 
 首轮正式 Linux 复现 6 个交付归档强停用例。嵌入的原生子进程仍按旧模块对象导入，并依赖外围 PYTHONPATH。修正版从实际被测的 IQS 包确认自己的包根，在同一清理环境导入真正的工作台 owner。6 个原强停时点及 10 条工作台公开入口通过，原 exit 17、原路径存在和再次运行的字节断言均保留。C:/Temp/s6a/iqs-b9-exact-owner-child.xml。
+
+## P3-06B10 运维工具入口（2026-11-29）
+
+- 精确父版本 2678a09bbd5275e63774debf4171274fa803a524，隔离工区 C:/Temp/s6a/iqtool。复现六个旧入口动态替换模块。与此同时身份版本和 README 的测试规划命令通过。收据 tools-owner-red-exact.xml。共将 29 个实际命令改为静态入口，从本仓测试中迁移 20 个文件的调用并删除一个测试专用别名。替换由 103 降至 73，前后映射见 tool-entries-inventory.json。
+- 切片还复现身份验证器在空环境 wheel 安装 workbench extra 后返回 validator_unavailable，见 identity-installed-red.runner.json。真实资源错误及普通输入错误的区别另由 identity-resource-source-red.xml 留证。修复后，现有文件命令和全新安装的本仓 owner 对同一真实有效夹具返回逐字节一致的 2.2.0 结果。wheel SHA-256 为 797cb79cb584e180b3c46fce2c65f4ed60a0e320c13d55466fded13c09014b22，见 identity-wheel-equivalence.json。
+- 定向 Windows 验证通过入口与架构 54 项及 4 子测试、原路由和诊断 45 项、StockWiki d80422c1170729f851d16d92aed8e5ff56bfdcbf 的真实公开导出与 IQS 原命令组合 18 项。收据为 tools-final-entrypoints-and-decoupling.xml、tools-final-jobs-and-evidence.xml、tools-final-stockwiki-identity.xml。迁移后的定向源码组收集 446 项，原 owner_assets 标记排除 2 项。大范围混合组曾达到本机无窗时限，未据此宣称全量验收，交同版 CI。全部个人本机收据在 C:/Temp/s6a/iqtool-proof，本轮无正式服务、外部供应商、付费或部署。

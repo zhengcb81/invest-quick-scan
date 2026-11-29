@@ -775,7 +775,7 @@ def test_reading_the_same_result_twice_only_adds_observations(tmp_path, monkeypa
 
 
 def test_the_replay_tool_records_a_temporary_public_response(tmp_path):
-    import company_result_feedback as tool
+    from iqs_scan.tools import company_result_feedback as tool
 
     out = tmp_path / 'tool.jsonl'
     code = tool.main([
@@ -791,7 +791,7 @@ def test_the_replay_tool_records_a_temporary_public_response(tmp_path):
 
 
 def test_the_replay_tool_classifies_a_modelled_run_with_its_receipts(tmp_path):
-    import company_result_feedback as tool
+    from iqs_scan.tools import company_result_feedback as tool
 
     out = tmp_path / 'tool.jsonl'
     code = tool.main([
@@ -807,7 +807,7 @@ def test_the_replay_tool_classifies_a_modelled_run_with_its_receipts(tmp_path):
 def test_the_replay_tool_retains_refused_read_without_mutating_parent_context(tmp_path, monkeypatch):
     import os
 
-    import company_result_feedback as tool
+    from iqs_scan.tools import company_result_feedback as tool
 
     outer_env = {
         'RESEARCH_FEEDBACK_OUT': str(tmp_path / 'outer.jsonl'),
@@ -873,7 +873,7 @@ def test_replay_cli_owns_feedback_identity_for_saved_response_errors(
 
 
 def test_replay_cli_resolved_argument_refusal_uses_the_invocation_sidecar(tmp_path, monkeypatch, capsys):
-    import company_result_feedback as tool
+    from iqs_scan.tools import company_result_feedback as tool
 
     outer = tmp_path / "outer.jsonl"
     monkeypatch.setenv("RESEARCH_FEEDBACK_OUT", str(outer))

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 import contract_validation as cv
-from identity_contract_cli import validate_file
+from iqs_scan.tools.identity_contract_cli import validate_file
 from test_identity_contract_cli import _entity_request
 
 PROFILE = "stockwiki-g2b/1.1.0"

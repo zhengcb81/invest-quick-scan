@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import pipeline_review_pack as prp  # noqa: E402
-import pipeline_review_apply as pra  # noqa: E402
+from iqs_scan.tools import pipeline_review_apply as pra  # noqa: E402
 
 
 def _manifest(modules, entity_id="ENT_x", company="X"):

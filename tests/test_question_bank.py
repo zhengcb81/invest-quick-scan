@@ -181,7 +181,7 @@ def test_normalize_bank_answer_reads_engine_schema():
 
 
 def test_compose_gate_requires_industry_for_operating():
-    import compose_company_bank
+    from iqs_scan.tools import compose_company_bank
 
     assert compose_company_bank.coverage_gap({"company_type": "operating", "industry_modules": []}) == [
         "industry_unresolved_for_operating"]

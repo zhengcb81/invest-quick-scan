@@ -64,3 +64,10 @@ B6 的洁净安装首先暴露缺少 jsonschema。用本机已有真实轮子安
 当前基线 129 处替换式入口中，tools 30、workbench 27、experiments 21、query 16、execution 15、foundation 8、acceptance 7、providers 4、answers 1。工作台的旧普通脚本已经不再承担实现，独立导入仍会得到整个内部模块。真实 Dashboard C1 仍从旧文件加载服务和 HTTP 入口，StockQA 仍执行 c06_authority 文件并使用 ExecutionGateway。源码启动与准备进程也使用明确的旧文件命令，因此保留这些路径及既有接口。
 
 属 StockQA 的现行 C06 组合夹具对旧 dashboard_owner 模块私有 _env 做补丁，并依赖该对象恰好是内部实现。本仓保留它，避免改动外部测试或增加针对补丁的兼容路径。其他内部测试已经直接导入实际所有者。独立收集曾证实对 scripts 命名空间副作用的依赖。pytest 现在显式发现源码包，安装测试仍以隔离解释器从真实 wheel 读取。
+
+
+## 工具操作入口与假装失效的身份验证
+
+29 个可执行辅助命令的唯一实现本来位于 iqs_scan.tools。原文件导入会隐式替换整个模块对象，使本仓调用者经旧名拿到内部对象。六个独立进程复现模块替换。StockWiki 真正使用正式的身份验证文件和路由校验文件，仍按原命令执行。唯一没有文件命令的 deployment_contract 旧名只供本仓测试，调用者迁到实际 owner 后删除该旧别名。
+
+普通身份校验还曾直接从 REPO_ROOT 读取请求 schema。在空目录的真实 wheel 中，补齐已有可选依赖仍返回 validator_unavailable。移用 foundation 的既有资源逻辑后，同一有效请求可从源码文件和无源码依赖的安装 owner 获得完全相同的结果。公共 API 只提供身份请求契约，包的通用资源定位仍由 foundation 封装。

@@ -26,7 +26,7 @@ def _basic_count(root):
     _, modules = question_library.load_library(root=root)
     return len(qs.basic_questions(modules))
 from iqs_scan.questions import routing
-import route_store_handoff as handoff
+from iqs_scan.tools import route_store_handoff as handoff
 
 NOW = "2026-10-09T12:00:00Z"
 

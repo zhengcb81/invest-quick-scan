@@ -9,7 +9,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import implementation_plan as ip
+from iqs_scan.tools import implementation_plan as ip
 
 
 class ImplementationPlanTests(unittest.TestCase):

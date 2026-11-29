@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.tools.scoring_rubrics."""
-import sys
+"""Compatibility command for the installed IQS tool."""
 
-from iqs_scan.tools import scoring_rubrics as _implementation
+from iqs_scan.tools.scoring_rubrics import main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

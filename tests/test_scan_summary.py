@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import scan_summary  # noqa: E402
+from iqs_scan.tools import scan_summary  # noqa: E402
 
 
 def _run(tmp_path: Path, answers, *, calls=2, searches=2, cost=1400) -> Path:

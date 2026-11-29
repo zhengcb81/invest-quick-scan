@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import bank_lint  # noqa: E402
+from iqs_scan.tools import bank_lint  # noqa: E402
 
 
 def _write(root: Path, applies_when: str = "same", rubric: str = "1.0.0") -> None:

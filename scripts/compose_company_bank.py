@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.tools.compose_company_bank."""
-import sys
+"""Compatibility command for the installed IQS tool."""
 
-from iqs_scan.tools import compose_company_bank as _implementation
+from iqs_scan.tools.compose_company_bank import main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

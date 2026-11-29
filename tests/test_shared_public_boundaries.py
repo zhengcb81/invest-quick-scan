@@ -496,7 +496,7 @@ else:
     reports = tmp_path / 'reports'
     reports.mkdir()
     sys.path.insert(0, str(ROOT / 'scripts'))
-    import run_tests
+    from iqs_scan.tools import run_tests
 
     result = run_tests.run_group(mini_root, 'native', ['test_nested_process.py'], reports)
     assert result['exit_code'] == 0, (reports / 'native.log').read_text(encoding='utf8')

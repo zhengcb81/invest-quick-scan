@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import contract_validation as cv
-import deployment_contract as dc
+from iqs_scan.tools import deployment_contract as dc
 import exchange_contract as ec
 
 

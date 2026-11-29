@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import financial_mechanical_check as tool  # noqa: E402
+from iqs_scan.tools import financial_mechanical_check as tool  # noqa: E402
 
 
 def observation():

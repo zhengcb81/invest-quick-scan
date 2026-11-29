@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import bank_manifest_preflight as preflight  # noqa: E402
+from iqs_scan.tools import bank_manifest_preflight as preflight  # noqa: E402
 
 
 def _question(qid: str, role: str = "core", module: str = "common") -> dict:

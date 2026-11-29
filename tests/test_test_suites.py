@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import run_tests as runner
+from iqs_scan.tools import run_tests as runner
 
 
 def fixture_manifest(tmp_path):

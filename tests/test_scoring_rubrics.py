@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import module_contract as mc  # noqa: E402
 from iqs_scan.questions import module_registry  # noqa: E402
 from iqs_scan.questions import question_sets as qs  # noqa: E402
-import scoring_rubrics as sr  # noqa: E402
+from iqs_scan.tools import scoring_rubrics as sr  # noqa: E402
 
 AT = "2026-10-01T12:00:00Z"
 

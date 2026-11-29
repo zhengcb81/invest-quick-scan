@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import scan_result_check as check  # noqa: E402
+from iqs_scan.tools import scan_result_check as check  # noqa: E402
 
 PARTIAL_RUN = (Path(__file__).resolve().parent / "fixtures" / "company_coverage"
                / "answers-partial-24of38.json")

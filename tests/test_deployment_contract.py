@@ -9,7 +9,7 @@ from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import deployment_contract as dc
+from iqs_scan.tools import deployment_contract as dc
 
 SCHEMA = json.loads((ROOT / "schemas/quick_scan/deployment.schema.json").read_text(encoding="utf-8"))
 EXAMPLES = json.loads((ROOT / "examples/quick_scan/deployment-contract.examples.json").read_text(encoding="utf-8"))
