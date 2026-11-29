@@ -16,6 +16,10 @@ workbench = ["jsonschema>=4.18", "referencing>=0.31"]
 
 [project.scripts]
 iqs-temporal-assess = "iqs_scan.workbench.iqs_temporal_vendor.cli:main"
+iqs-query = "iqs_scan.query.query_contract_cli:main"
+iqs-snapshot = "iqs_scan.workbench.workbench_snapshot_cli:main"
+iqs-thin-scan = "iqs_scan.execution.thin_scan:installed_main"
+iqs-workbench = "iqs_scan.workbench.open_dashboard:installed_main"
 
 [tool.setuptools]
 packages = [

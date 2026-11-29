@@ -11,7 +11,7 @@ ROOT = REPO_ROOT
 CONFIG = ROOT / "config/models.json"
 API_PROTOCOL = "iqs.model-route-config-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
-    "API_PROTOCOL", "PUBLIC_API_EXPORTS", "load", "models", "search", "get", "routes", "credential_presence",
+    "API_PROTOCOL", "PUBLIC_API_EXPORTS", "load", "models", "search", "get", "routes", "credential_presence", "draft_routes",
 })
 
 
@@ -48,6 +48,10 @@ def models() -> list[dict]:
     config/models.json stores `api_key_env`; consumers read `key_env`. Mapping it
     here (not in each caller) keeps one field name at the boundary.
     """
+    return _models(load())
+
+
+def _models(document: dict) -> list[dict]:
     return [
         {
             "id": item["id"],
@@ -60,7 +64,7 @@ def models() -> list[dict]:
             "cache_rate": item.get("cache_rate"),
             "priority": item.get("priority", 999),
         }
-        for item in sorted(load()["models"], key=lambda m: m.get("priority", 999))
+        for item in sorted(document["models"], key=lambda m: m.get("priority", 999))
     ]
 
 
@@ -71,6 +75,10 @@ def search() -> list[dict]:
     here keeps a single field name at the boundary instead of every caller
     translating (thin_scan raised KeyError('key_env') when this was missed).
     """
+    return _search_providers(load())
+
+
+def _search_providers(document: dict) -> list[dict]:
     return [
         {
             "id": item["id"],
@@ -80,8 +88,14 @@ def search() -> list[dict]:
             "cost_micros": item.get("cost_micros", 0),
             "priority": item.get("priority", 999),
         }
-        for item in sorted(load()["search"], key=lambda s: s.get("priority", 999))
+        for item in sorted(document["search"], key=lambda s: s.get("priority", 999))
     ]
+
+
+def draft_routes(path: Path | None = None) -> tuple[dict, list[dict]]:
+    """Resolve search and model routes from one snapshot for a draft execution."""
+    document = load(path)
+    return _search_providers(document)[0], _models(document)
 
 
 def get(model_id: str) -> dict:

@@ -19,13 +19,12 @@ import sys
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
-from iqs_scan.foundation.api import operation_scope  # noqa: E402
+from iqs_scan.foundation.api import operation_scope, record_operation_failure  # noqa: E402
 from iqs_scan.questions import api as question_bank  # noqa: E402
 from iqs_scan.providers import api as model_config  # noqa: E402
 from iqs_scan.providers import api as provider_transport  # noqa: E402
 
 ROOT = REPO_ROOT
-CONFIG = ROOT / "config/models.json"
 USD_MICROS = 1_000_000
 
 # Per-source evidence budget handed to the model. Search summaries routinely run
@@ -54,12 +53,11 @@ BANK_MAX_TOKENS = 12000
 FLAT_MAX_TOKENS = 2000
 
 
-def default_basic_questions():
-    """Read current mandatory coverage; legacy flat files remain explicit inputs."""
-    from iqs_scan.questions import api as question_sets
-    _, modules = question_sets.load_active_bank()
+def default_basic_questions(data_root: Path | None = None):
+    """Read the policy-selected questions from the declared deployment root."""
+    _, modules = question_bank.load_active_bank(root=data_root)
     return [{**question, "core": question.get("comparison_role") == "core"}
-            for question in question_sets.basic_questions(modules)]
+            for question in question_bank.basic_questions(modules)]
 
 
 post_json = provider_transport.post_json
@@ -358,9 +356,12 @@ table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e5e7eb;
 
 
 @operation_scope()
-def main() -> int:
+def main(argv=None, *, default_data_root: Path | None = ROOT) -> int:
     parser = RuntimeArgumentParser(description=__doc__)
     parser.add_argument("--company", required=True)
+    parser.add_argument("--data-root", type=Path, default=default_data_root,
+                        help="Configured IQS question bank and provider directory.")
+    parser.add_argument("--model-config", type=Path, help="Explicit model and search route configuration.")
     parser.add_argument("--questions", type=Path,
                         help="显式兼容清单；不传则动态读取通用核心+杜邦+五力基础必做题")
     parser.add_argument("--out", type=Path, required=True)
@@ -371,25 +372,38 @@ def main() -> int:
     parser.add_argument("--as-of")
     parser.add_argument("--bank-manifest", type=Path,
                         help="composed manifest.json from scripts/question_sets.py compose")
-    args = parser.parse_args()
-    search_provider = model_config.search_providers()[0]
-    models = model_config.models()
+    args = parser.parse_args(argv)
+    today_utc = datetime.now(timezone.utc).date().isoformat()
     bank = None
     if args.bank_manifest:
         bank = question_bank.load_bank_manifest(args.bank_manifest)
         questions = bank["questions"]
-        as_of = args.as_of or bank["identity"].get("as_of") or "2026-10-18"
+        as_of = args.as_of or bank["identity"].get("as_of") or today_utc
     else:
         if args.questions is None:
-            questions = default_basic_questions()
+            if args.data_root is None:
+                parser.error("provide --data-root, --questions, or --bank-manifest for the draft questions")
+            questions = default_basic_questions(args.data_root)
         else:
             catalog = json.loads(args.questions.read_text(encoding="utf-8-sig"))
             questions = catalog["questions"]
             for q in questions:
                 q["core"] = q.get("comparison_role", "core") == "core"
-        as_of = args.as_of or "2026-10-18"
+        as_of = args.as_of or today_utc
     if args.limit is not None:
         questions = questions[: args.limit]
+    routing = None
+    if not args.dry_run:
+        config = args.model_config
+        if config is None:
+            if args.data_root is None:
+                parser.error("provide --model-config or --data-root for live draft routes")
+            config = args.data_root / "config/models.json"
+        try:
+            routing = model_config.draft_routes(config)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            record_operation_failure(error, "draft.provider_config", code="draft_provider_config_unavailable")
+            parser.exit(2, "Cannot read the configured draft provider routes.\n")
     args.out.mkdir(parents=True, exist_ok=True)
     spent = 0
     searches = calls = 0
@@ -406,9 +420,10 @@ def main() -> int:
                   "semantic_sha256": q.get("semantic_sha256"),
                   "definition_sha256": q.get("definition_sha256")}
         sources = []
-        if args.dry_run:
+        if routing is None:
             record["summary"] = "dry-run：未调用搜索或模型。"
         else:
+            search_provider, models = routing
             for attempt in range(max(1, args.max_searches_per_question)):
                 # Bias the query toward the cutoff year instead of a hardcoded
                 # "2025 2026": a scan with as_of=2026-10-18 should not invite
@@ -507,3 +522,8 @@ def main() -> int:
                       "searches": searches, "calls": calls,
                       "search_cost_usd": round(spent / USD_MICROS, 4), "out": str(args.out)}, ensure_ascii=False))
     return 0
+
+
+def installed_main(argv=None) -> int:
+    """The installed entry uses selected data and config rather than a checkout."""
+    return main(argv, default_data_root=None)

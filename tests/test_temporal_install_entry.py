@@ -646,3 +646,10 @@ print(json.dumps(schema_digests(schema_resources())))
                  cwd=clean_install["scratch"])
     assert result.returncode == 0, stderr_of(result)
     assert json.loads(result.stdout) == expected
+
+
+def test_installed_workbench_commands_are_discoverable_in_the_same_wheel(clean_install):
+    bin_dir = clean_install["venv_python"].parent
+    suffix = ".exe" if WINDOWS else ""
+    names = {"iqs-workbench", "iqs-thin-scan", "iqs-snapshot", "iqs-query"}
+    assert {name for name in names if (bin_dir / (name + suffix)).is_file()} == names

@@ -67,8 +67,8 @@ write_json = library.write_json
 
 
 
-def load_library():
-    return library.load_library(root=ROOT)
+def load_library(root: Path | None = None):
+    return library.load_library(root=ROOT if root is None else root)
 
 
 

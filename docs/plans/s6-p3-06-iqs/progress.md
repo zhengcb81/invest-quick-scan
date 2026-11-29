@@ -139,3 +139,9 @@
 - 父版本 21570fce19607403f86d357992df9d5cd54131d5，工区 C:/Temp/s6a/iqb16。阻断真实 sqlite3 导入后，原文件命令对只用提供证据的普通输入和其它 wire 格式均失败。隔离到 StockQA 公共查询后，原 scanner、原文件行为、最小替身和 F4 原因冷读 13 项通过。见 C:/Temp/s6a/iqb16-proof/b16-observation-preflight-native-red.xml、b16-unchanged-scan-and-f4.xml。
 - 对 StockQA a4c3d561421c30da23d8404af265c2030ddb788f 构建已验证 SHA ef4a4d2e866f8c38cef22bbdeca6be9a28ad17e90e4c6ff226a976b19be4a8e5 的 wheel。在空目录运行实际安装命令和 IQS 原文件，原存在回执 exit 0，缺失 exit 1，账本不可用单独 exit 1 并返回可冷读 F4 引用。旧工程账本 SHA 及 mtime 不变，原预算 2 条及实际 13,000 micros 保持，无真实新外部调用和费用。见 b16-real-stockqa-cli-acceptance.json。
 - 以已存的 StockQA 真实工程测试两种 C06 外部上下文出站记录复验 portable 预检适用范围，见 stockqa-context-use-native-frozen-c06.xml 与 b16-observation-real-receipt-namespaces.json。两条均为 compact，原不适用的观察不再被二次误报回执缺失。未宣称验证完整 1.2.0 的现代 EXTUSE；需要原 owner 样本和回执关系的独立证据。
+
+## P3-06B17 已安装命令和真正的离线动作（2026-11-29）
+
+- 父提交 dee0a891ea8008efaaedd5d0c88d3a50e795b821，隔离工区 C:/Temp/s6a/iqb17。两项原生 RED 证明 wheel 缺四个目标命令、无实时模型配置的旧 dry-run 失败。报告 C:/Temp/s6a/iqb17-proof/b17-native-and-installed-console-entry-red.xml。
+- 实装 wheel SHA 5317b9d28cd255534890c7a35ddd20e490509a43e0eea611e8416f0e98a4a1d2。新的四个入口和原 temporal 五个帮助通过。Workbench 打印真正启动计划，不启动服务，不执行数据根内同名脚本；snapshot 写出题库/版本，未连接 owner 的 roster 保持 unavailable；draft 实际生成一题、零搜索/模型/费用；query 能力返回验证通过、零 API 和写库。实装从没有源码及 PYTHONPATH 的空目录执行，本轮零实际付费。证据 b17-native-installed-console-report.json。
+- 既有测试复用同一个 wheel fixture 证明四个发行包命令存在，避免重复构建。原边界与定向测试 b17-package-and-native-final.xml，正式同版双平台 CI 由 ROOT 继续。

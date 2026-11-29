@@ -35,7 +35,7 @@ def test_default_basic_coverage_grows_from_library_without_a_fixed_limit(monkeyp
     modules = copy.deepcopy(original)
     extra = {**modules['common']['questions'][0], 'id': 'EXPANDED_CORE', 'construct_id': 'EXPANDED_CORE'}
     modules['common']['questions'].append(extra)
-    monkeypatch.setattr(questions, 'load_active_bank', lambda: (catalog, modules))
+    monkeypatch.setattr(questions, 'load_active_bank', lambda *, root=None: (catalog, modules))
     assert 'EXPANDED_CORE' in {q['id'] for q in thin_scan.default_basic_questions()}
 
 

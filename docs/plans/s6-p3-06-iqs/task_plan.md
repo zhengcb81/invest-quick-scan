@@ -143,3 +143,11 @@
 - [x] 对实际存在、缺失、owner 不可用，以及非本命令格式的观察分别实测。明确原因并保留 F4；早期格式拒绝不继续判断回执缺失。
 - [ ] ROOT 组合依赖版本并跑同版 Windows/Linux CI。使用已验证的 StockQA a4c3d561 或包含该公共命令的版本。
 - [ ] 对可携带完整 1.2.0 观察的现代 external-context use 单独冻结实际原生样本。若需要支持此类便携观察，扩展由 StockQA 公开确认 source receipt 到原 operation 的关系；IQS 不从 ID 前缀或 SQLite 表推断。1.1 和 compact C06 继续使用各自的既有消费入口。
+
+## P3-06B17 已安装工作台命令
+
+- [x] 在同一个发行包中注册 iqs-workbench、iqs-snapshot、iqs-thin-scan、iqs-query。保留原文件入口和原 temporal 命令。
+- [x] 分离安装的工作台程序和显式业务数据/UI 根。已有 checkout 的兼容启动仍可按原入口调用。
+- [x] dry-run 不读取模型或搜索配置。实际扫描由 Providers 从一个已选配置快照读取两组 route。显式 as-of 及冻结题库截止保留，无给定截止的草稿使用当天 UTC。
+- [x] 用纯空目录及固定本地 workbench 依赖做 Windows 实装。四项实际操作和五个帮助均通过。
+- [ ] ROOT 在现有双平台 CI 验同版工区，无新重复构建测试。整卡的 B-01 全契约、B-02 所有大 owner、剩余私有引用/历史绑定及正式主线组合仍需继续。

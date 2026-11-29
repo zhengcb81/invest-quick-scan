@@ -2,6 +2,7 @@
 
 from .model_config import (
     credential_presence,
+    draft_routes,
     models,
     search as search_providers,
     routes,
@@ -20,6 +21,7 @@ __all__ = (
     "API_PROTOCOL",
     "ask_model",
     "credential_presence",
+    "draft_routes",
     "models",
     "post_json",
     "provider_question_scope",

@@ -178,3 +178,39 @@ def test_post_json_never_raises_on_transport_failure(monkeypatch):
 
     assert status == 0
     assert payload["error"] == "timeout"
+
+
+def test_draft_dry_run_without_any_provider_configuration(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    questions = tmp_path / "questions.json"
+    questions.write_text(json.dumps({"questions": [{"id": "Q1", "question": "What changed?"}]}), encoding="utf-8")
+    program = """
+import runpy
+import sys
+from pathlib import Path
+
+source, missing, *args = sys.argv[1:]
+sys.path.insert(0, str(Path(source).parent))
+from iqs_scan.providers import model_config
+model_config.CONFIG = Path(missing)
+sys.argv = [source, *args]
+runpy.run_path(source, run_name="__main__")
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-X", "utf8", "-c", program,
+         str(root / "scripts/thin_scan.py"), str(tmp_path / "missing-models.json"),
+         "--company", "Fixture", "--questions", str(questions), "--as-of", "2026-01-12",
+         "--out", str(tmp_path / "out"), "--dry-run"],
+        cwd=tmp_path, text=True, encoding="utf-8", capture_output=True, timeout=30,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["searches"] == report["calls"] == report["search_cost_usd"] == 0
+    assert report["questions"] == 1
+    payload = json.loads((tmp_path / "out/answers.json").read_bytes())
+    assert payload["as_of"] == "2026-01-12" and payload["draft"] is True

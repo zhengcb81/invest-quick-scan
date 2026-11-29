@@ -149,11 +149,12 @@ def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
     return StaticUIHandler
 
 
-def main(argv=None):
+def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iqs-question-bank-ui-lab"):
     parser = RuntimeArgumentParser(description="本机公司快扫工作台；浏览不调用模型，启动不运行测试。")
-    parser.add_argument("--ui-root", type=Path, default=ROOT.parent / "iqs-question-bank-ui-lab",
+    parser.add_argument("--ui-root", type=Path, default=default_ui_root, required=default_ui_root is None,
                         help="UI源码仓，只读取 src/app 静态文件")
-    parser.add_argument("--data-root", type=Path, default=ROOT, help="IQS配置、题库与运行数据根目录，也可选择另一份IQS检出")
+    parser.add_argument("--data-root", type=Path, default=default_data_root,
+                        required=default_data_root is None, help="IQS配置、题库与运行数据根目录")
     parser.add_argument("--port", type=int, default=8765, help="本机端口；0 表示由系统分配")
     parser.add_argument("--no-refresh", action="store_true", help="仅读取已有展示快照，不重新读取owner或写快照")
     parser.add_argument("--dashboard-config", type=Path, help="本机owner与执行配置；默认config/dashboard.local.json")
@@ -172,7 +173,8 @@ def main(argv=None):
         parser.exit(2, "Data root is missing; provide --data-root.\n")
     scripts = data_root / "scripts"
     entry = scripts / "open_dashboard.py"
-    if (data_root != ROOT and entry.is_file() and (scripts / "dashboard_service.py").is_file()
+    if (default_data_root is not None and data_root != ROOT and entry.is_file()
+            and (scripts / "dashboard_service.py").is_file()
             and entry.resolve() != Path(sys.argv[0]).resolve()):
         # Start the selected checkout through its CLI in its own interpreter.
         command = [sys.executable, "-B", "-X", "utf8", str(entry), "--data-root", str(data_root),
@@ -236,3 +238,8 @@ def main(argv=None):
     finally:
         server.server_close()
     return 0
+
+
+def installed_main(argv=None) -> int:
+    """Use the installed service, with explicit UI and business data roots."""
+    return main(argv, default_data_root=None, default_ui_root=None)

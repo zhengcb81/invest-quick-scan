@@ -105,6 +105,19 @@ python scripts/question_sets.py compose --profile examples/profile.json --mode q
 python scripts/thin_scan.py --company "宁德时代" --out runs/basic-dry-run --dry-run --as-of 2026-10-25
 ```
 
+已安装的工作台和离线验证命令使用同一个发行包。安装时选用 workbench 依赖组。
+
+```powershell
+python -m pip install ".[workbench]"
+iqs-workbench --ui-root <UI目录> --data-root <IQS数据目录> --plan
+iqs-snapshot --data-root <IQS数据目录> --output <快照文件>
+iqs-thin-scan --company <公司名> --questions <问题清单> --out <输出目录> --dry-run
+iqs-query --input <请求文件> --operation <离线操作>
+```
+
+已安装的工作台从当前发行包执行，UI 和业务数据目录由参数选择。草稿扫描的默认题库需要指定数据根，也可传入显式问题清单或冻结题库清单。实际模型和搜索使用该数据根的配置或显式 --model-config。dry-run 不读取供应商配置或发起调用。
+
+
 `examples/profile.json`是演示配置，需要替换为经核实的公司分类与时间。`main_questions.json`和旧24题清单仅作历史兼容；新完整基础模板是 `basic_questions.json`。冻结路由、新旧版本兼容和标准答案命令见[SKILL.md](SKILL.md)。薄草稿不等于StockWiki正式观察或金融准确性验收。
 
 ## 最近施工交付（已验收，不重复派发）
