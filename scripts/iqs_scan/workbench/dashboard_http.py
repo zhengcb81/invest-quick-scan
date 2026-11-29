@@ -6,6 +6,7 @@ import json
 from urllib.parse import urlsplit
 
 from ..foundation.api import operation_scope
+from .dashboard_request_context import http_response_diagnostics
 
 MAX_BODY = 1024 * 1024
 
@@ -27,7 +28,7 @@ def product_handler(base_handler, service):
     """Extend a static handler; no listener, database or model client is created here."""
     class ProductHandler(base_handler):
         def handle_one_request(self):
-            with operation_scope():
+            with operation_scope(), http_response_diagnostics():
                 super().handle_one_request()
 
         def _reply(self, status, payload):

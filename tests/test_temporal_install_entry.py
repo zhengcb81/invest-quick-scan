@@ -575,3 +575,29 @@ class TestCleanInstallEntry:
         new = run([clean_install["console"], *cli_args(reserved)], cwd=tmp_path, timeout=90)
         assert new.returncode == 2
         assert json.loads(new.stdout)["error_code"] == "policy_selection_reserved"
+
+
+def test_clean_wheel_serves_offline_request_context_without_source_checkout(clean_install, tmp_path):
+    program = """
+import json, sys
+from pathlib import Path
+from iqs_scan.foundation.api import read_operation_failure
+from iqs_scan.workbench.dashboard_service import DashboardService
+
+root = Path(sys.argv[1])
+service = DashboardService(root)
+status, setup = service.dispatch("GET", "/api/product/setup")
+assert status == 200 and setup["data"]["config"]["workspace_kind"] == "unconfigured"
+assert not service.config_path.exists()
+status, refused = service.dispatch("GET", "/api/product/results?limit=invalid")
+assert status == 400 and refused["error"]["code"] == "invalid_query"
+reference = refused["error"]["details"]["failure_diagnostic"]["details_ref"]
+native = read_operation_failure(setup["data"]["config"]["state_root"], reference)
+assert native["observation"]["step_id"] == "http.request"
+assert any(cause["type"] == "ValueError" for cause in native["chain"])
+print(json.dumps({"setup": 200, "refused": 400, "native": True}))
+"""
+    result = run([clean_install["venv_python"], "-I", "-B", "-c", program, tmp_path],
+                 cwd=clean_install["scratch"])
+    assert result.returncode == 0, stderr_of(result)
+    assert json.loads(result.stdout) == {"setup": 200, "refused": 400, "native": True}

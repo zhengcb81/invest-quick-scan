@@ -23,8 +23,12 @@ class LoopbackServer(http.server.ThreadingHTTPServer):
         self.server_name, self.server_port = self.server_address
 
 
-@pytest.mark.parametrize(("status", "retain"), [(200, True), (409, True), (200, False)])
-def test_real_peer_reset_during_json_delivery_preserves_original_owner_failure(tmp_path, monkeypatch, capsys, status, retain):
+@pytest.mark.parametrize(("status", "retain", "switch_deployment"), [
+    (200, True, False), (409, True, False), (200, False, False), (409, True, True),
+])
+def test_real_peer_reset_during_json_delivery_preserves_original_owner_failure(
+    tmp_path, monkeypatch, capsys, status, retain, switch_deployment,
+):
     import os
     import select
     import socket
@@ -44,9 +48,9 @@ def test_real_peer_reset_during_json_delivery_preserves_original_owner_failure(t
     entered, release, finished = threading.Event(), threading.Event(), threading.Event()
     dispatched, started, unhandled = [], [], []
 
-    class FixtureService(DashboardService):
-        def _dispatch(self, method, path, body):
-            dispatched.append((method, path))
+    class FixtureOwner(Owner):
+        def coverage(self):
+            dispatched.append(self.config["workspace_root"])
             entered.set()
             if not release.wait(4):
                 raise TimeoutError("test did not arrange the peer reset")
@@ -77,17 +81,33 @@ def test_real_peer_reset_during_json_delivery_preserves_original_owner_failure(t
             super().handle_error(request, client_address)
 
     config = tmp_path / "dashboard.json"
-    config.write_text(json.dumps({"state_root": str(native)}), encoding="utf-8")
-    handler = product_handler(BaseHandler, FixtureService(tmp_path, config_path=config))
+    workspace = str(tmp_path / "original-workspace")
+    replacement = tmp_path / "replacement-native"
+    config.write_text(json.dumps({"state_root": str(native), "workspace_root": workspace}), encoding="utf-8")
+    class IdleExecution(Execution):
+        def active_references(self):
+            return {"items": []}
+
+    service = DashboardService(tmp_path, config_path=config, owner_factory=FixtureOwner, execution_factory=IdleExecution)
+    handler = product_handler(BaseHandler, service)
     with Server(("127.0.0.1", 0), handler) as server:
         worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .03}, daemon=True)
         worker.start()
         try:
             with socket.create_connection(server.server_address, timeout=3) as peer:
                 port = server.server_address[1]
-                request = f"GET /api/product/fixture HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+                request = f"GET /api/product/coverage HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
                 peer.sendall(request.encode("ascii"))
                 assert entered.wait(3)
+                if switch_deployment:
+                    _, existing = service.dispatch("GET", "/api/product/setup")
+                    setup = existing["data"]
+                    switched, _ = service.dispatch("PUT", "/api/product/setup", {
+                        "config": {**setup["config"], "state_root": str(replacement),
+                                   "workspace_root": str(tmp_path / "replacement-workspace")},
+                        "revision_sha256": setup["revision_sha256"],
+                    })
+                    assert switched == 200
                 peer.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
                                 struct.pack("HH" if os.name == "nt" else "ii", 1, 0))
             assert select.select([server.accepted_socket], [], [], 3)[0]
@@ -99,7 +119,9 @@ def test_real_peer_reset_during_json_delivery_preserves_original_owner_failure(t
             worker.join(3)
         assert not worker.is_alive()
 
-    assert dispatched == [("GET", "/api/product/fixture")]
+    assert dispatched == [workspace]
+    if switch_deployment:
+        assert not list(replacement.rglob("*.jsonl")), "the original operation was recorded in the replacement deployment"
     assert started == [status]
     stderr = capsys.readouterr().err
     if not retain:
@@ -345,7 +367,7 @@ def test_old_unbound_snapshot_is_rejected_as_stale_instead_of_crashing(tmp_path)
     status, reply = service.dispatch('GET', '/api/product/results')
     assert status == 200
     token = reply['data']['snapshot_token']
-    service._snapshots[token].pop('config_revision')
+    service._snapshots._entries[token].pop('config_revision')
     status, reply = service.dispatch('GET', f'/api/product/results?offset=1&snapshot_token={token}')
     assert status == 409 and reply['error']['code'] == 'snapshot_expired'
 
@@ -356,12 +378,19 @@ def test_finished_process_allows_setup_and_unknown_process_blocks_even_on_first_
     finished = DashboardService(tmp_path, owner_factory=Owner, execution_factory=Finished)
     body = {'config': finished.config, 'revision_sha256': hashlib.sha256(b'').hexdigest()}
     assert finished.dispatch('PUT','/api/product/setup',body)[0] == 200
+    gateway_creations = []
+
     class Unknown(Execution):
+        def __init__(self, config):
+            super().__init__(config)
+            gateway_creations.append(self)
+
         def tasks(self, **kwargs): return {'tasks':[{'process_state':'needs_original_inspection'}]}
     unknown = DashboardService(tmp_path, owner_factory=Owner, execution_factory=Unknown)
-    assert unknown._execution is None
+    assert gateway_creations == []
     body={'config':{**unknown.config,'workspace_label':'actual-change'},'revision_sha256':unknown._config_revision}
     assert unknown.dispatch('PUT','/api/product/setup',body)[0] == 409
+    assert len(gateway_creations) == 1
 
 
 @pytest.mark.parametrize('mapping', [False, True])
@@ -383,8 +412,10 @@ def test_import_reconciles_exact_receipt_and_declares_missing_mapping(tmp_path, 
             events.append('ack')
             assert receipt=={'acks':[{'status':'rejected'}]}
             return {'status':'owner_rejected','items':[{'state':'rejected'}],'API_requests':0}
-    service=DashboardService(tmp_path,owner_factory=ImportOwner,execution_factory=AckExecution)
-    service.config['import_bundles']={'B':{'work_store':str(tmp_path/'registered.sqlite'),'work_item_ids':{'obs':'WORK'}} if mapping else {}}
+    config = tmp_path / "import-config.json"
+    bundles = {'B': {'work_store': str(tmp_path/'registered.sqlite'), 'work_item_ids': {'obs': 'WORK'}}} if mapping else {}
+    config.write_text(json.dumps({"import_bundles": bundles}), encoding="utf-8")
+    service = DashboardService(tmp_path, config_path=config, owner_factory=ImportOwner, execution_factory=AckExecution)
     status,reply=service.dispatch('POST','/api/product/import/apply',{'bundle_id':'B','preview_token':'bound-preview'})
     assert status==200
     assert events==(['bind','import','ack'] if mapping else ['import'])
@@ -505,8 +536,9 @@ def test_read_keeps_original_deployment_during_config_change_and_snapshot_cannot
             return {'workspace': self.config['workspace_root'], 'snapshot': {'ordered_ids': ['original']}}
     class Idle(Execution):
         def active_references(self): return {'items': []}
-    service = DashboardService(tmp_path, owner_factory=SlowOwner, execution_factory=Idle)
-    service.config['workspace_root'] = str(tmp_path / 'original')
+    config = tmp_path / "original-config.json"
+    config.write_text(json.dumps({"workspace_root": str(tmp_path / "original")}), encoding="utf-8")
+    service = DashboardService(tmp_path, config_path=config, owner_factory=SlowOwner, execution_factory=Idle)
     reader = threading.Thread(target=lambda: replies.append(service.dispatch('GET', '/api/product/results')))
     reader.start()
     try:
@@ -570,3 +602,18 @@ def test_new_deployment_defaults_and_template_do_not_select_a_historical_experim
     assert template['workspace_root'] == '' and template['iqs_release_root'] == ''
     explicit = {**value, 'workspace_root': str(tmp_path/'existing'), 'iqs_release_root': str(tmp_path/'existing-release')}
     assert validate_config(explicit, tmp_path)['workspace_root'] == explicit['workspace_root']
+
+def test_owner_and_setup_readers_cannot_change_active_configuration(tmp_path):
+    class NestedConfigOwner(Owner):
+        def coverage(self):
+            self.config["batch"]["max_concurrency"] = 4
+            return {"workspace": self.config["workspace_root"]}
+
+    service = DashboardService(tmp_path, owner_factory=NestedConfigOwner)
+    supplied_view = service.config
+    supplied_view["batch"]["max_concurrency"] = 3
+    status, answer = service.dispatch("GET", "/api/product/coverage")
+    assert status == 200 and answer["data"]["workspace"] == ""
+    status, answer = service.dispatch("GET", "/api/product/setup")
+    assert status == 200 and answer["data"]["config"]["batch"]["max_concurrency"] == 1
+    assert not service.config_path.exists()

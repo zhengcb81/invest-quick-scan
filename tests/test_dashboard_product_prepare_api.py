@@ -119,8 +119,10 @@ def test_pending_job_blocks_workspace_switch_and_reads_do_not_start_work(tmp_pat
 
 
 def test_completed_registration_conflict_preserves_native_result_for_reconcile(tmp_path):
-    service=DashboardService(tmp_path,execution_factory=Execution,prepare_factory=Prepare)
-    service.config['execution_bundles']['company-entity']={'entity_id':'ENT_OTHER'}
+    config = tmp_path / "preexisting-config.json"
+    original = b'{"execution_bundles":{"company-entity":{"entity_id":"ENT_OTHER"}}}'
+    config.write_bytes(original)
+    service = DashboardService(tmp_path, config_path=config, execution_factory=Execution, prepare_factory=Prepare)
     selection={'preview_id':'prepare_'+'3'*32,'preview_token':'a'*64}
     job=service.dispatch('POST','/api/product/prepare/apply',selection)[1]['data']['job']
     service._preparer().release.set()
@@ -128,7 +130,7 @@ def test_completed_registration_conflict_preserves_native_result_for_reconcile(t
     assert result['state']=='registration_pending' and result['result']['status']=='prepared'
     assert result['registration_error']=='prepared_bundle_conflict'
     assert set(result['allowed_actions'])=={'reconcile','abandon'}
-    assert not service.config_path.exists()
+    assert config.read_bytes() == original
 
 
 @pytest.mark.parametrize('addition', [{'prepare':{'command':'bad'}},{'batch':{'max_concurrency':0}},{'prepare':{'api_key':'do-not-store'}}])
@@ -184,8 +186,9 @@ def test_setup_can_change_future_scan_settings_while_exact_delivery_waits(tmp_pa
     class Registered(Execution):
         def bundle_registration(self,bundle_id):
             return {'bundle_id':bundle_id,'entity_id':'ENT_X','bundle_fingerprint':'a'*64}
-    service=DashboardService(tmp_path,execution_factory=Registered)
-    service.config['execution_bundles']['original']={'entity_id':'ENT_X'}
+    config_path = tmp_path / "registered-config.json"
+    config_path.write_bytes(b'{"execution_bundles":{"original":{"entity_id":"ENT_X"}}}')
+    service = DashboardService(tmp_path, config_path=config_path, execution_factory=Registered)
     jobs=service._delivery_jobs();jobs.deliver_scope=lambda _: {'status':'partial'}
     jid=jobs.submit({'bundle_id':'original'})['job']['job_id']
     deadline=time.monotonic()+5
