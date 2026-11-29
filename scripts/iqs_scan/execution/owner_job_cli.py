@@ -16,7 +16,12 @@ Exit codes follow the repo's public-CLI convention:
 """
 from __future__ import annotations
 
-from ..foundation.api import RuntimeArgumentParser
+from ..foundation.api import (
+    RuntimeArgumentParser,
+    operation_scope,
+    operation_state_root,
+    record_operation_failure,
+)
 import http.client
 import json
 import sys
@@ -36,9 +41,9 @@ def _envelope(data=None, error=None):
 def _read_request(explicit_path):
     if explicit_path:
         with open(explicit_path, "rb") as stream:
-            raw = stream.read()
+            raw = stream.read(MAX_BODY_BYTES + 1)
     else:
-        raw = sys.stdin.buffer.read()
+        raw = sys.stdin.buffer.read(MAX_BODY_BYTES + 1)
     if not raw.strip():
         raise ValueError("empty request")
     if len(raw) > MAX_BODY_BYTES:
@@ -95,6 +100,7 @@ def _error_from(envelope, fallback_code):
     return {"code": fallback_code, "message": "响应不是有效的产品envelope。", "details": {}}
 
 
+@operation_scope()
 def main(argv=None):
     parser = RuntimeArgumentParser(
         prog="owner_job_cli.py",
@@ -116,11 +122,14 @@ def main(argv=None):
     parser.add_argument("--timeout-seconds", type=float, default=60.0)
     parser.add_argument("--pretty", action="store_true", help="缩进输出")
     args = parser.parse_args(argv)
+    diagnostics_root = operation_state_root()
 
     origin = args.origin.strip()
     parsed = urllib.parse.urlsplit(origin)
     if parsed.scheme not in ("http", "https") or not parsed.hostname \
             or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+        record_operation_failure(None, "job.cli.request", directory=diagnostics_root,
+                                 code="origin_invalid", refusal=True)
         print(_emit(_envelope(error={"code": "origin_invalid",
               "message": "--origin必须是本机loopback http(s) origin。", "details": {}}), args.pretty))
         return 2
@@ -183,11 +192,15 @@ def main(argv=None):
                 timeout_seconds=args.timeout_seconds)
         else:  # pragma: no cover - argparse restricts choices
             parser.error("未知操作")
-    except (OSError, ValueError, UnicodeError) as exc:
+    except (OSError, ValueError, UnicodeError, http.client.HTTPException) as exc:
+        record_operation_failure(exc, "job.cli.transport", directory=diagnostics_root,
+                                 code="transport_error")
         print(_emit(_envelope(error={"code": "transport_error",
               "message": str(exc)[:500], "details": {}}), args.pretty))
         return 1
     if envelope is None:
+        record_operation_failure(None, "job.cli.response", directory=diagnostics_root,
+                                 code="invalid_envelope")
         print(_emit(_envelope(error={"code": "invalid_envelope",
               "message": "服务响应不是有效JSON对象。", "details": {"http_status": status}}), args.pretty))
         return 1 if status >= 500 or status < 400 else 2

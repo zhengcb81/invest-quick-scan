@@ -30,7 +30,7 @@ def test_thin_default_cli_covers_dynamic_basic_and_preserves_explicit_legacy(tmp
 
 
 def test_thin_compare_preserves_type_core_and_excludes_diagnostic_score(tmp_path, monkeypatch):
-    import thin_compare
+    from iqs_scan.execution import thin_compare
     from iqs_scan.questions import question_sets
     _, modules = question_sets.load_library()
     replacement = next(q for q in modules['bank']['questions'] if q.get('comparison_role') == 'core')
@@ -139,7 +139,7 @@ def test_thin_scan_dry_run_binds_bank(tmp_path):
 
 def test_build_prompt_verifies_manifest_hash(tmp_path):
     import hashlib
-    import thin_scan
+    from iqs_scan.execution import thin_scan
 
     prompt = "[IQS_01] test prompt"
     question = {
@@ -162,7 +162,7 @@ def test_build_prompt_verifies_manifest_hash(tmp_path):
 
 def test_normalize_bank_answer_reads_engine_schema():
     import json as _json
-    import thin_scan
+    from iqs_scan.execution import thin_scan
 
     raw = {
         "score": 7,

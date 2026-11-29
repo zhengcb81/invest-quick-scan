@@ -225,7 +225,7 @@ def _route_fixture_wire(loopback):
 def _observe_engine(root, phase):
     from iqs_company_agent_lab.api import task_snapshot
     sys.path.insert(0, str(CODE / "scripts"))
-    import shared_company_engine as engine
+    from iqs_scan.execution import shared_company_engine as engine
 
     if phase == "recovery":
         resume = engine.resume_shared_engine

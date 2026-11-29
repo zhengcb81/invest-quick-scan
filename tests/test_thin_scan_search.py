@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import thin_scan  # noqa: E402
+from iqs_scan.execution import thin_scan  # noqa: E402
 
 
 def _provider():

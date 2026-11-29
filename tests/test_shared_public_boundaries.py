@@ -312,7 +312,7 @@ def test_owner_compatibility_module_uses_the_packaged_answer_semantics(monkeypat
 
 def test_missing_owner_public_api_is_normalized_before_preflight_imports(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    import shared_company_engine as engine
+    from iqs_scan.execution import shared_company_engine as engine
 
     original_import = importlib.import_module
 
@@ -329,7 +329,7 @@ def test_missing_owner_public_api_is_normalized_before_preflight_imports(monkeyp
 def test_missing_stockqa_runtime_facade_is_normalized(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
     import builtins
-    import shared_company_engine as engine
+    from iqs_scan.execution import shared_company_engine as engine
 
     original_import = builtins.__import__
     def fail_stockqa_import(name, *args, **kwargs):
@@ -344,7 +344,7 @@ def test_missing_stockqa_runtime_facade_is_normalized(monkeypatch):
 
 def test_owner_api_version_negotiation_accepts_only_declared_compatible_versions(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    from shared_company_ports import (
+    from iqs_scan.execution.shared_company_ports import (
         OwnerApiProtocolError,
         required_owner_api_protocols,
         validate_owner_api_protocols,
@@ -361,7 +361,7 @@ def test_owner_api_version_negotiation_accepts_only_declared_compatible_versions
 def test_owner_api_version_negotiation_accepts_backward_compatible_minor_and_patch_releases():
     import sys
     sys.path.insert(0, str(ROOT / 'scripts'))
-    from shared_company_ports import validate_owner_api_protocols
+    from iqs_scan.execution.shared_company_ports import validate_owner_api_protocols
 
     compatible = {
         'stockqa': 'stockqa.company-scan-public-api/1.7.3',
@@ -387,7 +387,7 @@ def test_owner_api_version_does_not_admit_facade_missing_required_operation(
 ):
     """Compatible version metadata cannot replace base execution operations."""
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    import shared_company_ports as ports
+    from iqs_scan.execution import shared_company_ports as ports
 
     facades = {
         'src.utils.quick_scan_company_api': ModuleType('stockqa_api'),
@@ -428,7 +428,7 @@ def test_company_agent_required_operations_match_direct_engine_imports(monkeypat
     import ast
 
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    import shared_company_ports as ports
+    from iqs_scan.execution import shared_company_ports as ports
 
     tree = ast.parse((EXECUTION / 'shared_company_engine.py').read_text(encoding='utf8'))
     imported = {
@@ -519,7 +519,7 @@ else:
 def test_owner_api_version_negotiation_rejects_incompatible_releases(owner, version):
     import sys
     sys.path.insert(0, str(ROOT / 'scripts'))
-    from shared_company_ports import OwnerApiProtocolError, validate_owner_api_protocols
+    from iqs_scan.execution.shared_company_ports import OwnerApiProtocolError, validate_owner_api_protocols
     protocols = {**EXPECTED_OWNER_APIS, owner: version}
     with pytest.raises(OwnerApiProtocolError, match='owner_api_version_unsupported'):
         validate_owner_api_protocols(protocols)
@@ -1271,8 +1271,8 @@ def test_company_composition_does_not_import_concrete_owner_task_or_runner_types
 
 def test_shared_engine_capabilities_report_consumer_minimum_versions_without_provider_imports(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    import shared_company_engine as engine
-    import shared_company_ports
+    from iqs_scan.execution import shared_company_engine as engine
+    from iqs_scan.execution import shared_company_ports
 
     declared = {
         'stockqa': 'stockqa.company-scan-public-api/9.1.0',

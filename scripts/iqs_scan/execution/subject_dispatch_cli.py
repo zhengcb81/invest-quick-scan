@@ -4,8 +4,6 @@ from iqs_scan import REPO_ROOT
 from ..foundation.api import RuntimeArgumentParser
 import json
 from pathlib import Path
-from iqs_scan.query import api as contract
-from iqs_scan.query import api as qc
 
 def main(argv=None):
     parser=RuntimeArgumentParser(description=__doc__)
@@ -13,8 +11,9 @@ def main(argv=None):
     parser.add_argument('--input',required=True)
     parser.add_argument('--release-root',default=str(REPO_ROOT))
     args=parser.parse_args(argv)
+    from iqs_scan.query import api as contract
     try:
-        value=qc.load_document(args.input)
+        value=contract.load_document(args.input)
         if args.operation=='request':
             if set(value)!={'dispatch','registered_at'}:raise ValueError('subject_contract_input_fields')
             result=contract.validate_dispatch_request(value['dispatch'],registered_at=value['registered_at'])

@@ -85,7 +85,7 @@ def test_paid_partial_cold_cli_without_current_sending_configuration(actual, tmp
 
     monkeypatch.setattr(http_client_manager, "get_sync_session", lambda: Wire())
     questions = [Question(row["question"]["prompt"], question_id=row["question_id"]) for row in task_contract["questions"]]
-    shared_engine = importlib.import_module("shared_company_engine")
+    shared_engine = importlib.import_module("iqs_scan.execution.shared_company_engine")
     with monkeypatch.context() as interrupted:
         def stop_before_answer_commit(*args, **kwargs):
             raise RuntimeError("scripted_process_death_after_paid_safe_capture")

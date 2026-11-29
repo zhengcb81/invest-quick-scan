@@ -1,9 +1,31 @@
-"""Compatibility entry for iqs_scan.execution.shared_company_engine."""
-import sys
+"""Legacy IQS entry for the declared execution capability."""
 
-from iqs_scan.execution import shared_company_engine as _implementation
+from iqs_scan.execution.shared_company_engine import (
+    PROTOCOL,
+    SharedEngineInterrupted,
+    SharedEngineRejected,
+    capabilities,
+    execute_shared_engine,
+    finalize_shared_engine,
+    inspect_native_recovery,
+    main,
+    preflight,
+    resume_shared_engine,
+)
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = [
+    "PROTOCOL",
+    "SharedEngineInterrupted",
+    "SharedEngineRejected",
+    "capabilities",
+    "execute_shared_engine",
+    "finalize_shared_engine",
+    "inspect_native_recovery",
+    "main",
+    "preflight",
+    "resume_shared_engine",
+]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import search_exposure_contract as contract
+from iqs_scan.execution import search_exposure_contract as contract
 
 
 def document(tmp_path, **overrides):

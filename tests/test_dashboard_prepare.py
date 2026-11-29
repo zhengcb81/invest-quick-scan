@@ -60,7 +60,7 @@ def test_work_binding_transport_refuses_duplicate_projection_keys(monkeypatch, t
 
 @pytest.mark.parametrize('arguments', [[], ['--apply']])
 def test_legacy_subject_apply_is_retired_before_any_workspace_access(tmp_path, arguments):
-    from scripts.owner_admission_subject import main
+    from iqs_scan.execution.owner_admission_subject import main
     with pytest.raises(SystemExit, match='Legacy subject generation is retired'):
         main(['--ticker', 'AMBIGUOUS', '--workspace', str(tmp_path / 'absent'), *arguments])
     assert not list(tmp_path.iterdir())

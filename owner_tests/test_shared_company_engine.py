@@ -188,7 +188,7 @@ def use_composition_runtime(monkeypatch):
 def test_cli_capabilities_has_no_unreviewed_production_launch():
     env = dict(os.environ, PYTHONPATH="")
     result = subprocess.run(
-        [sys.executable, str(Path(engine.__file__)), "capabilities"],
+        [sys.executable, "-B", str(PACKAGE / "scripts/shared_company_engine.py"), "capabilities"],
         capture_output=True,
         check=True,
         env=env,

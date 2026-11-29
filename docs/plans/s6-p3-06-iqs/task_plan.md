@@ -95,3 +95,12 @@
 - [x] 在解析实际操作后加载验证实现，通过 foundation 读取既有的内建 schema。原发布文件、版本与线协议照常使用。
 - [x] 单独交付旧 W15 producer 的实际组合问题。问题组合明确接收发布根，从已有文件命令获得 renderer 版本和摘要。
 - [ ] ROOT 将 B11 叠加 B9 托管修复、B10 和独立 W15 修复后审查及运行同版 CI。下一批剩余 57 处替换式入口主要在 experiments 和 execution。发布组合还要覆盖实际部署的指标注册表，当前旧 query 的原始观察语义仍从部署源码仓根下的 questions 读取指标版本。
+
+
+## P3-06B12 执行入口、能力发现与原传输错误
+
+- [x] 通过 Dashboard job、StockWiki subject 和 StockQA 引擎/任务的实际调用冻结兼容边界。本仓测试引用实际所有者，14 个外部入口静态绑定，删除一个内部别名。
+- [x] 执行能力发现独立于 draft scan 的提供方和问库栈。subject 命令先解析参数。search exposure 使用现有打包 schema owner。
+- [x] 保持 iqs-job/1 原回复和退出码。真实短程故障中原请求未收到响应，使用进程内稳定的运行号、尝试号和既有 F4 owner 留痕，冷读还原原异常且无重复发送。
+- [x] 做原接口组合、Windows 定向测试和离线 wheel。Workbench 输出与 job 调用通过公开 HTTP，按实际依赖边界保留其独立实现。
+- [ ] ROOT 独审及组合 CI。余 42 处替换先做 experiments，再分 foundation、acceptance、providers、answers 及仍被实际外部夹具调用的 workbench 历史入口。

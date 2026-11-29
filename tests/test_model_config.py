@@ -70,7 +70,7 @@ def test_search_entries_expose_key_env_like_routes_do():
 
 def test_thin_scan_consumes_the_mapped_search_provider():
     """The real failure: thin_scan took search()[0] and indexed ['key_env']."""
-    import thin_scan
+    from iqs_scan.execution import thin_scan
 
     provider = model_config.search()[0]
     # Every key thin_scan reads off the provider must be present.

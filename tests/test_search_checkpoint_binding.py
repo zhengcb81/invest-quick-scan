@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from scripts import search_checkpoint_binding as binding
+from iqs_scan.execution import search_checkpoint_binding as binding
 
 from scripts import search_receipt as receipts
 

@@ -100,3 +100,10 @@
 ## Windows CI 运行时限
 
 正式查询候选的 Ubuntu 已通过，Windows 于 20:41:23 启动，20:56:29 在 15 分钟作业时限取消，未取得完整执行收据。按现有 pytest 清单把 Windows 执行拆成四组，清单每平台仍完整采集一次。原 AT-12 以同版执行记录的合计核对覆盖，分组 fixture 实际执行每项恰好一次，故意去掉一组仍会触发缺项。原架构测试保持。
+## P3-06B12 执行边界与原诊断（2026-11-29）
+
+- 父版本 09810d30907090bed9586e699a04ed747760d019，工区 C:/Temp/s6a/iqex，正常短工区初始化。执行组 15 处模块替换降至零，全仓由 57 降至 42。13 个原命令文件和一个 StockQA 使用的任务接口继续可用，删除仅内部使用的 shared_company_ports 平铺别名。16 个本仓调用文件迁到原 owner。证据 C:/Temp/s6a/iqex-proof/execution-entries-inventory.json。
+- 初始九个原生 RED 记录旧入口替换、提前加载、真实本机错误未记 F4。最终真实套接字收一条 GET 后关闭，由旧入口重放同样失败，旧版本无 F4。新版本 9 个定向用例通过，保留原 iqs-job/1 报文和退出码，公开冷读路径获取同一 run/attempt 的唯一 RemoteDisconnected。见 execution-owner-native-red.xml、execution-owner-original-tcp-red.xml、execution-owner-exact-cold-replay.xml。
+- 既有搜索、执行、版本和 subject 85 项通过。主路径 Windows 组的 53 项及 4 子测试通过，另一个新增用例起初填错公开反馈文件名，已在最终确定性回归组全绿。常态跨模型恢复的旧 owner 测试起初把内部模块文件当作 CLI，改走原脚本后 5 项通过，包括原已保存回复重放零新调用。收据 execution-owner-existing-companions.xml、execution-owner-public-native.xml、execution-original-engine-recovery-final.xml。
+- Dashboard 4e7139dafcd225f1813fe97c9d4a43ca9bfe349a 的真实公共 adapter 经过原文件和临时 TCP，恢复同一作业，同键启动一次、检查一次。StockWiki d80422c1170729f851d16d92aed8e5ff56bfdcbf 的公共 subject 客户端经原文件读回原请求和收据，零临时请求残留。StockQA 9f78c289a8a764d7dddab1f0fc4d94dc1aee8695 生产组合入口按已配置真实 companion 加载原引擎、核对版本及操作，旧任务文件仍返回真正工厂。全部无外部调用或费用。收据 execution-dashboard-public-wire.runner.json、execution-stockwiki-original-subject-file.runner.json、execution-stockqa-declared-ports.runner.json。
+- wheel 为 4d504fc6d0fe3a629bc2c8ba5c2263836e2b5df885fa63193897373cf313c967。未安装可选依赖时真实能力发现和帮助成功、能力与旧文件输出逐字节一致。用已缓存可选依赖和隔离的合成环境变量值，源码与已安装的 search exposure 离线校验输出完全相同。收据 execution-installed-capability-equivalence.json、execution-search-contract-wheel-equivalence.json。验证过程采用私有无窗进程树。

@@ -80,3 +80,12 @@ B6 的洁净安装首先暴露缺少 jsonschema。用本机已有真实轮子安
 StockWiki 实际通过子进程消费 query 和 refresh 文件。StockQA 除刷新读桥外，其现行组合夹具仍使用 query_contract、query_vendor_contract、subject_dispatch_contract 的明确 Python 操作。五个外部入口保留原调用，11 个仅属内部的平铺名称删除。
 
 StockQA 的现行原生组合仍通过固定的 W15 producer 读取 IQS 问题包。B8 移除替换时，旧命令未保留 renderer 的版本和摘要，并依赖给兼容模块写 ROOT 来切换发布位置。独立提交保留已实际使用的 renderer 操作，并让问题组合明确传递发布根。
+
+
+## 执行能力发现和首方传输拒绝
+
+执行公开 API 在能力发现时顺带导入了 draft scan 的问库和供应商。StockWiki subject 的命令帮助同样提早进入查询校验器。分离目录后的真实 wheel 能在无可选依赖时给出原能力和帮助，实际校验时从各自 owner 读取打包契约。
+
+Dashboard 通过原 job 文件发一个真实 TCP 请求时，连接关闭可让产品控制面根本没有机会写诊断。CLI 以前仍输出原错误，F4 没有这一件事。CLI 现在在原作用域捕获本地传输异常，保持旧调用报文。既有服务拒绝继续由服务记录。绑定到该进程上下文的唯一 F4 行可通过原冷读命令还原 RemoteDisconnected。提交输入沿用原 1 MiB 限额，在读取阶段执行该限额。
+
+旧 owner 测试把内部模块文件直接当作 CLI。原公开文件仍是调用方的正式入口，测试改执行它并保留原能力断言。实际 Dashboard、StockWiki 和 StockQA 交接经过各自原包装路径复验。

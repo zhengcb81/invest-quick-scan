@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.execution.thin_median."""
-import sys
+"""Legacy IQS entry for the declared execution capability."""
 
-from iqs_scan.execution import thin_median as _implementation
+from iqs_scan.execution.thin_median import main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

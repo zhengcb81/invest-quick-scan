@@ -5,8 +5,6 @@ Presence of the named environment variables is recorded, not their content.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import json
@@ -16,8 +14,9 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-ROOT = REPO_ROOT
-SCHEMA = json.loads((ROOT / "schemas/quick_scan/search-exposure-v1.schema.json").read_bytes())
+from iqs_scan.foundation.api import read_bundled_schema
+
+SCHEMA = read_bundled_schema("quick_scan/search-exposure-v1.schema.json")
 
 
 def validate(document, *, base_dir=None, environ=None, policy_schema=None):

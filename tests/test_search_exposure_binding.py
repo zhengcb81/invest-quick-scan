@@ -9,7 +9,7 @@ sys_path = str(ROOT / "scripts")
 import sys
 
 sys.path.insert(0, sys_path)
-from scripts import search_exposure_binding as binding
+from iqs_scan.execution import search_exposure_binding as binding
 
 
 def exposure(tmp_path, **overrides):

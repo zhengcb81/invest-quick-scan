@@ -76,7 +76,7 @@ def _install_owner_apis(monkeypatch, *, company_agent_protocol="iqs.company-agen
         return task
 
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    from shared_company_ports import REQUIRED_OWNER_API_OPERATIONS
+    from iqs_scan.execution.shared_company_ports import REQUIRED_OWNER_API_OPERATIONS
 
     company_api = ModuleType("iqs_company_agent_lab.api")
     company_api.PUBLIC_API_PROTOCOL = company_agent_protocol
@@ -138,13 +138,13 @@ def _install_owner_apis(monkeypatch, *, company_agent_protocol="iqs.company-agen
 
 def _task_module(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "scripts"))
-    return importlib.import_module("shared_company_task")
+    return importlib.import_module("iqs_scan.execution.shared_company_task")
 
 
 def test_company_task_factory_checks_versions_then_uses_public_owner_factories(monkeypatch):
     events, created, expected_task = _install_owner_apis(monkeypatch)
     task_module = _task_module(monkeypatch)
-    import shared_company_ports
+    from iqs_scan.execution import shared_company_ports
 
     current = shared_company_ports.current_owner_api_protocols
 
@@ -181,7 +181,7 @@ def test_company_task_factory_rejects_provider_version_before_building_task(monk
         monkeypatch, company_agent_protocol="iqs.company-agent-public-api/2.2.0"
     )
     task_module = _task_module(monkeypatch)
-    from shared_company_ports import OwnerApiProtocolError
+    from iqs_scan.execution.shared_company_ports import OwnerApiProtocolError
 
     with pytest.raises(OwnerApiProtocolError, match="company_scan_owner_api_version_unsupported"):
         task_module.create_company_scan_task(

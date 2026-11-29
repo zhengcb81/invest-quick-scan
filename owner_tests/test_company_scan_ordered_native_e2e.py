@@ -88,7 +88,7 @@ def test_original_ordered_shared_refusal_fallback_and_zero_send_resume(actual, t
     import importlib
     # Resolve the configured engine by its public module name; tests should not
     # depend on the coordinator's private loader helper or tuple shape.
-    shared_engine = importlib.import_module("shared_company_engine")
+    shared_engine = importlib.import_module("iqs_scan.execution.shared_company_engine")
     def interrupt_publication(*args, **kwargs):
         raise RuntimeError("scripted_publication_interrupt_after_paid_response")
     with monkeypatch.context() as interrupted:

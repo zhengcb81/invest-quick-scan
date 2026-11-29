@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import thin_scan  # noqa: E402
+from iqs_scan.execution import thin_scan  # noqa: E402
 
 
 def _source(url="https://e.com/a", date="2026-10-01") -> dict:

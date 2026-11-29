@@ -1,8 +1,5 @@
 """Public Python operations owned by the execution capability."""
 
-from .thin_scan import (
-    main as scan_main,
-)
 from .shared_company_engine import (
     SharedEngineInterrupted,
     SharedEngineRejected,
@@ -20,6 +17,13 @@ from .shared_company_task import (
 )
 
 API_PROTOCOL = "iqs.execution-api/1.0.0"
+
+
+def scan_main():
+    """Run the draft scan through its own provider-aware entry."""
+    from .thin_scan import main
+
+    return main()
 
 __all__ = (
     "API_PROTOCOL",
