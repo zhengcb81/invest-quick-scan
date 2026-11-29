@@ -61,13 +61,13 @@ def check_parent(parent):
 def freeze_files(run,names):
     names=names+['source/'+Path(s).name for s in SOURCES]
     b.write_json(run/'extension-input-lock.json',dict(files={n:digest(run/n) for n in names},
-          system_sha256=b.hashlib.sha256(b.SYSTEM.encode()).hexdigest(),routes_sha256=b.fingerprint(b.ROUTES)))
+          system_sha256=b.hashlib.sha256(b.SYSTEM.encode()).hexdigest(),routes_sha256=b.fingerprint(b.configured_routes())))
 
 
 def verify_files(run):
     lock=json.loads((run/'extension-input-lock.json').read_text(encoding='utf-8'))
     if any(digest(run/n)!=sha for n,sha in lock['files'].items()):raise ValueError('extension_input_drift_zero_send')
-    if lock['system_sha256']!=b.hashlib.sha256(b.SYSTEM.encode()).hexdigest() or lock['routes_sha256']!=b.fingerprint(b.ROUTES):
+    if lock['system_sha256']!=b.hashlib.sha256(b.SYSTEM.encode()).hexdigest() or lock['routes_sha256']!=b.fingerprint(b.configured_routes()):
         raise ValueError('extension_input_drift_zero_send')
     for s in SOURCES:
         if (run/'source'/Path(s).name).read_bytes()!=(b.ROOT/s).read_bytes():raise ValueError('extension_input_drift_zero_send')
@@ -121,7 +121,7 @@ def prepare(run,kind):
             source_revisions={s:digest(b.ROOT/s) for s in SOURCES})
     b.write_json(run/'registration.json',registration)
     b.write_json(run/'run-manifest.json',registration)
-    b.write_json(run/'route-snapshot.json',b.ROUTES)
+    b.write_json(run/'route-snapshot.json',b.configured_routes())
     names=['questions.json','companies.json','runtime-manifest.json','budget.json','registration.json','run-manifest.json','route-snapshot.json']
     names+=['evidence/'+s+'-targeted.json' for s in p.TOPICS]+['runtime/'+s for s in b.RUNTIME_FILES]
     names+=['parent-source/'+Path(s).name for s in p.SOURCES]
@@ -216,7 +216,7 @@ def main():
     for name in ('TEMP','TMP','TMPDIR'):os.environ[name]=str(run/'tmp')
     tempfile.tempdir=str(run/'tmp');sys.dont_write_bytecode=True
     if args.kind=='jsonoff':
-        for base in ('mimo','mimo_pro'):b.ROUTES[base+'_nojson']=dict(b.ROUTES[base])
+        for base in ('mimo','mimo_pro'):b.configured_routes()[base+'_nojson']=dict(b.configured_routes()[base])
     lock=run/'orchestrator.lock';fd=os.open(lock,os.O_CREAT|os.O_EXCL|os.O_WRONLY)
     try:
         os.write(fd,str(os.getpid()).encode())

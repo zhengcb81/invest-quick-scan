@@ -33,7 +33,7 @@ def token_cost(receipt, route, routes=None):
     nested=usage.get('prompt_tokens_details') or {}
     cached=usage.get('prompt_cache_hit_tokens',nested.get('cached_tokens'))
     if type(cached) is not int or not 0<=cached<=inp:cached=None
-    cfg=(b.ROUTES if routes is None else routes)[route]
+    cfg=(b.configured_routes() if routes is None else routes)[route]
     cost=((inp-(cached or 0))*cfg['input_rate']+(cached or 0)*cfg['cache_rate']+out*cfg['output_rate'])/1e6
     return dict(input_tokens=inp,output_tokens=out,cached_tokens=cached,
                 reference_usd=round(cost,8),pricing='peak_or_undiscounted_reference_not_invoice')
@@ -42,7 +42,7 @@ def token_cost(receipt, route, routes=None):
 def summarize(run,routes=None):
     if routes is None:
         snapshot=run/'route-snapshot.json'
-        routes=json.loads(snapshot.read_text(encoding='utf-8')) if snapshot.exists() else b.ROUTES
+        routes=json.loads(snapshot.read_text(encoding='utf-8')) if snapshot.exists() else b.configured_routes()
     results={p.stem:json.loads(p.read_text(encoding='utf-8')) for p in (run/'results').glob('*.json')}
     blocks=[json.loads(p.read_text(encoding='utf-8')) for p in (run/'blocks').glob('*.json')]
     # Directory enumeration differs across filesystems and archive extraction.
@@ -139,12 +139,19 @@ def summarize_archive(path):
     if routes is None:
         # Legacy v1 did not store the mapping. Only the explicit known original
         # snapshot or a matching current snapshot may reconstruct its SHA.
-        candidates=[LEGACY_ROUTES,b.ROUTES]
-        routes=next((x for x in candidates if set(x)==set(expected['by_model']) and
-                     (not lock or b.fingerprint(x)==lock['routes_sha256'])),None)
+        def matches_archive(candidate):
+            return set(candidate) == set(expected['by_model']) and (
+                not lock or b.fingerprint(candidate) == lock['routes_sha256']
+            )
+
+        routes = LEGACY_ROUTES
+        if not matches_archive(routes):
+            routes = b.configured_routes()
+            if not matches_archive(routes):
+                raise ValueError('historical_pricing_route_drift')
     if routes is None or (lock and lock['routes_sha256']!=b.fingerprint(routes)):
         raise ValueError('historical_pricing_route_drift')
-    with tempfile.TemporaryDirectory(dir=b.ROOT) as tmp:
+    with tempfile.TemporaryDirectory() as tmp:
         run=Path(tmp);(run/'results').mkdir();(run/'blocks').mkdir()
         seen=set()
         for line in (path/'results.jsonl').read_text(encoding='utf-8').splitlines():

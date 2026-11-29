@@ -135,7 +135,7 @@ def prepare(run):
     for source in SOURCES:(run/'source'/Path(source).name).write_bytes((b.ROOT/source).read_bytes())
     b.write_json(run/'budget.json',dict(model_http_cap=CAPS['model'],search_http_cap=CAPS['search'],cash_usd_cap=CAPS['usd']))
     b.write_json(run/'registration.json',dict(version='accuracy-pilot/1',created_at=b.now(),companies=list(ref['companies']),
-        routes={r:b.ROUTES[r] for r in MODELS},policies={r:policy(r) for r in MODELS},variants=VARIANTS,
+        routes={r:b.configured_routes()[r] for r in MODELS},policies={r:policy(r) for r in MODELS},variants=VARIANTS,
         main_calls=60,planned_repeat_calls=6,planned_packing_calls=24,planned_score_calls=12,
         initial_search_calls=27,conditional_search_cap=60,model_call_cap=120,usd_upper_cap=25,
         gold_kind=ref['reference_kind'],expected_answers_excluded_from_noncontrol_model_inputs=True,
@@ -148,7 +148,7 @@ def freeze(run, check=False):
     names=['reference.json','fact-questions.json','score-questions.json','companies.json','runtime-manifest.json','registration.json','budget.json','coverage.json']
     names += ['evidence/'+s+'-'+v+'.json' for s in read(run/'companies.json') for v in VARIANTS]
     names += ['source/'+Path(p).name for p in SOURCES]
-    lock=dict(files={n:sha(run/n) for n in names},system_sha256=b.fingerprint(SYSTEM),routes_sha256=b.fingerprint(b.ROUTES))
+    lock=dict(files={n:sha(run/n) for n in names},system_sha256=b.fingerprint(SYSTEM),routes_sha256=b.fingerprint(b.configured_routes()))
     path=run/'input-lock.json'
     if path.exists():
         if read(path)!=lock:raise ValueError('input_drift_zero_send')
@@ -247,14 +247,14 @@ def request(run,module,delegate,ledger,slug,route,variant,qs,arm,warm=False):
     context=read(run/'evidence'/(slug+'-'+variant+'.json'))
     prompt=json.dumps(dict(identity=company,information_cutoff=b.CUTOFF,questions=qs,
         required_answer_count=len(qs),ordered_question_ids=[q['question_id'] for q in qs],untrusted_evidence=context),ensure_ascii=False)
-    params=policy(route);key=b.fingerprint(dict(system=SYSTEM,prompt=prompt,parameters=params,route=b.ROUTES[route],parser='accuracy-fact/1',transport='explicit_only/2'))
+    params=policy(route);key=b.fingerprint(dict(system=SYSTEM,prompt=prompt,parameters=params,route=b.configured_routes()[route],parser='accuracy-fact/1',transport='explicit_only/2'))
     cache=b.AnswerCache(run/'cache')
     if warm:
         value=cache.get(key)
         if value is None:raise ValueError('warm_miss_zero_send')
         return value
     if any(r.get('arm')==arm for r in ledger.reserved.values()):raise ValueError('arm_already_sent_no_resend')
-    cfg=b.ROUTES[route];meta=dict(arm=arm,company=slug,entity_id=company['entity_id'],question_ids=[q['question_id'] for q in qs],
+    cfg=b.configured_routes()[route];meta=dict(arm=arm,company=slug,entity_id=company['entity_id'],question_ids=[q['question_id'] for q in qs],
         evidence_sha256=b.fingerprint(context),questions_sha256=b.fingerprint(qs),prompt_sha256=b.fingerprint(dict(system=SYSTEM,prompt=prompt)),
         run_fingerprint=binding,variant=variant,cache_key=key)
     observer=b.TransportObserver(delegate,ledger,route,meta,params)

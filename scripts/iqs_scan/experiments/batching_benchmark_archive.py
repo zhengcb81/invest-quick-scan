@@ -97,7 +97,7 @@ def _archive_locked(run,dest):
     replay,profiles=replay_inputs(run)
     analysis=report.summarize(run)
     route_file=run/'route-snapshot.json'
-    routes=json.loads(route_file.read_text(encoding='utf-8')) if route_file.exists() else b.ROUTES
+    routes=json.loads(route_file.read_text(encoding='utf-8')) if route_file.exists() else b.configured_routes()
     sources=[]
     # Source pointers/fragment hashes only: no source snippets in durable data.
     for p in sorted((run/'evidence').glob('*.json')):

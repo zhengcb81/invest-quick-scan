@@ -10,10 +10,10 @@ from types import SimpleNamespace
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import batching_benchmark as b
-import batching_benchmark_archive as a
-import batching_benchmark_report as r
-import mimo_pilot_extension as e
+from iqs_scan.experiments import batching_benchmark as b
+from iqs_scan.experiments import batching_benchmark_archive as a
+from iqs_scan.experiments import batching_benchmark_report as r
+from iqs_scan.experiments import mimo_pilot_extension as e
 
 
 class ExtensionTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class ExtensionTests(unittest.TestCase):
             def post(*args,**kwargs):sent.append(kwargs['json']);return response
             params={'thinking':{'type':'enabled'},'max_completion_tokens':10000,'stream':False}
             observer=b.TransportObserver(SimpleNamespace(post=post),b.Ledger(Path(tmp)),'mimo_pro',{'arm':'synthetic'},params)
-            observer.post(b.ROUTES['mimo_pro']['endpoint'],json={'model':'mimo-v2.6-pro',
+            observer.post(b.configured_routes()['mimo_pro']['endpoint'],json={'model':'mimo-v2.6-pro',
                  'messages':[{'role':'user','content':'synthetic'}],'temperature':0.7,'max_tokens':4096})
             self.assertNotIn('temperature',sent[0])
             self.assertEqual(set(sent[0]),{'model','messages'}|set(params))

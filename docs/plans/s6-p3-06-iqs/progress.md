@@ -109,3 +109,10 @@
 - 既有搜索、执行、版本和 subject 85 项通过。主路径 Windows 组的 53 项及 4 子测试通过，另一个新增用例起初填错公开反馈文件名，已在最终确定性回归组全绿。常态跨模型恢复的旧 owner 测试起初把内部模块文件当作 CLI，改走原脚本后 5 项通过，包括原已保存回复重放零新调用。收据 execution-owner-existing-companions.xml、execution-owner-public-native.xml、execution-original-engine-recovery-final.xml。
 - Dashboard 4e7139dafcd225f1813fe97c9d4a43ca9bfe349a 的真实公共 adapter 经过原文件和临时 TCP，恢复同一作业，同键启动一次、检查一次。StockWiki d80422c1170729f851d16d92aed8e5ff56bfdcbf 的公共 subject 客户端经原文件读回原请求和收据，零临时请求残留。StockQA 9f78c289a8a764d7dddab1f0fc4d94dc1aee8695 生产组合入口按已配置真实 companion 加载原引擎、核对版本及操作，旧任务文件仍返回真正工厂。全部无外部调用或费用。收据 execution-dashboard-public-wire.runner.json、execution-stockwiki-original-subject-file.runner.json、execution-stockqa-declared-ports.runner.json。
 - wheel 为 4d504fc6d0fe3a629bc2c8ba5c2263836e2b5df885fa63193897373cf313c967。未安装可选依赖时真实能力发现和帮助成功、能力与旧文件输出逐字节一致。用已缓存可选依赖和隔离的合成环境变量值，源码与已安装的 search exposure 离线校验输出完全相同。收据 execution-installed-capability-equivalence.json、execution-search-contract-wheel-equivalence.json。验证过程采用私有无窗进程树。
+
+## P3-06B13 实验命令、离线回看与工作台诊断（2026-11-29）
+
+- 精确父版本 9077d4abcf47e5397bb943cdd8184a8df5dcb643，独立工区 C:/Temp/s6a/iqz。旧运行模块替换由 42 降至 23。18 个旧命令保留原文件和执行行为，一个内部测试入口移除。完整实际消费者和退出路线见 [退出表](alias-exit-map.md)，机读证据为 C:/Temp/s6a/iqz-proof/workbench-experiment-inventory.json。
+- 真正旧命令测试初始 7 条失败。实际 HTTP 诊断、不同部署配置和空配置问题留在已有 request context，直接使用 Providers 所属的配置读取。原 applicability 文件拒绝保持 exit 3，CLI 冷读从 F4 取回原 FileNotFoundError，只有一次稳定回告。收据为 workbench-experiments-real-red.xml、experiment-native-f4-input-red.xml、workbench-provider-nonobject-red.xml、b13-all-touched-owner-paths.xml。
+- 历史 B01 离线报告最初在已安装环境因读取现场模型配置而失败，见 workbench-experiment-installed-historical-red.runner.json。移除 import 的配置依赖后，源码文件和空环境 wheel 对同一个历史归档得出一致结果，仅新报告生成时间不同。八个原归档文件哈希核对成功。预算保留历史 410 次模型请求、48 次搜索和 $4.869098 上界，本轮零新调用和费用。wheel 同时在空根跑通 Workbench 的诊断，零网络和 API。见 b13-static-wheel-and-historical-archive.json。
+- 不改静态扫描和基线。隔离确认本批相对原 B12 不新增静态发现，见 b13-static-baseline-delta-final.runner.json。原 B11/B12 待组合修复分别见 C:/Temp/s6a/iqfix-proof/at06-query-refresh-cold-read.xml、C:/Temp/s6a/iqfx2-proof/b12-b11-static-execution.xml。总控负责同版组合与双平台 CI。

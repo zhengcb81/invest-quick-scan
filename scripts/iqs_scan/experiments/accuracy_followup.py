@@ -155,7 +155,7 @@ def freeze(run,check=False):
     names += ['evidence/'+s+'-'+v+'.json' for s in QUERIES for v in ['mcp','enhanced']]
     names += ['source/'+Path(s).name for s in FILES]
     lock=dict(files={n:p.sha(run/n) for n in names},parent_lock=p.sha(PARENT/'input-lock.json'),
-        fact_system_sha256=b.fingerprint(p.SYSTEM),score_system_sha256=b.fingerprint(SCORE_SYSTEM),routes_sha256=b.fingerprint(b.ROUTES))
+        fact_system_sha256=b.fingerprint(p.SYSTEM),score_system_sha256=b.fingerprint(SCORE_SYSTEM),routes_sha256=b.fingerprint(b.configured_routes()))
     path=run/'input-lock.json'
     if path.exists():
         if p.read(path)!=lock:raise ValueError('followup_input_drift_zero_send')
@@ -192,7 +192,7 @@ def score_request(run,module,delegate,ledger,slug,route,arm,warm=False):
     binding=freeze(run,True);company=p.read(run/'companies.json')[slug]
     qs=p.read(run/'score-questions.json');context=p.read(run/'evidence'/(slug+'-enhanced.json'))
     _,prompt=b.build_prompt(company,qs,context,'v5');params=p.policy(route)
-    key=b.fingerprint(dict(system=SCORE_SYSTEM,prompt=prompt,parameters=params,route=b.ROUTES[route],parser='score-sufficiency/1',transport='explicit_only/2'))
+    key=b.fingerprint(dict(system=SCORE_SYSTEM,prompt=prompt,parameters=params,route=b.configured_routes()[route],parser='score-sufficiency/1',transport='explicit_only/2'))
     cache=b.AnswerCache(run/'cache')
     if warm:
         result=cache.get(key)
@@ -205,7 +205,7 @@ def score_request(run,module,delegate,ledger,slug,route,arm,warm=False):
     observer=b.TransportObserver(delegate,ledger,route,meta,params)
     started=time.monotonic();result=dict(**meta,route=route,created_at=b.now(),state='failed',answers=[])
     try:
-        cfg=b.ROUTES[route]
+        cfg=b.configured_routes()[route]
         with b.transport_observer(observer):
             client=module.LLMClient(b.read_key(cfg['key_env']),cfg['model'],cfg['endpoint'],timeout=180,provider_name=route)
             content=client.send_request(prompt,SCORE_SYSTEM)

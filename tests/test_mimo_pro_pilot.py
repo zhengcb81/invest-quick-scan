@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import batching_benchmark as b
-import batching_benchmark_report as report
-import mimo_pro_pilot as p
+from iqs_scan.experiments import batching_benchmark as b
+from iqs_scan.experiments import batching_benchmark_report as report
+from iqs_scan.experiments import mimo_pro_pilot as p
 
 
 class PilotTests(unittest.TestCase):
@@ -34,14 +34,14 @@ class PilotTests(unittest.TestCase):
             delegate=SimpleNamespace(post=lambda *args,**kwargs:response)
             observer=b.TransportObserver(delegate,ledger,'mimo_pro',{'arm':'synthetic'},
                         {'thinking':{'type':'enabled'},'max_completion_tokens':10000})
-            observer.post(b.ROUTES['mimo_pro']['endpoint'],json={'model':'mimo-v2.6-pro',
+            observer.post(b.configured_routes()['mimo_pro']['endpoint'],json={'model':'mimo-v2.6-pro',
                           'messages':[{'role':'user','content':'synthetic'}]})
             self.assertNotIn(secret,json.dumps(observer.receipt))
             self.assertNotIn(secret,(Path(tmp)/'attempts.jsonl').read_text(encoding='utf-8'))
             self.assertEqual(observer.receipt['usage']['completion_tokens_details']['reasoning_tokens'],1)
 
     def test_model_price_and_same_key(self):
-        self.assertEqual(b.ROUTES['mimo_pro']['key_env'],b.ROUTES['mimo']['key_env'])
+        self.assertEqual(b.configured_routes()['mimo_pro']['key_env'],b.configured_routes()['mimo']['key_env'])
         cost=report.token_cost({'usage':{'prompt_tokens':1000,'completion_tokens':100,
              'prompt_tokens_details':{'cached_tokens':800}}},'mimo_pro')
         self.assertAlmostEqual(cost['reference_usd'],.00017688)

@@ -94,7 +94,7 @@ def prepare(run):
     b.write_json(run/'budget.json',dict(model_http_cap=160,search_http_cap=24,cash_usd_cap=5,
                  authorized_by='user_mimo_pro_small_pilot_2026-10-07'))
     b.write_json(run/'pilot-registration.json',dict(experiment='mimo_pro_pilot/1',created_at=b.now(),
-                 companies=list(TOPICS),question_ids=QIDS,routes={r:b.ROUTES[r] for r in MODELS},
+                 companies=list(TOPICS),question_ids=QIDS,routes={r:b.configured_routes()[r] for r in MODELS},
                  matrix_groups=[1,5,10],planned_model_calls=132,planned_search_calls=24,
                  topics=TOPICS,domains=DOMAINS,model_native_search=False,
                  accuracy='agent source-support audit, not human gold/world accuracy',
@@ -114,7 +114,7 @@ def freeze(run, check_only=False):
     paths += ['evidence/'+s+'-targeted.json' for s in TOPICS]
     lock={'files':{p:hashlib.sha256((run/p).read_bytes()).hexdigest() for p in paths},
           'system_sha256':hashlib.sha256(b.SYSTEM.encode()).hexdigest(),
-          'routes_sha256':b.fingerprint({r:b.ROUTES[r] for r in MODELS})}
+          'routes_sha256':b.fingerprint({r:b.configured_routes()[r] for r in MODELS})}
     target=run/'pilot-input-lock.json'
     if target.exists():
         if json.loads(target.read_text(encoding='utf-8'))!=lock:

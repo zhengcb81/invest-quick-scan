@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import company_agent_contrast_launcher as launch
+from iqs_scan.experiments import company_agent_contrast_launcher as launch
 
 def test_frozen_module_loader_inventory_matches_literal_imports():
     source=Path(launch.__file__).read_text(encoding='utf-8')

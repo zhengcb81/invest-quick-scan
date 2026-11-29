@@ -43,6 +43,7 @@ class RequestPorts:
     batches: Callable[[], Any]
     job_facade: Callable[[], Any]
     return_verifier: Callable[[], Any]
+    credential_presence: Callable[[], dict[str, bool]]
 
 
 @dataclass(frozen=True, slots=True)

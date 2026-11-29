@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import accuracy_report as r
+from iqs_scan.experiments import accuracy_report as r
 
 
 class ReportTests(unittest.TestCase):

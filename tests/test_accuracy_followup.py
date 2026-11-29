@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import accuracy_followup as f
+from iqs_scan.experiments import accuracy_followup as f
 
 
 class FollowupTests(unittest.TestCase):

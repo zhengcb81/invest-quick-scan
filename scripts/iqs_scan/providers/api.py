@@ -1,6 +1,7 @@
 """Public Python operations owned by the providers capability."""
 
 from .model_config import (
+    credential_presence,
     models,
     search as search_providers,
     routes,
@@ -18,6 +19,7 @@ API_PROTOCOL = "iqs.providers-api/1.0.0"
 __all__ = (
     "API_PROTOCOL",
     "ask_model",
+    "credential_presence",
     "models",
     "post_json",
     "provider_question_scope",

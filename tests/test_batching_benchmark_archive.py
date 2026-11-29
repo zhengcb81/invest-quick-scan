@@ -1,5 +1,6 @@
 """Offline integration: real ledger -> payload replay -> minimal owned archive."""
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -8,9 +9,9 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import batching_benchmark as b
-import batching_benchmark_archive as arc
-import batching_benchmark_report as report
+from iqs_scan.experiments import batching_benchmark as b
+from iqs_scan.experiments import batching_benchmark_archive as arc
+from iqs_scan.experiments import batching_benchmark_report as report
 
 
 class ArchiveTests(unittest.TestCase):
@@ -73,6 +74,42 @@ class ArchiveTests(unittest.TestCase):
             self.assertTrue(recomputed['archive_statistics_verified'])
             (dest/'results.jsonl').write_text('{}\n',encoding='utf-8')
             with self.assertRaisesRegex(ValueError,'hash_mismatch'):report.summarize_archive(dest)
+
+
+    def test_original_archive_cli_needs_no_current_model_config_or_worktree(self):
+        archive = ROOT / "docs/implementation/experiments/artifacts/b01-improved-2026-10-07"
+        original = {path.name: b.hashlib.sha256(path.read_bytes()).hexdigest() for path in archive.iterdir()}
+        isolated = """
+import runpy
+import sys
+from pathlib import Path
+
+scripts, command, archive = sys.argv[1:4]
+sys.path.insert(0, scripts)
+import iqs_scan
+from iqs_scan.providers import model_config
+
+iqs_scan.REPO_ROOT = Path.cwd() / "missing-repository"
+model_config.CONFIG = iqs_scan.REPO_ROOT / "config/models.json"
+sys.argv = [command, "--archive", archive]
+runpy.run_path(command, run_name="__main__")
+"""
+        with tempfile.TemporaryDirectory() as root:
+            completed = subprocess.run(
+                [sys.executable, "-I", "-B", "-X", "utf8", "-c", isolated,
+                 str(ROOT / "scripts"), str(ROOT / "scripts/batching_benchmark_report.py"), str(archive)],
+                cwd=root, text=True, capture_output=True, timeout=30,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            self.assertEqual(list(Path(root).iterdir()), [])
+        actual = json.loads(completed.stdout)
+        expected = json.loads((archive / "analysis.json").read_bytes())
+        self.assertTrue(actual["archive_statistics_verified"])
+        self.assertEqual(actual["budget"], expected["budget"])
+        self.assertEqual(actual["by_model"], expected["by_model"])
+        self.assertEqual(original, {path.name: b.hashlib.sha256(path.read_bytes()).hexdigest()
+                                    for path in archive.iterdir()})
 
 
 if __name__=='__main__':unittest.main()

@@ -12,6 +12,8 @@ Exit codes: 0 all agree, 2 disagreements found, 3 data error.
 from __future__ import annotations
 
 import argparse
+
+from ..foundation.api import record_operation_failure
 import hashlib
 import json
 import sys
@@ -29,11 +31,15 @@ def _fail(message: str) -> tuple[int, dict]:
     return 3, {"status": "data_error", "error": message}
 
 
+class _ApplicabilityInputError(ValueError):
+    pass
+
+
 def _load(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as error:
-        raise SystemExit(_fail(f"unreadable or invalid JSON: {path} ({error})")[0]) from error
+        raise _ApplicabilityInputError("unreadable or invalid applicability input") from error
 
 
 def compare(manifest_path: Path, snapshot_path: Path) -> tuple[int, dict]:
@@ -161,7 +167,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--snapshot", required=True, type=Path)
     args = parser.parse_args(argv)
-    code, result = compare(args.manifest, args.snapshot)
+    try:
+        code, result = compare(args.manifest, args.snapshot)
+    except _ApplicabilityInputError as error:
+        record_operation_failure(error, "applicability.input",
+                                 code="applicability_input_unreadable", refusal=True)
+        return 3
     json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
     sys.stdout.write("\n")
     return code

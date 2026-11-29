@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import applic_pipeline_check as apc  # noqa: E402
+from iqs_scan.experiments import applic_pipeline_check as apc  # noqa: E402
 
 
 def _manifest(modules, entity_id="ENT_x", company="X"):

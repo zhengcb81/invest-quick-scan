@@ -6,8 +6,8 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import batching_benchmark as b
-import batching_benchmark_report as report
+from iqs_scan.experiments import batching_benchmark as b
+from iqs_scan.experiments import batching_benchmark_report as report
 
 
 class ReportTests(unittest.TestCase):

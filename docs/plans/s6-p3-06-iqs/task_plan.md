@@ -104,3 +104,11 @@
 - [x] 保持 iqs-job/1 原回复和退出码。真实短程故障中原请求未收到响应，使用进程内稳定的运行号、尝试号和既有 F4 owner 留痕，冷读还原原异常且无重复发送。
 - [x] 做原接口组合、Windows 定向测试和离线 wheel。Workbench 输出与 job 调用通过公开 HTTP，按实际依赖边界保留其独立实现。
 - [ ] ROOT 独审及组合 CI。余 42 处替换先做 experiments，再分 foundation、acceptance、providers、answers 及仍被实际外部夹具调用的 workbench 历史入口。
+
+## P3-06B13 实验命令、离线回看与工作台诊断
+
+- [x] 核对全部 42 个旧替换入口和真正消费者。迁移 19 个 experiments 入口，保持 18 个真实文件命令的调用、输出、原错误和退出码，移除一个内部测试别名。
+- [x] 离线历史报告只从原归档和可验证的价格快照读回。当前实验配置由参与实际运算的 owner 按需读取。现场模型设置不再阻塞旧归档。
+- [x] Workbench 凭据诊断通过部署请求绑定到 Execution 的公开查询，再由 Providers 依据本次部署的配置返回存在布尔值。坏配置形成独立 F4 诊断，正常响应保留。
+- [x] 用当前公开回看命令、空环境 wheel、旧归档和真实拒绝回告验证。不改架构 ratchet。
+- [ ] ROOT 组合 B11/B12 的已验证静态修订、独审并跑同版双平台 CI。余 23 个入口按 [退出表](alias-exit-map.md) 排序，优先可独立的 foundation、acceptance、providers，然后同批处理三个历史冻结的模块名与 Workbench 的 StockQA 真实消费者。

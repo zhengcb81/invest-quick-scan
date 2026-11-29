@@ -40,7 +40,7 @@ def main():
     datasets=[collect(root) for root in roots]
     for d in datasets:
         snapshot=d['root']/'route-snapshot.json'
-        d['routes']=json.loads(snapshot.read_text(encoding='utf-8')) if snapshot.exists() else b.ROUTES
+        d['routes']=json.loads(snapshot.read_text(encoding='utf-8')) if snapshot.exists() else b.configured_routes()
     main_data,thinking,diagnostic=datasets
     matrix={}
     for route in ('mimo','mimo_pro','deepseek'):

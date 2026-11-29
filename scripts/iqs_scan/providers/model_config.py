@@ -4,18 +4,21 @@ from __future__ import annotations
 from iqs_scan import REPO_ROOT
 
 import json
+import os
 from pathlib import Path
 
 ROOT = REPO_ROOT
 CONFIG = ROOT / "config/models.json"
 API_PROTOCOL = "iqs.model-route-config-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
-    "API_PROTOCOL", "PUBLIC_API_EXPORTS", "load", "models", "search", "get", "routes",
+    "API_PROTOCOL", "PUBLIC_API_EXPORTS", "load", "models", "search", "get", "routes", "credential_presence",
 })
 
 
 def load(path: Path | None = None) -> dict:
     document = json.loads((path or CONFIG).read_text(encoding="utf-8-sig"))
+    if not isinstance(document, dict):
+        raise ValueError("model config must be a JSON object")
     models = document.get("models")
     search = document.get("search")
     if not isinstance(models, list) or not models:
@@ -26,6 +29,17 @@ def load(path: Path | None = None) -> dict:
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate model id")
     return document
+
+
+def credential_presence(path: Path, *, environ=None) -> dict[str, bool]:
+    """Report only booleans for credential names the deployment actually configures."""
+    try:
+        document = load(path)
+    except FileNotFoundError:
+        return {}
+    names = {entry["api_key_env"] for entry in (*document["models"], *document["search"])}
+    flags = os.environ if environ is None else environ
+    return {name: bool(flags.get(name)) for name in sorted(names)}
 
 
 def models() -> list[dict]:

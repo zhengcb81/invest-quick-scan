@@ -1,5 +1,7 @@
 """Public Python operations owned by the execution capability."""
 
+from ..providers.api import credential_presence
+
 from .shared_company_engine import (
     SharedEngineInterrupted,
     SharedEngineRejected,
@@ -18,6 +20,12 @@ from .shared_company_task import (
 
 API_PROTOCOL = "iqs.execution-api/1.0.0"
 
+
+def provider_credential_presence(config_path):
+    """Inspect the configured draft-scan providers without starting an operation."""
+    return credential_presence(config_path)
+
+
 __all__ = (
     "API_PROTOCOL",
     "NativeTaskRejected",
@@ -30,5 +38,6 @@ __all__ = (
     "finalize_shared_engine",
     "inspect_native_recovery",
     "preflight",
+    "provider_credential_presence",
     "resume_shared_engine",
 )

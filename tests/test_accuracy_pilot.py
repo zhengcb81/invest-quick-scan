@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import accuracy_pilot as p
+from iqs_scan.experiments import accuracy_pilot as p
 
 
 class AccuracyPilotTests(unittest.TestCase):

@@ -8,6 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
+from ..execution.api import provider_credential_presence
 from .dashboard_batches import BatchGateway
 from .dashboard_configuration import ProductError
 from .dashboard_delivery_jobs import (
@@ -267,6 +268,7 @@ class DashboardDeployment:
         return RequestPorts(
             self.request_gateway, self.__runtime.preparer, self.__runtime.preparation_jobs,
             self.delivery_request, self.__runtime.batches, self.job_facade, self.return_verifier,
+            partial(provider_credential_presence, self.__root / "config/models.json"),
         )
 
     def job_facade(self):

@@ -6,7 +6,6 @@ from copy import deepcopy
 from functools import partial
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import secrets
@@ -86,6 +85,13 @@ class DashboardRequest:
             return {"available": False, "blocked_reasons": [getattr(exc, "code", "owner_unavailable")],
                     "failure_diagnostic": self._record_partial_failure(exc, "status." + kind),
                     "message": "组件状态暂不可用。"}
+
+    def _provider_presence(self):
+        try:
+            return self.ports.credential_presence()
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            self._record_partial_failure(error, "doctor.provider_presence")
+            return {}
 
     def setup_view(self):
         return setup_view(self.config, self.context.revision, self.context.config_path)
@@ -170,9 +176,7 @@ class DashboardRequest:
                 blocked = [check['id'] for check in checks if check['status'] in {'blocked', 'missing'}]
                 return {'owner': owner, 'execution': execution, 'checks': checks,
                     'ready': not blocked, 'blocked_reasons': blocked, 'paid_connectivity_tested': False,
-                    'environment_presence': {name: bool(os.environ.get(name)) for name in (
-                        'MIMO_API_KEY', 'MIMO_PLAN_API_KEY', 'MINIMAX_API_KEY', 'DEEPSEEK_API_KEY',
-                        'ZAI_API_KEY', 'BRAVE_API_KEY', 'TAVILY_API_KEY')},
+                    'environment_presence': self._provider_presence(),
                     'configuration': self.setup_view(), 'API_requests': 0, 'network_calls': 0}
             if path == 'results':
                 try:

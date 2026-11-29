@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 import sys
 
 sys.path.insert(0, str(ROOT / "scripts"))
-from scripts import deepseek_search_client as client
+from iqs_scan.experiments import deepseek_search_client as client
 
 
 def exposure():

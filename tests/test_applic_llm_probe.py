@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import applic_llm_probe as probe  # noqa: E402
+from iqs_scan.experiments import applic_llm_probe as probe  # noqa: E402
 
 
 CATALOG = {
