@@ -1,9 +1,13 @@
-"""Compatibility entry for iqs_scan.workbench.workbench_snapshot_cli."""
-import sys
+"""Historical file entry for the IQS workbench snapshot."""
+from iqs_scan import REPO_ROOT
+from iqs_scan.workbench.workbench_snapshot_cli import main as _export_main
 
-from iqs_scan.workbench import workbench_snapshot_cli as _implementation
+__all__ = ["main"]
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+
+def main(argv=None):
+    return _export_main(argv, default_data_root=REPO_ROOT)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

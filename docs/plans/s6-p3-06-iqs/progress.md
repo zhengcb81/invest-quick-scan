@@ -44,3 +44,9 @@
 - 正式 Windows 脱机标记下，217 项通过、0 失败、0 跳过，24 项由既有 `owner_assets` 标记排除，38.56 秒。覆盖原拒绝与响应写失败共享 run/attempt、后续独立错误在新根、原生交付首交及 Dashboard 统一作业恢复、现有历史和幂等兼容、完整源码 ratchet。原任务期间一个执行运行时、无新增扫描和模型请求。收据为 `iqs-delivery-http-exact.xml` 及同名 `.runner.json`。
 - 较早的组合结果 215 项通过，旧停靠测试的内部 `_launch` 假对象签名漏接新的原作业调度上下文。测试改为真正捕获并重放原工作线程入口，原终态字节、不再派发等断言均保留。候选交 ROOT 独审及同版双平台 CI。
 - B4 时钟修订及 B5 的精确合并源码在 Windows 无窗执行 290 项，0 失败、0 跳过，24 项执行原脱机范围的标记过滤，92.72 秒。两条同钟用例返回正确顺序，历史轮转日志原字节仍可冷读，之前的真实 HTTP、交付和完整架构扫描一并通过。最终收据为 `C:/Temp/s6a/iqs-r3-proof/iqs-delivery-clock-final.xml` 及同名 `.runner.json`。
+
+## P3-06B6 工作台快照入口验收
+
+- 基线 57dfa057f905fa2fedbebf9c871bc4923e152d0e。独立工区 C:/Temp/s6a/iqss。原生红测分别复现旧模块被替换和导出加载 DashboardService，见 C:/Temp/s6a/iqss-proof/native-red-final.xml。两个兼容文件现在各自保留真实模块对象；项目中这类替换从 143 个降到 141 个。
+- 旧文件的默认资料根、计划零写、显式输出和问题库从原文件加载全部复验。57 项本机源码、架构和实际 CLI/F4 用例通过，见 source-final.xml。原构建的洁净 wheel 33 项通过，包含既有 iqs-temporal-assess，见 temporal-existing.xml。
+- 初步洁净环境中的整套工作台快照仍依赖源码目录。wheel-final.xml 保留真实 jsonschema 缺失错误。冻结问题契约还在导入时从 REPO_ROOT 读取 schema，后续应将依赖和资源的归属一次解决，再验新 console 命令与早期错误的日志根。本切片仅完成原文件和内部读取边界。没有正式启动、下载、付费或部署。

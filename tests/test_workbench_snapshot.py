@@ -5,11 +5,13 @@ from pathlib import Path
 import subprocess
 import sys
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from dashboard_service import validate_config
-from workbench_snapshot import (
+from iqs_scan.workbench.dashboard_configuration import validate_config
+from iqs_scan.workbench.workbench_snapshot import (
     _lock_diff,
     _load_roster,
     build_workbench_snapshot,
@@ -116,3 +118,66 @@ def test_snapshot_cli_writes_only_the_explicit_output_with_unconfigured_owner(tm
     assert snapshot['manifest']['counts']['entities'] is None
     assert not (resources / 'scripts').exists()
     assert not state.exists()
+
+@pytest.mark.parametrize("block", ["module-replacement", "dashboard-service"])
+def test_public_snapshot_file_starts_without_module_replacement_or_control_service(tmp_path, block):
+    program = r"""
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import runpy
+import sys
+from pathlib import Path
+
+script = Path(sys.argv[1])
+block = sys.argv[2]
+sys.path.insert(0, str(script.parent))
+
+class StableEntry(importlib.machinery.SourceFileLoader):
+    def exec_module(self, module):
+        super().exec_module(module)
+        if sys.modules[module.__name__] is not module:
+            raise RuntimeError("legacy entry attempted to replace its module: " + module.__name__)
+
+class LegacyFileGuard(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname in {"workbench_snapshot", "workbench_snapshot_cli"}:
+            filename = str(script.with_name(fullname + ".py"))
+            return importlib.util.spec_from_file_location(
+                fullname, filename, loader=StableEntry(fullname, filename)
+            )
+
+class NoControlPlane(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "iqs_scan.workbench.dashboard_service":
+            raise ImportError("offline snapshot loaded the live DashboardService")
+
+if block == "module-replacement":
+    sys.meta_path.insert(0, LegacyFileGuard())
+else:
+    sys.meta_path.insert(0, NoControlPlane())
+
+import workbench_snapshot
+import workbench_snapshot_cli
+assert workbench_snapshot.build_workbench_snapshot.__module__ == "iqs_scan.workbench.workbench_snapshot"
+assert callable(workbench_snapshot_cli.main)
+sys.argv = [str(script), *sys.argv[3:]]
+runpy.run_path(str(script), run_name="__main__")
+"""
+    output = tmp_path / "explicit-output.json"
+    result = subprocess.run(
+        [sys.executable, "-I", "-B", "-X", "utf8", "-c", program,
+         str(ROOT / "scripts/workbench_snapshot_cli.py"), block, "--output", str(output), "--plan"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {
+        "data_root": str(ROOT), "output": str(output),
+        "reads_owner": False, "model_calls": False, "writes": False,
+    }
+    assert not output.exists()

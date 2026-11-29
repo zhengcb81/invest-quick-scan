@@ -21,7 +21,7 @@ sys.path.insert(0, str(SCRIPTS))
 from dashboard_http import product_handler
 from dashboard_service import DashboardService
 from open_dashboard import _handler as static_handler
-from workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
+from iqs_scan.workbench.workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
 
 
 class Owner:
