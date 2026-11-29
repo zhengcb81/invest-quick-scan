@@ -8,7 +8,7 @@ import time
 import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from dashboard_service import DashboardService, validate_config, ProductError
+from iqs_scan.workbench.dashboard_service import DashboardService, validate_config, ProductError
 from iqs_scan.workbench.dashboard_import_delivery import deliver_scope
 
 

@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from scripts.dashboard_delivery_jobs import DeliveryJobs, DeliveryJobError
+from iqs_scan.workbench.dashboard_delivery_jobs import DeliveryJobs, DeliveryJobError
 
 
 class Execution:
@@ -195,7 +195,7 @@ def test_partial_batch_resume_only_retries_pending_exact_original_packages(tmp_p
 
 @pytest.mark.parametrize('fault', ['delivered_missing', 'pending_missing', 'pending_changed'])
 def test_resume_isolates_unavailable_bundle_and_continues_other_pending_scopes(tmp_path, fault):
-    from scripts.dashboard_errors import DashboardExecutionError
+    from iqs_scan.workbench.dashboard_errors import DashboardExecutionError
     class MutableExecution(Execution):
         broken = None
         def bundle_registration(self, bundle_id):
@@ -387,7 +387,7 @@ def test_maximum_reference_count_is_readable_and_oversized_write_preserves_old_r
 
 
 def test_new_scan_settings_do_not_change_the_sealed_delivery_destination():
-    from scripts.dashboard_delivery_jobs import delivery_deployment_fingerprint
+    from iqs_scan.workbench.dashboard_delivery_jobs import delivery_deployment_fingerprint
     config={'workspace_root':'owner-A','stockwiki_root':'wiki-A','stockqa_root':'qa-A',
         'model_policy_path':'model-A','prepare':{'pack_size':2,'recovery_work_decision_refs':[{'work_item_id':'WORK_A','decision_id':'decision-A'}]},
         'execution_bundles':{'one':{}},'import_bundles':{}}
@@ -414,7 +414,7 @@ def test_new_scan_settings_do_not_change_the_sealed_delivery_destination():
 def test_opaque_stable_job_uses_original_native_receiver_data_not_interpreter_hash(
         tmp_path, actual_store, has_original_binding, expected):
     """Native reader ports are explicit unit doubles, never owner qualifications."""
-    from scripts.dashboard_delivery_jobs import STABLE_DEPLOYMENT_PROFILE, delivery_deployment_fingerprint
+    from iqs_scan.workbench.dashboard_delivery_jobs import STABLE_DEPLOYMENT_PROFILE, delivery_deployment_fingerprint
     original_receiver = {'component':'StockWiki','namespace':'quick_scan','store_id':'owner-A'}
     class Native(Execution):
         def delivery_receivers(self, bundle_id):
@@ -441,7 +441,7 @@ def test_opaque_stable_job_uses_original_native_receiver_data_not_interpreter_ha
 
 
 def test_receiver_status_is_read_in_worker_and_replaced_database_cannot_receive(tmp_path):
-    from scripts.dashboard_delivery_jobs import STABLE_DEPLOYMENT_PROFILE
+    from iqs_scan.workbench.dashboard_delivery_jobs import STABLE_DEPLOYMENT_PROFILE
     entered, release = threading.Event(), threading.Event()
     calls=[]
     def receiver():
@@ -465,7 +465,7 @@ def test_receiver_status_is_read_in_worker_and_replaced_database_cannot_receive(
 
 
 def test_pending_delivery_survives_new_model_settings_but_not_a_new_receiver(tmp_path):
-    from scripts.dashboard_delivery_jobs import delivery_deployment_fingerprint,STABLE_DEPLOYMENT_PROFILE
+    from iqs_scan.workbench.dashboard_delivery_jobs import delivery_deployment_fingerprint,STABLE_DEPLOYMENT_PROFILE
     config={'workspace_root':'owner-A','stockwiki_root':'wiki-A','stockqa_root':'qa-A',
             'prepare':{'pack_size':2},'model_policy_path':'model-A'}
     execution=Execution();calls=[]
@@ -488,7 +488,7 @@ def test_pending_delivery_survives_new_model_settings_but_not_a_new_receiver(tmp
 
 @pytest.mark.parametrize('profile',['iqs.delivery-deployment/1.0.0','iqs.delivery-deployment/1.1.0'])
 def test_old_delivery_digest_remains_usable_only_with_its_actual_matching_configuration(tmp_path,profile):
-    from scripts.dashboard_delivery_jobs import delivery_deployment_fingerprint,STABLE_DEPLOYMENT_PROFILE
+    from iqs_scan.workbench.dashboard_delivery_jobs import delivery_deployment_fingerprint,STABLE_DEPLOYMENT_PROFILE
     config={'workspace_root':'owner-A','prepare':{'pack_size':2},'execution_bundles':{},'import_bundles':{}}
     old_digest=delivery_deployment_fingerprint(config,profile=profile)
     execution=Execution()
@@ -514,7 +514,7 @@ def test_old_delivery_digest_remains_usable_only_with_its_actual_matching_config
 
 
 def test_missing_target_digest_does_not_match_a_missing_legacy_compatibility_entry(tmp_path):
-    from scripts.dashboard_delivery_jobs import STABLE_DEPLOYMENT_PROFILE
+    from iqs_scan.workbench.dashboard_delivery_jobs import STABLE_DEPLOYMENT_PROFILE
     jobs=DeliveryJobs(Execution(),tmp_path,'a'*64,lambda _:{'status':'partial'},lambda _:None,
         fingerprint_profile=STABLE_DEPLOYMENT_PROFILE)
     jid=jobs.submit({'bundle_id':'A'})['job']['job_id'];settled(jobs,jid)

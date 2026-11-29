@@ -15,7 +15,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from dashboard_return_bridge import (
+from iqs_scan.workbench.dashboard_return_bridge import (
     BRIDGE_SCHEMA,
     REASON_BUSINESS_LISTING_UNSELECTED,
     REASON_BUSINESS_UNRESOLVED,

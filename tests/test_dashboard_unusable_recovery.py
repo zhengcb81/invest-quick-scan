@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 QA = Path(os.environ.get("IQS_DASHBOARD_TEST_STOCKQA_ROOT", ROOT.parent / "StockQAbyLLM"))
 WIKI = Path(os.environ.get("IQS_DASHBOARD_TEST_STOCKWIKI_ROOT", ROOT.parent / "StockWiki"))
 sys.path[:0] = [str(ROOT / "scripts"), str(QA), str(WIKI)]
-from scripts import dashboard_prepare as p
-from dashboard_service import validate_config, ProductError
+from iqs_scan.workbench import dashboard_prepare as p
+from iqs_scan.workbench.dashboard_service import validate_config, ProductError
 from test_dashboard_prepare import original, ENTITY, tree
 
 
@@ -644,7 +644,7 @@ def test_native_control_subset_admission_ack_then_normal_11_reuses_full_bank(ori
     )
     recovery_bundle = result["execution_bundle"]
     assert recovery_bundle["inspection_schema_version"] == "1.2.0"
-    from scripts.dashboard_execution import ExecutionGateway
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway
 
     eg = ExecutionGateway(
         {

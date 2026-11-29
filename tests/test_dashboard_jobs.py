@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from scripts.dashboard_jobs import PreparationJobs, DashboardJobError
+from iqs_scan.workbench.dashboard_jobs import PreparationJobs, DashboardJobError
 
 SELECTION={'preview_id':'prepare_'+'1'*32,'preview_token':'a'*64}
 
@@ -166,7 +166,7 @@ def test_corrupt_reference_is_not_empty_success_or_new_apply(setup):
 
 
 def test_explicit_abandon_preserves_partial_owner_records_and_does_not_register(setup):
-    from scripts.dashboard_locks import control_lock
+    from iqs_scan.workbench.dashboard_locks import control_lock
 
     jobs, preparer, registered = setup
     job_id = jobs.submit(SELECTION)["job"]["job_id"]
@@ -224,7 +224,7 @@ def test_same_session_orphan_is_reconcilable_without_reapplying(setup):
 
 
 def test_failed_preparation_waits_out_short_contention_and_persists_original_failure(setup):
-    from scripts.dashboard_locks import control_lock
+    from iqs_scan.workbench.dashboard_locks import control_lock
 
     jobs, preparer, registered = setup
 
@@ -254,7 +254,7 @@ def test_failed_preparation_waits_out_short_contention_and_persists_original_fai
 
 
 def test_lock_deadline_preserves_original_failure_for_cold_read(tmp_path):
-    from scripts.dashboard_locks import control_lock
+    from iqs_scan.workbench.dashboard_locks import control_lock
 
     preparer = Preparer()
     jobs = PreparationJobs(

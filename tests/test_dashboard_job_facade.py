@@ -11,7 +11,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from dashboard_job_facade import (OwnerJobError, OwnerJobFacade, RECOVERY_DURABLE,
+from iqs_scan.workbench.dashboard_job_facade import (OwnerJobError, OwnerJobFacade, RECOVERY_DURABLE,
                                   RECOVERY_UNAVAILABLE)
 
 JOBVIEW_FIELDS = {"command_id", "owner", "owner_job_id", "status", "status_known",
@@ -72,7 +72,7 @@ class FakeExecution:
     def control(self, run_id, action):
         self.control_calls.append((run_id, action))
         if run_id not in self.runs:
-            from dashboard_errors import DashboardExecutionError
+            from iqs_scan.workbench.dashboard_errors import DashboardExecutionError
             raise DashboardExecutionError("run_unknown", "没有该启动记录", 404)
         if action == "inspect":
             return {"run": self.runs[run_id], "preview": {"inspection_sha256": "a" * 64,
@@ -321,7 +321,7 @@ def test_crash_window_resubmit_binds_same_run_without_double_start(tmp_path, gat
     # Simulate: intent written, process died before start() returned a binding.
     body = {"command_request": command_request(command_id="cmd-crash", idempotency_key="idem-C")}
     facade._validate_command_request(body["command_request"])
-    from dashboard_job_facade import PROTOCOL, _now
+    from iqs_scan.workbench.dashboard_job_facade import PROTOCOL, _now
     record = {"protocol": PROTOCOL, "command_id": "cmd-crash",
               "idempotency_key": "idem-C", "kind": "run_scan", "owner_job_id": None,
               "owner_kind": None, "entity_id": "ENT_A", "company": body["command_request"]["company"],
@@ -359,7 +359,7 @@ def test_command_read_recovers_reference_after_process_exit_without_resubmission
 
 
 def test_owner_refusal_records_durable_refusal_and_unavailable_recovery(tmp_path, gates):
-    from dashboard_errors import DashboardExecutionError
+    from iqs_scan.workbench.dashboard_errors import DashboardExecutionError
     def refuse(payload):
         raise DashboardExecutionError("execution_not_ready", "执行前置未满足", 409,
                                       {"bundle_id": "b1"}, prelaunch_not_started=True)
@@ -393,7 +393,7 @@ def test_draft_scope_is_never_exposable(tmp_path, gates):
     # 红线1 counterexample: the façade must not import, shell out to or wrap
     # the draft CLI in any way (docstring mentions are documentation only).
     import ast
-    module = sys.modules["dashboard_job_facade"]
+    module = sys.modules["iqs_scan.workbench.dashboard_job_facade"]
     source = Path(module.__file__).read_text(encoding="utf-8")
     tree = ast.parse(source)
     for node in ast.walk(tree):
@@ -773,7 +773,7 @@ def test_crash_orphan_is_adopted_only_for_an_exact_replay(tmp_path, gates):
     facade = make_facade(tmp_path, gates)
     body = {"command_request": command_request(command_id="cmd-orphan", idempotency_key="idem-O")}
     facade._validate_command_request(body["command_request"])
-    from dashboard_job_facade import PROTOCOL, _now
+    from iqs_scan.workbench.dashboard_job_facade import PROTOCOL, _now
     record = {"protocol": PROTOCOL, "command_id": "cmd-orphan",
               "idempotency_key": "idem-O", "kind": "run_scan", "owner_job_id": None,
               "owner_kind": None, "entity_id": "ENT_A",

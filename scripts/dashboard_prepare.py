@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.workbench.dashboard_prepare."""
-import sys
+"""Published IQS workbench compatibility entry."""
 
-from iqs_scan.workbench import dashboard_prepare as _implementation
+from iqs_scan.workbench.dashboard_prepare import worker_main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.worker_main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["worker_main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(worker_main())

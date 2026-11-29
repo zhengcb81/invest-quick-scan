@@ -9,7 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
-from scripts import dashboard_execution as gateway_module
+from iqs_scan.workbench import dashboard_execution as gateway_module
 ExecutionGateway = gateway_module.ExecutionGateway
 DashboardExecutionError = gateway_module.DashboardExecutionError
 
@@ -881,7 +881,7 @@ def test_retired_reference_rejects_corrupt_local_proof_and_late_finish_cannot_un
 
 
 def test_retire_product_api_unlocks_settings_only_after_explicit_safe_retirement(deployment,tmp_path,monkeypatch):
-    from dashboard_service import DashboardService
+    from iqs_scan.workbench.dashboard_service import DashboardService
     _,runtime,_=deployment
     gateway,run_id,path=retirement_pending_run(deployment)
     monkeypatch.setattr(gateway_module,'_probe_process',lambda _:'absent')
@@ -1514,7 +1514,7 @@ def test_paid_seal_uses_original_locator_after_switching_future_config(deploymen
 
 @pytest.mark.parametrize('legacy_entry', [False, True])
 def test_pending_native_delivery_ignores_future_scan_controls_but_keeps_original_scope(deployment, legacy_entry):
-    from scripts.dashboard_delivery_jobs import DeliveryJobs, STABLE_DEPLOYMENT_PROFILE
+    from iqs_scan.workbench.dashboard_delivery_jobs import DeliveryJobs, STABLE_DEPLOYMENT_PROFILE
     config, runtime, bundle = deployment
     gateway = ExecutionGateway(config)
     original_full = gateway.bundle_registration('test')
@@ -1610,7 +1610,7 @@ def test_process_log_is_redacted_and_visible_while_child_is_still_running(tmp_pa
 
 @pytest.mark.parametrize('created_after,expected', [(True, 'original_pid_reused'), (False, 'present'), (None, 'present')])
 def test_pid_reuse_requires_creation_strictly_after_same_launch_observation(monkeypatch, created_after, expected):
-    from scripts import dashboard_execution as mod
+    from iqs_scan.workbench import dashboard_execution as mod
     monkeypatch.setattr(mod, '_probe_process', lambda pid: 'present')
     monkeypatch.setattr(mod, '_process_created_after', lambda pid, cutoff: created_after)
     value = {'pid': 25008, 'process_state': 'needs_original_inspection', 'started_at': '2026-10-25T22:06:09Z', 'pause_requested_at': '2026-10-25T22:16:09Z'}
@@ -1624,7 +1624,7 @@ def test_pid_reuse_requires_creation_strictly_after_same_launch_observation(monk
 @pytest.mark.skipif(__import__('sys').platform != 'win32', reason='actual Windows readonly API')
 def test_actual_windows_process_time_probe_does_not_signal_current_process():
     import os
-    from scripts import dashboard_execution as mod
+    from iqs_scan.workbench import dashboard_execution as mod
     assert mod._process_created_after(os.getpid(), '2000-01-01T00:00:00Z') is True
     assert mod._process_created_after(os.getpid(), '2100-01-01T00:00:00Z') is False
     assert mod._process_created_after(os.getpid(), 'invalidZ') is None

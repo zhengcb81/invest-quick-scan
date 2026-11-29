@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from scripts import dashboard_prepare as prepare
+from iqs_scan.workbench import dashboard_prepare as prepare
 
 
 TARGETS = [

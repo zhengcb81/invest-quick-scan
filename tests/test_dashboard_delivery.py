@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from scripts.dashboard_execution import ExecutionGateway, DashboardExecutionError
+from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(os.environ.get('IQS_STOCKQA_DELIVERY_TEST_ROOT', ROOT.parent/'StockQAbyLLM')).resolve()
@@ -102,7 +102,7 @@ for item,checkpoint in items:
  mapping[package['items'][0]['observation_id']]=item['work_item_id'];acks.append(_ack_for_package(package))
 print(json.dumps({'work_store':str(store.path),'work_item_ids':mapping,'receipt':{'acks':acks}}))
 '''
-    from scripts.dashboard_owner import _env
+    from iqs_scan.workbench.dashboard_owner import _env
     done = subprocess.run([sys.executable,'-B','-c',script,str(SOURCE),str(tmp_path)],
         capture_output=True,text=True,encoding='utf8',timeout=40,env=_env())
     assert done.returncode == 0, done.stderr
@@ -138,7 +138,7 @@ def test_same_native_receiver_reuses_original_binding_when_locator_label_changes
 def test_scope_export_keeps_unfinished_questions_without_blocking_sealed_answers(tmp_path, monkeypatch, ready_count, missing_work):
     import hashlib
     from iqs_scan.questions import api as questions
-    from scripts.dashboard_delivery import export_deliveries
+    from iqs_scan.workbench.dashboard_delivery import export_deliveries
 
     stockqa_root = tmp_path / 'stockqa-owner'
     stockqa_root.mkdir()
@@ -465,7 +465,7 @@ def test_native_stored_ack_recovers_without_release_and_preserves_partial_siblin
 @pytest.mark.parametrize('derived', [False, True])
 def test_export_archive_process_death_never_publishes_partial_final_bytes(tmp_path, fault, derived):
     """Real process death before publication, then repeat original bytes."""
-    from scripts.dashboard_delivery import _immutable
+    from iqs_scan.workbench.dashboard_delivery import _immutable
     raw=b'{"original":"sealed-package"}'
     import hashlib
     digest=hashlib.sha256(raw).hexdigest()
@@ -490,7 +490,7 @@ else:
 raw=b'{"original":"sealed-package"}'
 module._immutable(Path(sys.argv[2]),raw,**({'expected_digest':hashlib.sha256(raw).hexdigest()} if sys.argv[4]=='derived' else {}))
 '''
-    from scripts.dashboard_owner import _env
+    from iqs_scan.workbench.dashboard_owner import _env
     result=subprocess.run([sys.executable,'-B','-c',code,str(ROOT),str(path),fault,'derived' if derived else 'generic'],env=_env(),
         capture_output=True,text=True,encoding='utf8',timeout=20)
     assert result.returncode==17
@@ -510,7 +510,7 @@ module._immutable(Path(sys.argv[2]),raw,**({'expected_digest':hashlib.sha256(raw
 @pytest.mark.parametrize('release', [False, True])
 def test_exact_content_address_repairs_legacy_torn_derived_cache_without_rewriting_correct_cache(tmp_path, release):
     import hashlib
-    from scripts.dashboard_delivery import _immutable
+    from iqs_scan.workbench.dashboard_delivery import _immutable
     raw=b'{"original":"sealed-or-frozen-release"}'
     digest=hashlib.sha256(raw).hexdigest()
     path=tmp_path/(('release-' if release else '')+digest+'.json')
@@ -526,7 +526,7 @@ def test_exact_content_address_repairs_legacy_torn_derived_cache_without_rewriti
 @pytest.mark.parametrize('fault', ['raw_digest','target_address'])
 def test_derived_cache_repair_requires_matching_original_bytes_and_content_address(tmp_path, fault):
     import hashlib
-    from scripts.dashboard_delivery import _immutable
+    from iqs_scan.workbench.dashboard_delivery import _immutable
     raw=b'{"original":"sealed"}'
     digest=hashlib.sha256(raw).hexdigest()
     path=tmp_path/(digest+'.json' if fault=='raw_digest' else 'unproven-material.json')

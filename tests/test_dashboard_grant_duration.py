@@ -5,8 +5,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from dashboard_service import ProductError, validate_config
-from scripts import dashboard_prepare as prepare
+from iqs_scan.workbench.dashboard_service import ProductError, validate_config
+from iqs_scan.workbench import dashboard_prepare as prepare
 
 
 def test_duration_is_optional_bounded_and_does_not_change_worker_timeouts(tmp_path):

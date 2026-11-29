@@ -8,8 +8,8 @@ from contextlib import nullcontext
 
 import pytest
 
-from scripts.dashboard_batches import BatchGateway, DashboardBatchError
-from scripts import dashboard_batches
+from iqs_scan.workbench.dashboard_batches import BatchGateway, DashboardBatchError
+from iqs_scan.workbench import dashboard_batches
 
 
 def fingerprint(value):
@@ -42,7 +42,7 @@ class FakeExecution:
 
     @staticmethod
     def process_stop_evidence(record):
-        from dashboard_execution import _process_recovery_evidence
+        from iqs_scan.workbench.dashboard_execution import _process_recovery_evidence
         return _process_recovery_evidence(record, False)
 
     def preview(self, payload, **kwargs):
@@ -101,7 +101,7 @@ class FakeExecution:
 
 
 def test_positive_original_preflight_refusal_does_not_turn_into_unknown_launch(tmp_path):
-    from scripts.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
     class KnownPreflight(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         refusal=True
@@ -129,7 +129,7 @@ def test_positive_original_preflight_refusal_does_not_turn_into_unknown_launch(t
 
 
 def test_generic_same_preflight_error_code_is_still_unknown(tmp_path):
-    from scripts.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
     class UnknownPreflight(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         def start(self,payload):
@@ -143,7 +143,7 @@ def test_generic_same_preflight_error_code_is_still_unknown(tmp_path):
 
 
 def test_proved_preview_drift_refreshes_once_then_launches_with_new_intent(tmp_path):
-    from scripts.dashboard_execution import ExecutionGateway, DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
 
     class Drift(FakeExecution):
         prelaunch_refusal = staticmethod(ExecutionGateway.prelaunch_refusal)
@@ -176,7 +176,7 @@ def test_proved_preview_drift_refreshes_once_then_launches_with_new_intent(tmp_p
 
 
 def test_proved_preview_drift_is_bounded(tmp_path):
-    from scripts.dashboard_execution import ExecutionGateway, DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
 
     class Drift(FakeExecution):
         prelaunch_refusal = staticmethod(ExecutionGateway.prelaunch_refusal)
@@ -203,7 +203,7 @@ def test_proved_preview_drift_is_bounded(tmp_path):
 
 @pytest.mark.parametrize('classified,blocked', [(False, []), (True, ['owner_budget_blocked'])])
 def test_preview_drift_never_refreshes_unknown_launch_or_owner_block(tmp_path, classified, blocked):
-    from scripts.dashboard_execution import ExecutionGateway, DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
 
     class Refused(FakeExecution):
         prelaunch_refusal = staticmethod(ExecutionGateway.prelaunch_refusal)
@@ -231,7 +231,7 @@ def test_preview_drift_never_refreshes_unknown_launch_or_owner_block(tmp_path, c
 
 
 def test_old_not_started_proof_is_cleared_before_a_later_lost_launch_response(tmp_path):
-    from scripts.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
     class Twice(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         first=True
@@ -1605,7 +1605,7 @@ def test_legacy_deferred_proof_retains_original_reason_until_later_explicit_resu
 
 @pytest.mark.parametrize('fault',[None,'nonce','unknown_code','profile','bool_api','new_process','uncertain','owner_leased'])
 def test_abandon_proven_prelaunch_only_preserves_all_original_work(tmp_path,fault):
-    from scripts.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
     class OriginalRefusal(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         def preview(self,payload,**kwargs):
@@ -1640,7 +1640,7 @@ def test_abandon_proven_prelaunch_only_preserves_all_original_work(tmp_path,faul
 
 
 def test_generic_error_without_code_cannot_borrow_typed_prelaunch_proof(tmp_path):
-    from scripts.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
     class MisclassifyingAdapter(FakeExecution):
         def start(self,payload):raise RuntimeError('unclassified failure')
         @staticmethod

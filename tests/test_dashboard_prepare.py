@@ -17,12 +17,12 @@ import time
 
 import pytest
 
-from scripts.dashboard_prepare import DashboardPrepareError, PrepareGateway, _env, _new, _apply_guard, _control_path, _native_cli, _timeouts, _sha, _snapshot_sha
+from iqs_scan.workbench.dashboard_prepare import DashboardPrepareError, PrepareGateway, _env, _new, _apply_guard, _control_path, _native_cli, _timeouts, _sha, _snapshot_sha
 
 
 def test_work_binding_transport_uses_only_public_projection(monkeypatch, tmp_path):
     from types import SimpleNamespace
-    from scripts import dashboard_prepare
+    from iqs_scan.workbench import dashboard_prepare
     binding = dict(entity_id='ENT_EXAMPLE', subject_key='ASJ_EXAMPLE', perimeter_sha256='a'*64,
         identity_revision=1, information_cutoff='2026-11-01', scope='entity', scope_id='ENT_EXAMPLE',
         manifest_raw_sha256='b'*64)
@@ -49,7 +49,7 @@ def test_work_binding_transport_uses_only_public_projection(monkeypatch, tmp_pat
 
 def test_work_binding_transport_refuses_duplicate_projection_keys(monkeypatch, tmp_path):
     from types import SimpleNamespace
-    from scripts.dashboard_prepare import _read_continuation_bank
+    from iqs_scan.workbench.dashboard_prepare import _read_continuation_bank
 
     response = (b'{"protocol":"iqs.original_work_bank_bindings/1.0.0",'
                 b'"rows":[{"work_item_id":"foreign"}],"rows":[],"API_requests":0,"database_writes":0}')
@@ -67,7 +67,7 @@ def test_legacy_subject_apply_is_retired_before_any_workspace_access(tmp_path, a
 
 
 def test_frozen_bank_equivalence_ignores_only_route_clock_and_id_not_meaning():
-    from scripts.dashboard_prepare import _equivalent_frozen_bank
+    from iqs_scan.workbench.dashboard_prepare import _equivalent_frozen_bank
     binding={'entity_id':ENTITY,'identity_revision':3,'perimeter_sha256':'a'*64}
     old_route={'decision_id':'old','decided_at':'2026-10-25T01:00:00Z','as_of':'2026-10-25',
         'identity_ref':'same-original-binding','profile_context':{'verified_facts':[]},'module_decisions':['common']}
@@ -103,7 +103,7 @@ def test_frozen_bank_equivalence_ignores_only_route_clock_and_id_not_meaning():
 @pytest.mark.parametrize('fault',['conflicting_hashes','invalid_hash','missing_snapshot','duplicate_snapshot','reader_unavailable','no_active_work'])
 def test_reuse_requires_exact_unique_original_work_hash_and_owner_snapshot(tmp_path,monkeypatch,fault):
     from types import SimpleNamespace
-    from scripts import dashboard_prepare as api
+    from iqs_scan.workbench import dashboard_prepare as api
     binding={'entity_id':ENTITY,'subject_key':'ASJ_test@1','identity_revision':3,'perimeter_sha256':'a'*64}
     payload={'native':{'binding':binding,'selected_listing':{'security_id':'SEC_test'}},
         'manifest':{'questions':[{'id':'Q','scope':'entity'}]},'route':{'as_of':'2026-10-25'}}
@@ -133,7 +133,7 @@ ENTITY = "ENT_1b2a4d3e-0000-4a1b-8c2d-000000000001"
 
 
 def test_only_exact_original_all_reuse_scope_bypasses_paid_preparation():
-    from scripts.dashboard_prepare import _cached_scope_result
+    from iqs_scan.workbench.dashboard_prepare import _cached_scope_result
     ref={'entity_id':ENTITY,'scope':'entity','scope_id':ENTITY}
     questions=[{'id':'Q1'},{'id':'Q2'}]
     state={'quote':{'max_cost_micros':0,'max_http_requests':0},'items':[
@@ -168,7 +168,7 @@ def test_question_subset_shape_rejected_before_owner_reads(tmp_path,monkeypatch,
 
 @pytest.mark.owner_assets
 def test_cache_completion_obeys_real_owner_freshness_cutoff_and_scope_decisions(monkeypatch):
-    from scripts.dashboard_prepare import _cached_scope_result
+    from iqs_scan.workbench.dashboard_prepare import _cached_scope_result
     monkeypatch.syspath_prepend(str(WIKI))
     from stockwiki.quick_scan_freshness import build_gap_plan
     ref={'entity_id':ENTITY,'scope':'entity','scope_id':ENTITY}
@@ -417,7 +417,7 @@ def test_native_verified_missing_country_stays_unknown_and_preview_is_readonly(o
 @pytest.mark.owner_assets
 @pytest.mark.parametrize("original", ["compact"], indirect=True)
 def test_snapshot_maps_native_contract_shape_and_semantic_failures_to_stable_repair_action(original, monkeypatch):
-    from scripts import dashboard_prepare
+    from iqs_scan.workbench import dashboard_prepare
     gateway, base, config = original
     selection = {"entity_id": ENTITY, "owner_snapshot_as_of": "2026-10-25T00:00:00Z",
                  "scope_as_of": None, "scope_selector": "existing"}
@@ -550,7 +550,7 @@ def test_native_fresh_prepare_registers_36_original_work_items_without_http_and_
     assert [item["execution_bundle"]["scope"] for item in result["execution_bundles"]] == ["entity", "security"]
     assert all(item["execution_bundle"]["company_preparation_id"] == preview["preview_id"] for item in result["execution_bundles"])
     assert result["execution_bundle"] == result["bundle"]
-    from scripts.dashboard_execution import ExecutionGateway
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway
     for item in result["execution_bundles"]:
         bundle = item["execution_bundle"]
         command = ExecutionGateway({"stockqa_python": sys.executable})._command(bundle, QA, base / "not-dispatched-output")
@@ -881,7 +881,7 @@ routes.set_current(route['decision_id'],subject_key=sys.argv[5],expected_current
     before = tree(base / "owner")
     # The same trusted server instant resolves an already persisted scope;
     # the browser never supplies or rewrites an authority timestamp.
-    monkeypatch.setattr("scripts.dashboard_prepare._now", lambda: scope_as_of)
+    monkeypatch.setattr("iqs_scan.workbench.dashboard_prepare._now", lambda: scope_as_of)
     selected = gateway.bank_preview({"entity_id": ENTITY, "as_of": cutoff, "scope_selector": "issuer_only"})
     native = json.loads((Path(gateway.options["state_root"]) / "candidates" / selected["preview_id"] / "native.json").read_text(encoding="utf-8"))
     assert selected["can_apply"] and native["binding"]["subject_key"] == subject_key
@@ -1071,7 +1071,7 @@ def test_unapplied_legacy_local_candidate_requires_new_preview_without_rebuildin
 
 @pytest.mark.parametrize('change', [None, 'identity', 'input', 'token', 'config', 'partial'])
 def test_old_local_preview_uses_current_inputs_and_owner_not_an_arbitrary_hour(tmp_path, monkeypatch, change):
-    from scripts import dashboard_prepare
+    from iqs_scan.workbench import dashboard_prepare
     config = {'iqs_root': str(tmp_path), 'stockwiki_root': str(tmp_path), 'workspace_root': str(tmp_path)}
     gateway = PrepareGateway(config)
     monkeypatch.setattr(dashboard_prepare, '_owner_prepare', lambda *args, **kwargs: {
@@ -1120,7 +1120,7 @@ def test_old_local_preview_uses_current_inputs_and_owner_not_an_arbitrary_hour(t
 
 @pytest.mark.parametrize('clock',['information_as_of','successful_scan'])
 def test_cached_scope_retains_owner_scan_clock_without_inventing_fact_dates(clock):
-    from scripts.dashboard_prepare import _cached_scope_result
+    from iqs_scan.workbench.dashboard_prepare import _cached_scope_result
     ref={'entity_id':ENTITY,'scope':'entity','scope_id':ENTITY}
     state={'quote':{'max_cost_micros':0,'max_http_requests':0},'items':[
         {'question_id':'DUPONT_02','subject_ref':ref,'decision':'reuse','reuse_observation_id':'obs_original'}]}
@@ -1169,7 +1169,7 @@ def test_i4_fresh_reuse_expiry_refresh_and_readonly_history_do_not_extend_cache(
     from src.utils.quick_scan_work_store import QuickScanWorkStore
     from stockwiki.paths import WorkspacePaths
     from stockwiki.quick_scan_observations import QuickScanObservationStore
-    from scripts import dashboard_prepare as prepare
+    from iqs_scan.workbench import dashboard_prepare as prepare
 
     gateway, base, config = original
     start = datetime.now(timezone.utc).replace(microsecond=0)
@@ -1367,7 +1367,7 @@ def test_i4_fresh_reuse_expiry_refresh_and_readonly_history_do_not_extend_cache(
 
 @pytest.mark.parametrize('clock',[None,'successful_scan'])
 def test_readonly_cache_preview_preserves_native_dates_and_binds_selected_scope(tmp_path, monkeypatch, clock):
-    from scripts import dashboard_prepare as prepare
+    from iqs_scan.workbench import dashboard_prepare as prepare
     ref = {'entity_id':ENTITY,'primary_issuer_id':ENTITY,'scope':'entity','scope_id':ENTITY,'perimeter_sha256':'a'*64,
            'analysis_subject_id':'ASJ_TEST','analysis_subject_revision':1}
     field = {'field_id':'DUPONT_02','decision':'reuse','reuse_observation_id':'obs_original',

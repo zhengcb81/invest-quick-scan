@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from dashboard_http import product_handler
-from dashboard_service import DashboardService
-from open_dashboard import _handler as static_handler
+from iqs_scan.workbench.dashboard_http import product_handler
+from iqs_scan.workbench.dashboard_service import DashboardService
+from iqs_scan.workbench.open_dashboard import _handler as static_handler
 from iqs_scan.workbench.workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
 
 

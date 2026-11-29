@@ -21,12 +21,12 @@ DASHBOARD = Path(os.environ.get("IQS_DASHBOARD_ROOT", ROOT.parent / "investment-
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from dashboard_http import product_handler
-from dashboard_service import DashboardService
+from iqs_scan.workbench.dashboard_http import product_handler
+from iqs_scan.workbench.dashboard_service import DashboardService
 from test_dashboard_company_result import (
     B03_STOCKWIKI_ROOT, Owner as AssessmentOwner, RESULT_SNAPSHOT, _seed_workspace, _serve,
 )
-from dashboard_company_projection import read_company_assessment
+from iqs_scan.workbench.dashboard_company_projection import read_company_assessment
 from test_dashboard_entity_iqs_link import ENTITY_PAYLOAD
 from test_owner_job_cli import COMMAND as IQS_COMMAND
 from test_owner_job_cli import Execution as FakeExecution

@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from test_dashboard_delivery import delivery, TARGET, SOURCE
-from scripts.dashboard_owner import _env
+from iqs_scan.workbench.dashboard_owner import _env
 
 
 def _delivery_rows(bundle):

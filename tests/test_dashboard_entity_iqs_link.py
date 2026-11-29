@@ -19,8 +19,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-import dashboard_iqs_link as link
-from dashboard_service import DashboardService, ProductError
+from iqs_scan.workbench import dashboard_iqs_link as link
+from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
 
 
 ENTITY_PAYLOAD = {

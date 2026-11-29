@@ -57,3 +57,10 @@ B6 的洁净安装首先暴露缺少 jsonschema。用本机已有真实轮子安
 原问题库的十二个顶层转发脚本都用 sys.modules 替换导入对象，因而可通过旧名字直接拿到整个实现。生产调用者已通过问题库公开 facade 或本域内的明确导入协作。仍存在两类使用者。其一是 README 和技能明示的 question_sets.py 文件命令及已文档化的 Python 操作。其二是 StockQA 的发布线 JSON 组合夹具，仍通过 scripts/routing.py 生成请求并验证路由。
 
 保留这两个明确的静态入口，其余十个旧文件仅被本仓测试和历史冻结材料引用。本仓测试直接使用原所有者。旧版本冻结材料和已发布契约不重写。未把辅助实现、模块级状态或隐式动态导入加入兼容接口。
+
+
+## 工作台替换式入口与独立源码发现
+
+当前基线 129 处替换式入口中，tools 30、workbench 27、experiments 21、query 16、execution 15、foundation 8、acceptance 7、providers 4、answers 1。工作台的旧普通脚本已经不再承担实现，独立导入仍会得到整个内部模块。真实 Dashboard C1 仍从旧文件加载服务和 HTTP 入口，StockQA 仍执行 c06_authority 文件并使用 ExecutionGateway。源码启动与准备进程也使用明确的旧文件命令，因此保留这些路径及既有接口。
+
+属 StockQA 的现行 C06 组合夹具对旧 dashboard_owner 模块私有 _env 做补丁，并依赖该对象恰好是内部实现。本仓保留它，避免改动外部测试或增加针对补丁的兼容路径。其他内部测试已经直接导入实际所有者。独立收集曾证实对 scripts 命名空间副作用的依赖。pytest 现在显式发现源码包，安装测试仍以隔离解释器从真实 wheel 读取。

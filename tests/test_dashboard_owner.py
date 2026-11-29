@@ -14,8 +14,8 @@ import sys
 
 import pytest
 
-from scripts.dashboard_owner import DashboardOwnerError, OwnerGateway, _env
-from scripts.dashboard_membership_request import (
+from iqs_scan.workbench.dashboard_owner import DashboardOwnerError, OwnerGateway, _env
+from iqs_scan.workbench.dashboard_membership_request import (
     OWNER_PROTOCOL,
     apply_keyed_membership,
     membership_history,
@@ -206,7 +206,7 @@ def test_missing_deployment_and_database_are_honest_and_do_not_create(tmp_path):
 
 @pytest.mark.parametrize('timeout', [1, 180, 300, 600])
 def test_saved_timeout_is_accepted_by_owner_deployment(tmp_path, timeout):
-    from scripts.dashboard_service import validate_config
+    from iqs_scan.workbench.dashboard_service import validate_config
     code = tmp_path/'code'
     (code/'stockwiki').mkdir(parents=True)
     (code/'stockwiki/quick_scan_store.py').write_text('', encoding='utf8')
@@ -218,7 +218,7 @@ def test_saved_timeout_is_accepted_by_owner_deployment(tmp_path, timeout):
 
 @pytest.mark.parametrize('timeout', [0, 601, True, float('nan'), float('inf')])
 def test_timeout_bounds_agree_between_configuration_and_owner(tmp_path, timeout):
-    from scripts.dashboard_service import validate_config, ProductError
+    from iqs_scan.workbench.dashboard_service import validate_config, ProductError
     code = tmp_path/'code'
     (code/'stockwiki').mkdir(parents=True)
     (code/'stockwiki/quick_scan_store.py').write_text('', encoding='utf8')
@@ -337,7 +337,7 @@ def test_membership_read_rejects_unversioned_owner_success(tmp_path, monkeypatch
                                                             operation, payload, legacy_reply):
     from types import SimpleNamespace
 
-    from scripts.dashboard_owner import OwnerGateway
+    from iqs_scan.workbench.dashboard_owner import OwnerGateway
 
     code = tmp_path / 'stockwiki-code'
     workspace = tmp_path / 'stockwiki-workspace'

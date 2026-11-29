@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from scripts import dashboard_execution, dashboard_prepare
-from scripts.dashboard_delivery_jobs import DeliveryJobs
+from iqs_scan.workbench import dashboard_execution, dashboard_prepare
+from iqs_scan.workbench.dashboard_delivery_jobs import DeliveryJobs
 
 
 SECRET = "sk-local-only-secret https://private.invalid/?token=never-log"

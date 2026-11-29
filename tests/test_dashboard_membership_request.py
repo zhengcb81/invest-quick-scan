@@ -5,8 +5,8 @@ from copy import deepcopy
 
 import pytest
 
-from scripts.dashboard_membership_request import apply_keyed_membership, membership_request_read
-from scripts.dashboard_owner import DashboardOwnerError
+from iqs_scan.workbench.dashboard_membership_request import apply_keyed_membership, membership_request_read
+from iqs_scan.workbench.dashboard_owner import DashboardOwnerError
 
 
 BASE = {

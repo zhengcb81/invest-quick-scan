@@ -1,6 +1,5 @@
-"""Compatibility entry for iqs_scan.workbench.dashboard_execution."""
-import sys
+"""Published IQS workbench compatibility entry."""
 
-from iqs_scan.workbench import dashboard_execution as _implementation
+from iqs_scan.workbench.dashboard_execution import ExecutionGateway
 
-sys.modules[__name__] = _implementation
+__all__ = ["ExecutionGateway"]

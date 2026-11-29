@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-import c06_authority as exporter
+from iqs_scan.workbench import c06_authority as exporter
 import standard_answers as sa
 from test_standard_answers import published_fixture
 

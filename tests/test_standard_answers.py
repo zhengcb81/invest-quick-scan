@@ -83,7 +83,7 @@ def rehash(record):
 
 
 def test_released_fact_uses_original_answer_and_authority_contracts(tmp_path):
-    import c06_authority
+    from iqs_scan.workbench import c06_authority
     from iqs_scan.questions import frozen_release_projection
     from iqs_scan.questions import module_registry
     import pytest

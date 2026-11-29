@@ -67,3 +67,12 @@
 - 只读恢复和语义回归 70 项通过，重放保留原执行与状态。首轮因未配置真实本地 Agent Runtime 夹具根失败两项，已通过显式指定同一个既有模块路径复验，没有改产品逻辑或跳过测试。收据为 questions-owner-replay-native.xml。
 - 最终定向源码、兼容调用和原静态边界共同通过 39 项、54 子测试，28.23 秒。另原冻结事实题投影通过。收据为 question-b8-final.xml、questions-assessment-fact-native.xml 和 questions-alias-inventory.json。
 - 扩大范围的旧测试组在本机无窗运行器达到时限，无可采信的完成收据。依照原 CI 范围交同版双平台复验，未改动测试选择或旧门禁。
+
+
+## P3-06B9 工作台兼容入口（2026-11-29）
+
+- 已发布基线 5c497e87e89a0638593b0ccc18cb8519403033df，候选在 C:/Temp/s6a/iqwb。批量盘点和前后映射分别为 C:/Temp/s6a/iqwb-proof/all-129-alias-references.json 与 workbench-migration-inventory.json。替换数由 129 降至 103。工作台本轮静态收敛七个公开文件，删去十九个测试别名，保留一个外仓私有补丁依赖。
+- 原 Windows 独立进程实际执行三个旧帮助命令，并分别验证五个旧文件加载时替换模块对象。原 RED 为 workbench-entrypoints-red.xml。公开路由、原工作进程拒绝与架构 105 项通过，6 项依原标记排除。原作业和恢复、导入投递以及 owner 复验 145 项通过，16 项依原标记排除。真实离线 wheel 与现有 temporal、工作台接口及内建资产验证 34 项通过。
+- 对 28 个导入迁移的文件单独收集时，首个测试暴露偶然的 scripts 导入顺序。配置明确源码包所在路径后，实际收集 832 项，81 项仅按原来的 owner_assets 或 live 条件排除，无收集错误。收据 workbench-owner-collection-green.runner.json。
+- Dashboard 精确版本 fd4d62d0043ff74481a60be44bcfc660f6c701f7 的原 C1 测试通过。原 Dashboard 实际适配器通过开在临时回环端口的 IQS 公开 HTTP 访问 StockWiki d80422c1170729f851d16d92aed8e5ff56bfdcbf 的真实公开存储。只创建临时空公司池，重复成员请求返回原回执，无供应商或正式服务。见 workbench-dashboard-cross.xml 和 dashboard-cross-revisions.json。
+- 最终定点源码的原兼容入口、原工作进程拒绝、测试清单和原静态扫描共 14 项通过。见 workbench-final-contracts.xml。最终别名全量差异见 workbench-final-alias-delta.json。

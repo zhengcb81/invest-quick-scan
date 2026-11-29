@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import dashboard_prepare
+from iqs_scan.workbench import dashboard_prepare
 
 
 def test_snapshot_uses_the_public_owner_command(tmp_path, monkeypatch):

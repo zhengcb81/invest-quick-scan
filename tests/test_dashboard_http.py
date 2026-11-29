@@ -13,9 +13,9 @@ import time
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from dashboard_http import product_handler
-from dashboard_service import DashboardService, ProductError
-from dashboard_owner import DashboardOwnerError
+from iqs_scan.workbench.dashboard_http import product_handler
+from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
+from iqs_scan.workbench.dashboard_owner import DashboardOwnerError
 
 
 class LoopbackServer(http.server.ThreadingHTTPServer):
@@ -800,7 +800,7 @@ def test_entity_reads_ignore_ui_generated_answers(tmp_path, monkeypatch, documen
 
 
 def test_new_deployment_defaults_and_template_do_not_select_a_historical_experiment(tmp_path):
-    from dashboard_service import defaults, validate_config
+    from iqs_scan.workbench.dashboard_service import defaults, validate_config
     for historical in ('runs/r25-live/owner-workspace', 'runs/c16b/native-owner-alphabet-01/owner-workspace'):
         (tmp_path / historical).mkdir(parents=True)
     value = defaults(tmp_path)

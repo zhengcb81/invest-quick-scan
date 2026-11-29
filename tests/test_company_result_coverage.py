@@ -20,9 +20,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-import company_result_coverage as coverage_api  # noqa: E402
-import dashboard_company_feedback as feedback  # noqa: E402
-import dashboard_company_projection as projection  # noqa: E402
+from iqs_scan.workbench import company_result_coverage as coverage_api  # noqa: E402
+from iqs_scan.workbench import dashboard_company_feedback as feedback  # noqa: E402
+from iqs_scan.workbench import dashboard_company_projection as projection  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / 'fixtures' / 'company_coverage'
 ENTITY = 'ENT_99deceb6-f58a-48b1-bd6b-437621015d76'

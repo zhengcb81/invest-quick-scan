@@ -1,6 +1,12 @@
-"""Compatibility entry for iqs_scan.workbench.dashboard_service."""
-import sys
+"""Published IQS workbench compatibility entry."""
 
-from iqs_scan.workbench import dashboard_service as _implementation
+from iqs_scan.workbench.dashboard_service import (
+    DashboardService,
+    ProductError,
+    ROOT,
+    defaults,
+    redact,
+    validate_config,
+)
 
-sys.modules[__name__] = _implementation
+__all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]

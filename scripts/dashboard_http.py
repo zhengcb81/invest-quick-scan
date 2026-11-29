@@ -1,6 +1,5 @@
-"""Compatibility entry for iqs_scan.workbench.dashboard_http."""
-import sys
+"""Published IQS workbench compatibility entry."""
 
-from iqs_scan.workbench import dashboard_http as _implementation
+from iqs_scan.workbench.dashboard_http import product_handler
 
-sys.modules[__name__] = _implementation
+__all__ = ["product_handler"]

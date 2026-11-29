@@ -18,10 +18,10 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-import dashboard_company_projection as projection
-import dashboard_iqs_link as link
-from dashboard_http import product_handler
-from dashboard_service import DashboardService, ProductError
+from iqs_scan.workbench import dashboard_company_projection as projection
+from iqs_scan.workbench import dashboard_iqs_link as link
+from iqs_scan.workbench.dashboard_http import product_handler
+from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
 from test_dashboard_http import LoopbackServer
 
 
@@ -686,7 +686,7 @@ def test_company_history_uses_only_stockwiki_public_command(tmp_path):
 
 
 def test_owner_gateway_reads_company_without_an_owner_python_package(tmp_path):
-    from dashboard_owner import OwnerGateway
+    from iqs_scan.workbench.dashboard_owner import OwnerGateway
 
     config = _cli_deployment(tmp_path)
     config['iqs_root'] = str(Path(__file__).resolve().parents[1])
