@@ -13,11 +13,18 @@ def test_real_shards_execute_the_complete_inventory_once(tmp_path):
     root = Path(__file__).resolve().parents[1]
     cases = tmp_path / "cases"
     cases.mkdir()
+    (tmp_path / "pytest.ini").write_text(
+        "[pytest]\nmarkers =\n    live: excluded from the offline inventory\n",
+        encoding="utf-8",
+    )
     (cases / "test_synthetic_inventory.py").write_text(
         "import pytest\n"
         "@pytest.mark.parametrize('value', range(24))\n"
         "def test_offline_state(value):\n"
-        "    assert value >= 0\n",
+        "    assert value >= 0\n"
+        "@pytest.mark.live\n"
+        "def test_live_item_is_excluded():\n"
+        "    raise AssertionError('live test entered the offline shard')\n",
         encoding="utf-8",
     )
     environment = os.environ.copy()
