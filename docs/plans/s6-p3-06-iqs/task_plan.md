@@ -119,7 +119,7 @@
 - [x] 修复 Dashboard 设置跨进程竞争。物理文件 owner 负责读取、原版本比对、原子替换并返回本次提交版本，Workbench 做部署业务一致性检查，下一请求才有序加载后来版本。
 - [x] 将模型策略校验指向已打包的原始 schema。Windows 按 UTF-8 复核历史已付回执。保持公开 F4 读取和付费账本。
 - [ ] ROOT 独审、双平台 CI 和发布。余 12 个替换包含 foundation 的 8 项，以及 3 个冻结模块名和 1 个 Workbench 真实跨仓消费者。后续按退出表处理，冻结历史只用原源码与原证据。
-- [ ] 修复已确认的历史 observation_import_preflight 跨仓读穿透。先查 StockQA 已有可被 CLI 使用的回执读取端口；没有合适公开能力时列入 StockQA 独立清单。保留已有命令和原有回执判定，移除本仓的内部表访问和隐藏默认路径。
+- [x] 修复已确认的历史 observation_import_preflight 跨仓读穿透。先查 StockQA 已有可被 CLI 使用的回执读取端口；没有合适公开能力时列入 StockQA 独立清单。保留已有命令和原有回执判定，移除本仓的内部表访问和隐藏默认路径。
 
 ## P3-06B15 Foundation 与工作台子进程接线
 
@@ -136,3 +136,10 @@
 | B-02 协议可替换 | 两个脱敏环境快照通过真正 StockWiki 子进程调用路径 | RequestPorts 有 8 项。按实际准备、执行、批次、交付、查询拆分，每个用例只接受所需公开协议，≤5 个方法，使用非继承替身驱动。组合复验 HTTP 并发、强停原作业及实际零新费用。 |
 | B-03 洁净安装 | 已声明的 temporal CLI 在空目录可运行。旧搜索回执脚本和安装版验证同一夹具字节一致 | 目标 iqs-workbench、iqs-thin-scan、iqs-snapshot、iqs-query 缺 4/4；仍需注册并走真正 PEP 621 入口、显式工作根、空目录帮助及离线样例。 |
 | 生产体量和外部边界 | AT-01 0，包内显式 from None 0 | 12 个生产文件超 600L。最大 foundation contract_validation 1,528L。Workbench execution 1,379L、prepare 1,220L、job facade 1,206L、batches 978L。按实际职责拆分，并查归档执行的跨仓导入。 |
+
+## P3-06B16 观察预检查询 StockQA 原回执
+
+- [x] 取消 IQS 的数据库处理、全局连接和默认历史账本。沿用原文件命令，配置显式账本和已发布 stockqa-execution-inspect；合法 1.2.0 观察按已发布原搜索 operation 规则合并查询一次。
+- [x] 对实际存在、缺失、owner 不可用，以及非本命令格式的观察分别实测。明确原因并保留 F4；早期格式拒绝不继续判断回执缺失。
+- [ ] ROOT 组合依赖版本并跑同版 Windows/Linux CI。使用已验证的 StockQA a4c3d561 或包含该公共命令的版本。
+- [ ] 对可携带完整 1.2.0 观察的现代 external-context use 单独冻结实际原生样本。若需要支持此类便携观察，扩展由 StockQA 公开确认 source receipt 到原 operation 的关系；IQS 不从 ID 前缀或 SQLite 表推断。1.1 和 compact C06 继续使用各自的既有消费入口。

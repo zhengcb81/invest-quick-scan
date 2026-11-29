@@ -133,3 +133,9 @@
 - 真实 StockQA 公开 cold/warm 工程夹具 2 项通过并生成原生账本。IQS preflight 对存在回执返回 0，对不存在返回 1 和 search_receipt_not_found。账本 SHA 不变，零新调用。见 stockqa-original-external-cold-warm.xml 和 b15-preflight-native-positive-negative.json。
 - 新 wheel SHA e4ca874f1913c8ac2d37042bf59c2f06693d045f832445c451cc39600ccb56e2。空目录无 extras 可以验证规范哈希和现有 temporal 帮助。离线安装锁定 extras 后，旧搜索回执文件和安装版返回逐字节相同验收结果。见 b15-installed-foundation-proof.json。
 - 历史 registry 混合组达到本机单进程限额。已拆分定点组，保留完整 CI。实测剩余尺寸、动态/延迟导入和缺项入口见 b15-measurable-p3-gaps.json。
+
+## P3-06B16 观察预检原搜索命令组合（2026-11-29）
+
+- 父版本 21570fce19607403f86d357992df9d5cd54131d5，工区 C:/Temp/s6a/iqb16。阻断真实 sqlite3 导入后，原文件命令对只用提供证据的普通输入和其它 wire 格式均失败。隔离到 StockQA 公共查询后，原 scanner、原文件行为、最小替身和 F4 原因冷读 13 项通过。见 C:/Temp/s6a/iqb16-proof/b16-observation-preflight-native-red.xml、b16-unchanged-scan-and-f4.xml。
+- 对 StockQA a4c3d561421c30da23d8404af265c2030ddb788f 构建已验证 SHA ef4a4d2e866f8c38cef22bbdeca6be9a28ad17e90e4c6ff226a976b19be4a8e5 的 wheel。在空目录运行实际安装命令和 IQS 原文件，原存在回执 exit 0，缺失 exit 1，账本不可用单独 exit 1 并返回可冷读 F4 引用。旧工程账本 SHA 及 mtime 不变，原预算 2 条及实际 13,000 micros 保持，无真实新外部调用和费用。见 b16-real-stockqa-cli-acceptance.json。
+- 以已存的 StockQA 真实工程测试两种 C06 外部上下文出站记录复验 portable 预检适用范围，见 stockqa-context-use-native-frozen-c06.xml 与 b16-observation-real-receipt-namespaces.json。两条均为 compact，原不适用的观察不再被二次误报回执缺失。未宣称验证完整 1.2.0 的现代 EXTUSE；需要原 owner 样本和回执关系的独立证据。

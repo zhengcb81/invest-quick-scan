@@ -109,3 +109,8 @@ Dashboard 通过原 job 文件发一个真实 TCP 请求时，连接关闭可让
 - 规范 JSON 的公开 API 原先初始化整套 schema，简单 SHA 也加载 jsonschema。原生阻断先复现，再将规范字节、SHA、去重交给独立的纯实现。新旧公开操作继续指向同一函数。
 - Workbench 原本只能改全局环境或补丁私有 _env。OwnerGateway 可以接收确定的 child_environment 快照，继续脱敏。StockQA 的 tests/integration/test_qa_c06_02_subprocess_cli.py 迁到该参数后退役旧模块替换。
 - 真实 owner 测试产生的账本 byte SHA 不变。旧 preflight 对已存在的 operation_id 通过，缺失 ID 返回 search_receipt_not_found。StockQA 公开 stockqa-execution-inspect 接收显式账本及 operation_ids、返回 found 并保留不可读原因，IQS 只消费公开口。三套冻结实验绑定保留原样。
+
+## P3-06B16 搜索回执语义
+
+- 原预检把回执查不到与账本读失败混成一种业务结论，还会在观察格式已经不适用时继续查。现在由 IQS 做适用的本地规则，由 StockQA 判断原回执，区分不在原账本及无法判断。后者形成实际 F4 引用。原使用提供证据而无需查原执行的观察不启动 StockQA。
+- 已保存的两条现代 C06 native external/hybrid 工程夹具用 EXTUSE 引用。它们是 compact C06，实际 observation 缺本命令所需的 portable schema_version、task_mode 和请求哈希，不是本命令能验证的 1.2.0 输入。原命令会同时错报不存在。新检查只保留可以直接确认的格式问题。StockQA 的通用完整观察构造能投影原 provenance，因此未来 1.2.0 加 EXTUSE 需要原 owner 明确证明，而不可用前缀或旧表假设。
