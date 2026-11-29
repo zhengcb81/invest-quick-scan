@@ -844,3 +844,89 @@ def test_results_route_return_to_with_query_context(tmp_path, gates):
         command_id="cmd-ctx", idempotency_key="idem-ctx"), "return_to": return_to})
     assert result["command"]["return_to"] == return_to
     assert facade.get_command("cmd-ctx")["command"]["return_to"] == return_to
+
+
+def test_reconcile_read_does_not_adopt_another_runs_observation(tmp_path, gates):
+    facade = make_facade(tmp_path, gates)
+    gateway = gates["execution"]
+    original = "run-" + "a" * 32
+    other = "run-" + "b" * 32
+    for run_id in (original, other):
+        gateway.launch(run_id, {"process_state": "process_exited", "launcher_state": "paused",
+                                "launch_attempt": 1, "paid_dispatch_started": None})
+
+    reconciliation = facade.act(original, {"action": "reconcile", "idempotency_key": "inspect-once"})
+    assert reconciliation["action_result"]["status_after"] == "succeeded"
+    assert gateway.control_calls == [(original, "inspect")]
+    assert not gateway.start_calls
+    observations = tmp_path / "owner-jobs" / "observations"
+    original_bytes = (observations / f"{original}.json").read_bytes()
+    misplaced = observations / f"{other}.json"
+    misplaced.write_bytes(original_bytes)
+    last_write_ns = misplaced.stat().st_mtime_ns
+
+    reopened = make_facade(tmp_path, gates)
+    assert reopened.get_status(original)["job_view"]["status"] == "succeeded"
+    recovered = reopened.get_status(other)
+    assert recovered["job_view"]["status"] == "unknown"
+    assert recovered["job_view"]["cost_state"] == "unknown"
+    assert recovered["annotation"]["status_source"] == "requires_reconcile"
+    assert recovered["API_requests"] == 0
+    assert gateway.control_calls == [(original, "inspect")]
+    assert not gateway.start_calls
+    assert misplaced.read_bytes() == original_bytes
+    assert misplaced.stat().st_mtime_ns == last_write_ns
+
+
+
+
+def test_recovery_accepts_a_storage_neutral_journal_through_the_native_facade(tmp_path, gates):
+    from contextlib import nullcontext
+
+    class MemoryJournal:
+        def __init__(self):
+            self.actions = {}
+
+        def lock_action(self, owner_job_id):
+            return nullcontext()
+
+        def load_action(self, owner_job_id, action, idempotency_key):
+            return self.actions.get((owner_job_id, action, idempotency_key))
+
+        def record_action(self, owner_job_id, action, idempotency_key, result, *, replace=False):
+            self.actions[owner_job_id, action, idempotency_key] = {"action_result": result}
+
+        def load_observation(self, owner_job_id):
+            return None
+
+        def save_observation(self, owner_job_id, observation):
+            pytest.fail("resume unexpectedly inspected the owner")
+
+    journal = MemoryJournal()
+    state = tmp_path / "never-created"
+    native = gates["execution"]
+    job_id = "run-" + "a" * 32
+    native.launch(job_id, {"process_state": "process_exited", "launcher_state": "paused"})
+    observed = []
+    body = {"action": "resume", "idempotency_key": "original-attempt"}
+
+    def native_resume(owner_job_id, action):
+        assert owner_job_id == job_id and action == "resume"
+        recorded = journal.load_action(job_id, action, body["idempotency_key"])
+        observed.append(recorded["action_result"]["outcome"])
+        raise OSError("original owner stopped before response")
+
+    def open_facade():
+        return OwnerJobFacade(state, execution=lambda: native,
+                              preparation_jobs=lambda: gates["prep"],
+                              delivery_jobs=lambda: gates["delivery"],
+                              batches=lambda: gates["batches"], recovery_journal=journal)
+
+    native.control = native_resume
+    first = open_facade().act(job_id, body)
+    second = open_facade().act(job_id, body)
+    assert first["action_result"]["outcome"] == "unknown"
+    assert second["replayed"] and second["action_result"] == first["action_result"]
+    assert observed == ["unknown"]
+    assert first["API_requests"] == second["API_requests"] == 0
+    assert not state.exists()

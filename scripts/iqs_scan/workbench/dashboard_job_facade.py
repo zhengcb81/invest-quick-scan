@@ -21,23 +21,21 @@ Honesty boundaries kept verbatim from the product:
 from __future__ import annotations
 
 import base64
-import hashlib
 import json
-import os
 import re
 import time
-import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
-from .dashboard_errors import DashboardExecutionError
+from .dashboard_errors import DashboardExecutionError, OwnerJobError
+from .dashboard_job_records import PROTOCOL, digest as _digest, now as _now
+from .dashboard_job_records import read_record as _read, write_record as _write
+from .dashboard_job_recovery import FileJobRecoveryJournal, JobRecoveryJournal
 from .dashboard_locks import control_lock, ControlBusyError
 
 from .dashboard_iqs_link import company_return_entity, safe_entity_id, safe_return_to
 
 
 OWNER_ID = "invest-quick-scan"
-PROTOCOL = "iqs.owner_command/1.0.0"
 # The public CLI/HTTP wire protocol name for this façade (BUILD-PACKAGE §5.1).
 WIRE_PROTOCOL = "iqs-job/1"
 # Version of the allowed-actions / recovery mapping contract. Bump when the
@@ -79,68 +77,6 @@ MAX_PAGE_LIMIT = 100
 # total history beyond them).
 _RUN_PAGE_SIZE = 2000
 _RUN_MAX_PAGES = 5
-_MAX_RECORD_BYTES = 16 * 1024 * 1024
-
-
-class OwnerJobError(Exception):
-    """A façade-level refusal the transport reports as a 4xx envelope."""
-
-    def __init__(self, code, message, status=400, details=None):
-        super().__init__(message)
-        self.code, self.message, self.status = code, message, status
-        self.details = details or {}
-
-
-def _now():
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def _digest(value):
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
-        allow_nan=False, separators=(",", ":")).encode("utf-8")).hexdigest()
-
-
-def _read(path):
-    raw = Path(path).read_bytes()
-    if len(raw) > _MAX_RECORD_BYTES:
-        raise ValueError("record_too_large")
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate_json_key")
-            result[key] = value
-        return result
-    record = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs,
-        parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite_json")))
-    if not isinstance(record, dict):
-        raise ValueError("record_not_object")
-    return record
-
-
-def _write(path, value):
-    raw = (json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > _MAX_RECORD_BYTES:
-        raise ValueError("record_too_large")
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    pending = path.with_name(uuid.uuid4().hex + ".pending")
-    try:
-        with pending.open("xb") as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        for attempt in range(8):
-            try:
-                os.replace(pending, path)
-                break
-            except PermissionError:
-                if attempt == 7:
-                    raise
-                import time
-                time.sleep(min(0.005 * 2 ** attempt, 0.04))
-    finally:
-        pending.unlink(missing_ok=True)
 
 
 def _owner_kind(owner_job_id):
@@ -167,8 +103,9 @@ class OwnerJobFacade:
     """
 
     def __init__(self, state_root, *, execution, preparation_jobs, delivery_jobs, batches,
-                 universe_id=None):
+                 universe_id=None, recovery_journal: JobRecoveryJournal | None = None):
         self.state_root = Path(state_root)
+        self._recovery = recovery_journal if recovery_journal is not None else FileJobRecoveryJournal(self.state_root)
         self._execution = execution
         self._preparation_jobs = preparation_jobs
         self._delivery_jobs = delivery_jobs
@@ -183,14 +120,6 @@ class OwnerJobFacade:
     @property
     def _idem_root(self):
         return self.state_root / "idempotency"
-
-    @property
-    def _observations_root(self):
-        return self.state_root / "observations"
-
-    @property
-    def _actions_root(self):
-        return self.state_root / "actions"
 
     def _lock_path(self, kind, key):
         return self.state_root / "locks" / (kind + "-" + _digest(key)[:32] + ".lock")
@@ -621,14 +550,6 @@ class OwnerJobFacade:
         # is genuinely unknown.
         return "unknown", started_at, updated_at
 
-    def _observed_run_status(self, run_id):
-        """Cached reconcile observation (owner inspection summary), if any."""
-        path = self._observations_root / (run_id + ".json")
-        try:
-            return _read(path)
-        except (OSError, ValueError, TypeError, AttributeError):
-            return None
-
     def _status_from_work_counts(self, counts):
         if not isinstance(counts, dict) or not counts:
             return "unknown"
@@ -791,8 +712,8 @@ class OwnerJobFacade:
             return view, annotation
         if kind == "run":
             status, started_at, updated_at = self._run_status(native)
-            observed = self._observed_run_status(owner_job_id)
-            if status == "unknown" and observed is not None:
+            observed = self._recovery.load_observation(owner_job_id) if status == "unknown" else None
+            if observed is not None:
                 # A previous reconcile cached a dated owner inspection. It is
                 # only usable while the process reference has not moved on.
                 still_stopped = native.get("process_state") in {
@@ -894,8 +815,8 @@ class OwnerJobFacade:
         deadline = time.monotonic() + 5.0
         while True:
             try:
-                with control_lock(self._lock_path("job", owner_job_id)):
-                    replay = self._recorded_action(owner_job_id, action, idempotency_key)
+                with self._recovery.lock_action(owner_job_id):
+                    replay = self._recovery.load_action(owner_job_id, action, idempotency_key)
                     if replay is not None:
                         view, annotation = self.project_job(owner_job_id)
                         return {"protocol": WIRE_PROTOCOL, "replayed": True,
@@ -905,7 +826,7 @@ class OwnerJobFacade:
                     if mutates_owner:
                         unknown = {'action': 'resume', 'outcome': 'unknown',
                                    'notice': '恢复结果待核对原任务。相同请求不会再次恢复。'}
-                        self._record_action(owner_job_id, action, idempotency_key, unknown)
+                        self._recovery.record_action(owner_job_id, action, idempotency_key, unknown)
                     try:
                         result = self._dispatch_action(kind, owner_job_id, action)
                     except Exception:
@@ -913,7 +834,7 @@ class OwnerJobFacade:
                             raise
                         result = unknown
                     else:
-                        self._record_action(owner_job_id, action, idempotency_key, result, replace=mutates_owner)
+                        self._recovery.record_action(owner_job_id, action, idempotency_key, result, replace=mutates_owner)
                 break
             except ControlBusyError as source_error:
                 if time.monotonic() >= deadline:
@@ -966,7 +887,7 @@ class OwnerJobFacade:
                            "launch_attempt": native_run.get("launch_attempt") if isinstance(native_run, dict) else None,
                            "inspection_sha256": preview.get("inspection_sha256") if isinstance(preview, dict) else None,
                            "work_status_counts": counts}
-            self._save_observation(owner_job_id, observation)
+            self._recovery.save_observation(owner_job_id, observation)
             status = self._status_from_work_counts(counts)
             return {"action": "reconcile", "outcome": "inspected", "status_after": status,
                     "observed_at": observation["observed_at"],
@@ -1016,42 +937,6 @@ class OwnerJobFacade:
         return {"action": "resume", "outcome": "requested",
                 "notice": "恢复请求已交原owner链路；原owner复用已保存答案，未知HTTP不重发。",
                 "result_digest": _digest(result) if isinstance(result, dict) else None}
-
-    def _action_path(self, owner_job_id, action, idempotency_key):
-        # 32 hex keeps action files well under the Windows MAX_PATH budget
-        # (the same 32-char digest convention as the delivery job ids).
-        return self._actions_root / owner_job_id / (
-            f"{action}-{_digest({'owner_job_id': owner_job_id, 'action': action,
-                                 'idempotency_key': idempotency_key})[:32]}.json")
-
-    def _recorded_action(self, owner_job_id, action, idempotency_key):
-        path = self._action_path(owner_job_id, action, idempotency_key)
-        try:
-            record = _read(path)
-        except FileNotFoundError:
-            return None
-        except (OSError, ValueError, TypeError, AttributeError) as source_error:
-            raise OwnerJobError("action_record_unavailable", "原动作记录不可读，需核对原任务。", 409) from source_error
-        if record.get("protocol") != PROTOCOL or record.get("action") != action \
-                or record.get("owner_job_id") != owner_job_id \
-                or record.get("idempotency_key") != idempotency_key \
-                or not isinstance(record.get("action_result"), dict):
-            raise OwnerJobError("action_record_unavailable", "原动作记录不匹配，需核对原任务。", 409)
-        return record
-
-    def _record_action(self, owner_job_id, action, idempotency_key, result, *, replace=False):
-        path = self._action_path(owner_job_id, action, idempotency_key)
-        if path.exists() and not replace:
-            return  # Kernel lock held by the caller; first writer wins.
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _write(path, {"protocol": PROTOCOL, "owner_job_id": owner_job_id,
-                      "action": action, "idempotency_key": idempotency_key,
-                      "action_result": result, "recorded_at": _now()})
-
-    def _save_observation(self, owner_job_id, observation):
-        self._observations_root.mkdir(parents=True, exist_ok=True)
-        _write(self._observations_root / (owner_job_id + ".json"),
-               {"protocol": PROTOCOL, "owner_job_id": owner_job_id, **observation})
 
     # ------------------------------------------------------------------ list
     def list_jobs(self, cursor=None, limit=50):

@@ -145,3 +145,10 @@
 - 父提交 dee0a891ea8008efaaedd5d0c88d3a50e795b821，隔离工区 C:/Temp/s6a/iqb17。两项原生 RED 证明 wheel 缺四个目标命令、无实时模型配置的旧 dry-run 失败。报告 C:/Temp/s6a/iqb17-proof/b17-native-and-installed-console-entry-red.xml。
 - 实装 wheel SHA 5317b9d28cd255534890c7a35ddd20e490509a43e0eea611e8416f0e98a4a1d2。新的四个入口和原 temporal 五个帮助通过。Workbench 打印真正启动计划，不启动服务，不执行数据根内同名脚本；snapshot 写出题库/版本，未连接 owner 的 roster 保持 unavailable；draft 实际生成一题、零搜索/模型/费用；query 能力返回验证通过、零 API 和写库。实装从没有源码及 PYTHONPATH 的空目录执行，本轮零实际付费。证据 b17-native-installed-console-report.json。
 - 既有测试复用同一个 wheel fixture 证明四个发行包命令存在，避免重复构建。原边界与定向测试 b17-package-and-native-final.xml，正式同版双平台 CI 由 ROOT 继续。
+
+## B18 · 工作台原作业恢复账本
+
+- 基线为 B17 的 338c5dc106cf177c613743c3307e408bce0a85eb，隔离工区为 C:/Temp/s6a/iqb18。
+- Windows RED [测试收据](C:/Temp/s6a/iqb18-proof/b18-reconcile-provenance-red.xml) 一项失败。只做过核查的原作业渠道正常，另一个只借错位副本的作业被误判成功。
+- Windows 原 Job Facade、真实回环 HTTP 和未改的边界套件 [测试收据](C:/Temp/s6a/iqb18-proof/b18-recovery-native-green.xml) 通过 86 项。验证原并发锁、未知动作持久化及同键回放。HTTP 使用一次性本机端口与隔离配置。
+- 仍保留已冻结的三个实验绑定和 StockQA 旧夹具使用的工作台别名。这里没有修改主线或部署。等待 ROOT 组合和双平台同版验收。
