@@ -1276,14 +1276,29 @@ def test_restart_never_reposts_unknown_process_and_controls_do_not_kill(deployme
 
 def test_pause_drains_company_then_resume_rechecks_original(deployment):
     config, runtime, bundle = deployment
+    child = Path(config["stockqa_root"]) / "main_with_llm.py"
+    original_child = child.read_text(encoding="utf-8")
+    child.write_text(
+        original_child.replace(
+            "time.sleep(0.08)",
+            "deadline = time.monotonic() + 30\n"
+            "while not pathlib.Path('release-draining-child').exists():\n"
+            "    if time.monotonic() >= deadline: raise TimeoutError('test release not sent')\n"
+            "    time.sleep(0.01)",
+        ),
+        encoding="utf-8",
+    )
     gateway = ExecutionGateway(config)
     result = start(gateway)
     run_id = result["run"]["run_id"]
-    assert gateway.control(run_id, "pause")["state"] == "draining"
-    with pytest.raises(DashboardExecutionError) as raised:
-        gateway.control(run_id, "resume")
-    assert raised.value.code == "company_still_draining"
-    wait_done(gateway, run_id)
+    try:
+        assert gateway.control(run_id, "pause")["state"] == "draining"
+        with pytest.raises(DashboardExecutionError) as raised:
+            gateway.control(run_id, "resume")
+        assert raised.value.code == "company_still_draining"
+    finally:
+        (runtime / "release-draining-child").touch()
+        wait_done(gateway, run_id)
     assert gateway.tasks()["tasks"][0]["launcher_state"] == "paused"
     # Real ledger state changes, not the immutable registered request file.
     source = Path(config["stockqa_root"]) / "src/utils/quick_scan_refresh_inspect_cli.py"
