@@ -6,11 +6,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import question_bank  # noqa: E402
+from iqs_scan.questions import question_bank  # noqa: E402
 
 
 def test_thin_default_cli_covers_dynamic_basic_and_preserves_explicit_legacy(tmp_path):
-    import question_sets
+    from iqs_scan.questions import question_sets
     _, modules = question_sets.load_library()
     expected = {q['id'] for module in ('common', 'dupont', 'porter') for q in modules[module]['questions']}
     for mode in ('basic', 'legacy'):
@@ -31,7 +31,7 @@ def test_thin_default_cli_covers_dynamic_basic_and_preserves_explicit_legacy(tmp
 
 def test_thin_compare_preserves_type_core_and_excludes_diagnostic_score(tmp_path, monkeypatch):
     import thin_compare
-    import question_sets
+    from iqs_scan.questions import question_sets
     _, modules = question_sets.load_library()
     replacement = next(q for q in modules['bank']['questions'] if q.get('comparison_role') == 'core')
     run = tmp_path/'runs'/'thin-scan-test-2026-10-18'

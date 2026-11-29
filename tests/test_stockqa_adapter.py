@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import module_contract as mc
-import stockqa_adapter
+from iqs_scan.questions import stockqa_adapter
 
 
 IDENTITY = {

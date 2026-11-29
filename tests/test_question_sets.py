@@ -18,7 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-import question_sets as qs
+from iqs_scan.questions import question_sets as qs
 
 
 def core_constructs(modules=None):

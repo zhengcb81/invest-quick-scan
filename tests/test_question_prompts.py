@@ -10,10 +10,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import question_prompts as qp  # noqa: E402
-import question_sets as qs  # noqa: E402
+from iqs_scan.questions import question_prompts as qp  # noqa: E402
+from iqs_scan.questions import question_sets as qs  # noqa: E402
 import standard_answers as sa  # noqa: E402
-import module_registry  # noqa: E402
+from iqs_scan.questions import module_registry  # noqa: E402
 
 
 def imported_modules(path):
@@ -44,8 +44,8 @@ class QuestionPromptBoundaryTests(unittest.TestCase):
         self.assertIs(sa.standard_prompt, qp.standard_prompt)
 
     def test_clean_process_imports_succeed_in_both_orders(self):
-        for imports in (("standard_answers", "question_sets", "question_prompts"),
-                        ("question_sets", "question_prompts", "standard_answers")):
+        for imports in (("standard_answers", "iqs_scan.questions.question_sets", "iqs_scan.questions.question_prompts"),
+                        ("iqs_scan.questions.question_sets", "iqs_scan.questions.question_prompts", "standard_answers")):
             with self.subTest(imports=imports):
                 code = (
                     "import sys; "

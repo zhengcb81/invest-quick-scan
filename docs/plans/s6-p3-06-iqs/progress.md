@@ -57,3 +57,13 @@
 - 基线 95a062f93c5ddfd0cb347bca3709d92150de7ba9。隔离工区 C:/Temp/s6a/iqsp。真实基线 wheel 在已有依赖后仍报 FileNotFoundError，缺少问题模块 schema。原始收据为 C:/Temp/s6a/iqsp-proof/native-red-after-dependency.runner.json。
 - 构建后 wheel SHA-256 为 584b3a2041b0b61a1b7b09c2a2055bc3983b0b441232dc6beb9016da21a5f6ca。在全新 CPython 3.13 环境用本机已缓存的固定版本 wheel 离线安装 workbench extra。安装模块用隔离模式从空目录执行，明确传入临时资料根、配置与输出。计划无写入，实际快照和原文件入口除两处生成时间外完整一致，共 48 模块、222 问题。模型和网络调用为零，未产生默认状态库。收据为 green-install.runner.json、green-installed-plan.runner.json、green-installed-snapshot.runner.json、green-source-file.runner.json、green-compare-full.runner.json。
 - Windows 无窗组合通过 140 项与 72 子测试，87.01 秒。保留原 temporal 命令、已存在的工作台快照流程及静态边界校验。新测试从真实安装检查全部 47 个内建资源的文件名和 SHA-256。收据为 schema-tests-exact.xml 及同名 .runner.json。候选交 ROOT 独审及同版 CI。
+
+
+## P3-06B8 问题库入口（2026-11-29）
+
+- 精确基线 abd9aeec7b41e68c4a96d834c0f9b451e2fa5e9d，独立工区 C:/Temp/s6a/iqsq。原生 RED 从两个独立解释器复现 question_sets 和 routing 各自替换模块对象。旧 compose 命令在同一组红测仍成功。收据为 C:/Temp/s6a/iqsq-proof/questions-owner-red-separate.xml。
+- 替换式入口从 141 降至 129，十个仅测试用的文件已删除，原 compose 命令和面向 StockQA 的路由路径静态保留。
+- StockQA 精确版本 9f78c289a8a764d7dddab1f0fc4d94dc1aee8695 的四个真实公开 JSON 生产者与消费者组合通过。收据为 questions-stockqa-wire.xml。使用模拟 HTTP 和原持久化逻辑，无真实搜索或模型费用。
+- 只读恢复和语义回归 70 项通过，重放保留原执行与状态。首轮因未配置真实本地 Agent Runtime 夹具根失败两项，已通过显式指定同一个既有模块路径复验，没有改产品逻辑或跳过测试。收据为 questions-owner-replay-native.xml。
+- 最终定向源码、兼容调用和原静态边界共同通过 39 项、54 子测试，28.23 秒。另原冻结事实题投影通过。收据为 question-b8-final.xml、questions-assessment-fact-native.xml 和 questions-alias-inventory.json。
+- 扩大范围的旧测试组在本机无窗运行器达到时限，无可采信的完成收据。依照原 CI 范围交同版双平台复验，未改动测试选择或旧门禁。

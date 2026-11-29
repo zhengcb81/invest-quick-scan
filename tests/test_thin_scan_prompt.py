@@ -18,7 +18,7 @@ import thin_scan  # noqa: E402
 
 
 def test_default_basic_coverage_includes_all_framework_questions():
-    import question_sets
+    from iqs_scan.questions import question_sets
     _, modules = question_sets.load_library()
     questions = thin_scan.default_basic_questions()
     expected = {q['id'] for name in ('common', 'dupont', 'porter') for q in modules[name]['questions']}
@@ -40,7 +40,7 @@ def test_default_basic_coverage_grows_from_library_without_a_fixed_limit(monkeyp
 
 
 def test_diagnostics_are_completed_but_never_change_summary_means():
-    import question_bank
+    from iqs_scan.questions import question_bank
     result = question_bank.summarize([
         {'question_id': 'IQS_01', 'core': True, 'status': 'scored', 'score': 3},
         {'question_id': 'IND_01', 'core': False, 'status': 'scored', 'score': 4},

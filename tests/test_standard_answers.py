@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-import question_sets as qs
+from iqs_scan.questions import question_sets as qs
 import standard_answers as sa
 
 
@@ -84,8 +84,8 @@ def rehash(record):
 
 def test_released_fact_uses_original_answer_and_authority_contracts(tmp_path):
     import c06_authority
-    import frozen_release_projection
-    import module_registry
+    from iqs_scan.questions import frozen_release_projection
+    from iqs_scan.questions import module_registry
     import pytest
 
     release_root = tmp_path / 'resources'

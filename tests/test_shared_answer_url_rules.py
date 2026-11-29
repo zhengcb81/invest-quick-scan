@@ -7,7 +7,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import question_prompts
+from iqs_scan.questions import question_prompts
 
 
 @pytest.mark.parametrize("kind", ["score", "fact"])

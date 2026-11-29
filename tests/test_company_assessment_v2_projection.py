@@ -14,7 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import question_sets as qs  # noqa: E402
+from iqs_scan.questions import question_sets as qs  # noqa: E402
 from iqs_scan.questions import frozen_release_projection as projection  # noqa: E402
 from iqs_scan.questions import api as questions_api  # noqa: E402
 from iqs_scan.questions import question_manifest  # noqa: E402
@@ -355,7 +355,6 @@ def test_v2_fact_question_uses_information_only_and_no_score_construct(tmp_path)
     baseline = release_root / "schemas" / "quick_scan" / "module-legacy-baseline.json"
     baseline.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / "schemas" / "quick_scan" / "module-legacy-baseline.json", baseline)
-    module_registry = __import__("module_registry")
     old_package_id = "pkg_ca11c5c3340cfd45b9dd3babd7f9c0ea60df82c6a489e3a46eb5a2a80fed561e"
     package, _, _, _ = module_registry.load_package(old_package_id, root=release_root)
     body = {key: value for key, value in package.items() if key != "package_id"}

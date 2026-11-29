@@ -15,9 +15,9 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import module_contract as mc  # noqa: E402
-import module_registry as registry  # noqa: E402
-import question_manifest as manifest_contract  # noqa: E402
-import question_sets as qs  # noqa: E402
+from iqs_scan.questions import module_registry as registry  # noqa: E402
+from iqs_scan.questions import question_manifest as manifest_contract  # noqa: E402
+from iqs_scan.questions import question_sets as qs  # noqa: E402
 import standard_answers as sa  # noqa: E402
 
 
@@ -394,7 +394,7 @@ class ModuleRegistryTests(unittest.TestCase):
     def test_unavailable_historical_renderer_fails_closed_without_losing_archive(self):
         published = self.publish()
         manifest = self.manifest("old", {**self.profile, "entity_id": "EXAMPLE_ENTITY_A"})
-        import question_prompts
+        from iqs_scan.questions import question_prompts
         with mock.patch.dict(question_prompts._RENDERERS, {}, clear=True):
             with self.assertRaisesRegex(ValueError, "historical renderer implementation unavailable"):
                 qs.validate_manifest_metric_contract(manifest)
@@ -404,7 +404,7 @@ class ModuleRegistryTests(unittest.TestCase):
         self.assertEqual(len(modules), 48)
 
     def test_new_renderer_keeps_original_prompt_reader_and_tamper_detection(self):
-        import question_prompts
+        from iqs_scan.questions import question_prompts
         published = self.publish()
         original = self.manifest("old-renderer", {**self.profile, "entity_id": "EXAMPLE_ENTITY_A"}, answer_format="standard-1")
         old = question_prompts.renderer_for_release(original["renderer_version"], qs.renderer_rules_sha256())

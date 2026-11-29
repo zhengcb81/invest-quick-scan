@@ -33,7 +33,7 @@ class C06AuthorityTests(unittest.TestCase):
             entity_id='ENT_CONTEXT_FIXTURE', company='Fixture Corp', ticker='FIXTURE')
         cls.manifest['profile']['security_id'] = 'SEC_CONTEXT_FIXTURE'
         # Recompose after changing identity, rather than rehashing a tampered manifest.
-        import question_sets as qs
+        from iqs_scan.questions import question_sets as qs
         with tempfile.TemporaryDirectory(prefix='iqs-context-compose-') as own:
             qs.compose(cls.manifest['profile'], 'quick', own, 'standard-1')
             cls.manifest = qs.read_json(Path(own) / 'manifest.json')
@@ -118,7 +118,7 @@ class C06AuthorityTests(unittest.TestCase):
             self.create(bad)
 
     def test_missing_security_scope_is_not_invented(self):
-        import question_sets as qs
+        from iqs_scan.questions import question_sets as qs
         profile = copy.deepcopy(self.manifest['profile'])
         profile.pop('security_id')
         with tempfile.TemporaryDirectory(prefix='iqs-context-unbound-') as own:

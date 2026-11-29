@@ -17,15 +17,15 @@ from jsonschema import Draft202012Validator, FormatChecker
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import module_contract as mc
-import question_library
-import question_sets as qs
+from iqs_scan.questions import question_library
+from iqs_scan.questions import question_sets as qs
 
 
 def _basic_count(root):
     """The common coverage includes required diagnostics outside the core score."""
     _, modules = question_library.load_library(root=root)
     return len(qs.basic_questions(modules))
-import routing
+from iqs_scan.questions import routing
 import route_store_handoff as handoff
 
 NOW = "2026-10-09T12:00:00Z"

@@ -8,10 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-import module_registry
-import question_library
-import question_sets
-from question_fingerprints import question_fingerprint
+from iqs_scan.questions import module_registry
+from iqs_scan.questions import question_library
+from iqs_scan.questions import question_sets
+from iqs_scan.questions.question_fingerprints import question_fingerprint
 
 
 ROOT = Path(question_sets.ROOT)

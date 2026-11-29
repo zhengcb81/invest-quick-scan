@@ -286,7 +286,7 @@ def test_export_reads_exact_original_outbox_bytes_and_rejects_foreign_entity(del
 def test_export_existing_outbox_needs_no_current_budget_or_new_send_controls(delivery, tmp_path, monkeypatch, cached_reference):
     import hashlib
     monkeypatch.syspath_prepend(str(ROOT/'scripts'))
-    import frozen_release_projection
+    from iqs_scan.questions import frozen_release_projection
     monkeypatch.setattr(frozen_release_projection, 'create_projection', lambda *a, **kw: {'fixture': 'release'})
     gateway, original, _ = delivery
     original_ids = list(original['work_item_ids'].values())

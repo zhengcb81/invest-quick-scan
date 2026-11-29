@@ -27,7 +27,7 @@ def test_unrelated_registry_extension_does_not_reject_original_answer(original, 
 
 @pytest.mark.parametrize("change", ["schema", "canonical_unit"])
 def test_recovery_uses_original_resources_after_current_resources_evolve(original, monkeypatch, change):
-    import module_registry
+    from iqs_scan.questions import module_registry
     import standard_answers
     from test_shared_answer_semantics import metric
     task, qid, answer, context = original
@@ -58,7 +58,7 @@ def test_recovery_uses_original_resources_after_current_resources_evolve(origina
 
 
 def test_owner_package_resources_remain_bound_and_current_file_is_not_read(original, monkeypatch):
-    import module_registry
+    from iqs_scan.questions import module_registry
     import standard_answers
     task, qid, answer, context = original
     package, _, _, _ = module_registry.load_current(root=standard_answers.ROOT)
@@ -73,7 +73,7 @@ def test_owner_package_resources_remain_bound_and_current_file_is_not_read(origi
 def test_semantic_resource_projection_is_detached_path_free_and_replayable(original):
     import json
     import answer_validation
-    import module_registry
+    from iqs_scan.questions import module_registry
     import standard_answers
 
     task, qid, answer, context = original
@@ -102,7 +102,7 @@ def test_semantic_resource_projection_is_detached_path_free_and_replayable(origi
 
 def test_semantic_resource_projection_rejects_changed_payload_or_context(original):
     import copy
-    import module_registry
+    from iqs_scan.questions import module_registry
     import standard_answers
     import answer_validation
 
@@ -126,7 +126,7 @@ def test_semantic_resource_projection_rejects_changed_payload_or_context(origina
 
 def test_historical_resource_lookup_skips_missing_current_and_unrelated_bad_archive(original, monkeypatch, tmp_path):
     import shutil
-    import module_registry
+    from iqs_scan.questions import module_registry
     import standard_answers
     task, qid, answer, context = original
     package, _, _, _ = module_registry.load_current(root=standard_answers.ROOT)
@@ -145,7 +145,7 @@ def test_historical_resource_lookup_skips_missing_current_and_unrelated_bad_arch
 def test_production_selects_original_owner_release_root(native_bound, monkeypatch, tmp_path):
     import answer_validation
     import shutil
-    import module_registry
+    from iqs_scan.questions import module_registry
     import standard_answers
     from iqs_scan.questions import api as questions
     task, qid, answer, services, _, _ = native_bound

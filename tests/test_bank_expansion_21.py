@@ -30,7 +30,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import module_contract as mc  # noqa: E402
-import question_sets as qs  # noqa: E402
+from iqs_scan.questions import question_sets as qs  # noqa: E402
 import scoring_rubrics as sr  # noqa: E402
 
 
@@ -243,7 +243,7 @@ class RequiredBasicCoverageTests(unittest.TestCase):
             self.assertEqual(len(manifest['questions']), manifest['question_count'])
 
     def test_historical_default_selection_comes_from_frozen_module_versions(self):
-        import question_selection as selection
+        from iqs_scan.questions import question_selection as selection
         modules = copy.deepcopy(self.modules)
         for mid in ('dupont', 'porter'):
             modules[mid]['version'] = '3.0.0'

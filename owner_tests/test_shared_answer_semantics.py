@@ -31,7 +31,7 @@ from iqs_company_agent_lab.runtime import SyntheticReplayPort
 from iqs_company_agent_lab.events import EventJournal
 from iqs_company_agent_lab.checkpoint import build_checkpoint
 from iqs_company_agent_lab.canonical import sha256_hex
-import question_prompts
+from iqs_scan.questions import question_prompts
 
 
 @pytest.fixture

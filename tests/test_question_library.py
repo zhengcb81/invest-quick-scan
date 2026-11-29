@@ -61,8 +61,8 @@ class QuestionLibraryBoundaryTests(unittest.TestCase):
 
     def test_clean_process_imports_succeed_in_both_orders_without_live_credentials(self):
         for imports in (
-            ("question_library", "question_sets", "standard_answers"),
-            ("standard_answers", "question_sets", "question_library"),
+            ("iqs_scan.questions.question_library", "iqs_scan.questions.question_sets", "standard_answers"),
+            ("standard_answers", "iqs_scan.questions.question_sets", "iqs_scan.questions.question_library"),
         ):
             with self.subTest(imports=imports):
                 code = "\n".join(f"import {name}" for name in imports)
@@ -79,7 +79,7 @@ class QuestionLibraryBoundaryTests(unittest.TestCase):
                 self.assertEqual(result.stdout, "")
 
     def test_local_json_helpers_round_trip_only_inside_unique_temp_root(self):
-        import question_library as library
+        from iqs_scan.questions import question_library as library
 
         with tempfile.TemporaryDirectory(prefix="iqs-question-library-") as temp_dir:
             path = Path(temp_dir) / "nested" / "config.json"
@@ -89,8 +89,8 @@ class QuestionLibraryBoundaryTests(unittest.TestCase):
             self.assertTrue(path.resolve().is_relative_to(Path(temp_dir).resolve()))
 
     def test_catalog_and_profile_contract_match_legacy_facade_at_injected_root(self):
-        import question_library as library
-        import question_sets as question_cli
+        from iqs_scan.questions import question_library as library
+        from iqs_scan.questions import question_sets as question_cli
         import standard_answers as answers
 
         with tempfile.TemporaryDirectory(prefix="iqs-question-catalog-") as temp_dir:

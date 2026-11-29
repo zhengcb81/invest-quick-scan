@@ -10,8 +10,8 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import module_registry as registry  # noqa: E402
-import question_sets as qs  # noqa: E402
+from iqs_scan.questions import module_registry as registry  # noqa: E402
+from iqs_scan.questions import question_sets as qs  # noqa: E402
 
 
 def native(path):
