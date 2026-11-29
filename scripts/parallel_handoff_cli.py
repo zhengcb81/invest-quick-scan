@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.acceptance.parallel_handoff_cli."""
-import sys
+"""Legacy IQS file entry for the declared acceptance capability."""
 
-from iqs_scan.acceptance import parallel_handoff_cli as _implementation
+from iqs_scan.acceptance.parallel_handoff_cli import main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

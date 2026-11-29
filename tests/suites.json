@@ -74,6 +74,7 @@
       "test_workbench_background_processes.py"
     ],
     "integration": [
+      "test_acceptance_provider_entrypoints.py",
       "test_workbench_experiment_ownership.py",
       "test_execution_entrypoints.py",
       "test_query_refresh_entrypoints.py",

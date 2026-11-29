@@ -1931,14 +1931,14 @@ def test_paid_only_normal_entry_uses_original_recovery_without_new_send_inputs(
     original = {field: (str(runtime) if field == 'runtime_dir' else bundle.get(field))
                 for field in gateway_module._RECOVERY_FIELDS}
     if action in {'resume', 'existing_start'}:
-        record = json.loads(record_path.read_text())
+        record = json.loads(record_path.read_text(encoding='utf-8'))
         record.update(process_state='process_exited', launcher_state='paused', exit_code=1,
                       recovery_inputs=original)
         put(record_path, record)
     else:
         record_path.unlink()  # No previous launch is needed to restore native paid work.
     admission_path = Path(bundle['admission_config'])
-    admission = json.loads(admission_path.read_text())
+    admission = json.loads(admission_path.read_text(encoding='utf-8'))
     admission['current_permission_error'] = 'delegation_revoked'
     put(admission_path, admission)
     ledger = Path(admission['work_store'])
@@ -1985,7 +1985,7 @@ def test_paid_only_normal_entry_uses_original_recovery_without_new_send_inputs(
         assert result['process_started'] is True and result['paid_dispatch_started'] is False
         launched_id = result['run']['run_id']
         wait_done(gateway, launched_id)
-        record = json.loads((gateway.state_root/(launched_id+'.json')).read_text())
+        record = json.loads((gateway.state_root/(launched_id+'.json')).read_text(encoding='utf-8'))
         child_result = json.loads(Path(record['result_path']).read_text(encoding='utf-8'))
         argv = child_result['argv']
         assert '--seal-deliveries' in argv and '--recover-checkpoints' in argv
@@ -1994,7 +1994,7 @@ def test_paid_only_normal_entry_uses_original_recovery_without_new_send_inputs(
         assert argv[argv.index('--refresh-confirmation-id')+1] == original['confirmation_id']
         assert argv[argv.index('--config')+1] == original['questions']
         assert child_result['model_api_key_present'] is False
-        assert (runtime/'calls.txt').read_text().splitlines() == ['1']
+        assert (runtime/'calls.txt').read_text(encoding='utf-8').splitlines() == ['1']
     assert ledger.read_bytes() == before
 
 

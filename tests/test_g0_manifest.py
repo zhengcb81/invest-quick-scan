@@ -11,7 +11,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import g0_candidate_manifest as manifest
+from iqs_scan.acceptance import g0_candidate_manifest as manifest
 
 
 def test_reviewed_candidate_bytes_remain_immutable_after_g0():

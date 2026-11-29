@@ -15,6 +15,8 @@ from pathlib import Path, PurePosixPath
 
 from jsonschema import Draft202012Validator
 
+from . import handoff_reference_check as references
+
 
 ROOT = REPO_ROOT
 LANE_DIR = ROOT / "docs" / "implementation" / "parallel-lanes"
@@ -163,8 +165,6 @@ def validate_handoff(input_path: Path, package_id: str,
     # because the schema only enforces minLength 7. Off by default so the
     # documented shape-only contract is unchanged.
     if verify_references:
-        from . import handoff_reference_check as references
-
         problems = references.verify_all(report, input_path)
         if problems:
             return _outcome(package_id, "reference_integrity_failed", problems)

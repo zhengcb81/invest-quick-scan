@@ -10,7 +10,7 @@ from unittest.mock import patch
 from jsonschema import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import model_policy as mp
+from iqs_scan.providers import model_policy as mp
 
 
 class ModelPolicyTests(unittest.TestCase):

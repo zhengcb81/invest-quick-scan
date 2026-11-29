@@ -1,16 +1,15 @@
 """Validate the user-editable policy template offline; StockQA owns all execution."""
 
-from iqs_scan import REPO_ROOT
 import argparse
 import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, ValidationError
 
-ROOT = REPO_ROOT
+from ..foundation.api import read_bundled_schema
 
 
 def validate_policy(policy):
-    schema = json.loads((ROOT / 'schemas/model-policy.schema.json').read_text(encoding='utf-8'))
+    schema = read_bundled_schema("model-policy.schema.json")
     Draft202012Validator(schema).validate(policy)
     json.dumps(policy, allow_nan=False)
     groups = {g['id']: g for g in policy['quota_groups']}

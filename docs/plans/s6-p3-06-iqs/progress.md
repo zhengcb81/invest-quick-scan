@@ -116,3 +116,11 @@
 - 真正旧命令测试初始 7 条失败。实际 HTTP 诊断、不同部署配置和空配置问题留在已有 request context，直接使用 Providers 所属的配置读取。原 applicability 文件拒绝保持 exit 3，CLI 冷读从 F4 取回原 FileNotFoundError，只有一次稳定回告。收据为 workbench-experiments-real-red.xml、experiment-native-f4-input-red.xml、workbench-provider-nonobject-red.xml、b13-all-touched-owner-paths.xml。
 - 历史 B01 离线报告最初在已安装环境因读取现场模型配置而失败，见 workbench-experiment-installed-historical-red.runner.json。移除 import 的配置依赖后，源码文件和空环境 wheel 对同一个历史归档得出一致结果，仅新报告生成时间不同。八个原归档文件哈希核对成功。预算保留历史 410 次模型请求、48 次搜索和 $4.869098 上界，本轮零新调用和费用。wheel 同时在空根跑通 Workbench 的诊断，零网络和 API。见 b13-static-wheel-and-historical-archive.json。
 - 不改静态扫描和基线。隔离确认本批相对原 B12 不新增静态发现，见 b13-static-baseline-delta-final.runner.json。原 B11/B12 待组合修复分别见 C:/Temp/s6a/iqfix-proof/at06-query-refresh-cold-read.xml、C:/Temp/s6a/iqfx2-proof/b12-b11-static-execution.xml。总控负责同版组合与双平台 CI。
+
+## P3-06B14 验收、模型配置和工作台设置（2026-11-29）
+
+- 父提交 c9ba5d9d4822468397009402d4534a325c326672。独立工区 C:/Temp/s6a/iqb14，收据目录 C:/Temp/s6a/iqb14-proof。六个真实入口动态替换和两个实例交错保存共 7 RED，未修改的原静态扫描当时通过。初次修复后同组 8 项通过，见 b14-native-red.xml 与 b14-early-unchanged-scan.xml。11 处替换消除，全仓由 23 降到 12，保留六个公开字面命令。消除 handoff validator 内已登记的一处延迟本仓导入。
+- Workbench 原有 HTTP、部署、准备、执行、Owner Job 和工作台边界组合 297 项通过。另两项失败捕获到原付费恢复 JSON 被系统 GBK 解码。仅补测试显式的原始 UTF-8 编码后，原四种恢复和设置竞争共 5 项均通过。收据 b14-workbench-runtime.xml、b14-native-paid-recovery-locale.xml。原样保留真实恢复和零新发送断言。
+- 已安装 B13 真实模型策略命令缺仓外 schema，出口 2。新 wheel 在独立空目录和旧文件对同一原模板输出逐字节一致。wheel SHA 7402921bf85f422eb1b019c4d50fa698e34aeb4766d1fcf7de81b955afe421bf。见 b14-model-policy-b13-wheel-red.runner.json 和 b14-model-policy-wheel-proof.json。
+- 选择包含历史 G0 全树计算和多个临时 Git 仓库的混合组遇到本机短进程截止。分成实际验收及 provider 诊断两组，保留原完整范围交总控的同版双平台 CI。无正式部署、无付费、未改历史模型和归档绑定。
+- 分组最终通过验收和 StockWiki 原冻结回放 45 项、模型和 F4 原传输及原引用证据 60 项。收据 b14-native-acceptance-contracts.xml 和 b14-native-providers-and-owner-replay.xml。

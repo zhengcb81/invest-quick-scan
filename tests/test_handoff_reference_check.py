@@ -16,7 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import handoff_reference_check as refs  # noqa: E402
+from iqs_scan.acceptance import handoff_reference_check as refs  # noqa: E402
 
 
 def _git(repo: Path, *args: str) -> str:

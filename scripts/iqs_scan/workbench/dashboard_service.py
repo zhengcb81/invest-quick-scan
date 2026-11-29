@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-import hashlib
 import json
-import os
 from pathlib import Path
 import secrets
 import threading
@@ -14,9 +12,9 @@ from urllib.parse import urlsplit
 
 from ..foundation.api import operation_state_root, record_operation_failure
 from .dashboard_configuration import ROOT, ProductError, defaults, redact, validate_config
+from .dashboard_configuration_file import ConfigurationRevision, DashboardConfigurationFile
 from .dashboard_deployment import DashboardDeployment
 from .dashboard_iqs_link import normalize_loopback_origin
-from .dashboard_locks import control_lock, ControlBusyError
 from .dashboard_request_context import ObservedResponse, RequestContext
 from .dashboard_requests import DashboardRequest, ResultSnapshots, setup_view
 
@@ -27,6 +25,7 @@ class DashboardService:
                  return_bridge_factory=None):
         self.root = Path(root).resolve()
         self.config_path = Path(config_path or self.root/'config/dashboard.local.json').resolve()
+        self.__settings_file = DashboardConfigurationFile(self.config_path)
         self.csrf_token = secrets.token_urlsafe(32)
         self._lock = threading.RLock()
         self._commands_in_flight = 0
@@ -35,6 +34,7 @@ class DashboardService:
         self._return_bridge_factory = return_bridge_factory
         self.__config = None
         self._config_revision = None
+        self.__config_persisted = False
         self._deployment = None
         self._runtime_origin = None
         try:
@@ -52,9 +52,11 @@ class DashboardService:
         with self._lock:
             return deepcopy(self.__config)
 
-    def _load(self, *, inactive_checked_config=None, keep_active_revision=False):
-        raw = self.config_path.read_bytes() if self.config_path.is_file() else b''
-        revision = hashlib.sha256(raw).hexdigest()
+    def _load(self, *, inactive_checked_config=None, keep_active_revision=False,
+              snapshot: ConfigurationRevision | None = None):
+        snapshot = self.__settings_file.read() if snapshot is None else snapshot
+        raw = snapshot.content
+        revision = snapshot.sha256
         if revision == self._config_revision:
             return
         try:
@@ -76,6 +78,7 @@ class DashboardService:
         )
         self.__config = config
         self._config_revision = revision
+        self.__config_persisted = bool(raw)
         self._snapshots = ResultSnapshots()
 
     def _assert_inactive(self, *, next_config=None):
@@ -132,23 +135,8 @@ class DashboardService:
                 **({'cached_question_count':count} if count else {}),'API_requests':0}
 
     def _save_config(self, config, *, inactive_checked=False):
-        self.config_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with control_lock(self.config_path.with_name(self.config_path.name+'.lock')):
-                current = self.config_path.read_bytes() if self.config_path.is_file() else b''
-                if hashlib.sha256(current).hexdigest() != self._config_revision:
-                    raise ProductError('stale_setup', '连接配置已变化，请刷新重试；原准备不会重做。', 409)
-                temporary = self.config_path.with_name(self.config_path.name+'.'+secrets.token_hex(8)+'.tmp')
-                try:
-                    temporary.write_text(json.dumps(config, ensure_ascii=False, indent=2)+'\n', encoding='utf8')
-                    os.replace(temporary, self.config_path)
-                finally:
-                    temporary.unlink(missing_ok=True)
-        except ControlBusyError as source_error:
-            raise ProductError('setup_busy','另一个服务正在保存连接，刷新后重试；原准备结果保留。',409) from source_error
-        # The locked setup path already checked inactivity before writing.
-        # A different externally loaded configuration must still be checked.
-        self._load(inactive_checked_config=config if inactive_checked else None)
+        written = self.__settings_file.commit(config, expected_sha256=self._config_revision)
+        self._load(snapshot=written, inactive_checked_config=config if inactive_checked else None)
 
     def bind_runtime_origin(self, origin):
         """G-IQS-01: record the address this process actually bound.
@@ -167,12 +155,13 @@ class DashboardService:
             return setup_view(self.__config, self._config_revision, self.config_path)
         if set(body) != {'config', 'revision_sha256'}:
             raise ProductError('invalid_setup_request', '提交config与revision_sha256。')
-        current = self.config_path.read_bytes() if self.config_path.is_file() else b''
-        if body['revision_sha256'] != hashlib.sha256(current).hexdigest():
+        if body['revision_sha256'] != self._config_revision:
             raise ProductError('stale_setup', '连接配置已变化，请刷新后再保存。', 409)
         config = validate_config(body['config'], self.root)
-        if current and config == self.__config:
-            return self._setup()  # No write, reconfiguration or interruption.
+        if self.__config_persisted and config == self.__config:
+            if self.__settings_file.read().sha256 != self._config_revision:
+                raise ProductError('stale_setup', '连接配置已变化，请刷新后再保存。', 409)
+            return self._setup()  # The existing deployment is still current.
         self._gateway('execution')  # Include persisted references on first access.
         self._assert_inactive(next_config=config)
         self._save_config(config, inactive_checked=True)

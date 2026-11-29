@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.acceptance.observation_import_preflight."""
-import sys
+"""Legacy IQS file entry for the declared acceptance capability."""
 
-from iqs_scan.acceptance import observation_import_preflight as _implementation
+from iqs_scan.acceptance.observation_import_preflight import main
 
-if __name__ == '__main__':
-    raise SystemExit(_implementation.main())
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

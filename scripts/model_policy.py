@@ -1,9 +1,9 @@
-"""Compatibility entry for iqs_scan.providers.model_policy."""
-import sys
+"""Legacy IQS file entry for the declared providers capability."""
 
-from iqs_scan.providers import model_policy as _implementation
+from iqs_scan.providers.model_policy import main
 
-if __name__ == '__main__':
-    _implementation.main()
-else:
-    sys.modules[__name__] = _implementation
+__all__ = ["main"]
+
+
+if __name__ == "__main__":
+    main()

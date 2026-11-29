@@ -1,11 +1,9 @@
-"""Compatibility entry for iqs_scan.acceptance.verified_evidence_audit."""
-import sys
+"""Legacy IQS file entry for the declared acceptance capability."""
 
-from iqs_scan.acceptance import verified_evidence_audit as _implementation
+from iqs_scan.acceptance.verified_evidence_audit import main
 
-main = _implementation.main
+__all__ = ["main"]
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     raise SystemExit(main())
-else:
-    sys.modules[__name__] = _implementation

@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import model_config  # noqa: E402
+from iqs_scan.providers import model_config  # noqa: E402
 
 
 def test_minimax_model_is_canonical_and_single_sourced():

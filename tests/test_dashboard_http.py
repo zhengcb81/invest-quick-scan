@@ -550,6 +550,48 @@ def test_changed_setup_checks_running_references_once_and_keeps_active_guard(tmp
     assert service.config['workspace_label'] == 'changed'
 
 
+def test_setup_returns_its_own_committed_revision_even_if_a_second_owner_saves_first(tmp_path, monkeypatch):
+    from iqs_scan.foundation import file_lock
+
+    class IdleExecution(Execution):
+        def active_references(self):
+            return {"items": []}
+
+    first = DashboardService(tmp_path, owner_factory=Owner, execution_factory=IdleExecution)
+    second = DashboardService(tmp_path, owner_factory=Owner, execution_factory=IdleExecution)
+    _, original = first.dispatch("GET", "/api/product/setup")
+    real_kernel_lock = file_lock._kernel_lock
+    competing = []
+
+    @contextmanager
+    def switch_after_unlock(stream):
+        with real_kernel_lock(stream):
+            yield
+        if Path(stream.name).name != first.config_path.name + ".lock" or competing:
+            return
+        competing.append(None)
+        _, snapshot = second.dispatch("GET", "/api/product/setup")
+        body = {
+            "config": {**snapshot["data"]["config"], "workspace_label": "second revision"},
+            "revision_sha256": snapshot["data"]["revision_sha256"],
+        }
+        competing[0] = second.dispatch("PUT", "/api/product/setup", body)
+
+    monkeypatch.setattr(file_lock, "_kernel_lock", switch_after_unlock)
+    body = {
+        "config": {**original["data"]["config"], "workspace_label": "first revision"},
+        "revision_sha256": original["data"]["revision_sha256"],
+    }
+    first_code, result = first.dispatch("PUT", "/api/product/setup", body)
+    assert first_code == 200, result
+    assert competing[0][0] == 200, competing
+    assert result["data"]["config"]["workspace_label"] == "first revision"
+    _, successor = first.dispatch("GET", "/api/product/setup")
+    assert successor["data"]["config"]["workspace_label"] == "second revision"
+    assert successor["data"]["revision_sha256"] == competing[0][1]["data"]["revision_sha256"]
+    assert successor["data"]["revision_sha256"] != result["data"]["revision_sha256"]
+
+
 def test_condition_and_query_validation(product):
     assert call(product, path='/api/product/results?limit=nope')[0] == 400
     assert call(product, path='/api/product/results?filters=%5B%5D')[0] == 400

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-from scripts.stockwiki_mapping_contract import MappingContractError, SCHEMA, validate_mapping_dto
+from iqs_scan.acceptance.stockwiki_mapping_contract import MappingContractError, SCHEMA, validate_mapping_dto
 
 
 ROOT = Path(__file__).resolve().parents[1]

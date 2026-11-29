@@ -96,7 +96,7 @@ def test_acceptance_does_not_silently_downgrade_an_explicit_live_request(tmp_pat
      "OwnerLookupError"),
 ])
 def test_empty_stockwiki_stdout_keeps_public_cause_without_owner_body(tmp_path, program, expected):
-    from scripts import stockwiki_g2b_acceptance as acceptance
+    from iqs_scan.acceptance import stockwiki_g2b_acceptance as acceptance
 
     package = tmp_path / "stockwiki"
     package.mkdir()
@@ -118,7 +118,7 @@ def test_acceptance_never_rewrites_the_owner_golden():
 
 
 def test_fresh_export_uses_public_cli_with_explicit_data_root(monkeypatch, tmp_path):
-    from scripts import stockwiki_g2b_acceptance as acceptance
+    from iqs_scan.acceptance import stockwiki_g2b_acceptance as acceptance
 
     code_root = tmp_path / "checkout with no tests"
     package = code_root / "stockwiki"
@@ -151,7 +151,7 @@ def test_fresh_export_uses_public_cli_with_explicit_data_root(monkeypatch, tmp_p
 
 @pytest.mark.parametrize("bad_payload", [[], {"entity_id": "another entity"}])
 def test_fresh_export_binds_requested_entity_before_consumer(monkeypatch, tmp_path, bad_payload):
-    from scripts import stockwiki_g2b_acceptance as acceptance
+    from iqs_scan.acceptance import stockwiki_g2b_acceptance as acceptance
 
     query = acceptance.OwnerQuery(tmp_path, tmp_path, "ENT_fixture", "2026-09-29T00:00:00Z")
     monkeypatch.setattr(acceptance, "_export", lambda _: json.dumps({"payload": bad_payload}).encode())

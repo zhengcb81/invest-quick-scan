@@ -119,7 +119,7 @@ def test_model_call_reads_the_mapped_key_env(monkeypatch):
 
 def test_model_config_models_expose_key_env():
     """model_config.models() feeds ask_model(); it must expose the mapped field."""
-    import model_config
+    from iqs_scan.providers import model_config
 
     for provider in model_config.models():
         assert "key_env" in provider, f"model {provider.get('id')} lacks key_env"

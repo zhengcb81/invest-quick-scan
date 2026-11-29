@@ -48,3 +48,7 @@
 | zai_route_diagnostic | experiments | 静态绑定原 main 和诊断。 |
 
 本轮完成 19 个迁移，23 个留在后续计划。普通分组还有 foundation 8、acceptance 7 和 providers 4。实际阻塞集中在 StockQA 夹具的 Workbench 私有补丁，另有三个真实冻结模块查找名要保证旧源字节、来源路径和运行次数各自可核对。Workbench 原设置、准备/执行生命周期和旧请求上下文的组合验收仍归独立 owner，provider 诊断端口的成果只覆盖当前独立的只读接线。
+
+## B14 进度
+
+验收 7 项和 providers 4 项迁移完成。六个原文件入口继续执行原命令，五个仅内部调用的脚本已移除。余 12 项是 foundation 8 项、三个真实冻结模块名，以及 StockQA 实际夹具调用的 dashboard_owner。历史归档快照未改。
