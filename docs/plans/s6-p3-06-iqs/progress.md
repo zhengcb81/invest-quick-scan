@@ -36,4 +36,11 @@
 
 - 精确父版本 `d317f34f2bb5d9a146fec0cdfb0fd4e74d780a1e`。真实 Windows 规划命令写入三条同刻事件，由独立的反馈命令冷读，旧顺序实际读成开始、拒绝和失败。RED 收据为 `C:/Temp/s6a/iqs-r3-proof/clock-order-red.xml`。
 - 原生 Windows 定向回归和完整源码原架构 ratchet 共 13 例通过，0 跳过及失败，20.56 秒。验证原耗时、原因引用、退出码、原 run/attempt 和公开字段。收据为 `clock-order-exact.xml` 和同名 `.runner.json`。较宽组合 201 例通过，另两例标为 `owner_assets`，需要本次隔离工区未提供的明确 C06 runtime，按原官方脱机策略不纳入。该次尝试在 `clock-order-win.xml` 保留了两例原始失败。
-- 候选交 ROOT 独审及同版双平台 CI。交付回调选择及早期拒绝目标按配置代隔离是另一条运行时边界问题，单列推进。
+- 初次版本 `3b22be14` 的托管 Linux 通过。Windows 作业 141427359268 用 Python 3.12.10 执行，2 项日志排序失败、2392 项通过、848 子测试通过。新隔离工区同时冻结 UTC 与旧 `monotonic_ns`，并覆盖高精度计数同刻。两条真实 CLI 都复现旧逆序，见 `iqs-coarse-clock-red.xml`。修复及最终回归在 B5 同一候选中交接。
+
+## P3-06B5 传输及交付所有权（2026-11-29）
+
+- 独立工区 `C:/Temp/s6a/iqs-dr` 从 `3b22be1456cdf6ed8c3ad95c2d112317d70571df` 开始。RED 为 `C:/Temp/s6a/iqs-r3-proof/iqs-delivery-http-red.xml`。实际拒绝在原根，随后断流错误被写入替换根。真实准备 HTTP 追加登记后，原交付重复构造执行器。
+- 正式 Windows 脱机标记下，217 项通过、0 失败、0 跳过，24 项由既有 `owner_assets` 标记排除，38.56 秒。覆盖原拒绝与响应写失败共享 run/attempt、后续独立错误在新根、原生交付首交及 Dashboard 统一作业恢复、现有历史和幂等兼容、完整源码 ratchet。原任务期间一个执行运行时、无新增扫描和模型请求。收据为 `iqs-delivery-http-exact.xml` 及同名 `.runner.json`。
+- 较早的组合结果 215 项通过，旧停靠测试的内部 `_launch` 假对象签名漏接新的原作业调度上下文。测试改为真正捕获并重放原工作线程入口，原终态字节、不再派发等断言均保留。候选交 ROOT 独审及同版双平台 CI。
+- B4 时钟修订及 B5 的精确合并源码在 Windows 无窗执行 290 项，0 失败、0 跳过，24 项执行原脱机范围的标记过滤，92.72 秒。两条同钟用例返回正确顺序，历史轮转日志原字节仍可冷读，之前的真实 HTTP、交付和完整架构扫描一并通过。最终收据为 `C:/Temp/s6a/iqs-r3-proof/iqs-delivery-clock-final.xml` 及同名 `.runner.json`。

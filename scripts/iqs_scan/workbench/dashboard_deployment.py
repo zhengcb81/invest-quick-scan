@@ -18,6 +18,7 @@ from .dashboard_delivery_jobs import (
     delivery_deployment_fingerprint,
 )
 from .dashboard_execution import ExecutionGateway
+from .dashboard_import_delivery import deliver_scope
 from .dashboard_job_facade import OwnerJobFacade
 from .dashboard_jobs import DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS, PreparationJobs
 from .dashboard_owner import OwnerGateway
@@ -40,7 +41,7 @@ def _contains_registrations(current, candidate):
 class _DeploymentRuntime:
     """One set of native coordinators, locks and process handles for one active deployment."""
 
-    def __init__(self, root, config, *, owner_factory, execution_factory, prepare_factory, on_prepared, deliver_scope):
+    def __init__(self, root, config, *, owner_factory, execution_factory, prepare_factory, on_prepared):
         self.__root = root
         self.__settings = deepcopy(_configuration_without_registries(config))
         self.__execution_bundles = deepcopy(config["execution_bundles"])
@@ -49,7 +50,6 @@ class _DeploymentRuntime:
         self.__execution_factory = execution_factory
         self.__prepare_factory = prepare_factory
         self.__on_prepared = on_prepared
-        self.__deliver_scope = deliver_scope
         self.__execution: ExecutionGateway | None = None
         self.__prepare: PrepareGateway | None = None
         self.__batch: BatchGateway | None = None
@@ -119,14 +119,25 @@ class _DeploymentRuntime:
                 }
                 # Receiver identity is stable across registrations. A request's
                 # registered-import view is separately owned by its generation.
-                receiver = _owner_gateway(self.__owner_factory, self.__root, self.__settings, {})
+                receiver = self._receiver({})
+                execution = self.execution()
                 self.__delivery = DeliveryJobs(
-                    self.execution(), self.__state_root / "delivery-jobs", digest,
-                    self.__deliver_scope, self._read_batch, fingerprint_profile=STABLE_DEPLOYMENT_PROFILE,
+                    execution, self.__state_root / "delivery-jobs", digest,
+                    self._deliver_with(execution), self._read_batch, fingerprint_profile=STABLE_DEPLOYMENT_PROFILE,
                     deployment_fingerprints=previous, receiver_status=receiver.status,
                     diagnostic_root=self.__state_root,
                 )
             return self.__delivery
+
+    def _receiver(self, bundles):
+        return _owner_gateway(self.__owner_factory, self.__root, self.__settings, bundles)
+
+    def _deliver_with(self, execution):
+        return partial(deliver_scope, execution=execution, receiver=self._receiver,
+                       workspace=self.__settings["workspace_root"], diagnostic_root=self.__state_root)
+
+    def delivery_request(self, execution):
+        return self.delivery_jobs().for_request(execution, self._deliver_with(execution))
 
     def _read_batch(self, batch_id):
         return self.batches().get(batch_id)
@@ -190,10 +201,10 @@ class DashboardDeployment:
 
     @classmethod
     def create(cls, root, config, *, owner_factory, execution_factory, prepare_factory,
-               return_bridge_factory, on_prepared, deliver_scope):
+               return_bridge_factory, on_prepared):
         runtime = _DeploymentRuntime(
             root, config, owner_factory=owner_factory, execution_factory=execution_factory,
-            prepare_factory=prepare_factory, on_prepared=on_prepared, deliver_scope=deliver_scope,
+            prepare_factory=prepare_factory, on_prepared=on_prepared,
         )
         return cls(root, config, runtime, owner_factory=owner_factory, return_bridge_factory=return_bridge_factory)
 
@@ -242,6 +253,9 @@ class DashboardDeployment:
     def delivery_jobs(self):
         return self.__runtime.delivery_jobs()
 
+    def delivery_request(self):
+        return self.__runtime.delivery_request(self.request_gateway("execution"))
+
     def return_verifier(self):
         """CROSS-ID-DASHBOARD-RETURN: the dual-workspace identity verifier."""
         with self.__lock:
@@ -252,7 +266,7 @@ class DashboardDeployment:
     def request_ports(self):
         return RequestPorts(
             self.request_gateway, self.__runtime.preparer, self.__runtime.preparation_jobs,
-            self.__runtime.delivery_jobs, self.__runtime.batches, self.job_facade, self.return_verifier,
+            self.delivery_request, self.__runtime.batches, self.job_facade, self.return_verifier,
         )
 
     def job_facade(self):
@@ -260,7 +274,7 @@ class DashboardDeployment:
             Path(self.__config["state_root"]) / "owner-jobs",
             execution=partial(self.request_gateway, "execution"),
             preparation_jobs=self.__runtime.preparation_jobs,
-            delivery_jobs=self.__runtime.delivery_jobs,
+            delivery_jobs=self.delivery_request,
             batches=self.__runtime.batches,
             universe_id=self.__config["universe_id"],
         )

@@ -172,24 +172,29 @@ def _cli(script, args, env):
                           env=env, cwd=REPO, capture_output=True, text=True, timeout=25)
 
 
-@pytest.mark.parametrize("scenario", ["absent", "absent_same_timestamp", "invalid_arguments", "valid"])
+@pytest.mark.parametrize("scenario", ["absent", "absent_coarse_clock", "absent_same_clock_tick",
+                                   "invalid_arguments", "valid"])
 def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scenario):
     runs = tmp_path / "runs"
     state = runs / "dashboard-runtime"
     _, env = _subprocess("plan", tmp_path)
     env["IQS_FEEDBACK_RUNS_ROOT"] = str(runs)
-    missing_plan = scenario in {"absent", "absent_same_timestamp"}
+    coarse_clock = scenario in {"absent_coarse_clock", "absent_same_clock_tick"}
+    missing_plan = scenario == "absent" or coarse_clock
     writer_env = env
-    if scenario == "absent_same_timestamp":
+    if coarse_clock:
         clock = tmp_path / "coarse-clock"
         clock.mkdir()
+        equal_counter = "time.perf_counter_ns = lambda: 1000\n" if scenario == "absent_same_clock_tick" else ""
         (clock / "sitecustomize.py").write_text(
-            "import datetime\n"
+            "import datetime, time\n"
             "class CoarseUtc(datetime.datetime):\n"
             "    @classmethod\n"
             "    def now(cls, tz=None):\n"
             "        return cls(2026, 11, 29, 12, tzinfo=tz)\n"
-            "datetime.datetime = CoarseUtc\n",
+            "datetime.datetime = CoarseUtc\n"
+            "time.monotonic_ns = lambda: 1000\n"
+            + equal_counter,
             encoding="utf-8",
         )
         writer_env = {**env, "PYTHONPATH": os.pathsep.join((str(clock), env["PYTHONPATH"]))}
@@ -222,8 +227,8 @@ def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scena
     assert reply.returncode == 0, reply.stderr
     trace = json.loads(reply.stdout)["events"]
     assert all(row["timestamp_utc"].endswith("Z") for row in trace)
-    assert all("_monotonic_ns" not in row for row in trace)
-    if scenario == "absent_same_timestamp":
+    assert all("_monotonic_ns" not in row and "_event_order" not in row for row in trace)
+    if coarse_clock:
         assert {row["timestamp_utc"] for row in trace} == {"2026-11-29T12:00:00.000000Z"}
         assert [(row["step_id"], row["state"]) for row in trace] == [
             ("plan.cli", "started"), ("plan.load", "failed"), ("plan.cli", "refused"),
@@ -236,6 +241,29 @@ def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scena
     )
     assert trace[-1]["elapsed_ms"] >= 0
     assert b"fixture-raw-private" not in b"\n".join(_snapshot(state).values())
+
+
+def test_feedback_cli_cold_reads_legacy_log_files_without_rewriting_them(tmp_path):
+    state = tmp_path / "runtime"
+    state.mkdir()
+    _, env = _subprocess("plan", tmp_path)
+    base = {"schema_version": "iqs-runtime-log/1", "owner": "invest-quick-scan",
+            "run_id": "fixture-plan", "attempt_id": "fixture-attempt-plan"}
+    started = {**base, "timestamp_utc": "2026-10-10T12:00:00.000000Z", "step_id": "plan.cli", "state": "started"}
+    failed = {**base, "timestamp_utc": "2026-10-10T12:00:00.000001Z", "step_id": "plan.load", "state": "failed",
+              "code": "plan_input_unavailable"}
+    ended = {**base, "timestamp_utc": "2026-10-10T12:00:00.000002Z", "step_id": "plan.cli", "state": "refused",
+             "elapsed_ms": 0}
+    (state / "runtime-events.jsonl.1").write_text(json.dumps(started) + "\n", encoding="utf-8")
+    (state / "runtime-events.jsonl").write_text(json.dumps(ended) + "\n", encoding="utf-8")
+    (state / "runtime-failures.jsonl").write_text(json.dumps(failed) + "\n", encoding="utf-8")
+    original = _snapshot(state)
+
+    reply = _cli("iqs_feedback_owner.py", ("get-run-trace", "fixture-plan", "fixture-attempt-plan",
+                                           "--state-root", state), env)
+    assert reply.returncode == 0 and not reply.stderr
+    assert json.loads(reply.stdout) == {"events": [started, failed, ended]}
+    assert _snapshot(state) == original
 
 
 def test_production_answer_adapter_keeps_process_import_paths(tmp_path, monkeypatch):

@@ -9,6 +9,7 @@ import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from dashboard_service import DashboardService, validate_config, ProductError
+from iqs_scan.workbench.dashboard_import_delivery import deliver_scope
 
 
 class Execution:
@@ -35,6 +36,13 @@ class Prepare:
         return {'status':'prepared','question_count_total':2,'execution_bundles':[
             {'bundle_id':'company-entity','execution_bundle':{'entity_id':'ENT_X','scope':'entity','scope_id':'ENT_X'}},
             {'bundle_id':'company-security','execution_bundle':{'entity_id':'ENT_X','scope':'security','scope_id':'SEC_X'}}]}
+
+
+def deliver_original(service, execution_factory, receiver_factory):
+    config = service.config
+    return deliver_scope("scope", execution=execution_factory({**config, "bundles": config["execution_bundles"]}),
+                         receiver=lambda bundles: receiver_factory({**config, "bundles": bundles}),
+                         workspace=config["workspace_root"], diagnostic_root=config["state_root"])
 
 
 def wait_job(service, job_id):
@@ -174,7 +182,7 @@ def test_scope_delivery_uses_original_outbox_without_growing_an_all_company_regi
             events.append('import');return {'receipt':{'acks':[]}}
     service=DashboardService(tmp_path,execution_factory=Outbox,owner_factory=Receiver)
     for _ in range(2):
-        reply=service._deliver_scope('scope')
+        reply=deliver_original(service, Outbox, Receiver)
         assert reply['status']==('partial' if references=='missing' else 'delivered')
         if references=='only':
             assert reply['items']==[] and reply['referenced_question_ids']==['CACHED']
@@ -234,7 +242,7 @@ def test_stored_ack_recovers_before_release_export_and_keeps_partial_progress(tm
         def import_preview(self,body): pytest.fail('Existing accepted ACK must not preview/import again')
         def import_apply(self,body): pytest.fail('Existing accepted ACK must not import again')
     service=DashboardService(tmp_path,execution_factory=Outbox,owner_factory=Receiver)
-    result=service._deliver_scope('scope')
+    result=deliver_original(service, Outbox, Receiver)
     assert result['status']==('partial' if remaining else 'delivered')
     assert result['items'][0]['ack_reconciliation']['status']=='delivered'
     assert result['referenced_question_ids']==['CACHED'] and result['API_requests']==0
@@ -266,7 +274,8 @@ def test_mixed_stored_ack_and_missing_ack_import_only_remaining_original_package
         def import_apply(self,payload):
             assert payload['bundle_id']=='P2'
             events.append(('import','W2'));return {'status':'imported','receipt':{'package_id':'P2','acks':[]}}
-    result=DashboardService(tmp_path,execution_factory=Outbox,owner_factory=Receiver)._deliver_scope('scope')
+    service=DashboardService(tmp_path,execution_factory=Outbox,owner_factory=Receiver)
+    result=deliver_original(service, Outbox, Receiver)
     assert result['status']=='delivered' and len(result['items'])==2
     assert events==[('ack','W1'),('preview','W2'),('bind','W2'),('import','W2'),('ack','W2')]
 
@@ -472,12 +481,13 @@ def test_compatible_registry_publications_share_active_lazy_runtime(tmp_path, mo
             super().__init__(config)
             preparations.append(self)
 
-    class ControlledService(DashboardService):
-        def _deliver_scope(self, bundle_id):
-            delivered.append(bundle_id)
-            delivery_started.set()
-            assert release_delivery.wait(10)
-            return {"status": "delivered", "items": []}
+    def controlled_delivery(bundle_id, **owners):
+        delivered.append(bundle_id)
+        delivery_started.set()
+        assert release_delivery.wait(10)
+        return {"status": "delivered", "items": []}
+
+    monkeypatch.setattr("iqs_scan.workbench.dashboard_deployment.deliver_scope", controlled_delivery)
 
     original_dispatch = DashboardRequest.dispatch
 
@@ -491,7 +501,7 @@ def test_compatible_registry_publications_share_active_lazy_runtime(tmp_path, mo
     monkeypatch.setattr(DashboardRequest, "dispatch", capture_old_request)
     config_path = tmp_path / "deployment.json"
     config_path.write_text(json.dumps({"execution_bundles": {"a": {"entity_id": "ENT_a"}}}), encoding="utf-8")
-    service = ControlledService(
+    service = DashboardService(
         tmp_path, config_path=config_path, owner_factory=Receiver,
         execution_factory=RegisteredExecution, prepare_factory=ControlledPrepare,
     )

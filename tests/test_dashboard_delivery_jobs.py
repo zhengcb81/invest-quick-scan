@@ -269,28 +269,37 @@ def test_deferred_worker_does_not_restart_abandoned_job(tmp_path, monkeypatch):
     calls, queued = [], []
     jobs = DeliveryJobs(Execution(), tmp_path, '6'*64,
         lambda key: calls.append(key) or {'status':'delivered'}, lambda _: None)
-    monkeypatch.setattr(jobs, '_launch', lambda job_id, attempt_id: queued.append((job_id, attempt_id)))
+    monkeypatch.setattr(jobs, '_launch', lambda *worker_args: queued.append(worker_args))
     submitted = jobs.submit({'bundle_id':'A'})['job']
     jid = submitted['job_id']
-    assert queued == [(jid, submitted['worker_attempt_id'])]
+    [worker_args] = queued
+    assert worker_args[:2] == (jid, submitted['worker_attempt_id'])
     assert jobs.control(jid, 'abandon')['state'] == 'abandoned'
     before = jobs._path(jid).read_bytes()
     # A previously queued worker only reaches its durable lock after abandon.
-    jobs._run(jid, jobs.get(jid)["worker_attempt_id"])
+    jobs._run(*worker_args)
     assert calls == []
     assert jobs.get(jid)['state'] == 'abandoned'
     assert jobs._path(jid).read_bytes() == before
 
 
-def test_stale_worker_preserves_completed_job_without_new_receiver_io(tmp_path):
-    calls = []
+def test_stale_worker_preserves_completed_job_without_new_receiver_io(tmp_path, monkeypatch):
+    calls, queued = [], []
     jobs = DeliveryJobs(Execution(), tmp_path, '7'*64,
         lambda key: calls.append(key) or {'status':'delivered'}, lambda _: None)
+    launch = jobs._launch
+
+    def capture_launch(*worker_args):
+        queued.append(worker_args)
+        launch(*worker_args)
+
+    monkeypatch.setattr(jobs, '_launch', capture_launch)
     jid = jobs.submit({'bundle_id':'A'})['job']['job_id']
     assert settled(jobs,jid)['state'] == 'completed'
     before = jobs._path(jid).read_bytes()
     jobs.receiver_status = lambda: pytest.fail('Completed worker must not inspect a new receiver')
-    jobs._run(jid, jobs.get(jid)["worker_attempt_id"])
+    [worker_args] = queued
+    jobs._run(*worker_args)
     assert jobs._path(jid).read_bytes() == before
     assert calls == ['A']
 

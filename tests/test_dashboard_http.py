@@ -1,4 +1,5 @@
 """Product HTTP boundary; ephemeral listener, no model calls or production writes."""
+from contextlib import contextmanager
 from pathlib import Path
 import hashlib
 import http.client
@@ -7,6 +8,7 @@ import json
 import socketserver
 import sys
 import threading
+import time
 
 import pytest
 
@@ -234,6 +236,211 @@ def call(product, method='GET', path='/api/product/status', body=None, headers=N
 def write_headers(product):
     service, port, _ = product
     return {'Content-Type': 'application/json', 'X-IQS-CSRF': service.csrf_token, 'Origin': f'http://127.0.0.1:{port}'}
+
+
+@contextmanager
+def _isolated_endpoint(service, root, base_handler=None):
+    class QuietHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    with LoopbackServer(("127.0.0.1", 0),
+                        base_handler or product_handler(QuietHandler, service)) as server:
+        worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .03}, daemon=True)
+        worker.start()
+        try:
+            yield service, server.server_address[1], root
+        finally:
+            server.shutdown()
+            worker.join(5)
+            assert not worker.is_alive()
+
+
+def test_refusal_drain_reset_stays_with_original_http_request(tmp_path, monkeypatch):
+    import os
+    import socket
+    import struct
+
+    from iqs_scan.foundation.api import read_run_trace
+
+    original = tmp_path / "original-runtime"
+    replacement = tmp_path / "replacement-runtime"
+    config = tmp_path / "dashboard.json"
+    config.write_text(json.dumps({"state_root": str(original)}), encoding="utf-8")
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(tmp_path / "outbox"))
+    for key in ("RESEARCH_FEEDBACK_RUN_ID", "RESEARCH_FEEDBACK_ATTEMPT_ID", "RESEARCH_FEEDBACK_OUT"):
+        monkeypatch.delenv(key, raising=False)
+    entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+    service = DashboardService(tmp_path, config_path=config, owner_factory=Owner)
+
+    class QuietHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    class ControlledDrain(product_handler(QuietHandler, service)):
+        def _drain_rejected_body(self):
+            if self.headers.get("Origin") == "https://untrusted.invalid":
+                entered.set()
+                assert release.wait(5)
+            return super()._drain_rejected_body()
+
+        def handle_one_request(self):
+            try:
+                return super().handle_one_request()
+            finally:
+                if getattr(self, "headers", {}).get("Origin") == "https://untrusted.invalid":
+                    finished.set()
+
+    def write(endpoint, method, path, payload):
+        return call(endpoint, method, path, json.dumps(payload), write_headers(endpoint))
+
+    def observations(root):
+        return [json.loads(path.read_bytes())["observation"] for path in (root / "diagnostics").glob("*.jsonl")]
+
+    with _isolated_endpoint(service, tmp_path, ControlledDrain) as endpoint:
+        port = endpoint[1]
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=3) as peer:
+                peer.sendall((f"POST /api/product/universe/apply HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                              "Origin: https://untrusted.invalid\r\nContent-Length: 2\r\n\r\n").encode("ascii"))
+                assert entered.wait(3)
+                status, setup = call(endpoint, path="/api/product/setup")
+                assert status == 200
+                status, switched = write(endpoint, "PUT", "/api/product/setup", {
+                    "config": {**setup["data"]["config"], "state_root": str(replacement)},
+                    "revision_sha256": setup["data"]["revision_sha256"],
+                })
+                assert status == 200 and switched["data"]["config"]["state_root"] == str(replacement)
+                peer.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER,
+                                struct.pack("HH" if os.name == "nt" else "ii", 1, 0))
+            release.set()
+            assert finished.wait(3)
+            status, fresh = call(endpoint, "POST", "/api/product/universe/apply", "{", write_headers(endpoint))
+            assert status == 400 and fresh["error"]["code"] == "invalid_json"
+        finally:
+            release.set()
+
+    original_diagnostics = {row["actual"]: row for row in observations(original)}
+    assert set(original_diagnostics) == {"invalid_origin", "response_delivery_failed"}
+    refusal = original_diagnostics["invalid_origin"]
+    delivery = original_diagnostics["response_delivery_failed"]
+    assert (refusal["run_id"], refusal["attempt_id"]) == (delivery["run_id"], delivery["attempt_id"])
+    assert {row["details_ref"] for row in read_run_trace(original, refusal["run_id"], refusal["attempt_id"])} == {
+        refusal["details_ref"], delivery["details_ref"],
+    }
+    [fresh_observation] = observations(replacement)
+    assert fresh_observation["actual"] == "invalid_json"
+    assert fresh_observation["run_id"] != refusal["run_id"]
+
+
+@pytest.mark.parametrize("resume", [False, True], ids=["submit", "facade-resume"])
+def test_running_delivery_uses_admitted_execution_view_after_preparation_adds_bundles(tmp_path, monkeypatch, resume):
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway
+
+    config = tmp_path / "dashboard.json"
+    config.write_text(json.dumps({"execution_bundles": {"original": {"entity_id": "ENT_ORIGINAL"}}}),
+                      encoding="utf-8")
+    entered, release, hold_attempt = threading.Event(), threading.Event(), threading.Event()
+    if not resume:
+        hold_attempt.set()
+    factories, validations, exports, launches, preparations = [], [], [], [], []
+
+    class Receiver(Owner):
+        def status(self):
+            if hold_attempt.is_set():
+                entered.set()
+                assert release.wait(7)
+            return {"available": True, "store_id": "original-receiver"}
+
+    class Preparer:
+        def __init__(self, config):
+            self.config = config
+
+        def validate_selection(self, selection):
+            assert selection["preview_token"] == "a" * 64
+
+        def apply(self, selection):
+            preparations.append(selection["preview_id"])
+            return {"status": "prepared", "question_count_total": 1, "execution_bundles": [
+                {"bundle_id": "later", "execution_bundle": {"entity_id": "ENT_LATER"}},
+            ]}
+
+    def execution_factory(config):
+        gateway = ExecutionGateway(config)
+        factories.append(gateway)
+        return gateway
+
+    def registration(gateway, bundle_id):
+        validations.append((bundle_id, tuple(gateway.bundles)))
+        return {"bundle_id": bundle_id, "entity_id": "ENT_ORIGINAL", "bundle_fingerprint": "f" * 64}
+
+    def export(gateway, payload):
+        exports.append((payload, tuple(gateway.bundles), gateway.state_root))
+        if not hold_attempt.is_set():
+            return {"status": "partial", "items": [], "import_bundles": {}}
+        return {"status": "exported", "items": [{"status": "referenced"}],
+                "referenced_question_ids": ["Q_ORIGINAL"], "import_bundles": {}}
+
+    def forbidden_launch(gateway, payload):
+        launches.append(payload)
+        pytest.fail("original delivery launched new execution")
+
+    monkeypatch.setattr(ExecutionGateway, "delivery_registration", registration)
+    monkeypatch.setattr(ExecutionGateway, "delivery_receivers", lambda *_: {"items": [], "consumers": []})
+    monkeypatch.setattr(ExecutionGateway, "export_delivery", export)
+    monkeypatch.setattr(ExecutionGateway, "start", forbidden_launch)
+    service = DashboardService(tmp_path, config_path=config, owner_factory=Receiver, prepare_factory=Preparer,
+                               execution_factory=execution_factory)
+
+    def post(endpoint, path, payload):
+        status, wire = call(endpoint, "POST", "/api/product/" + path, json.dumps(payload), write_headers(endpoint))
+        assert status == 200, wire
+        return wire["data"]
+
+    def wait_for_terminal(endpoint, path, select, expected):
+        deadline = time.monotonic() + 7
+        while time.monotonic() < deadline:
+            status, wire = call(endpoint, path="/api/product/" + path)
+            assert status == 200, wire
+            row = select(wire["data"])
+            if row["state"] == expected:
+                return row
+            time.sleep(.02)
+        pytest.fail(f"{path} did not reach {expected}: {row}")
+
+    with _isolated_endpoint(service, tmp_path) as endpoint:
+        try:
+            selection = {"bundle_id": "original"}
+            delivery = post(endpoint, "tasks/deliver", selection)
+            job_id = delivery["job"]["job_id"]
+            if resume:
+                pending = wait_for_terminal(endpoint, "delivery/jobs", lambda result: result["jobs"][0], "partial")
+                assert pending["job_id"] == job_id
+                hold_attempt.set()
+                post(endpoint, f"jobs/{job_id}/resume", {"idempotency_key": "resume-original-delivery"})
+            assert entered.wait(4) and not delivery["attached"]
+            prepared = post(endpoint, "prepare/apply", {"preview_id": "prepare_" + "e" * 32, "preview_token": "a" * 64})
+            wait_for_terminal(endpoint, "prepare/jobs/" + prepared["job"]["job_id"], lambda result: result, "registered")
+            status, setup = call(endpoint, path="/api/product/setup")
+            assert status == 200 and set(setup["data"]["config"]["execution_bundles"]) == {"original", "later"}
+            before_worker_validation = len(validations)
+        finally:
+            release.set()
+        finished = wait_for_terminal(endpoint, "delivery/jobs", lambda result: result["jobs"][0], "completed")
+        assert finished["job_id"] == job_id
+        # A later public request sees the new registry while attaching the already completed original job.
+        replay = post(endpoint, "tasks/deliver", selection)
+        assert replay["attached"] and replay["job"]["job_id"] == finished["job_id"]
+        assert replay["API_requests"] == finished["model_calls"] == 0
+
+    assert len(factories) == len(preparations) == 1
+    assert not launches
+    exported = ({"bundle_id": "original"}, ("original",), Path(service.config["state_root"]))
+    assert exports == [exported] * (2 if resume else 1)
+    admitted = ("original", ("original",))
+    assert validations[:before_worker_validation + 1] == [admitted] * (before_worker_validation + 1)
+    latest = validations[before_worker_validation + 1:]
+    assert latest and set(latest) == {("original", ("original", "later"))}
 
 
 def test_status_get_is_readonly_and_returns_token(product):

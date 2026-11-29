@@ -14,10 +14,9 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
-from ..foundation.api import record_operation_failure
 from .dashboard_assessment_views import AssessmentViews, pin_company_result_route
 from .dashboard_configuration import ProductError, reject_credentials
-from .dashboard_import_delivery import apply_import
+from .dashboard_import_delivery import apply_import, record_partial_failure
 from .dashboard_job_facade import (
     LIMITS_REF_REGISTRY, MAPPING_VERSION, WIRE_PROTOCOL, OWNER_JOB_ID_PATTERN as JOB_ID_PATTERN,
 )
@@ -30,12 +29,6 @@ from .dashboard_membership_request import (
 def setup_view(config, revision, path):
     return {'config': config, 'revision_sha256': revision, 'editable': True,
             'config_path': str(path), 'credential_values_returned': False}
-
-
-def record_partial_failure(error, stage, directory):
-    failure = record_operation_failure(error, stage, code=getattr(error, "code", "owner_unavailable"),
-                                       directory=directory)
-    return {"recorded": failure["recorded"], "details_ref": failure.get("details_ref")}
 
 
 class ResultSnapshots:
@@ -335,13 +328,11 @@ class DashboardRequest:
                 return self.ports.gateway('execution').save_settings(body)
         elif method == 'POST':
             if path == 'tasks/deliver':
-                return self.ports.delivery_jobs().submit(body, execution=self.ports.gateway("execution"))
+                return self.ports.delivery_jobs().submit(body)
             match=re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/deliver',path)
             if match:
                 if body: raise ProductError('invalid_body','选择原公司批即可。')
-                return self.ports.delivery_jobs().submit(
-                    {"batch_id": match[1]}, execution=self.ports.gateway("execution"),
-                )
+                return self.ports.delivery_jobs().submit({"batch_id": match[1]})
             match=re.fullmatch(r'delivery/jobs/(deliveryjob_[a-f0-9]{32})/(resume|abandon)',path)
             if match:
                 if body: raise ProductError('invalid_body','交付恢复无需额外参数。')

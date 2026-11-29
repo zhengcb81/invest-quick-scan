@@ -417,7 +417,7 @@ def test_read_only_export_keeps_layout_and_current_package_validation(delivery,t
 def test_native_stored_ack_recovers_without_release_and_preserves_partial_sibling(delivery, tmp_path, monkeypatch, incomplete):
     """Actual original outbox/ACK validator; only remote stored-ACK read is a port."""
     monkeypatch.syspath_prepend(str(ROOT/'scripts'))
-    from dashboard_service import DashboardService
+    from iqs_scan.workbench.dashboard_import_delivery import deliver_scope
     gateway,bundle,receipt=delivery
     gateway.bind_delivery_consumer(bundle,TARGET,'isolated-original-target')
     original_rows=native_delivery_rows(gateway,bundle)
@@ -443,9 +443,9 @@ def test_native_stored_ack_recovers_without_release_and_preserves_partial_siblin
         def delivery_status(self, package_id):
             return {'receipts':[{'ack':ack} for ack in replies if ack['package_id']==package_id]}
         def import_apply(self, payload): pytest.fail('Accepted stored ACK must never reimport')
-    service=DashboardService(tmp_path,execution_factory=Outbox,owner_factory=Receiver)
     for attempt in range(2):
-        result=service._deliver_scope('original')
+        result=deliver_scope('original', execution=Outbox({}), receiver=Receiver,
+                             workspace='', diagnostic_root=tmp_path/'runtime')
         assert result['status']==('partial' if incomplete else 'delivered')
         assert result['API_requests']==0
         rows=native_delivery_rows(gateway,bundle)

@@ -28,9 +28,10 @@ def product_handler(base_handler, service):
     class ProductHandler(base_handler):
         def handle_one_request(self):
             with operation_scope():
+                self._request_diagnostic_root = service.transport_diagnostic_root()
                 super().handle_one_request()
 
-        def _reply(self, status, payload, *, diagnostic_root=None):
+        def _reply(self, status, payload, *, diagnostic_root):
             raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf8')
             try:
                 self.send_response(status)
@@ -52,11 +53,12 @@ def product_handler(base_handler, service):
             self._reply(response.status, response.payload, diagnostic_root=response.diagnostic_root)
 
         def _deny(self, status, code, message, *, error=None):
-            if hasattr(service, "record_transport_refusal"):
-                service.record_transport_refusal(code, error=error)
+            root = self._request_diagnostic_root
+            service.record_transport_refusal(code, error=error, diagnostic_root=root)
             self._drain_rejected_body()
             self.close_connection = True
-            self._reply(status, {'ok': False, 'error': {'code': code, 'message': message, 'details': {}}})
+            self._reply(status, {'ok': False, 'error': {'code': code, 'message': message, 'details': {}}},
+                        diagnostic_root=root)
             return False
 
         def _drain_rejected_body(self):

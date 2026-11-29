@@ -1,6 +1,15 @@
 """Apply an import using the exact receiver and original execution owners."""
 
+from functools import partial
+
+from ..foundation.api import record_operation_failure
 from .dashboard_configuration import ProductError
+
+
+def record_partial_failure(error, stage, directory):
+    failure = record_operation_failure(error, stage, code=getattr(error, "code", "owner_unavailable"),
+                                       directory=directory)
+    return {"recorded": failure["recorded"], "details_ref": failure.get("details_ref")}
 
 
 def apply_import(owner, bundle, body, *, execution, workspace, record_failure, automatic=False):
@@ -29,3 +38,82 @@ def apply_import(owner, bundle, body, *, execution, workspace, record_failure, a
         else:
             result['ack_reconciliation']={'status':'not_configured','notice':'没有原StockQA账本映射，不能宣称执行器delivered。'}
     return result
+
+
+def deliver_scope(bundle_id, *, execution, receiver, workspace, diagnostic_root):
+    """Reconcile and deliver an original scope using the attempt's captured owners."""
+    log_failure = partial(record_partial_failure, directory=diagnostic_root)
+    outcomes, recovered, referenced = [], set(), []
+    original = []
+
+    # Read accepted ACKs first. The receiver may have committed before a
+    # process interruption or loss of the optional UI release archive.
+    if callable(getattr(execution, "delivery_receivers", None)):
+        try:
+            snapshot = execution.delivery_receivers(bundle_id)
+            referenced = [row["question_id"] for row in snapshot.get("items", []) if row.get("status") == "referenced"]
+            original = snapshot.get("consumers", [])
+            owner = receiver({})
+            status = owner.status()
+            target = {"component": "StockWiki", "namespace": "quick_scan", "store_id": status.get("store_id")}
+            groups = {}
+            for row in original:
+                if (status.get("available") and target["store_id"] and row.get("consumer") == target
+                        and row.get("package_id") and row.get("observation_id") and row.get("work_store")):
+                    groups.setdefault((row["work_store"], row["package_id"]), []).append(row)
+            for (ledger, package_id), rows in groups.items():
+                try:
+                    mapping = {row["observation_id"]: row["work_item_id"] for row in rows}
+                    acks = [row["ack"] for row in owner.delivery_status(package_id).get("receipts", [])
+                            if isinstance(row.get("ack"), dict) and row["ack"].get("observation_id") in mapping
+                            and row["ack"].get("status") in {"accepted", "already_present"}]
+                    if not acks:
+                        continue
+                    result = execution.acknowledge_delivery({"work_store": ledger, "work_item_ids": mapping}, {"acks": acks})
+                    done = {row["work_item_id"] for row in result.get("items", []) if row.get("state") == "delivered"}
+                    if result.get("status") == "delivered":
+                        done.update(mapping.values())
+                    recovered.update(done)
+                    if set(mapping.values()) <= done:
+                        outcomes.append({"package_id": package_id, "status": "already_present", "ack_reconciliation": result})
+                except Exception as error:
+                    log_failure(error, "delivery.ack.lookup")
+        except Exception as error:
+            log_failure(error, "delivery.receivers.lookup")
+
+    result = {"status": "delivered", "items": outcomes, "referenced_question_ids": referenced,
+              "API_requests": 0, "financial_accuracy_proven": False}
+    if original and all(row["work_item_id"] in recovered for row in original):
+        return result
+
+    try:
+        exported = execution.export_delivery({"bundle_id": bundle_id})
+    except Exception as error:
+        if not recovered:
+            raise
+        outcomes.append({"status": "pending", "error_code": getattr(error, "code", "delivery_interrupted"),
+                         "failure_diagnostic": log_failure(error, "delivery.export")})
+        return {**result, "status": "partial"}
+
+    for name, bundle in exported["import_bundles"].items():
+        if bundle.get("work_item_ids") and set(bundle["work_item_ids"].values()) <= recovered:
+            continue
+        try:
+            imported = apply_import(receiver({name: bundle}), bundle, {"bundle_id": name}, execution=execution,
+                                    workspace=workspace, record_failure=log_failure, automatic=True)
+            outcomes.append({"bundle_id": name, "status": imported.get("status"),
+                             "package_id": imported.get("receipt", {}).get("package_id"),
+                             "ack_reconciliation": imported.get("ack_reconciliation")})
+        except Exception as error:
+            outcomes.append({"bundle_id": name, "status": "pending",
+                             "error_code": getattr(error, "code", "delivery_interrupted"),
+                             "failure_diagnostic": log_failure(error, "delivery.import")})
+
+    referenced = exported.get("referenced_question_ids", [])
+    reference_only = (bool(referenced) and not exported["import_bundles"]
+                      and len(exported["items"]) == len(referenced)
+                      and all(row.get("status") == "referenced" for row in exported["items"]))
+    delivered = ((bool(outcomes) or reference_only) and exported["status"] == "exported"
+                 and all(row.get("ack_reconciliation", {}).get("status") == "delivered" for row in outcomes))
+    return {**result, "status": "delivered" if delivered else "partial" if outcomes else "pending",
+            "referenced_question_ids": referenced}

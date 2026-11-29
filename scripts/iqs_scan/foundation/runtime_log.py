@@ -1,6 +1,7 @@
 """Rotating owner-local IQS trace, independent of F4 delivery."""
 
 from datetime import datetime, timezone
+from itertools import count
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -11,6 +12,9 @@ import time
 
 from .file_lock import ControlBusyError, control_lock
 from .json_io import physical_path
+
+
+_event_sequence = count()
 
 
 def _advance_rotation(path, *, begin=False):
@@ -46,8 +50,12 @@ class _LocalHandler(RotatingFileHandler):
 def _append(directory, filename, payload):
     log_path = physical_path(directory / filename)
     now = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+    # Python 3.12 on Windows uses a coarse tick for monotonic_ns. The
+    # performance clock is shared across processes; the local sequence also
+    # orders events from the same process if that counter ties.
+    order = [time.perf_counter_ns(), os.getpid(), next(_event_sequence)]
     payload = {"schema_version": "iqs-runtime-log/1", "timestamp_utc": now,
-               "_monotonic_ns": time.monotonic_ns(), **payload}
+               "_event_order": order, **payload}
     line = json.dumps(payload, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     deadline = time.monotonic() + 0.4
     while True:
@@ -99,6 +107,16 @@ def read_operation_failures(directory, owner, run, attempt):
     return _read_records(directory, owner, run, attempt, ("runtime-failures.jsonl",))
 
 
+def _stored_order(row):
+    order = row.pop("_event_order", None)
+    legacy_tick = row.pop("_monotonic_ns", None)
+    if isinstance(order, list) and len(order) == 3 and all(type(value) is int and value >= 0 for value in order):
+        return (2, *order)
+    if type(legacy_tick) is int and legacy_tick >= 0:
+        return (1, legacy_tick)
+    return (0,)  # Older files retain stable file order within a tied UTC stamp.
+
+
 def _read_records(directory, owner, run, attempt, filenames):
     events = []
     for filename in filenames:
@@ -122,12 +140,8 @@ def _read_records(directory, owner, run, attempt, filenames):
                                 continue
                             if instant.tzinfo is None:
                                 continue
-                            tick = row.pop("_monotonic_ns", None)
-                            # Windows UTC can tie across files. Old rows keep the
-                            # original stable file order when no local tick exists.
-                            order = tick if type(tick) is int and tick >= 0 else -1
                             row.setdefault("state", "failed")
-                            events.append((instant, order, row))
+                            events.append((instant, _stored_order(row), row))
             except OSError:
                 # Rotation or an unavailable file cannot hide the readable generations.
                 continue

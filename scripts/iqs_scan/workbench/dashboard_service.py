@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from functools import partial
 import hashlib
 import json
 import os
@@ -16,11 +15,10 @@ from urllib.parse import urlsplit
 from ..foundation.api import operation_state_root, record_operation_failure
 from .dashboard_configuration import ROOT, ProductError, defaults, redact, validate_config
 from .dashboard_deployment import DashboardDeployment
-from .dashboard_import_delivery import apply_import
 from .dashboard_iqs_link import normalize_loopback_origin
 from .dashboard_locks import control_lock, ControlBusyError
 from .dashboard_request_context import ObservedResponse, RequestContext
-from .dashboard_requests import DashboardRequest, ResultSnapshots, record_partial_failure, setup_view
+from .dashboard_requests import DashboardRequest, ResultSnapshots, setup_view
 
 __all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
 
@@ -75,7 +73,6 @@ class DashboardService:
             self.root, config, owner_factory=self._owner_factory,
             execution_factory=self._execution_factory, prepare_factory=self._prepare_factory,
             return_bridge_factory=self._return_bridge_factory, on_prepared=self._register_prepared,
-            deliver_scope=self._deliver_scope,
         )
         self.__config = config
         self._config_revision = revision
@@ -97,88 +94,6 @@ class DashboardService:
 
     def _delivery_jobs(self):
         return self._deployment.delivery_jobs()
-
-    def _deliver_scope(self, bundle_id):
-        # Capture trusted local references briefly; all slow native I/O runs
-        # OUTSIDE the service lock. Active delivery jobs forbid target switches.
-        with self._lock:
-            config = {**deepcopy(self.__config), 'iqs_root': str(self.root)}
-            config['bundles'] = config['execution_bundles']
-        from .dashboard_execution import ExecutionGateway
-        from .dashboard_owner import OwnerGateway
-        execution=(self._execution_factory or ExecutionGateway)(config)
-        owner_factory=self._owner_factory or OwnerGateway
-        log_failure = partial(record_partial_failure, directory=config["state_root"])
-        outcomes=[];recovered=set();referenced=[];original=[]
-        # Read accepted ACKs before rebuilding optional UI export archives. A
-        # process may have died after receiver commit but before local ACK save.
-        # Native StockQA still validates the exact original package and target.
-        if callable(getattr(execution,'delivery_receivers',None)):
-            try:
-                snapshot=execution.delivery_receivers(bundle_id)
-                referenced=[row['question_id'] for row in snapshot.get('items',[]) if row.get('status')=='referenced']
-                original=snapshot.get('consumers',[])
-                owner=owner_factory({**config,'bundles':{}})
-                receiver=owner.status()
-                target={'component':'StockWiki','namespace':'quick_scan','store_id':receiver.get('store_id')}
-                groups={}
-                for row in original:
-                    if (receiver.get('available') and target['store_id'] and row.get('consumer')==target
-                        and row.get('package_id') and row.get('observation_id') and row.get('work_store')):
-                        groups.setdefault((row['work_store'],row['package_id']),[]).append(row)
-                for (ledger,package_id),rows in groups.items():
-                    try:
-                        mapping={row['observation_id']:row['work_item_id'] for row in rows}
-                        acks=[row['ack'] for row in owner.delivery_status(package_id).get('receipts',[])
-                            if isinstance(row.get('ack'),dict) and row['ack'].get('observation_id') in mapping
-                            and row['ack'].get('status') in {'accepted','already_present'}]
-                        if not acks: continue
-                        result=execution.acknowledge_delivery({'work_store':ledger,'work_item_ids':mapping},{'acks':acks})
-                        done={row['work_item_id'] for row in result.get('items',[]) if row.get('state')=='delivered'}
-                        if result.get('status')=='delivered': done.update(mapping.values())
-                        recovered.update(done)
-                        if set(mapping.values()) <= done:
-                            outcomes.append({'package_id':package_id,'status':'already_present',
-                                'ack_reconciliation':result})
-                    except Exception as exc:
-                        log_failure(exc, 'delivery.ack.lookup')
-                        # Missing/unusable ACKs retain the established import
-                        # path; a successful sibling ACK is already durable.
-                        continue
-            except Exception as exc:
-                log_failure(exc, 'delivery.receivers.lookup')
-        if original and all(row['work_item_id'] in recovered for row in original):
-            return {'status':'delivered','items':outcomes,'referenced_question_ids':referenced,
-                'API_requests':0,'financial_accuracy_proven':False}
-        try:
-            exported=execution.export_delivery({'bundle_id':bundle_id})
-        except Exception as exc:
-            if not recovered: raise
-            outcomes.append({'status':'pending','error_code':getattr(exc,'code','delivery_interrupted'),
-                             'failure_diagnostic': log_failure(exc, 'delivery.export')})
-            return {'status':'partial','items':outcomes,'referenced_question_ids':referenced,
-                'API_requests':0,'financial_accuracy_proven':False}
-        for name,bundle in exported['import_bundles'].items():
-            if bundle.get('work_item_ids') and set(bundle['work_item_ids'].values()) <= recovered:
-                continue
-            try:
-                owner=owner_factory({**config,'bundles':{name:bundle}})
-                result=apply_import(owner,bundle,{'bundle_id':name},execution=execution,
-                    workspace=config['workspace_root'],record_failure=log_failure,automatic=True)
-                outcomes.append({'bundle_id':name,'status':result.get('status'),
-                    'package_id':result.get('receipt',{}).get('package_id'),
-                    'ack_reconciliation':result.get('ack_reconciliation')})
-            except Exception as exc:
-                outcomes.append({'bundle_id':name,'status':'pending','error_code':getattr(exc,'code','delivery_interrupted'),
-                                 'failure_diagnostic': log_failure(exc, 'delivery.import')})
-        referenced=exported.get('referenced_question_ids',[])
-        reference_only=(bool(referenced) and not exported['import_bundles']
-            and len(exported['items'])==len(referenced)
-            and all(row.get('status')=='referenced' for row in exported['items']))
-        delivered=(bool(outcomes) or reference_only) and exported['status']=='exported' and all(row.get('ack_reconciliation',{}).get('status')=='delivered' for row in outcomes)
-        return {'status':'delivered' if delivered else 'partial' if outcomes else 'pending','items':outcomes,
-            'referenced_question_ids':referenced,
-            'API_requests':0,'financial_accuracy_proven':False}
 
     def _register_prepared(self, result, deployment):
         with self._lock:
@@ -263,13 +178,18 @@ class DashboardService:
         self._save_config(config, inactive_checked=True)
         return self._setup()
 
-    def record_transport_refusal(self, code, *, error=None):
-        return record_operation_failure(error, "http.transport", code=code, refusal=True,
-                                        directory=self.__config["state_root"])
+    def transport_diagnostic_root(self):
+        """Capture early transport ownership without loading a new deployment."""
+        with self._lock:
+            return self.__config["state_root"]
 
-    def record_transport_delivery_failure(self, status, *, error, diagnostic_root=None):
+    def record_transport_refusal(self, code, *, error=None, diagnostic_root):
+        return record_operation_failure(error, "http.transport", code=code, refusal=True,
+                                        directory=diagnostic_root)
+
+    def record_transport_delivery_failure(self, status, *, error, diagnostic_root):
         return record_operation_failure(error, "http.response", code="response_delivery_failed",
-                                        directory=diagnostic_root or self.__config["state_root"], substep=f"status-{status}")
+                                        directory=diagnostic_root, substep=f"status-{status}")
 
 
     def dispatch(self, method, target, body=None):
