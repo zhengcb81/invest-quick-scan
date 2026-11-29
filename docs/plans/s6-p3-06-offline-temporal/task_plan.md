@@ -25,17 +25,20 @@
 - 布局决定：**暂存源码布局**（代码留在 `scripts/iqs_scan`，零生产文件移动）。理由：workbench 生产文件与五个巨石受保护；`test_shared_public_boundaries.py` 位置契约断言 `scripts/iqs_scan/foundation`；src/iqs_scan 全量迁移属总控 M08 范围。唯一位置= `scripts/iqs_scan`，下一步= 总控主导的 src/iqs_scan 迁移（写入 handoff）。
 - 新正式命令（console script `iqs-temporal-assess`，运行真实 `assess_reuse`，真实退出码 0/2/1，离线零外部请求）。
 
-## Phase 3 · 测试（Status: in_progress）
+## Phase 3 · 测试（Status: complete）
 
 - 新增 `tests/test_temporal_install_entry.py`（28 用例，已登记 fast 组）：正反例矩阵、C04 黄金双入口逐字节对照、封闭安装 GREEN 探针、真实缺资源同名原因、拒绝 envelope 与退出码。
 - 既有三文件的时间相关分组最小改线（垫片 → 规范入口），修订说明写入 handoff。
 - [x] 新文件/改线文件单跑通过（28；53+9 subtests；106+2 deselected）
 - [ ] `run_tests.py fast` 全组（进行中）+ integration 组相关文件
 
-## Phase 4 · 交付（Status: pending）
+## Phase 4 · 交付（Status: in_progress）
 
-- 候选分支正常提交（worktree 内）；`handoff.md` 汇总：基线、源码 SHA、改动路径、公开合同变化、失败复现命令、原始测试结果位置、隔离恢复、副作用计数、仍属 Phase 3 的其他范围。
-- 独立 agent 复审：真实调用图、存储/传输所有权、旧公开入口兼容、冷读，至少一正一反。
+- [x] 代码提交 `ad7e343`（pyproject/cli/tests/manifest/gitignore；7 files +721/−4）
+- [x] 文档提交 `872830b`（PWF 计划 + evidence + handoff.md）
+- [x] handoff.md 汇总：基线/SHA/tree/改动路径/合同变化/复现命令/原始结果位置/副作用/剩余范围
+- [ ] 独立 agent 复审（进行中）：调用图、wheel 所有权、旧入口兼容、工区外冷读一正一反
+- [ ] 复审发现修复与复验（如有）→ 复审通过后交接总控
 
 ## Decisions
 

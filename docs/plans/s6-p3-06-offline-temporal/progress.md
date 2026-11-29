@@ -38,7 +38,17 @@
 
 - 代码提交（pyproject/cli/tests/manifest/gitignore）→ handoff.md（含源码 SHA/tree）→ 计划文档提交 → 独立复审。
 
+## 卡片逐项自查（用户要求，2026-11-29）
+
+对照卡片原文逐项核查，修复三处缺口后全绿：
+
+- **发现 1（已修）**：`evidence_published_in_future` 分支（assess.py 两处）全仓零测试覆盖——卡片"未来/缺时点"维度。新增双形态 specimen（date `2026-11-03`、datetime `2026-11-02T23:00:00Z`，存储 cutoff 2026-11-05 位于评估钟之后以保证只触发 future 不触发 after_cutoff），2 例过。
+- **发现 2（已修）**：正式命令默认 stdin 通道（`--input -`）未测。新增新旧入口 stdin 逐字节对照例，1 例过（顺带修 subprocess `stdin`+`input` 互斥用法）。
+- **发现 3（已修）**：handoff §1 漏记两处卡片前提缺口——本仓无 AGENTS.md；src/iqs_scan 可安全收拢集合为空的理由。已补记。
+- 其余卡片条目逐项核对通过：开工入口核对/独立工区/无窗子进程/零外部请求；写入范围零越界（生产文件 0 改动）；foundation.api 复用且无上层依赖；RED/GREEN 成对收据；C04 golden 四态+理由全对照；禁止复制包/别名/sys.path；洁净 wheel 空目录读真实资源；正式命令真实逻辑+故障退出；三套既有分组+新用例全跑（fast 1498、integration 受影响 34）；handoff 八要素齐备；候选分支正常提交；现有回归与 CI 发现规则保持（manifest 校验通过）。
+- 修复后回归：`tests/test_temporal_install_entry.py` 31 用例全过（2:07）。
+
 ## 下一步
 
-提交 → handoff → 独立复审。
+修复提交 → 通知复审 agent 新 HEAD → 复审结论 → 交接总控。
 

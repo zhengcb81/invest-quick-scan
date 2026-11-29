@@ -10,6 +10,10 @@
 
 卡片第一句的"仍运行的旧时间规则旁路"在本基线的实物是 **scripts 目录导入旁路**（`sys.path.insert(ROOT/'scripts')` + 顶层垫片），而非 `legacy_oracle.py`——后者与父卡 `docs/plans/s6-p3-06-iqs/` 的跨仓导入移除一起，已在基线 `773dd5f0` 之前消失（无任何引用）。本卡因此把"删除旁路"落成：**规范化安装入口 + 新旧入口对照测试**，使规则经真实已安装入口受检，垫片退出时规则检验不掉地。
 
+另两处卡片前提缺口（已按实际状态执行，报总控）：
+- 本仓无 `AGENTS.md`（tracked/untracked 均无）。卡片"本卡和本仓 AGENTS.md 是施工入口"中只有本卡可落实；若 AGENTS.md 属总控后补材料，请总控补挂后再归档。
+- 本卡"能安全收拢进 src/iqs_scan 的纯代码"为空集：workbench 生产文件受保护、`test_shared_public_boundaries.py` 位置契约断言 `scripts/iqs_scan/foundation`、单一 `iqs_scan` 包不可跨两个导入根拆分。故采用卡片明示允许的暂存布局，唯一位置与下一步见 §6。
+
 ## 2. 实际改动路径（提交 ad7e343）
 
 | 路径 | 变更 |
@@ -28,8 +32,8 @@
 
 - `tests/test_temporal_install_entry.py`（fast 组）：
   1. foundation.api 直读：TTL 追加整时、+00:00 归一 Z、严格过期边界、missing_date、事件失效、未来拒绝、非 UTC/naive 拒绝；
-  2. 正反例矩阵：fresh、跨月旧信息腿胜出、未来/缺时点拒绝、事件失效 vs 预约、历史快照不续期、information_after_cutoff 拒绝、candidate reporting/market/verification/publication、insufficient_evidence、security scope；
-  3. 封存 C04 8 案 × 两 family × 新旧入口 CLI **逐字节对照 + 退出码一致**，legacy 与 candidate_comparator 黄金值读回；
+  2. 正反例矩阵：fresh、跨月旧信息腿胜出、未来/缺时点拒绝（information_date_in_future）、事件失效 vs 预约、历史快照不续期、information_after_cutoff 拒绝、未来发布拒绝（date 与 datetime 两形态 evidence_published_in_future）、candidate reporting/market/verification/publication、insufficient_evidence、security scope；
+  3. 封存 C04 8 案 × 两 family × 新旧入口 CLI **逐字节对照 + 退出码一致**，legacy 与 candidate_comparator 黄金值读回；CLI 默认 stdin 通道同对照；
   原始位置：`runs/test-reports/20261129T123908Z-854c56bc/fast.log`（run_tests 快照，1498 tests, 0 failures/errors/skipped, 439s；网络拒绝、密钥移除、临时根清理生效）。
   另有独立单跑：新文件 28 过；改线三文件 53 过 + 9 subtests；`test_shared_public_boundaries.py` 106 过 + 2 deselected（owner_assets 属原生独立入口，与本卡无关）。
 - integration 组环境（`run_group`，owner_assets=True）跑受影响文件 test_dashboard_temporal.py：34 tests, 0 failures；收据 `C:/Temp/s6a/iqs36-proof/integration-affected/`（工区外保留）。
