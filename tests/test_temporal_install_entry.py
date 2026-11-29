@@ -56,13 +56,15 @@ LEGACY_REASON = {
 }
 
 
-def run(args, *, cwd, timeout=120):
+def run(args, *, cwd, timeout=120, stdin_document=None):
     """Windowless subprocess with the repo's sanitised environment filter."""
     environment = {key: value for key, value in os.environ.items() if key.upper() in _PASS_ENV}
     environment.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
     return subprocess.run(
         [str(part) for part in args], cwd=str(cwd), env=environment,
-        stdin=subprocess.DEVNULL, capture_output=True,
+        input=stdin_document,  # implies stdin=PIPE; DEVNULL keeps the channel closed otherwise
+        stdin=subprocess.DEVNULL if stdin_document is None else None,
+        capture_output=True,
         creationflags=CREATE_NO_WINDOW, timeout=timeout, check=False,
     )
 
@@ -365,6 +367,18 @@ class TestSpecimenMatrix:
         assert result["decision"] == "not_assessable"
         assert "publication_unknown" in result["reason_codes"]
 
+    @pytest.mark.parametrize("published", ["2026-11-03", "2026-11-02T23:00:00Z"])
+    def test_candidate_publication_in_future_blocks_reuse(self, published):
+        # A stored cutoff may legitimately sit ahead of the assessment clock;
+        # evidence published after `now` but within that cutoff must still
+        # refuse reuse (covers both the date-only and the datetime branch).
+        result = assess(observation(cutoff="2026-11-05", answer={
+            "status": "scored", "information_as_of": "2026-11-01",
+            "evidence": [{"url": "https://example.invalid/x", "published_at": published}]}),
+            family=CANDIDATE)
+        assert result["decision"] == "refresh_required"
+        assert "evidence_published_in_future" in result["reason_codes"]
+
     def test_candidate_publication_after_cutoff_blocks_reuse(self):
         result = assess(observation(cutoff="2026-10-31", observed_at="2026-10-31T13:00:00Z",
                                     answer={"status": "scored", "information_as_of": "2026-10-30",
@@ -395,9 +409,10 @@ def cli_args(obs_path, *, now="2026-11-01T12:00:00Z", family=LEGACY, ttl=None):
     return args
 
 
-def run_old_entry(args, cwd):
+def run_old_entry(args, cwd, stdin_document=None):
     return run([sys.executable, "-I", "-S", "-B", "-c", OLD_ENTRY_PROGRAM,
-                str(ROOT / "scripts"), *args], cwd=cwd, timeout=90)
+                str(ROOT / "scripts"), *args], cwd=cwd, timeout=90,
+               stdin_document=stdin_document)
 
 
 class TestCleanInstallEntry:
@@ -449,6 +464,16 @@ class TestCleanInstallEntry:
             assert old.stdout == new.stdout
             envelope = json.loads(new.stdout)
             assert envelope["refused"] is True and envelope["error_code"] == code
+
+    def test_default_stdin_channel_matches_across_entries(self, clean_install, tmp_path):
+        document = json.dumps(observation()).encode("utf-8")
+        args = cli_args("-", now="2026-11-01T12:00:00Z")
+        old = run_old_entry(args, cwd=tmp_path, stdin_document=document)
+        new = run([clean_install["console"], *args], cwd=tmp_path, timeout=90,
+                  stdin_document=document)
+        assert old.returncode == new.returncode == 0, stderr_of(old) + stderr_of(new)
+        assert old.stdout == new.stdout
+        assert json.loads(new.stdout)["decision"] == "reuse_candidate"
 
     def test_environment_failures_exit_1_with_discoverable_cause(
             self, clean_install, tmp_path):
