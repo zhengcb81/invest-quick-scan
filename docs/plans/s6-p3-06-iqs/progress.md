@@ -88,6 +88,8 @@
 
 ## P3-06B11 查询与原刷新记录（2026-11-29）
 
+- 汇合同版 461a516 在 Windows 和 Linux 均暴露 AT-06，确认为查询和刷新在函数内选择导入本仓验证器。原文件命令统一先由同一个轻量参数解析 owner 解析，再交明确的执行入口。可导入兼容入口仍转发原 owner，保持 API、schema 和机器回复。原拒绝路径只记录一次 F4 回告，通过同一个公开冷读入口取回原始 SystemExit。C:/Temp/s6a/iqfix-proof/at06-red.xml 留存原失败，at06-query-refresh-cold-read.xml 中原静态扫描和定点原生验证 127 项通过。待总控用同版双平台完整 CI 验收。
+
 - 精确父源码为 c07cbd2154a3bba85a29e8276dcf59c3e87176de，独立工区 C:/Temp/s6a/iqry。把 16 处替换式模块降到零，全仓由 73 降到 57。五个真实调用面静态保留，11 个仅有内部调用的旧别名移除。11 个本仓测试文件转向原 owner。见 C:/Temp/s6a/iqry-proof/query-entries-inventory.json。
 - 七条真实进程先失败。五条观察旧入口替换 native module，两条观察帮助还未解析就进入验证器。干净 wheel 在固定 workbench 依赖装齐后，旧查询和刷新依然真实找不到 schema。迁移内建资源同一 owner 后，原查询能力与原刷新冻结记录在源码文件和空目录安装包产生逐字节一致回应。两个验证回执均无 API 调用、数据库写入或许可授权。见 query-entry-and-lazy-help-red.xml、query-installed-schema-red.runner.json、refresh-installed-schema-red.runner.json、query-combo-wheel-equivalence.json。组合 wheel SHA-256 为 20b37c469443ce43b657526b7032c3a002d5d8b9809540d45395b7e9a13ff66e。
 - Windows 定向查询、历史刷新和架构 146 项及 4 子测试通过。facts、vendor、真实 CLI 及拒绝日志 129 项通过。独立 W15 修复 71fcd5d4f5b7a08dab23eedf4f782b82d6d09b76 后原 producer 验证 1 项和主路径回归 14 项及 4 子测试通过。收据 query-refresh-root-green.xml、query-facts-vendor-runtime-exact.xml、w15-offline-bundle-explicit-root-green.xml、w15-compose-regression.xml。

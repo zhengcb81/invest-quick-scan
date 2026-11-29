@@ -1,27 +1,22 @@
 """Fixed offline query validator; file paths are trusted process configuration."""
-from ..foundation.api import RuntimeArgumentParser
+from argparse import Namespace
 import json
 from pathlib import Path
 
 from iqs_scan.foundation import api as module_contract
+
+from . import query_contract as contract
+from ._contract_arguments import parse_query_args
 
 PROTOCOL='iqs.query_validation/1.0.0'
 MAX_BYTES=80*1024*1024
 
 
 def main(argv=None):
-    parser=RuntimeArgumentParser(description=__doc__)
-    parser.add_argument('--input',required=True)
-    parser.add_argument('--operation',required=True,
-        choices=('request','originals','bindings','seal','response','query-hash',
-            'pool-request','pool-query-hash','pool-index','pool-response','field-assessment',
-            'pool-field-assessment','qualified-pool-index','qualified-pool-response',
-            'review-lead-request','review-lead-response','research-request','research-query-hash',
-            'research-build','research-response','scoped-pool-index','scoped-pool-response',
-            'capabilities-request','capabilities-build','capabilities-response',
-            'facts-capabilities','facts-request','facts-query-hash','facts-build','facts-response',
-            'facts-export-response'))
-    args=parser.parse_args(argv)
+    return execute(parse_query_args(argv))
+
+
+def execute(args: Namespace) -> int:
     try:
         with Path(args.input).open('rb') as handle:raw=handle.read(MAX_BYTES+1)
         if len(raw)>MAX_BYTES:raise ValueError('query_input_too_large')
@@ -137,13 +132,12 @@ def main(argv=None):
                 result=pool.validate_response(**value)
         elif args.operation in ('request','query-hash'):
             if set(value)!={'request'}:raise ValueError('query_contract_input_fields')
-            from . import query_contract as selected
+            selected=contract
             if value['request'].get('schema_version')=='2.6.0':
                 from . import query_vendor_contract as selected
             selected.validate_request(value['request'])
             result=(value['request'] if args.operation=='request' else selected.query_sha256(value['request']))
         elif args.operation=='originals':
-            from . import query_contract as contract
             selected=contract
             if value.get('query_schema_version')=='2.6.0':
                 if set(value)!={'rows','query_schema_version'}:raise ValueError('query_contract_input_fields')
@@ -169,7 +163,7 @@ def main(argv=None):
                     'receipt':receipt,'binding_input_sha256':module_contract.module_digest(binding_input),'binding':binding})
         else:
             if set(value)!={'response','request','owner'}:raise ValueError('query_contract_input_fields')
-            from . import query_contract as selected
+            selected=contract
             if value['request'].get('schema_version')=='2.6.0':
                 from . import query_vendor_contract as selected
             response=(selected.seal_response(value['response'],request=value['request'])
