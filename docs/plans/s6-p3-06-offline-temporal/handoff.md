@@ -75,10 +75,17 @@ python -m pip wheel --no-deps --no-build-isolation --wheel-dir <dir> . && <venv>
 - candidate 政策的 owner 裁决（verification 回执格式/期限、reporting_period 披露日历映射）——非本卡。
 - CI Linux/3.12 真跑本新测试文件（本地为 Windows/3.13.9；测试为平台自适应，console 脚本名、venv 布局、CREATE_NO_WINDOW 均按 os.name 分支）。
 
-## 8. 独立复审请求清单
+## 8. 独立复审请求清单与结论
 
-1. 真实调用图：`iqs-temporal-assess` → `cli.main` → `assess_reuse` → `foundation.api`（无邻仓、无网络、无墙钟）。
-2. 存储/传输所有权：wheel 内容核对（顶层仅 iqs_scan；两个 vendor JSON 为 package-data；垫片不在包内）。
-3. 旧公开入口兼容：owner-port 测试（旧入口）与本卡对照测试（新旧逐字节一致）双读。
-4. 冷读：工区外新进程至少一正例（installed GREEN probe / CLI positive）一反例（CLI refusal exit 2 / missing-resource exit 1）。
-5. 测试修订解释：改线文件的原规则经规范入口继续检验（同一模块对象，行为不变，53+9 过）。
+复审请求五项：调用图、wheel 所有权、旧入口兼容、冷读一正一反、测试真实性抽查。
+
+**独立复审结论（2026-11-29）：ACCEPT，无 P0–P2。** 报告全文见复审 agent 产物（冷读运行器与产物留存 `C:/Temp/s6a/iqs36-review/`，工区外）。要点：
+- 调用图：cli 仅 stdlib + 包内相对导入；assess 唯一外链 foundation.api；vendor 无邻仓/网络/subprocess/墙钟（`--now` 必填，实测改系统无关时钟翻转判定）；diff 恰为 §2 所列 7 文件。
+- wheel：顶层仅 `iqs_scan`；两 JSON 与仓库逐字节一致；垫片不在包内；entry_points 声明正确。
+- 旧入口兼容：owner-port 测试零改动；改线两文件断言零改动；C04 8 案 × 2 family 双入口逐字节一致。
+- 冷读（工区外干净 venv、空 cwd）：正例 exit 0 reuse_candidate；反例 naive `--now` exit 2 timestamp_not_utc；缺资源 exit 1 FileNotFoundError 同名（wheel 恢复后正例复跑 exit 0）；双跑输出逐字节一致。
+- 测试真实性：无 mock/skip；对照为两真实来源 + 黄金 fixture 绝对参照；快照隔离复跑 80 passed + 9 subtests。
+
+复审 P3 建议（非阻塞）与处置：
+1. clean_install 夹具在工区内就地构建 wheel（build/ staging），假定工作区独占；并发第二个构建或残留 build/ 在 Windows 可触发 setuptools WinError 183。仓库测试纪律本为单跑（run_tests 串行组、CI 每作业一会话）；并线后如有并发需求，由总控改为临时快照构建。**处置：本节记录假设，不阻塞。**
+2. 复审窗口与本卡自查修复窗口重叠，复审结论针对 `ad7e343`+`872830b`；自查修复 `5af2649`（覆盖缺口两处：未来发布拒绝、stdin 通道）+`41c53c0` 已随后提交，修复后 31 例全绿、复审 agent 亦实跑漂移版 in-process 用例全过。**建议总控快进携带全部四笔提交**；如只携带前两笔，`5af2649` 需随下一卡复审。

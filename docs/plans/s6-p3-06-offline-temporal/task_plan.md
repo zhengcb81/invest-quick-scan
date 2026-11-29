@@ -32,13 +32,14 @@
 - [x] 新文件/改线文件单跑通过（28；53+9 subtests；106+2 deselected）
 - [ ] `run_tests.py fast` 全组（进行中）+ integration 组相关文件
 
-## Phase 4 · 交付（Status: in_progress）
+## Phase 4 · 交付（Status: complete）
 
 - [x] 代码提交 `ad7e343`（pyproject/cli/tests/manifest/gitignore；7 files +721/−4）
 - [x] 文档提交 `872830b`（PWF 计划 + evidence + handoff.md）
 - [x] handoff.md 汇总：基线/SHA/tree/改动路径/合同变化/复现命令/原始结果位置/副作用/剩余范围
-- [ ] 独立 agent 复审（进行中）：调用图、wheel 所有权、旧入口兼容、工区外冷读一正一反
-- [ ] 复审发现修复与复验（如有）→ 复审通过后交接总控
+- [x] 用户要求的逐项自查：修复三缺口（future-publication 双形态、stdin 通道、handoff 前提补记）→ `5af2649` + `41c53c0`，31 例全绿
+- [x] 独立 agent 复审：**ACCEPT，无 P0–P2**；两条 P3 已记录处置（§8）
+- [x] 复审结论记入 handoff §8 并提交 → 交接总控（快进建议携带全部四笔提交）
 
 ## Decisions
 

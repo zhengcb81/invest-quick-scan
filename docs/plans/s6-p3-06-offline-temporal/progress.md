@@ -52,3 +52,9 @@
 
 修复提交 → 通知复审 agent 新 HEAD → 复审结论 → 交接总控。
 
+## 独立复审结论（2026-11-29）
+
+- **ACCEPT，无 P0–P2。** 六项全 PASS：调用图（无邻仓/网络/墙钟，diff 恰 7 文件）、wheel 所有权（顶层仅 iqs_scan、资源逐字节一致、entry_points 正确）、旧入口兼容（owner-port 零改动、断言零改动）、冷读（正例 exit 0 / naive exit 2 / 缺资源 exit 1 同名原因、双跑逐字节一致）、测试真实性（无 mock/skip、快照复跑 80+9 过）、受影响回归。
+- P3×2 已记录处置于 handoff §8：夹具假定工作区独占（记录假设）；复审窗口与自查修复重叠（建议总控快进携带全部四笔：ad7e343 + 872830b + 5af2649 + 41c53c0）。
+- 交接状态：候选分支 `codex/s6-p3-06-offline-temporal` 共四笔提交，工区干净，`C:/Temp/s6a/iqs36-review/` 与 `iqs36-proof/` 为工区外复审/收据留存。
+
