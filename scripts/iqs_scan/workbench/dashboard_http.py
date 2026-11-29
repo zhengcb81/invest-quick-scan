@@ -6,7 +6,6 @@ import json
 from urllib.parse import urlsplit
 
 from ..foundation.api import operation_scope
-from .dashboard_request_context import http_response_diagnostics
 
 MAX_BODY = 1024 * 1024
 
@@ -28,10 +27,10 @@ def product_handler(base_handler, service):
     """Extend a static handler; no listener, database or model client is created here."""
     class ProductHandler(base_handler):
         def handle_one_request(self):
-            with operation_scope(), http_response_diagnostics():
+            with operation_scope():
                 super().handle_one_request()
 
-        def _reply(self, status, payload):
+        def _reply(self, status, payload, *, diagnostic_root=None):
             raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode('utf8')
             try:
                 self.send_response(status)
@@ -46,7 +45,11 @@ def product_handler(base_handler, service):
                 # The owner has already decided the result. The peer can no
                 # longer receive it, so retain the transport error without retry.
                 self.close_connection = True
-                service.record_transport_delivery_failure(status, error=error)
+                service.record_transport_delivery_failure(status, error=error, diagnostic_root=diagnostic_root)
+
+        def _respond(self, method, body=None):
+            response = service.respond(method, self.path, body)
+            self._reply(response.status, response.payload, diagnostic_root=response.diagnostic_root)
 
         def _deny(self, status, code, message, *, error=None):
             if hasattr(service, "record_transport_refusal"):
@@ -102,7 +105,7 @@ def product_handler(base_handler, service):
             if not self._guard():
                 return
             if self._is_api():
-                self._reply(*service.dispatch('GET', self.path))
+                self._respond('GET')
             else:
                 super().do_GET()
 
@@ -159,7 +162,7 @@ def product_handler(base_handler, service):
             except (ValueError, UnicodeError, OSError, RecursionError) as error:
                 self._deny(400, 'invalid_json', '请求须为有效且无重复字段的JSON对象。', error=error)
                 return
-            self._reply(*service.dispatch(self.command, self.path, body))
+            self._respond(self.command, body)
 
         do_POST = _write
         do_PUT = _write

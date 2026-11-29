@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import contextmanager
-from contextvars import ContextVar
 from dataclasses import dataclass
 import json
 from pathlib import Path
@@ -47,25 +45,10 @@ class RequestPorts:
     return_verifier: Callable[[], Any]
 
 
-_OUTSIDE_HTTP = object()
-_response_diagnostics = ContextVar("iqs_dashboard_response_diagnostics", default=_OUTSIDE_HTTP)
+@dataclass(frozen=True, slots=True)
+class ObservedResponse:
+    """The transport result and the diagnostic root of the request that produced it."""
 
-
-@contextmanager
-def http_response_diagnostics():
-    """Include a broken response stream in the operation that produced it."""
-    token = _response_diagnostics.set(None)
-    try:
-        yield
-    finally:
-        _response_diagnostics.reset(token)
-
-
-def bind_response_diagnostics(root: str) -> None:
-    if _response_diagnostics.get() is None:
-        _response_diagnostics.set(root)
-
-
-def response_diagnostic_root(fallback: str) -> str:
-    bound = _response_diagnostics.get()
-    return bound if isinstance(bound, str) else fallback
+    status: int
+    payload: dict[str, Any]
+    diagnostic_root: str

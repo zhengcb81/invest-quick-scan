@@ -5,7 +5,15 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlencode, urlsplit
 
+from . import dashboard_company_projection as projection
 from .dashboard_configuration import ProductError
+from .dashboard_iqs_link import (
+    FALLBACK_RETURN,
+    capability,
+    company_return_entity,
+    safe_absolute_company_return,
+    safe_entity_id,
+)
 
 def pin_company_result_route(iqs_link, snapshot):
     """Attach one validated owner snapshot's exact identity and scope to results."""
@@ -92,7 +100,6 @@ class AssessmentViews:
         onto threads so `iqs_link` only joins finished work. It changes no
         decision: every future computes exactly what the serial path reads.
         """
-        from .dashboard_iqs_link import company_return_entity, safe_absolute_company_return, safe_entity_id
         entity_id = safe_entity_id(entity_id)
         if not (entity_id and self._origin):
             return None
@@ -120,13 +127,6 @@ class AssessmentViews:
         per-entity read is performed, so the `observation` context is not
         advertised at all rather than being claimed owner-wide.
         """
-        from .dashboard_iqs_link import (
-            FALLBACK_RETURN,
-            capability,
-            company_return_entity,
-            safe_absolute_company_return,
-            safe_entity_id,
-        )
         origin = self._origin
         count = None
         state = 'unconfigured'
@@ -204,8 +204,6 @@ class AssessmentViews:
 
     def read_company_result(self, entity_id, result_id):
         """Read an owner result and distinguish a missing pin from an unavailable store."""
-        from . import dashboard_company_projection as projection
-
         owner_payload = self._owner().company_result(entity_id, result_id)
         try:
             response = projection.project_result(owner_payload)
@@ -235,8 +233,6 @@ class AssessmentViews:
 
     def company_assessment_history(self, entity_id, limit, offset):
         """B03: GET `company/history` - bounded owner company result history."""
-        from . import dashboard_company_projection as projection
-
         owner_payload = self._owner().company_history(entity_id, limit, offset)
         try:
             return projection.project_history(owner_payload, limit=limit, offset=offset)

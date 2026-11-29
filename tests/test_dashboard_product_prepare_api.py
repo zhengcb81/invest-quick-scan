@@ -431,3 +431,159 @@ def test_async_append_before_any_execution_access_preserves_one_lazy_native_owne
         ]
     finally:
         release_owner.set()
+
+
+def test_compatible_registry_publications_share_active_lazy_runtime(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from iqs_scan.workbench.dashboard_requests import DashboardRequest
+    from test_dashboard_batches import FakeExecution
+
+    held_reads = {
+        "batches": threading.Event(),
+        "prepare/jobs": threading.Event(),
+        "delivery/jobs": threading.Event(),
+    }
+    release_reads = threading.Event()
+    release_delivery = threading.Event()
+    delivery_started = threading.Event()
+    delivered = []
+    preparations = []
+    executors = []
+
+    class RegisteredExecution(FakeExecution):
+        def __init__(self, config):
+            super().__init__()
+            self.registry = config["bundles"]
+            executors.append(self)
+
+        def replace_registered_bundles(self, bundles):
+            self.registry = bundles
+
+    class Receiver:
+        def __init__(self, config):
+            self.config = config
+
+        def status(self):
+            return {"available": True, "store_id": "isolated-original-receiver"}
+
+    class ControlledPrepare(Prepare):
+        def __init__(self, config):
+            super().__init__(config)
+            preparations.append(self)
+
+    class ControlledService(DashboardService):
+        def _deliver_scope(self, bundle_id):
+            delivered.append(bundle_id)
+            delivery_started.set()
+            assert release_delivery.wait(10)
+            return {"status": "delivered", "items": []}
+
+    original_dispatch = DashboardRequest.dispatch
+
+    def capture_old_request(request, method, target, body):
+        path = target.removeprefix("/api/product/")
+        if method == "GET" and path in held_reads and "added" not in request.config["execution_bundles"]:
+            held_reads[path].set()
+            assert release_reads.wait(10)
+        return original_dispatch(request, method, target, body)
+
+    monkeypatch.setattr(DashboardRequest, "dispatch", capture_old_request)
+    config_path = tmp_path / "deployment.json"
+    config_path.write_text(json.dumps({"execution_bundles": {"a": {"entity_id": "ENT_a"}}}), encoding="utf-8")
+    service = ControlledService(
+        tmp_path, config_path=config_path, owner_factory=Receiver,
+        execution_factory=RegisteredExecution, prepare_factory=ControlledPrepare,
+    )
+
+    def dispatch(method, path, body=None):
+        status, response = service.dispatch(method, "/api/product/" + path, body)
+        assert status == 200, response
+        return response["data"]
+
+    def update_config(**updates):
+        old = dispatch("GET", "setup")
+        return dispatch("PUT", "setup", {
+            "revision_sha256": old["revision_sha256"],
+            "config": {**old["config"], **updates},
+        })
+
+    def wait_for(predicate):
+        deadline = time.monotonic() + 5
+        while not predicate():
+            assert time.monotonic() < deadline
+            time.sleep(.01)
+
+    def statuses(projections):
+        return (
+            projections["batches"]["batches"][0]["state"],
+            projections["prepare/jobs"]["jobs"][0]["state"],
+            projections["delivery/jobs"]["jobs"][0]["state"],
+        )
+
+    try:
+        with ThreadPoolExecutor(max_workers=3) as reads:
+            previous = {path: reads.submit(dispatch, "GET", path) for path in held_reads}
+            try:
+                assert all(entered.wait(5) for entered in held_reads.values())
+                assert not executors and not preparations
+                update_config(execution_bundles={
+                    "a": {"entity_id": "ENT_a"}, "added": {"entity_id": "ENT_ADDED"},
+                })
+                selection = {"preview_id": "prepare_" + "8" * 32, "preview_token": "a" * 64}
+                prep = dispatch("POST", "prepare/apply", selection)["job"]
+                batch = dispatch("POST", "batches/start", {"bundle_ids": ["a"]})["batch"]
+                delivery = dispatch("POST", "tasks/deliver", {"bundle_id": "a"})["job"]
+                assert delivery_started.wait(5)
+                wait_for(lambda: bool(dispatch("GET", "batches")["batches"][0]["entries"][0]["run_id"]))
+                present = {path: dispatch("GET", path) for path in held_reads}
+                assert statuses(present) == ("running", "preparing", "running")
+
+                release_reads.set()
+                prior = {path: pending.result(timeout=5) for path, pending in previous.items()}
+                assert statuses(prior) == statuses(present)
+                assert prior["batches"]["batches"][0]["entries"][0]["run_id"] == (
+                    present["batches"]["batches"][0]["entries"][0]["run_id"]
+                )
+                for path, key, job in (("prepare/jobs", "job_id", prep), ("delivery/jobs", "job_id", delivery)):
+                    assert prior[path]["jobs"][0][key] == job[key]
+
+                attachment = dispatch("POST", "batches/start", {"bundle_ids": ["a"]})
+                assert (attachment["batch"]["batch_id"], attachment["status"], attachment["process_started"]) == (
+                    batch["batch_id"], "attached", False,
+                )
+                assert dispatch("POST", "tasks/deliver", {"bundle_id": "a"})["attached"]
+                assert dispatch("POST", "prepare/apply", selection)["attached"]
+
+                preparations[0].release.set()
+                assert wait_job(service, prep["job_id"])["state"] == "registered"
+                assert statuses({path: dispatch("GET", path) for path in held_reads}) == (
+                    "running", "registered", "running",
+                )
+                assert len(executors) == len(preparations) == 1
+                assert executors[0].started == delivered == ["a"]
+                assert preparations[0].calls == 1
+            finally:
+                release_reads.set()
+        release_delivery.set()
+        executors[0].finish("a")
+        wait_for(lambda: dispatch("GET", "delivery/jobs")["jobs"][0]["state"] == "completed")
+        wait_for(lambda: dispatch("GET", "batches")["batches"][0]["state"] == "owner_ready")
+        old_state = Path(service.config["state_root"])
+        update_config(state_root=str(tmp_path / "independent-state"))
+        assert dispatch("GET", "batches")["batches"] == []
+        assert dispatch("GET", "prepare/jobs")["jobs"] == []
+        assert dispatch("GET", "delivery/jobs")["jobs"] == []
+        assert len(executors) == 2
+        assert list((old_state / "batches").glob("batch-*.json")) == [
+            old_state / "batches" / (batch["batch_id"] + ".json"),
+        ]
+        assert list((old_state / "delivery-jobs").glob("deliveryjob_*.json")) == [
+            old_state / "delivery-jobs" / (delivery["job_id"] + ".json"),
+        ]
+    finally:
+        release_reads.set()
+        release_delivery.set()
+        for preparer in preparations:
+            preparer.release.set()
+        service._deployment.close_batch()

@@ -19,7 +19,7 @@ from .dashboard_deployment import DashboardDeployment
 from .dashboard_import_delivery import apply_import
 from .dashboard_iqs_link import normalize_loopback_origin
 from .dashboard_locks import control_lock, ControlBusyError
-from .dashboard_request_context import RequestContext, bind_response_diagnostics, response_diagnostic_root
+from .dashboard_request_context import ObservedResponse, RequestContext
 from .dashboard_requests import DashboardRequest, ResultSnapshots, record_partial_failure, setup_view
 
 __all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
@@ -64,33 +64,22 @@ class DashboardService:
         except (ValueError, UnicodeError) as exc:
             raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
         config = validate_config(supplied, self.root)
-        old = self.__config
-        additive = old is not None and self._append_only(old, config)
-        if old is not None and not additive:
+        registry_extension = self._deployment.with_added_bundles(config) if self._deployment is not None else None
+        if self._deployment is not None and registry_extension is None:
             if keep_active_revision and self._commands_in_flight:
                 return
             if config != inactive_checked_config:
                 self._assert_inactive(next_config=config)
             self._deployment.close_batch()
-        if additive:
-            self._deployment = self._deployment.with_added_bundles(config)
-        else:
-            self._deployment = DashboardDeployment(
-                self.root, config, owner_factory=self._owner_factory,
-                execution_factory=self._execution_factory, prepare_factory=self._prepare_factory,
-                return_bridge_factory=self._return_bridge_factory, on_prepared=self._register_prepared,
-                deliver_scope=self._deliver_scope, resolve_batch=self._delivery_batch,
-            )
+        self._deployment = registry_extension or DashboardDeployment.create(
+            self.root, config, owner_factory=self._owner_factory,
+            execution_factory=self._execution_factory, prepare_factory=self._prepare_factory,
+            return_bridge_factory=self._return_bridge_factory, on_prepared=self._register_prepared,
+            deliver_scope=self._deliver_scope,
+        )
         self.__config = config
         self._config_revision = revision
         self._snapshots = ResultSnapshots()
-
-    @staticmethod
-    def _append_only(old, new):
-        maps = {'execution_bundles', 'import_bundles'}
-        return ({k:v for k,v in old.items() if k not in maps} == {k:v for k,v in new.items() if k not in maps}
-            and all(all(new[key].get(name) == row for name, row in old[key].items()) for key in maps))
-
 
     def _assert_inactive(self, *, next_config=None):
         if self._commands_in_flight:
@@ -108,11 +97,6 @@ class DashboardService:
 
     def _delivery_jobs(self):
         return self._deployment.delivery_jobs()
-
-    def _delivery_batch(self, batch_id):
-        with self._lock:
-            batch = self._deployment.batches()
-        return batch.get(batch_id)
 
     def _deliver_scope(self, bundle_id):
         # Capture trusted local references briefly; all slow native I/O runs
@@ -283,13 +267,18 @@ class DashboardService:
         return record_operation_failure(error, "http.transport", code=code, refusal=True,
                                         directory=self.__config["state_root"])
 
-    def record_transport_delivery_failure(self, status, *, error):
+    def record_transport_delivery_failure(self, status, *, error, diagnostic_root=None):
         return record_operation_failure(error, "http.response", code="response_delivery_failed",
-                                        directory=response_diagnostic_root(self.__config["state_root"]), substep=f"status-{status}")
+                                        directory=diagnostic_root or self.__config["state_root"], substep=f"status-{status}")
 
 
     def dispatch(self, method, target, body=None):
-        """Return an HTTP status and JSON envelope; authentication is transport-owned."""
+        """Return the established status/envelope pair for non-HTTP callers."""
+        response = self.respond(method, target, body)
+        return response.status, response.payload
+
+    def respond(self, method, target, body=None) -> ObservedResponse:
+        """Capture the response owner together with the public status and body."""
         started = time.monotonic()
         registered = False
         body = {} if body is None else body
@@ -300,7 +289,6 @@ class DashboardService:
                 diagnostic_root = self.__config["state_root"]
                 self._load(keep_active_revision=method == 'GET')
                 diagnostic_root = self.__config["state_root"]
-                bind_response_diagnostics(diagnostic_root)
                 if method == 'PUT' and path == '/api/product/setup':
                     if not isinstance(body, dict):
                         raise ProductError('invalid_body', '请求内容必须是JSON对象。')
@@ -318,9 +306,9 @@ class DashboardService:
                         registered = True
             if request is not None:
                 result = request.dispatch(method, target, body)
-            return 200, {'ok': True, 'data': redact(result), 'elapsed_ms': round((time.monotonic()-started)*1000)}
+            payload = {"ok": True, "data": redact(result), "elapsed_ms": round((time.monotonic()-started)*1000)}
+            return ObservedResponse(200, payload, diagnostic_root)
         except Exception as exc:
-            bind_response_diagnostics(diagnostic_root)
             known = isinstance(exc, ProductError) or hasattr(exc, "code")
             status = getattr(exc, "status", 500) if known else 500
             code = getattr(exc, "code", "internal_error")
@@ -330,9 +318,10 @@ class DashboardService:
                 source = record_operation_failure(exc, "http.request", code=code, refusal=status < 500,
                                                   directory=diagnostic_root)
             details["failure_diagnostic"] = {"recorded": source["recorded"], "details_ref": source.get("details_ref")}
-            return status, {"ok": False, "error": {
+            payload = {"ok": False, "error": {
                 "code": code, "message": str(exc)[:500] if known else "本地组件处理失败，请检查doctor与组件状态。",
                 "details": redact(details)}}
+            return ObservedResponse(status, payload, diagnostic_root)
         finally:
             if registered:
                 with self._lock:

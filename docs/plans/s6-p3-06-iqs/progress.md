@@ -24,3 +24,10 @@
 - 受影响 Windows 大组 427 通过、24 既有 StockQA 外部夹具跳过。两项旧控制依赖测试调用者偷偷修改已经发布的字典。改用原生接口显式发布意图，原实体与范围冲突检查保留。见 registry-final-win.xml。
 - 另用真实异步准备在首次访问执行器前追加登记。旧懒加载会建立两个原生执行器，实际 RED 为 registry-lazy-red.xml。将懒加载执行器持有人本身跨相容配置保留。两个配置仍各自读取冻结包，懒加载只发生一次。
 - 最终精确源码的 Windows 104 例全部通过，0 跳过，31.99 秒。覆盖上述原生测试、HTTP、异步准备、原作业参考、公开 CLI 和边界。见 registry-owner-exact-win.xml。提交后交 ROOT 独审及远端双平台 CI。
+
+## P3-06B3 原运行时与托管静态失败
+
+- 安全工作区 C:/Temp/s6a/iqs-r3，基线 9b328e78f3bbd1f6277aa856247148cc5bad7287。新的三路并发案例先冻结旧 GET，再经真实配置接口追加登记，新入口创建受控准备、批次、交付工作。原代码旧接口误报原作业需要核对，见 registry-runtime-owner-red.xml。
+- 三路均读回真实原状态与原业务 ID，再次提交都附着原作业。正常准备登记第二次追加仍只使用原执行器、一次准备、一次批派发及一次交付。末尾验证换到新状态根后旧任务仍有独立原记录。早期原生组合 261 项通过，见 registry-runtime-owner-native-suite.xml。
+- 旧 PR 工作流 46284862840 的静态失败由同一完整扫描本机复现。父候选和运行时修复候选比较见 registry-runtime-static-comparison.json。之后未调整静态基线、扫描范围和 CI 阈值，真正去掉 18 条失败。真实 TCP reset 四种条件均从原根冷读，旧拒绝和断流共享原 run/attempt；原始请求的数据路径与错误仍保留。源码、四条真实 HTTP、准备和三路状态回归共 16 项通过，见 registry-runtime-and-static-green.xml。
+- 最终 Windows 精确源码的工作台、准备、HTTP、评估和静态 167 项通过，32 项因本隔离根缺已明确的相邻仓夹具或前端源码按旧条件跳过。见 C:/Temp/s6a/iqs-r3-proof/registry-runtime-final-native-win.xml。独立空目录安装 wheel，SHA-256 70045ea27dcf91d93c4a2c76b871299e9c5c1ff9c38bd932a98c6a8f260e60e5。在未安装可选 schema 的新解释器，合法原恢复选择、明确于原诊断根的响应、旧 dispatch 返回及 temporal CLI 都通过。收据为 registry-runtime-wheel-final/installed-workbench.json 与 temporal-cli.json。候选交 ROOT 独审与 hosted CI。

@@ -8,7 +8,6 @@ work queue. Explicit issuer-only apply uses the original owner bootstrap API.
 from __future__ import annotations
 
 from iqs_scan import REPO_ROOT
-from iqs_scan.foundation.api import JsonSchemaValidationError, validate_entity
 
 import copy
 from ..foundation.api import record_operation_failure
@@ -24,8 +23,10 @@ import sys
 import threading
 import uuid
 
+from ..foundation import api as contract_api
 from ..foundation.api import child_feedback_environment, operation_scope, own_child_operation_scope
 from .dashboard_json import decode_owner_json, owner_refusal
+from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
 from ._background_process import run_background
 
 ROOT = REPO_ROOT
@@ -35,13 +36,6 @@ MAX_BYTES = 16 * 1024 * 1024
 _OWNER_COMMAND = "stockwiki.quick_scan_prepare_cli"
 _OWNER_REQUEST = "stockwiki.quick_scan_prepare_request/1.0.0"
 _OWNER_REPLY = "stockwiki.quick_scan_prepare_reply/1.0.0"
-
-
-class DashboardPrepareError(ValueError):
-    def __init__(self, code, message, status=400, details=None):
-        super().__init__(message)
-        self.code, self.message, self.status = code, message, status
-        self.details = details or {}
 
 
 def _now():
@@ -105,24 +99,6 @@ def _env(*, same_owner=False):
     value.update(child_feedback_environment(same_owner=same_owner))
     value.update(PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     return value
-
-
-def parse_recovery_refs(options):
-    """Validate the optional recovery selection and return detached references."""
-    if "recovery_work_decision_refs" not in options:
-        return None
-    refs = options["recovery_work_decision_refs"]
-    if not isinstance(refs, list) or not 1 <= len(refs) <= 500:
-        raise DashboardPrepareError("recovery_refs_invalid", "Recovery needs exact original work-decision references", 409)
-    seen = set()
-    for row in refs:
-        if (not isinstance(row, dict) or set(row) != {"work_item_id", "decision_id"}
-            or re.fullmatch(r"WORK_[a-f0-9]{32}", str(row.get("work_item_id", ""))) is None
-            or re.fullmatch(r"owd1_[a-f0-9]{64}", str(row.get("decision_id", ""))) is None
-            or row["work_item_id"] in seen):
-            raise DashboardPrepareError("recovery_refs_invalid", "Recovery references must be exact and unique", 409)
-        seen.add(row["work_item_id"])
-    return copy.deepcopy(refs)
 
 
 def _ordered_route_targets(policy):
@@ -809,10 +785,10 @@ def _snapshot(config, payload):
     # any listing, subject, route anchor or owner selection refusal is used.
     try:
         context = identity['trusted_context']
-        validate_entity(identity['payload'], trusted_identity_receipts=context['identity_receipts'],
+        contract_api.validate_entity(identity['payload'], trusted_identity_receipts=context['identity_receipts'],
             trusted_source_bindings=context['source_bindings'], trusted_market_registry=context['market_registry'],
             wire_profile='stockwiki-g2b/1.1.0')
-    except (ValueError, KeyError, TypeError, AttributeError, JsonSchemaValidationError) as source_error:
+    except (ValueError, KeyError, TypeError, AttributeError, contract_api.JsonSchemaValidationError) as source_error:
         raise DashboardPrepareError('owner_identity_contract_invalid',
             'Complete or correct the original identity attributes and evidence, then create a new bank preview', 409,
             {'required_action': 'repair_original_identity_and_create_new_preview'}) from source_error

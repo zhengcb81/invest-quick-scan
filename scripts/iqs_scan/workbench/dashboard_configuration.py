@@ -10,6 +10,7 @@ from iqs_scan import REPO_ROOT
 
 from .dashboard_owner import TIMEOUT_SECONDS_MAX, valid_timeout_seconds
 from .dashboard_iqs_link import normalize_loopback_origin
+from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
 
 ROOT = REPO_ROOT
 SECRET_KEYS = {'api_key', 'apikey', 'api_secret', 'secret', 'password', 'authorization',
@@ -136,7 +137,6 @@ def validate_config(value, root):
             or not 900 <= options['delegation_ttl_seconds'] <= 86400):
         raise ProductError('invalid_prepare_config', '新原执行确认有效期须为900至86400秒；不更新已有确认。')
     if 'recovery_work_decision_refs' in options:
-        from .dashboard_prepare import parse_recovery_refs, DashboardPrepareError
         try:
             parse_recovery_refs(options)
         except DashboardPrepareError as error:
