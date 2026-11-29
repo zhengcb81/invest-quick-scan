@@ -76,3 +76,5 @@
 - 对 28 个导入迁移的文件单独收集时，首个测试暴露偶然的 scripts 导入顺序。配置明确源码包所在路径后，实际收集 832 项，81 项仅按原来的 owner_assets 或 live 条件排除，无收集错误。收据 workbench-owner-collection-green.runner.json。
 - Dashboard 精确版本 fd4d62d0043ff74481a60be44bcfc660f6c701f7 的原 C1 测试通过。原 Dashboard 实际适配器通过开在临时回环端口的 IQS 公开 HTTP 访问 StockWiki d80422c1170729f851d16d92aed8e5ff56bfdcbf 的真实公开存储。只创建临时空公司池，重复成员请求返回原回执，无供应商或正式服务。见 workbench-dashboard-cross.xml 和 dashboard-cross-revisions.json。
 - 最终定点源码的原兼容入口、原工作进程拒绝、测试清单和原静态扫描共 14 项通过。见 workbench-final-contracts.xml。最终别名全量差异见 workbench-final-alias-delta.json。
+
+首轮正式 Linux 复现 6 个交付归档强停用例。嵌入的原生子进程仍按旧模块对象导入，并依赖外围 PYTHONPATH。修正版从实际被测的 IQS 包确认自己的包根，在同一清理环境导入真正的工作台 owner。6 个原强停时点及 10 条工作台公开入口通过，原 exit 17、原路径存在和再次运行的字节断言均保留。C:/Temp/s6a/iqs-b9-exact-owner-child.xml。

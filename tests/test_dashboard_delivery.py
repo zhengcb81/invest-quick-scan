@@ -474,7 +474,7 @@ def test_export_archive_process_death_never_publishes_partial_final_bytes(tmp_pa
 import hashlib,os,sys
 from pathlib import Path
 sys.path.insert(0,sys.argv[1])
-from scripts import dashboard_delivery as module
+from iqs_scan.workbench import dashboard_delivery as module
 operation='replace' if sys.argv[4]=='derived' else 'link'
 if sys.argv[3]=='write':
     def interrupted(stream):
@@ -491,9 +491,12 @@ raw=b'{"original":"sealed-package"}'
 module._immutable(Path(sys.argv[2]),raw,**({'expected_digest':hashlib.sha256(raw).hexdigest()} if sys.argv[4]=='derived' else {}))
 '''
     from iqs_scan.workbench.dashboard_owner import _env
-    result=subprocess.run([sys.executable,'-B','-c',code,str(ROOT),str(path),fault,'derived' if derived else 'generic'],env=_env(),
-        capture_output=True,text=True,encoding='utf8',timeout=20)
-    assert result.returncode==17
+    from iqs_scan import __file__ as package_file
+    owner_import_root = Path(package_file).resolve().parent.parent
+    result=subprocess.run([sys.executable,'-B','-c',code,str(owner_import_root),str(path),fault,'derived' if derived else 'generic'],env=_env(),
+        capture_output=True,text=True,encoding='utf8',timeout=20,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert result.returncode==17, result.stderr
     assert path.exists()==(fault=='published')
     options={'expected_digest':digest} if derived else {}
     _immutable(path,raw,**options)
