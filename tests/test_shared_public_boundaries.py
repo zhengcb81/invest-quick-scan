@@ -1304,8 +1304,7 @@ def test_shared_engine_capabilities_report_consumer_minimum_versions_without_pro
 @pytest.mark.parametrize('owner_controls_available', [True, False])
 def test_preflight_uses_task_scope_and_defers_endpoint_capabilities_to_owner(
         monkeypatch, owner_controls_available):
-    monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    engine = importlib.import_module('shared_company_engine')
+    engine = importlib.import_module('iqs_scan.execution.shared_company_engine')
 
     def package(name):
         value = ModuleType(name)
