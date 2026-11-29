@@ -38,7 +38,6 @@ class LiveScanBlock:
 sys.meta_path.insert(0, LiveScanBlock())
 from iqs_scan.execution import api
 assert api.capabilities()["protocol"] == "iqs.shared-company-engine/1.1.0"
-assert callable(api.scan_main)
 """
 
 SUBJECT_HELP_CHECK = """
@@ -91,6 +90,13 @@ def test_published_execution_entry_binds_the_declared_owner(tmp_path, name, oper
 def test_execution_capability_discovery_leaves_the_live_scan_unloaded(tmp_path):
     completed = invoke(tmp_path, "-I", "-c", CAPABILITY_CHECK, SCRIPTS)
     assert completed.returncode == 0, completed.stderr
+
+
+def test_existing_draft_scan_file_still_owns_command_line(tmp_path):
+    completed = invoke(tmp_path, SCRIPTS / "thin_scan.py", "--help")
+    assert completed.returncode == 0, completed.stderr
+    assert "usage:" in completed.stdout
+    assert not (tmp_path / "f4.jsonl").exists()
 
 
 def test_subject_help_does_not_load_validation_or_optional_dependencies(tmp_path):

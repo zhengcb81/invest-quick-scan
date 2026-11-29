@@ -18,13 +18,6 @@ from .shared_company_task import (
 
 API_PROTOCOL = "iqs.execution-api/1.0.0"
 
-
-def scan_main():
-    """Run the draft scan through its own provider-aware entry."""
-    from .thin_scan import main
-
-    return main()
-
 __all__ = (
     "API_PROTOCOL",
     "NativeTaskRejected",
@@ -38,5 +31,4 @@ __all__ = (
     "inspect_native_recovery",
     "preflight",
     "resume_shared_engine",
-    "scan_main",
 )

@@ -102,6 +102,8 @@
 正式查询候选的 Ubuntu 已通过，Windows 于 20:41:23 启动，20:56:29 在 15 分钟作业时限取消，未取得完整执行收据。按现有 pytest 清单把 Windows 执行拆成四组，清单每平台仍完整采集一次。原 AT-12 以同版执行记录的合计核对覆盖，分组 fixture 实际执行每项恰好一次，故意去掉一组仍会触发缺项。原架构测试保持。
 ## P3-06B12 执行边界与原诊断（2026-11-29）
 
+- 组合原静态检查复现了执行能力模块与草案扫描命令之间的一处 AT-06。能力发现删除本批尚未发布且无实际消费者的 scan_main 代理。现有 thin_scan.py 继续调用实际扫描 owner，真实帮助和直接 Python 入口仍可运行。C:/Temp/s6a/iqfx2-proof/b12-b11-static-execution.xml 留存同版组合验证。待总控双平台 CI。
+
 - 父版本 09810d30907090bed9586e699a04ed747760d019，工区 C:/Temp/s6a/iqex，正常短工区初始化。执行组 15 处模块替换降至零，全仓由 57 降至 42。13 个原命令文件和一个 StockQA 使用的任务接口继续可用，删除仅内部使用的 shared_company_ports 平铺别名。16 个本仓调用文件迁到原 owner。证据 C:/Temp/s6a/iqex-proof/execution-entries-inventory.json。
 - 初始九个原生 RED 记录旧入口替换、提前加载、真实本机错误未记 F4。最终真实套接字收一条 GET 后关闭，由旧入口重放同样失败，旧版本无 F4。新版本 9 个定向用例通过，保留原 iqs-job/1 报文和退出码，公开冷读路径获取同一 run/attempt 的唯一 RemoteDisconnected。见 execution-owner-native-red.xml、execution-owner-original-tcp-red.xml、execution-owner-exact-cold-replay.xml。
 - 既有搜索、执行、版本和 subject 85 项通过。主路径 Windows 组的 53 项及 4 子测试通过，另一个新增用例起初填错公开反馈文件名，已在最终确定性回归组全绿。常态跨模型恢复的旧 owner 测试起初把内部模块文件当作 CLI，改走原脚本后 5 项通过，包括原已保存回复重放零新调用。收据 execution-owner-existing-companions.xml、execution-owner-public-native.xml、execution-original-engine-recovery-final.xml。
