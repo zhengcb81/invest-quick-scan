@@ -5,8 +5,6 @@ search exposure; it never treats a search result as an accepted answer.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import json
@@ -14,13 +12,14 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
-ROOT = REPO_ROOT
+from ._schema_resources import read_schema_json
+
 API_PROTOCOL = "iqs.search-receipt-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "utc_now", "canonical_sha256",
     "from_response", "validate",
 })
-SCHEMA = json.loads((ROOT / "schemas/quick_scan/search-receipt-v1.schema.json").read_bytes())
+SCHEMA = read_schema_json("quick_scan/search-receipt-v1.schema.json")
 VALIDATOR = Draft202012Validator(SCHEMA)
 
 

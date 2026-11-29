@@ -15,6 +15,7 @@ All specimens are synthetic; nothing reads stock, downloads, or pays.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -158,6 +159,8 @@ print(json.dumps({"probe": "p3-06a-green", "protocol": PROTOCOL, "decision": res
 def _copy_wheel_source(source: Path, destination: Path) -> None:
     """Copy the distribution manifest and the canonical package into an empty source root."""
     shutil.copy2(source / "pyproject.toml", destination / "pyproject.toml")
+    shutil.copytree(source / "schemas", destination / "schemas",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copytree(source / "scripts/iqs_scan", destination / "scripts/iqs_scan",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
 
@@ -601,3 +604,45 @@ print(json.dumps({"setup": 200, "refused": 400, "native": True}))
                  cwd=clean_install["scratch"])
     assert result.returncode == 0, stderr_of(result)
     assert json.loads(result.stdout) == {"setup": 200, "refused": 400, "native": True}
+
+
+def test_clean_wheel_owns_exact_canonical_schema_bytes(clean_install):
+    from iqs_scan.foundation._schema_resources import schema_resources
+
+    source_paths = sorted(path.relative_to(ROOT / "schemas").as_posix()
+                          for path in (ROOT / "schemas").rglob("*.json"))
+    assert source_paths
+    expected = {name: hashlib.sha256((ROOT / "schemas" / name).read_bytes()).hexdigest()
+                for name in source_paths}
+    assert {name: hashlib.sha256(schema_resources().joinpath(*name.split("/")).read_bytes()).hexdigest()
+            for name in source_paths} == expected
+
+    program = """
+import hashlib
+from importlib.metadata import distribution
+import json
+import sys
+
+from iqs_scan.foundation._schema_resources import schema_resources
+
+
+def schema_digests(root, prefix=""):
+    result = {}
+    for child in root.iterdir():
+        name = prefix + child.name
+        if child.is_dir():
+            result.update(schema_digests(child, name + "/"))
+        elif child.name.endswith(".json"):
+            result[name] = hashlib.sha256(child.read_bytes()).hexdigest()
+    return result
+
+
+assert sys.flags.isolated
+installed = distribution("iqs-scan")
+assert "workbench" in installed.metadata.get_all("Provides-Extra")
+print(json.dumps(schema_digests(schema_resources())))
+"""
+    result = run([clean_install["venv_python"], "-I", "-B", "-c", program],
+                 cwd=clean_install["scratch"])
+    assert result.returncode == 0, stderr_of(result)
+    assert json.loads(result.stdout) == expected

@@ -5,8 +5,6 @@ persist scan results. S05/S06 and the external owners implement those paths.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 from collections.abc import Callable, Mapping
 import copy
 from datetime import date, datetime, timezone
@@ -17,8 +15,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 
-ROOT = REPO_ROOT
-SCHEMA_ROOT = ROOT / "schemas" / "quick_scan"
+from ._schema_resources import read_schema_json
+
 API_PROTOCOL = "iqs.shared-contracts-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "canonical_bytes", "digest",
@@ -31,7 +29,7 @@ PUBLIC_API_EXPORTS = frozenset({
 
 
 def _schema(name: str) -> dict:
-    return json.loads((SCHEMA_ROOT / name).read_text(encoding="utf-8"))
+    return read_schema_json(f"quick_scan/{name}")
 
 
 MODULE_SCHEMA = _schema("question-module.schema.json")

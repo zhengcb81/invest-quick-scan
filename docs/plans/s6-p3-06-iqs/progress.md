@@ -50,3 +50,10 @@
 - 基线 57dfa057f905fa2fedbebf9c871bc4923e152d0e。独立工区 C:/Temp/s6a/iqss。原生红测分别复现旧模块被替换和导出加载 DashboardService，见 C:/Temp/s6a/iqss-proof/native-red-final.xml。两个兼容文件现在各自保留真实模块对象；项目中这类替换从 143 个降到 141 个。
 - 旧文件的默认资料根、计划零写、显式输出和问题库从原文件加载全部复验。57 项本机源码、架构和实际 CLI/F4 用例通过，见 source-final.xml。原构建的洁净 wheel 33 项通过，包含既有 iqs-temporal-assess，见 temporal-existing.xml。
 - 初步洁净环境中的整套工作台快照仍依赖源码目录。wheel-final.xml 保留真实 jsonschema 缺失错误。冻结问题契约还在导入时从 REPO_ROOT 读取 schema，后续应将依赖和资源的归属一次解决，再验新 console 命令与早期错误的日志根。本切片仅完成原文件和内部读取边界。没有正式启动、下载、付费或部署。
+
+
+## P3-06B7 安装后的快照契约（2026-11-29）
+
+- 基线 95a062f93c5ddfd0cb347bca3709d92150de7ba9。隔离工区 C:/Temp/s6a/iqsp。真实基线 wheel 在已有依赖后仍报 FileNotFoundError，缺少问题模块 schema。原始收据为 C:/Temp/s6a/iqsp-proof/native-red-after-dependency.runner.json。
+- 构建后 wheel SHA-256 为 584b3a2041b0b61a1b7b09c2a2055bc3983b0b441232dc6beb9016da21a5f6ca。在全新 CPython 3.13 环境用本机已缓存的固定版本 wheel 离线安装 workbench extra。安装模块用隔离模式从空目录执行，明确传入临时资料根、配置与输出。计划无写入，实际快照和原文件入口除两处生成时间外完整一致，共 48 模块、222 问题。模型和网络调用为零，未产生默认状态库。收据为 green-install.runner.json、green-installed-plan.runner.json、green-installed-snapshot.runner.json、green-source-file.runner.json、green-compare-full.runner.json。
+- Windows 无窗组合通过 140 项与 72 子测试，87.01 秒。保留原 temporal 命令、已存在的工作台快照流程及静态边界校验。新测试从真实安装检查全部 47 个内建资源的文件名和 SHA-256。收据为 schema-tests-exact.xml 及同名 .runner.json。候选交 ROOT 独审及同版 CI。

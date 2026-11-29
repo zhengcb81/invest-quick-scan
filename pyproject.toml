@@ -1,8 +1,5 @@
-# PEP 621 install entry for the offline IQS capability package (P3-06A,
-# docs/plans/s6-p3-06-offline-temporal). Staged source layout: the unique
-# source location stays scripts/iqs_scan (zero production files moved); the
-# src/iqs_scan migration remains the M08 follow-up owned by the controller.
-# Top-level scripts/*.py compatibility shims are deliberately NOT packaged.
+# The offline temporal CLI can still be installed without dependencies.
+# The workbench extra enables the existing schema-backed owner operations.
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -14,16 +11,36 @@ description = "Company quick scan offline capability packages: temporal reuse ru
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+workbench = ["jsonschema>=4.18", "referencing>=0.31"]
+
 [project.scripts]
 iqs-temporal-assess = "iqs_scan.workbench.iqs_temporal_vendor.cli:main"
 
 [tool.setuptools]
-package-dir = { "" = "scripts" }
+packages = [
+    "iqs_scan",
+    "iqs_scan.acceptance",
+    "iqs_scan.answers",
+    "iqs_scan.execution",
+    "iqs_scan.experiments",
+    "iqs_scan.foundation",
+    "iqs_scan.providers",
+    "iqs_scan.query",
+    "iqs_scan.questions",
+    "iqs_scan.schema_assets",
+    "iqs_scan.tools",
+    "iqs_scan.workbench",
+    "iqs_scan.workbench.iqs_temporal_vendor",
+]
 
-[tool.setuptools.packages.find]
-where = ["scripts"]
-include = ["iqs_scan", "iqs_scan.*"]
+# The public schemas/ paths remain canonical for source and published references.
+# Setuptools maps those same files into the installable package.
+[tool.setuptools.package-dir]
+"" = "scripts"
+"iqs_scan.schema_assets" = "schemas"
 
 [tool.setuptools.package-data]
+"iqs_scan.schema_assets" = ["*.json", "quick_scan/*.json"]
 "iqs_scan.workbench.iqs_temporal_vendor" = ["*.json"]
 "iqs_scan.experiments" = ["*.json"]

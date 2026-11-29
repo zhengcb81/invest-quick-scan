@@ -6,15 +6,12 @@ entity or a profile observation belonging to the profile entity.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import json
 import hashlib
 import operator
 import re
 from copy import deepcopy
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Iterable, Mapping
 
 from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker
@@ -22,8 +19,8 @@ from jsonschema import ValidationError as JsonSchemaValidationError
 from referencing import Registry, Resource
 
 
-ROOT = REPO_ROOT
-SCHEMA_ROOT = ROOT / "schemas"
+from ._schema_resources import read_schema_json
+
 API_PROTOCOL = "iqs.content-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "JsonSchemaValidationError",
@@ -32,16 +29,12 @@ PUBLIC_API_EXPORTS = frozenset({
 })
 
 
-def _load(path: str) -> dict:
-    return json.loads((ROOT / path).read_text(encoding="utf-8"))
-
-
-SCORE_SCHEMA = _load("schemas/quick_scan/score.schema.json")
-IDENTITY_SCHEMA = _load("schemas/quick_scan/identity.schema.json")
+SCORE_SCHEMA = read_schema_json("quick_scan/score.schema.json")
+IDENTITY_SCHEMA = read_schema_json("quick_scan/identity.schema.json")
 STOCKWIKI_G2B_WIRE_PROFILE = "stockwiki-g2b/1.0.0"
-IDENTITY_WIRE_PROFILE_SCHEMA = _load("schemas/quick_scan/identity-wire-profile.schema.json")
+IDENTITY_WIRE_PROFILE_SCHEMA = read_schema_json("quick_scan/identity-wire-profile.schema.json")
 STOCKWIKI_G2B_COMPACT_WIRE_PROFILE = "stockwiki-g2b/1.1.0"
-IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA = _load("schemas/quick_scan/identity-wire-profile-1.1.schema.json")
+IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA = read_schema_json("quick_scan/identity-wire-profile-1.1.schema.json")
 STOCKWIKI_G2B_WIRE_PROFILES = frozenset({STOCKWIKI_G2B_WIRE_PROFILE, STOCKWIKI_G2B_COMPACT_WIRE_PROFILE})
 
 
@@ -85,14 +78,14 @@ SOURCE_BINDING_V21_SCHEMA = {
     "definitions": IDENTITY_SCHEMA["definitions"],
     "$ref": "#/definitions/SourceBindingV21",
 }
-WORK_SCHEMA = _load("schemas/quick_scan/work.schema.json")
-OBSERVATION_V2_SCHEMA = _load("schemas/observation-v2.schema.json")
-METRIC_SCHEMA = _load("schemas/quick_scan/metric.schema.json")
-RULE_SCHEMA = _load("schemas/quick_scan/rule.schema.json")
-QUERY_SCHEMA = _load("schemas/quick_scan/query.schema.json")
-EXCHANGE_SCHEMA = _load("schemas/quick_scan/exchange.schema.json")
-OBSERVATION_SCHEMA = _load("schemas/observation.schema.json")
-ANSWER_SCHEMA = _load("schemas/answer-content.schema.json")
+WORK_SCHEMA = read_schema_json("quick_scan/work.schema.json")
+OBSERVATION_V2_SCHEMA = read_schema_json("observation-v2.schema.json")
+METRIC_SCHEMA = read_schema_json("quick_scan/metric.schema.json")
+RULE_SCHEMA = read_schema_json("quick_scan/rule.schema.json")
+QUERY_SCHEMA = read_schema_json("quick_scan/query.schema.json")
+EXCHANGE_SCHEMA = read_schema_json("quick_scan/exchange.schema.json")
+OBSERVATION_SCHEMA = read_schema_json("observation.schema.json")
+ANSWER_SCHEMA = read_schema_json("answer-content.schema.json")
 
 REGISTRY = Registry().with_resources([
     ("urn:iqs:observation:1", Resource.from_contents(OBSERVATION_SCHEMA)),
