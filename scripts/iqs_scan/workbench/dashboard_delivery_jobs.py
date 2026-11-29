@@ -101,8 +101,9 @@ class DeliveryJobs:
             raise DeliveryJobError('delivery_receiver_changed', '当前StockWiki store_id与原outbox接收者不同；未导入到新目标。')
         record.update(receiver=actual, receiver_observed_at=_now())
 
-    def _registration(self, bundle_id):
-        reader = getattr(self.execution, 'delivery_registration', self.execution.bundle_registration)
+    def _registration(self, bundle_id, *, execution=None):
+        gateway = self.execution if execution is None else execution
+        reader = getattr(gateway, 'delivery_registration', gateway.bundle_registration)
         return reader(bundle_id)
 
     @staticmethod
@@ -217,7 +218,7 @@ class DeliveryJobs:
             replace_after_readers_close(temporary, path)
         finally: temporary.unlink(missing_ok=True)
 
-    def submit(self,payload):
+    def submit(self, payload, *, execution=None):
         if not isinstance(payload,dict) or set(payload) not in ({'bundle_id'},{'batch_id'}):
             raise DeliveryJobError('delivery_selection_invalid','只能选择原执行包或公司批。',400)
         if 'batch_id' in payload:
@@ -229,7 +230,7 @@ class DeliveryJobs:
             original=candidates=[{'bundle_id':payload['bundle_id']}]
         entries=[]
         for row in candidates:
-            registration=self._registration(row['bundle_id'])
+            registration=self._registration(row['bundle_id'], execution=execution)
             if 'bundle_fingerprint' in row and not self._same_scope(row,registration,self.fingerprint_profile):
                 raise DeliveryJobError('delivery_bundle_changed','原批次输入已变，不能交付到另一范围。')
             entries.append({**registration,'state':'selected'})

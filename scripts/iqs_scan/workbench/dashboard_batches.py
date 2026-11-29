@@ -220,8 +220,9 @@ class BatchGateway:
         record["cursor"] = next((index for index, row in enumerate(record["entries"]) if row["state"] != "owner_ready"), len(record["entries"]))
         _write(self._path(record["batch_id"]), record)
 
-    def _inspect(self, bundle_id, expected=None, *, work_only=False):
-        result = self.execution.preview({"bundle_id": bundle_id}, **(
+    def _inspect(self, bundle_id, expected=None, *, work_only=False, execution=None):
+        gateway = self.execution if execution is None else execution
+        result = gateway.preview({"bundle_id": bundle_id}, **(
             {"check_permissions": False} if work_only else {}))
         if (not isinstance(result, dict) or type(result.get("can_start")) is not bool
             or result.get("API_requests") != 0
@@ -234,16 +235,17 @@ class BatchGateway:
             raise DashboardBatchError("batch_bundle_changed", "原执行包或公司身份已变更；不能恢复旧批，请重新登记并预览", 409)
         return result
 
-    def _registered(self, bundle_id):
-        value = self.execution.bundle_registration(bundle_id)
+    def _registered(self, bundle_id, *, execution=None):
+        gateway = self.execution if execution is None else execution
+        value = gateway.bundle_registration(bundle_id)
         if (not isinstance(value, dict) or value.get("bundle_id") != bundle_id
             or not isinstance(value.get("entity_id"), str) or not value["entity_id"].strip()
             or re.fullmatch(r"[a-f0-9]{64}", str(value.get("bundle_fingerprint", ""))) is None):
             raise DashboardBatchError("execution_registration_invalid", "原只读登记引用不完整；本地编排不是原owner费用准入", 409)
         return {**value, **self._metadata(value), "owner_inspected": False}
 
-    def _registration(self, entry):
-        value = self._registered(entry["bundle_id"])
+    def _registration(self, entry, *, execution=None):
+        value = self._registered(entry["bundle_id"], execution=execution)
         if (value["entity_id"] != entry["entity_id"] or value["bundle_fingerprint"] != entry["bundle_fingerprint"]
             or self._metadata(value) != self._metadata(entry)):
             raise DashboardBatchError("batch_bundle_changed", "冻结原输入或scope绑定发生变化；旧范围不能派发，请登记新准备批", 409)
@@ -349,10 +351,10 @@ class BatchGateway:
                 self._previews.pop(next(iter(self._previews)))
         return value
 
-    def registration_preview(self, payload):
+    def registration_preview(self, payload, *, execution=None):
         """Freeze local registrations only; no owner CLI, quote or work mutation."""
         selected = self._selection(payload)
-        registrations = self._ordered_groups([self._registered(bundle_id) for bundle_id in selected])
+        registrations = self._ordered_groups([self._registered(bundle_id, execution=execution) for bundle_id in selected])
         entries = [{**self._thin(value), "can_start": None, "readonly_recovery": None,
             "inspection_sha256": None, "blocked_reasons": [], "owner_inspected": False} for value in registrations]
         return self._remember_preview({"preview_id": "batch-preview-" + uuid.uuid4().hex,
@@ -485,7 +487,7 @@ class BatchGateway:
                 raise DashboardBatchError("execution_tasks_truncated", "原启动引用分页不完整；不能按空历史重新派发", 409)
             offset = following
 
-    def start(self, payload):
+    def start(self, payload, *, execution=None):
         if (not isinstance(payload, dict) or not payload
             or set(payload) - {"bundle_ids", "preview_id"}
             or ("bundle_ids" not in payload and not isinstance(payload.get("preview_id"), str))):
@@ -498,7 +500,7 @@ class BatchGateway:
             # browser's optional memory preview is not dispatch authority;
             # actual scopes retain the original current-owner preflight.
             if selected is not None:
-                entries = self._ordered_groups([self._registered(bundle_id) for bundle_id in selected])
+                entries = self._ordered_groups([self._registered(bundle_id, execution=execution) for bundle_id in selected])
                 selection = {"preview_kind": "registration", "entries": entries}
             else:
                 selection = self._previews.get(payload["preview_id"])
@@ -519,7 +521,8 @@ class BatchGateway:
             # without starting thousands of native inspector processes; each
             # actual scope launch still uses _step's fresh owner preflight.
             local = selection.get("preview_kind") == "registration"
-            checked = [self._registration(row) if local else self._inspect(row["bundle_id"], row) for row in entries]
+            checked = [self._registration(row, execution=execution) if local
+                       else self._inspect(row["bundle_id"], row, execution=execution) for row in entries]
             record = {"protocol": self.PROTOCOL, "batch_id": "batch-" + uuid.uuid4().hex,
                 "selection_sha256": selection_hash, "created_at": _now(), "state": "running",
                 "owner_session": self._session, "coordinator_attempt": uuid.uuid4().hex,

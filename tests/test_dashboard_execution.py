@@ -885,7 +885,12 @@ def test_retire_product_api_unlocks_settings_only_after_explicit_safe_retirement
     _,runtime,_=deployment
     gateway,run_id,path=retirement_pending_run(deployment)
     monkeypatch.setattr(gateway_module,'_probe_process',lambda _:'absent')
-    service=DashboardService(tmp_path/'product',execution_factory=lambda _:gateway)
+    config = dict(gateway.config)
+    config["execution_bundles"] = config.pop("bundles")
+    product_root = tmp_path / "product"
+    config_path = product_root / "config.json"
+    put(config_path, config)
+    service = DashboardService(product_root, config_path=config_path, execution_factory=lambda _: gateway)
     code,response=service.dispatch('GET','/api/product/setup')
     assert code==200
     setup={'config':response['data']['config'],'revision_sha256':response['data']['revision_sha256']}
@@ -2021,6 +2026,8 @@ def test_existing_start_keeps_original_local_reference_without_owner_approval(de
         original = json.loads(Path(bundle['admission_config']).read_text())
         future_ledger = put(runtime/'future-ledger.sqlite', {'work_items': [{'question_id':'Q1', 'status':'delivered'}]})
         bundle['admission_config'] = put(runtime/'future-admission.json', {**original, 'work_store':future_ledger})
+    # Registry inputs are copied at admission; publish the changed fixture explicitly.
+    gateway.replace_registered_bundles(config['bundles'])
     before = record_path.read_bytes()
     monkeypatch.setattr(gateway, '_call', lambda *a, **kw: pytest.fail('attachment cannot call an owner'))
     monkeypatch.setattr(gateway, 'preview', lambda *a, **kw: pytest.fail('attachment cannot preflight execution'))
@@ -2088,3 +2095,39 @@ def test_paid_operation_never_serializes_unrelated_send_controls(deployment, act
         assert result['run']['bundle_fingerprint'] == registration['bundle_fingerprint']
         argv = json.loads(Path(result['run']['result_path']).read_text())['argv']
         assert '--seal-deliveries' in argv and '--work-lease-seconds' not in argv
+
+def test_frozen_registry_views_keep_the_original_live_process_and_attach_without_resubmit(deployment):
+    config, runtime, bundle = deployment
+    script = Path(config["stockqa_root"]) / "main_with_llm.py"
+    source = script.read_text(encoding="utf-8")
+    assert "time.sleep(0.08)" in source
+    script.write_text(source.replace("time.sleep(0.08)", """
+deadline = time.monotonic() + 12
+while not pathlib.Path("fixture-release").exists() and time.monotonic() < deadline:
+    time.sleep(0.02)
+assert pathlib.Path("fixture-release").exists()
+"""), encoding="utf-8")
+    owner = ExecutionGateway(config)
+    initial = owner.bind_registered_bundles(config["bundles"])
+    first = start(initial)
+    assert first["process_started"]
+    original_run = first["run"]["run_id"]
+    release = runtime / "fixture-release"
+    try:
+        available = {**config["bundles"], "new": {**bundle, "company": "Another scope"}}
+        owner.replace_registered_bundles(available)
+        current = owner.bind_registered_bundles(available)
+        available["new"]["company"] = "Detached caller-mutation"
+        assert list(initial.bundles) == ["test"]
+        assert {item["bundle_id"]: item["company"] for item in current.status()["bundles"]} == {
+            "test": "Test Corporation", "new": "Another scope",
+        }
+        assert current.process_stop_evidence(first["run"]) == "present"
+        attached = current.start({"bundle_id": "test"})
+        assert attached["status"] == "attached" and not attached["process_started"]
+        assert attached["run"]["run_id"] == original_run and attached["run"]["process_state"] == "running"
+    finally:
+        release.touch()
+        wait_done(initial, original_run)
+    assert (runtime / "calls.txt").read_text().splitlines() == ["1"]
+    assert list(owner.state_root.glob("run-*.json")) == [owner.state_root / (original_run + ".json")]

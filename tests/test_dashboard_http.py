@@ -617,3 +617,114 @@ def test_owner_and_setup_readers_cannot_change_active_configuration(tmp_path):
     status, answer = service.dispatch("GET", "/api/product/setup")
     assert status == 200 and answer["data"]["config"]["batch"]["max_concurrency"] == 1
     assert not service.config_path.exists()
+
+@pytest.mark.parametrize("prior_selection", [
+    {"entity_id": "ENT_SHARED"},
+    {"entity_id": "ENT_SHARED", "bundle_id": "next"},
+], ids=["prior-implicit", "prior-unregistered-name"])
+def test_additive_setup_keeps_in_flight_status_and_task_selection_on_their_original_registry(
+    tmp_path, monkeypatch, prior_selection,
+):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway
+
+    state = tmp_path / "jobs"
+    state.mkdir()
+    original_run = "run-" + "1" * 32
+    run_path = state / (original_run + ".json")
+    run_path.write_text(json.dumps({
+        "protocol": "iqs.dashboard_process_reference/1.0.0",
+        "run_id": original_run, "entity_id": "ENT_SHARED", "bundle_id": "original",
+        "bundle_fingerprint": "a" * 64, "process_state": "process_exited", "launcher_state": "paused",
+    }), encoding="utf-8")
+    original_bytes = run_path.read_bytes()
+    config = tmp_path / "local.json"
+    config.write_text(json.dumps({
+        "state_root": str(state),
+        "execution_bundles": {"original": {"entity_id": "ENT_SHARED"}},
+        "import_bundles": {"import-old": {"entity_id": "ENT_SHARED"}},
+    }), encoding="utf-8")
+
+    owner_entered = threading.Event()
+    preview_entered = threading.Event()
+    release = threading.Event()
+
+    class BlockedOwner(Owner):
+        def status(self):
+            owner_entered.set()
+            assert release.wait(5)
+            return super().status()
+
+    production_preview = ExecutionGateway.preview
+
+    def blocked_preview(gateway, payload, **kwargs):
+        preview_entered.set()
+        assert release.wait(5)
+        return production_preview(gateway, payload, **kwargs)
+
+    monkeypatch.setattr(ExecutionGateway, "preview", blocked_preview)
+    service = DashboardService(tmp_path, config_path=config, owner_factory=BlockedOwner)
+
+    class QuietHandler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    with LoopbackServer(("127.0.0.1", 0), product_handler(QuietHandler, service)) as server:
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .04}, daemon=True)
+        thread.start()
+        endpoint = service, server.server_address[1], tmp_path
+        headers = write_headers(endpoint)
+        try:
+            with ThreadPoolExecutor(max_workers=2) as requests:
+                pending_status = requests.submit(call, endpoint)
+                pending_preview = requests.submit(call, endpoint, "POST", "/api/product/tasks/preview",
+                                                  json.dumps(prior_selection), headers)
+                try:
+                    assert owner_entered.wait(3) and preview_entered.wait(3)
+                    status, setup = call(endpoint, path="/api/product/setup")
+                    assert status == 200
+                    updated = setup["data"]["config"]
+                    updated["execution_bundles"]["next"] = {"entity_id": "ENT_SHARED"}
+                    updated["import_bundles"]["import-next"] = {"entity_id": "ENT_SHARED"}
+                    changed, _ = call(endpoint, "PUT", "/api/product/setup", json.dumps({
+                        "config": updated, "revision_sha256": setup["data"]["revision_sha256"],
+                    }), headers)
+                    assert changed == 200
+                finally:
+                    release.set()
+                old_status, old = pending_status.result(timeout=5)
+                old_preview, selected = pending_preview.result(timeout=5)
+
+            new_status, new = call(endpoint)
+            assert old_status == new_status == 200
+            assert [item["bundle_id"] for item in old["data"]["owner"]["registered_import_bundles"]] == ["import-old"]
+            original_projection = (
+                [item["bundle_id"] for item in old["data"]["execution"]["registered_bundles"]],
+                old_preview, selected.get("data", {}).get("bundle_id", selected.get("error", {}).get("code")),
+            )
+            expected_selection = (404, "bundle_unknown") if "bundle_id" in prior_selection else (200, "original")
+            assert original_projection == (["original"], *expected_selection)
+            assert [item["bundle_id"] for item in new["data"]["owner"]["registered_import_bundles"]] == [
+                "import-old", "import-next",
+            ]
+            assert [item["bundle_id"] for item in new["data"]["execution"]["registered_bundles"]] == [
+                "original", "next",
+            ]
+
+            def task(action, body):
+                return call(endpoint, "POST", "/api/product/tasks/" + action, json.dumps(body), headers)
+
+            latest_implicit, ambiguity = task("preview", {"entity_id": "ENT_SHARED"})
+            assert latest_implicit == 409 and ambiguity["error"]["code"] == "bundle_selection_required"
+            latest_named, target = task("preview", {"bundle_id": "next", "entity_id": "ENT_SHARED"})
+            assert latest_named == 200 and target["data"]["bundle_id"] == "next"
+            replay_status, replay = task("start", {"bundle_id": "original", "entity_id": "ENT_SHARED"})
+            assert replay_status == 200 and replay["data"]["status"] == "attached"
+            assert replay["data"]["run"]["run_id"] == original_run and not replay["data"]["process_started"]
+            assert list(state.glob("run-*.json")) == [run_path] and run_path.read_bytes() == original_bytes
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join(5)
+        assert not thread.is_alive()

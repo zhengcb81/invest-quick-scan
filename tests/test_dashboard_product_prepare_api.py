@@ -374,3 +374,60 @@ def test_http_preparation_deduplicates_and_cold_reads_its_failure_after_a_held_l
                 server.shutdown()
                 thread.join(timeout=5)
                 assert not thread.is_alive()
+
+def test_async_append_before_any_execution_access_preserves_one_lazy_native_owner(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway
+
+    owner_started = threading.Event()
+    release_owner = threading.Event()
+
+    class WaitingOwner:
+        def __init__(self, config):
+            pass
+
+        def status(self):
+            owner_started.set()
+            assert release_owner.wait(8)
+            return {"available": True}
+
+    created = []
+
+    def execution_factory(config):
+        native = ExecutionGateway(config)
+        created.append(native)
+        return native
+
+    config = tmp_path / "initial.json"
+    config.write_text(json.dumps({"execution_bundles": {"original": {"entity_id": "ENT_ORIGINAL"}}}),
+                      encoding="utf-8")
+    service = DashboardService(
+        tmp_path, config_path=config, owner_factory=WaitingOwner,
+        execution_factory=execution_factory, prepare_factory=Prepare,
+    )
+    try:
+        with ThreadPoolExecutor(max_workers=1) as request:
+            earlier = request.submit(service.dispatch, "GET", "/api/product/status")
+            try:
+                assert owner_started.wait(3)
+                assert not created
+                code, started = service.dispatch("POST", "/api/product/prepare/apply", {
+                    "preview_id": "prepare_" + "9" * 32, "preview_token": "a" * 64,
+                })
+                assert code == 200, started
+                service._preparer().release.set()
+                job = wait_job(service, started["data"]["job"]["job_id"])
+                assert job["state"] == "registered", job
+                assert not created
+                assert service.dispatch("GET", "/api/product/tasks")[0] == 200
+            finally:
+                release_owner.set()
+            code, old = earlier.result(timeout=5)
+        assert code == 200 and [r["bundle_id"] for r in old["data"]["execution"]["bundles"]] == ["original"]
+        assert len(created) == 1
+        assert [row["bundle_id"] for row in created[0].status()["registered_bundles"]] == [
+            "original", "company-entity", "company-security",
+        ]
+    finally:
+        release_owner.set()

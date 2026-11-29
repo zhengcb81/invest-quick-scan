@@ -335,11 +335,13 @@ class DashboardRequest:
                 return self.ports.gateway('execution').save_settings(body)
         elif method == 'POST':
             if path == 'tasks/deliver':
-                return self.ports.delivery_jobs().submit(body)
+                return self.ports.delivery_jobs().submit(body, execution=self.ports.gateway("execution"))
             match=re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/deliver',path)
             if match:
                 if body: raise ProductError('invalid_body','选择原公司批即可。')
-                return self.ports.delivery_jobs().submit({'batch_id':match[1]})
+                return self.ports.delivery_jobs().submit(
+                    {"batch_id": match[1]}, execution=self.ports.gateway("execution"),
+                )
             match=re.fullmatch(r'delivery/jobs/(deliveryjob_[a-f0-9]{32})/(resume|abandon)',path)
             if match:
                 if body: raise ProductError('invalid_body','交付恢复无需额外参数。')
@@ -356,9 +358,9 @@ class DashboardRequest:
                 if body: raise ProductError('invalid_body','恢复准备无需额外参数。')
                 return getattr(self.ports.preparation_jobs(),match[2])(match[1])
             if path == 'batches/preview':
-                return self.ports.batches().registration_preview(body)
+                return self.ports.batches().registration_preview(body, execution=self.ports.gateway("execution"))
             if path == 'batches/start':
-                return self.ports.batches().start(body)
+                return self.ports.batches().start(body, execution=self.ports.gateway("execution"))
             match = re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/(pause|resume|abandon)', path)
             if match:
                 if body: raise ProductError('invalid_body','批任务控制无需额外参数。')

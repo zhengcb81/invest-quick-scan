@@ -12,21 +12,58 @@ from .dashboard_job_facade import OwnerJobFacade
 from .dashboard_request_context import RequestPorts
 
 
+class _ExecutionOwner:
+    """Keep the lazy executor itself across compatible registry publications."""
+
+    def __init__(self, root, config, factory):
+        self.__config = {**deepcopy(config), "iqs_root": str(root)}
+        self.__factory = factory
+        self.__gateway = None
+        self.__lock = threading.RLock()
+
+    def existing(self):
+        with self.__lock:
+            return self.__gateway
+
+    def gateway(self):
+        with self.__lock:
+            if self.__gateway is None:
+                factory = self.__factory
+                if factory is None:
+                    from .dashboard_execution import ExecutionGateway
+                    factory = ExecutionGateway
+                config = deepcopy(self.__config)
+                config["bundles"] = config["execution_bundles"]
+                self.__gateway = factory(config)
+            return self.__gateway
+
+    def publish_bundles(self, bundles):
+        with self.__lock:
+            detached = deepcopy(bundles)
+            if self.__gateway is not None:
+                self.__gateway.replace_registered_bundles(detached)
+            self.__config["execution_bundles"] = detached
+
+
 class DashboardDeployment:
     """Lazily compose the native owners once per deployment."""
 
     def __init__(self, root, config, *, owner_factory, execution_factory, prepare_factory,
-                 return_bridge_factory, on_prepared, deliver_scope, resolve_batch):
+                 return_bridge_factory, on_prepared, deliver_scope, resolve_batch,
+                 _execution_owner=None):
         self.__root = root
         self.__config = deepcopy(config)
         self.__owner_factory = owner_factory
-        self.__execution_factory = execution_factory
+        self.__execution_owner = (
+            _execution_owner if _execution_owner is not None else _ExecutionOwner(root, config, execution_factory)
+        )
         self.__prepare_factory = prepare_factory
         self.__return_bridge_factory = return_bridge_factory
         self.__on_prepared = on_prepared
         self.__deliver_scope = deliver_scope
         self.__resolve_batch = resolve_batch
-        self.__owner = self.__execution = self.__return_bridge = None
+        self.__owner = self.__return_bridge = None
+        self.__request_execution = None
         self.__prepare = self.__batch = self.__jobs = self.__delivery = None
         self.__lock = threading.RLock()
 
@@ -34,13 +71,13 @@ class DashboardDeployment:
         with self.__lock:
             current = DashboardDeployment(
                 self.__root, config, owner_factory=self.__owner_factory,
-                execution_factory=self.__execution_factory, prepare_factory=self.__prepare_factory,
+                execution_factory=None, prepare_factory=self.__prepare_factory,
                 return_bridge_factory=self.__return_bridge_factory, on_prepared=self.__on_prepared,
                 deliver_scope=self.__deliver_scope, resolve_batch=self.__resolve_batch,
+                _execution_owner=self.__execution_owner,
             )
-            if self.__execution is not None and self.__config["execution_bundles"] != config["execution_bundles"]:
-                self.__execution.replace_registered_bundles(deepcopy(config["execution_bundles"]))
-            current.__execution = self.__execution
+            if self.__config["execution_bundles"] != config["execution_bundles"]:
+                self.__execution_owner.publish_bundles(config["execution_bundles"])
             current.__prepare, current.__batch = self.__prepare, self.__batch
             current.__jobs, current.__delivery = self.__jobs, self.__delivery
             return current
@@ -57,16 +94,16 @@ class DashboardDeployment:
             from .dashboard_execution import ExecutionGateway
             from .dashboard_jobs import PreparationJobs
             state=Path(self.__config['state_root'])
-            if self.__execution is None and ExecutionGateway.has_records(state):
-                self.gateway('execution')
+            execution = self.__execution_owner.existing()
+            if execution is None and ExecutionGateway.has_records(state):
+                execution = self.gateway('execution')
             if self.__jobs is None and PreparationJobs.has_records(state/'preparation-jobs'):
                 self.preparation_jobs()
             if self.__delivery is None and DeliveryJobs.has_records(state/'delivery-jobs'):
                 self.delivery_jobs()
             if self.__batch is None and BatchGateway.has_records(state/'batches'):
                 self.batches()
-            if self.__execution is not None:
-                execution = self.__execution
+            if execution is not None:
                 refs = execution.active_references() if hasattr(execution, 'active_references') else execution.tasks(inspect_owner=False, limit=2000)
                 if any(row.get('process_state') in {'running', 'starting', 'needs_original_inspection'} for row in refs.get('items', refs.get('tasks', []))):
                     raise ProductError('execution_active', '运行期间不切换工作区；请等待当前公司安全结束。', 409)
@@ -85,26 +122,28 @@ class DashboardDeployment:
                     raise ProductError('delivery_active','交付仍在运行或目标将变化；请等当前操作结束或保留原接收设置。',409)
 
     def gateway(self, kind):
+        if kind != "owner":
+            return self.__execution_owner.gateway()
         with self.__lock:
-            gateway = self.__owner if kind == 'owner' else self.__execution
-            if gateway is not None:
-                return gateway
-            config = {**deepcopy(self.__config), 'iqs_root': str(self.__root)}
-            config['bundles'] = config['import_bundles'] if kind == 'owner' else config['execution_bundles']
-            factory = self.__owner_factory if kind == 'owner' else self.__execution_factory
-            if factory is None:
-                if kind == 'owner':
+            if self.__owner is None:
+                factory = self.__owner_factory
+                if factory is None:
                     from .dashboard_owner import OwnerGateway
                     factory = OwnerGateway
-                else:
-                    from .dashboard_execution import ExecutionGateway
-                    factory = ExecutionGateway
-            gateway = factory(config)
-            if kind == 'owner':
-                self.__owner = gateway
-            else:
-                self.__execution = gateway
-            return gateway
+                config = {**deepcopy(self.__config), "iqs_root": str(self.__root)}
+                config["bundles"] = config["import_bundles"]
+                self.__owner = factory(config)
+            return self.__owner
+
+    def request_gateway(self, kind):
+        if kind == "owner":
+            return self.gateway(kind)
+        with self.__lock:
+            if self.__request_execution is None:
+                gateway = self.gateway("execution")
+                bind = getattr(gateway, "bind_registered_bundles", None)
+                self.__request_execution = bind(self.__config["execution_bundles"]) if bind else gateway
+            return self.__request_execution
 
     def preparer(self):
         with self.__lock:
@@ -159,14 +198,14 @@ class DashboardDeployment:
 
     def request_ports(self):
         return RequestPorts(
-            self.gateway, self.preparer, self.preparation_jobs, self.delivery_jobs,
+            self.request_gateway, self.preparer, self.preparation_jobs, self.delivery_jobs,
             self.batches, self.job_facade, self.return_verifier,
         )
 
     def job_facade(self):
         return OwnerJobFacade(
             Path(self.__config["state_root"]) / "owner-jobs",
-            execution=partial(self.gateway, "execution"),
+            execution=partial(self.request_gateway, "execution"),
             preparation_jobs=self.preparation_jobs,
             delivery_jobs=self.delivery_jobs,
             batches=self.batches,

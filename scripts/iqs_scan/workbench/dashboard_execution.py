@@ -29,6 +29,8 @@ from .dashboard_locks import control_lock, ControlBusyError
 
 
 from .dashboard_errors import DashboardExecutionError
+from .dashboard_execution_registry import ExecutionBundleRegistry
+from .dashboard_execution_runtime import ExecutionRuntime
 from .dashboard_json import decode_owner_json, owner_refusal
 from ._background_process import run_background, start_background
 
@@ -203,42 +205,35 @@ _RECOVERY_FIELDS = ('entity_id', 'company', 'provider', 'confirmation_id', 'ques
 
 
 class ExecutionGateway:
-    def __init__(self, config):
+    def __init__(self, config, *, _runtime=None, _registry=None):
         self.config = dict(config or {})
-        self.bundles = self.config.get("bundles", {})
-        if not isinstance(self.bundles, dict):
-            raise DashboardExecutionError("execution_config_invalid", "bundles必须是对象")
+        self.__registry = _registry if _registry is not None else ExecutionBundleRegistry(self.config.get("bundles", {}))
         self.state_root = Path(self.config.get("state_root", REPO_ROOT / "runs/dashboard-execution"))
-        self._lock, self._processes = threading.RLock(), {}
-        self._owner_snapshots = {}
+        self.__runtime = _runtime if _runtime is not None else ExecutionRuntime()
+        self._lock = self.__runtime.lock
+        self._processes = self.__runtime.processes
+        self._owner_snapshots = self.__runtime.owner_snapshots
+
+    @property
+    def bundles(self):
+        """Return the native registration contents as detached data."""
+        return self.__registry.snapshot()
 
     def replace_registered_bundles(self, bundles):
-        """Publish an append-only registry without waiting for owner I/O."""
-        self.bundles = dict(bundles)
+        """Publish the live registry used by long-running native coordinators."""
+        self.__registry = ExecutionBundleRegistry(bundles)
+
+    def bind_registered_bundles(self, bundles):
+        """Use one captured registry without constructing another native runtime."""
+        registry = ExecutionBundleRegistry(bundles)
+        return ExecutionGateway(self.config, _runtime=self.__runtime, _registry=registry)
 
     @staticmethod
     def has_records(state_root):
         return next(Path(state_root).glob('run-*.json'), None) is not None
 
     def _select(self, payload, *, launching=False, recovery=False):
-        if not isinstance(payload, dict) or set(payload) - ({"bundle_id", "entity_id", "preview_id"} if launching else {"bundle_id", "entity_id"}):
-            raise DashboardExecutionError("selection_invalid", "只允许选择已注册的公司和执行包")
-        bundle_id = payload.get("bundle_id")
-        bundles = self.bundles
-        if bundle_id is None:
-            choices = [key for key, bundle in bundles.items() if bundle.get("entity_id") == payload.get("entity_id")]
-            if len(choices) != 1:
-                raise DashboardExecutionError("bundle_selection_required", "该公司需要选择一个已配置执行包", 409)
-            bundle_id = choices[0]
-        if not isinstance(bundle_id, str) or re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", bundle_id) is None or bundle_id not in bundles:
-            raise DashboardExecutionError("bundle_unknown", "未注册的执行包", 404)
-        bundle = bundles[bundle_id]
-        if not isinstance(bundle, dict) or payload.get("entity_id", bundle.get("entity_id")) != bundle.get("entity_id"):
-            raise DashboardExecutionError("entity_mismatch", "公司身份与执行包不一致", 409)
-        if not recovery and 'work_lease_seconds' in bundle and (type(bundle['work_lease_seconds']) is not int
-                or not 1 <= bundle['work_lease_seconds'] <= 86400):
-            raise DashboardExecutionError('invalid_work_lease', '新工作租约须为1至86400整秒；不更新已有租约。')
-        return bundle_id, bundle
+        return self.__registry.select(payload, launching=launching, recovery=recovery)
 
     def _deployment(self, bundle, *, recovery=False, inspect_only=False):
         missing = []
@@ -358,7 +353,7 @@ class ExecutionGateway:
 
     def status(self):
         entries = []
-        for key, bundle in self.bundles.items():
+        for key, bundle in self.__registry.snapshot().items():
             _, _, _, missing = self._deployment(bundle)
             grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
             entries.append({**grouping, "bundle_id": key, "entity_id": bundle.get("entity_id"), "company": bundle.get("company"),
@@ -698,7 +693,7 @@ class ExecutionGateway:
                 # Unrelated companies still recheck their ORIGINAL native work.
                 bundle_id = value.get('bundle_id') if isinstance(value, dict) else None
                 values.append({'run_id': path.stem,
-                    'bundle_id': bundle_id if isinstance(bundle_id, str) and bundle_id in self.bundles else None,
+                    'bundle_id': bundle_id if isinstance(bundle_id, str) and bundle_id in self.__registry else None,
                     'process_state': 'needs_original_inspection', 'launcher_state': 'unknown',
                     'reference_error': 'process_reference_corrupt', 'work_completion_authoritative': False,
                     'allowed_actions': [], 'blocked_reasons': ['process_reference_corrupt'],
@@ -742,7 +737,7 @@ class ExecutionGateway:
             # read fresh owner/process state under the original lock. Neither
             # a missing nor a stale display snapshot requires manual inspect.
             if (not inspect_owner and value['run_id'] not in self._processes
-                and value['bundle_id'] in self.bundles
+                and value['bundle_id'] in self.__registry
                 and value.get('launcher_state') != 'retired'):
                 actions.extend(['seal','retire'])
                 if value.get('launcher_state') in {'paused','draining'}:
@@ -785,7 +780,7 @@ class ExecutionGateway:
                 if (isinstance(preview.get('inspection'), dict)
                     and value.get('launcher_state') != 'retired' and value['run_id'] not in self._processes):
                     try:
-                        self._retirement_work_summary(self.bundles[value['bundle_id']], preview['inspection'])
+                        self._retirement_work_summary(self.__registry.bundle(value['bundle_id']), preview['inspection'])
                         if stopped_evidence is None:
                             stopped_evidence = _process_recovery_evidence(value, False)
                         if stopped_evidence in _STOPPED_EVIDENCE:
@@ -797,9 +792,9 @@ class ExecutionGateway:
                     progress_label='原进度无法核实，请核原状态。')
             if ((inspect_owner or (isinstance(preview, dict) and isinstance(preview.get('inspection'), dict)
                     and isinstance(preview.get('permissions_check'), dict))) and value.get('launcher_state') != 'retired'
-                and value['run_id'] not in self._processes and value['bundle_id'] in self.bundles):
+                and value['run_id'] not in self._processes and value['bundle_id'] in self.__registry):
                 try:
-                    self._seal_preflight(value, self.bundles[value['bundle_id']],
+                    self._seal_preflight(value, self.__registry.bundle(value['bundle_id']),
                         inspection=preview.get('inspection') if isinstance(preview, dict) else None,
                         permissions=preview.get('permissions_check') if isinstance(preview, dict) else None,
                         process_evidence=stopped_evidence)
@@ -933,7 +928,7 @@ class ExecutionGateway:
                 if not preview["can_start"]:
                     raise DashboardExecutionError("execution_not_ready", "执行前置未满足", 409, preview,prelaunch_not_started=True)
                 recovery = preview['readonly_recovery']
-                current = self.bundles.get(key)
+                current = self.__registry.bundle(key)
                 if (not isinstance(current, dict) or preview.get('bundle_fingerprint') != fingerprint
                         or self._fingerprint(current) != fingerprint
                         or self._fingerprint(current, execution=not recovery) != snapshot):
@@ -1165,7 +1160,7 @@ class ExecutionGateway:
                 recovery = preview.get('readonly_recovery') is True
                 if not preview["can_start"]:
                     raise DashboardExecutionError("resume_blocked", "原任务状态尚不支持安全恢复", 409, preview)
-                current = self._recovery_bundle(record, self.bundles[key])
+                current = self._recovery_bundle(record, self.__registry.bundle(key))
                 if self._fingerprint(current, execution=not recovery) != snapshot:
                     raise DashboardExecutionError('bundle_changed', '执行输入在本次检查期间改变。', 409, preview)
                 # The UI's earlier projection is never authority: re-probe

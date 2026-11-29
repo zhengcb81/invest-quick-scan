@@ -323,7 +323,7 @@ def test_export_existing_outbox_needs_no_current_budget_or_new_send_controls(del
               'inspection_request': str(request), 'manifest': str(manifest), 'work_lease_seconds': -1,
               'confirmation_id': 'rc2_'+'1'*64}
     gateway.config.update(iqs_release_root=str(ROOT), runtime_dir=str(tmp_path))
-    gateway.bundles['ORIGINAL'] = bundle
+    gateway.replace_registered_bundles({'ORIGINAL': bundle})
     gateway.state_root = tmp_path/'state'
     before = ledger.read_bytes()
     result = gateway.export_delivery({'bundle_id': 'ORIGINAL'})
