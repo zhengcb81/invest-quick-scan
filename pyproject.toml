@@ -1,0 +1,29 @@
+# PEP 621 install entry for the offline IQS capability package (P3-06A,
+# docs/plans/s6-p3-06-offline-temporal). Staged source layout: the unique
+# source location stays scripts/iqs_scan (zero production files moved); the
+# src/iqs_scan migration remains the M08 follow-up owned by the controller.
+# Top-level scripts/*.py compatibility shims are deliberately NOT packaged.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "iqs-scan"
+version = "0.1.0"
+description = "Company quick scan offline capability packages: temporal reuse rules, dashboard time shadow and the foundation public contract"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+iqs-temporal-assess = "iqs_scan.workbench.iqs_temporal_vendor.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "scripts" }
+
+[tool.setuptools.packages.find]
+where = ["scripts"]
+include = ["iqs_scan", "iqs_scan.*"]
+
+[tool.setuptools.package-data]
+"iqs_scan.workbench.iqs_temporal_vendor" = ["*.json"]
+"iqs_scan.experiments" = ["*.json"]

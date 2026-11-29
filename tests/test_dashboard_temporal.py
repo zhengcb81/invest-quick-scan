@@ -8,8 +8,9 @@ import pytest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-import dashboard_temporal as temporal
-from iqs_temporal_vendor import load_observation_clock_policies
+# Canonical package entry (P3-06A): not the scripts-level compat shims.
+from iqs_scan.workbench import dashboard_temporal as temporal
+from iqs_scan.workbench.iqs_temporal_vendor import load_observation_clock_policies
 
 NOW='2026-10-31T12:00:00Z'
 ENTITY='ENT_SYNTHETIC_TIME'

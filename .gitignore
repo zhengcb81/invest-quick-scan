@@ -31,3 +31,9 @@ logs/
 
 # Exact-revision full-suite evidence is uploaded separately from source.
 .s6-evidence/
+
+# PEP 621 wheel-build scratch (s6-p3-06-offline-temporal); wheels build from the
+# scripts/iqs_scan source tree into an outdir, these intermediates stay disposable.
+build/
+dist/
+*.egg-info/
