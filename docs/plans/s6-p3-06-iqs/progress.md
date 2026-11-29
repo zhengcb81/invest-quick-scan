@@ -95,3 +95,8 @@
 - Windows 定向查询、历史刷新和架构 146 项及 4 子测试通过。facts、vendor、真实 CLI 及拒绝日志 129 项通过。独立 W15 修复 71fcd5d4f5b7a08dab23eedf4f782b82d6d09b76 后原 producer 验证 1 项和主路径回归 14 项及 4 子测试通过。收据 query-refresh-root-green.xml、query-facts-vendor-runtime-exact.xml、w15-offline-bundle-explicit-root-green.xml、w15-compose-regression.xml。
 - StockWiki d80422c1170729f851d16d92aed8e5ff56bfdcbf 的原查询与刷新 Python 公共客户端经真实子进程调用 IQS 文件，结果和原请求相符，临时请求零残留。StockQA 9f78c289a8a764d7dddab1f0fc4d94dc1aee8695 的旧组合先暴露 W15 兼容问题，修好后在过时的成员写接口被拒。在 proof 中复制测试，仅改用 SW 当前成员请求和幂等键，成功完成原公开查询、预览及无交互拒绝。全场组合在本机时限停止。用已生成的原 preview 和临时合成确认完成真正的 StockQA paid_response_recovery 到 StockWiki 和 IQS 的原 refresh 命令，返回同一请求、确认、预览和 owner 状态，六个数据库字节不变、零 API、零执行登记或派发。收据 stockwiki-direct-public-query-refresh.runner.json、stockqa-native-frozen-prefix-continuation.runner.json。两家外仓未改源码。
 - 新独立工区初次 checkout 超时。按冻结 Git blobs 只补缺失文件，重验 48 个历史发布文件的原 CRLF SHA。Git 复核 schemas 和 questions 源码差分为空。收据 quarantine-index-metadata-reverified.runner.json。所有测试使用已验证无窗的 Windows 运行器。总控继续同版 CI 和发布。
+
+
+## Windows CI 运行时限
+
+正式查询候选的 Ubuntu 已通过，Windows 于 20:41:23 启动，20:56:29 在 15 分钟作业时限取消，未取得完整执行收据。按现有 pytest 清单把 Windows 执行拆成四组，清单每平台仍完整采集一次。原 AT-12 以同版执行记录的合计核对覆盖，分组 fixture 实际执行每项恰好一次，故意去掉一组仍会触发缺项。原架构测试保持。

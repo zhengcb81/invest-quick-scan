@@ -34,7 +34,13 @@ def main() -> int:
     parser.add_argument("action", choices=("collect", "run"))
     parser.add_argument("--revision", required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--shard-index", type=int, default=0)
+    parser.add_argument("--shard-count", type=int, default=1)
     args = parser.parse_args()
+    if args.shard_count < 1 or not 0 <= args.shard_index < args.shard_count:
+        parser.error("invalid IQS execution shard")
+    if args.action == "collect" and args.shard_count != 1:
+        parser.error("collect the complete IQS inventory independently of execution shards")
     try:
         revision = current_revision()
     except (OSError, subprocess.CalledProcessError, ValueError) as error:
@@ -48,6 +54,8 @@ def main() -> int:
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     name = f"{platform}-{args.action}"
+    if args.shard_count > 1:
+        name += f"-{args.shard_index}"
     evidence = output / f"s6-{name}.json"
     if evidence.exists():
         parser.error("evidence path already exists; choose a fresh output directory")
@@ -61,6 +69,11 @@ def main() -> int:
         options.append("--collect-only")
     else:
         options.append("-rs")
+        if args.shard_count > 1:
+            options.extend((
+                "-p", "tools.ci_test_shards", "--iqs-shard-index", str(args.shard_index),
+                "--iqs-shard-count", str(args.shard_count),
+            ))
     result = run_group(
         REPO_ROOT, name, [], output, pytest_args=options, collect_only=collect_only,
     )
