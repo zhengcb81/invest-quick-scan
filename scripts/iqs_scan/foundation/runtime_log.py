@@ -46,7 +46,8 @@ class _LocalHandler(RotatingFileHandler):
 def _append(directory, filename, payload):
     log_path = physical_path(directory / filename)
     now = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
-    payload = {"schema_version": "iqs-runtime-log/1", "timestamp_utc": now, **payload}
+    payload = {"schema_version": "iqs-runtime-log/1", "timestamp_utc": now,
+               "_monotonic_ns": time.monotonic_ns(), **payload}
     line = json.dumps(payload, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
     deadline = time.monotonic() + 0.4
     while True:
@@ -121,9 +122,13 @@ def _read_records(directory, owner, run, attempt, filenames):
                                 continue
                             if instant.tzinfo is None:
                                 continue
+                            tick = row.pop("_monotonic_ns", None)
+                            # Windows UTC can tie across files. Old rows keep the
+                            # original stable file order when no local tick exists.
+                            order = tick if type(tick) is int and tick >= 0 else -1
                             row.setdefault("state", "failed")
-                            events.append((instant, row))
+                            events.append((instant, order, row))
             except OSError:
                 # Rotation or an unavailable file cannot hide the readable generations.
                 continue
-    return [row for _, row in sorted(events, key=lambda entry: entry[0])]
+    return [row for _, _, row in sorted(events, key=lambda entry: entry[:2])]

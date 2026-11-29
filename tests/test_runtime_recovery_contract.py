@@ -172,19 +172,34 @@ def _cli(script, args, env):
                           env=env, cwd=REPO, capture_output=True, text=True, timeout=25)
 
 
-@pytest.mark.parametrize("scenario", ["absent", "invalid_arguments", "valid"])
+@pytest.mark.parametrize("scenario", ["absent", "absent_same_timestamp", "invalid_arguments", "valid"])
 def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scenario):
     runs = tmp_path / "runs"
     state = runs / "dashboard-runtime"
     _, env = _subprocess("plan", tmp_path)
     env["IQS_FEEDBACK_RUNS_ROOT"] = str(runs)
-    if scenario == "absent":
+    missing_plan = scenario in {"absent", "absent_same_timestamp"}
+    writer_env = env
+    if scenario == "absent_same_timestamp":
+        clock = tmp_path / "coarse-clock"
+        clock.mkdir()
+        (clock / "sitecustomize.py").write_text(
+            "import datetime\n"
+            "class CoarseUtc(datetime.datetime):\n"
+            "    @classmethod\n"
+            "    def now(cls, tz=None):\n"
+            "        return cls(2026, 11, 29, 12, tzinfo=tz)\n"
+            "datetime.datetime = CoarseUtc\n",
+            encoding="utf-8",
+        )
+        writer_env = {**env, "PYTHONPATH": os.pathsep.join((str(clock), env["PYTHONPATH"]))}
+    if missing_plan:
         plan_args = ("--plan-dir", tmp_path / "fixture-raw-private-plan", "validate")
     elif scenario == "invalid_arguments":
         plan_args = ("fixture-raw-private-option",)
     else:
         plan_args = ("--plan-dir", REPO / "docs" / "implementation", "validate")
-    result = _cli("implementation_plan.py", plan_args, env)
+    result = _cli("implementation_plan.py", plan_args, writer_env)
     if scenario == "valid":
         assert result.returncode == 0 and not result.stderr
         data = json.loads(result.stdout)
@@ -192,12 +207,12 @@ def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scena
         assert not (state / "observations").exists()
     else:
         assert result.returncode == 2 and not result.stdout
-        if scenario == "absent":
+        if missing_plan:
             assert result.stderr.startswith("Cannot read/validate implementation plan:")
         record, = (state / "diagnostics").glob("*.jsonl")
         failure = json.loads(record.read_text(encoding="utf-8"))
         assert failure["observation"]["refusal_code"] == (
-            "plan_input_unavailable" if scenario == "absent" else "invalid_arguments")
+            "plan_input_unavailable" if missing_plan else "invalid_arguments")
         assert failure["observation"]["run_id"] == "fixture-plan"
         assert failure["observation"]["attempt_id"] == "fixture-attempt-plan"
         assert failure["feedback_recorded"]
@@ -207,6 +222,13 @@ def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scena
     assert reply.returncode == 0, reply.stderr
     trace = json.loads(reply.stdout)["events"]
     assert all(row["timestamp_utc"].endswith("Z") for row in trace)
+    assert all("_monotonic_ns" not in row for row in trace)
+    if scenario == "absent_same_timestamp":
+        assert {row["timestamp_utc"] for row in trace} == {"2026-11-29T12:00:00.000000Z"}
+        assert [(row["step_id"], row["state"]) for row in trace] == [
+            ("plan.cli", "started"), ("plan.load", "failed"), ("plan.cli", "refused"),
+        ]
+        assert trace[1]["details_ref"] == failure["details_ref"]
     assert [(row["step_id"], row["state"]) for row in trace if row["state"] != "failed"] == (
         [("plan.cli", "started"), ("plan.load", "completed"), ("plan.validate", "completed"),
          ("plan.cli", "completed")] if scenario == "valid" else

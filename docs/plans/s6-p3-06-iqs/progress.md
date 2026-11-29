@@ -31,3 +31,9 @@
 - 三路均读回真实原状态与原业务 ID，再次提交都附着原作业。正常准备登记第二次追加仍只使用原执行器、一次准备、一次批派发及一次交付。末尾验证换到新状态根后旧任务仍有独立原记录。早期原生组合 261 项通过，见 registry-runtime-owner-native-suite.xml。
 - 旧 PR 工作流 46284862840 的静态失败由同一完整扫描本机复现。父候选和运行时修复候选比较见 registry-runtime-static-comparison.json。之后未调整静态基线、扫描范围和 CI 阈值，真正去掉 18 条失败。真实 TCP reset 四种条件均从原根冷读，旧拒绝和断流共享原 run/attempt；原始请求的数据路径与错误仍保留。源码、四条真实 HTTP、准备和三路状态回归共 16 项通过，见 registry-runtime-and-static-green.xml。
 - 最终 Windows 精确源码的工作台、准备、HTTP、评估和静态 167 项通过，32 项因本隔离根缺已明确的相邻仓夹具或前端源码按旧条件跳过。见 C:/Temp/s6a/iqs-r3-proof/registry-runtime-final-native-win.xml。独立空目录安装 wheel，SHA-256 70045ea27dcf91d93c4a2c76b871299e9c5c1ff9c38bd932a98c6a8f260e60e5。在未安装可选 schema 的新解释器，合法原恢复选择、明确于原诊断根的响应、旧 dispatch 返回及 temporal CLI 都通过。收据为 registry-runtime-wheel-final/installed-workbench.json 与 temporal-cli.json。候选交 ROOT 独审与 hosted CI。
+
+## P3-06B4 同刻日志顺序（2026-11-29）
+
+- 精确父版本 `d317f34f2bb5d9a146fec0cdfb0fd4e74d780a1e`。真实 Windows 规划命令写入三条同刻事件，由独立的反馈命令冷读，旧顺序实际读成开始、拒绝和失败。RED 收据为 `C:/Temp/s6a/iqs-r3-proof/clock-order-red.xml`。
+- 原生 Windows 定向回归和完整源码原架构 ratchet 共 13 例通过，0 跳过及失败，20.56 秒。验证原耗时、原因引用、退出码、原 run/attempt 和公开字段。收据为 `clock-order-exact.xml` 和同名 `.runner.json`。较宽组合 201 例通过，另两例标为 `owner_assets`，需要本次隔离工区未提供的明确 C06 runtime，按原官方脱机策略不纳入。该次尝试在 `clock-order-win.xml` 保留了两例原始失败。
+- 候选交 ROOT 独审及同版双平台 CI。交付回调选择及早期拒绝目标按配置代隔离是另一条运行时边界问题，单列推进。
