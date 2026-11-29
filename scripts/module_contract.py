@@ -1,6 +1,41 @@
-"""Compatibility entry for iqs_scan.foundation.module_contract."""
-import sys
+"""Legacy IQS entry for the declared foundation module contract operations."""
 
-from iqs_scan.foundation import module_contract as _implementation
+from iqs_scan.foundation.module_contract import (
+    API_PROTOCOL,
+    PUBLIC_API_EXPORTS,
+    canonical_bytes,
+    core_construct_ids,
+    digest,
+    parse_version,
+    question_definition_sha256,
+    ROUTE_SCHEMA,
+    seal_release,
+    seal_route_decision,
+    unique_json_object,
+    validate_module,
+    validate_registry,
+    validate_release,
+    validate_route_decision,
+    validate_schema,
+    validate_upgrade,
+)
 
-sys.modules[__name__] = _implementation
+__all__ = (
+    "API_PROTOCOL",
+    "PUBLIC_API_EXPORTS",
+    "canonical_bytes",
+    "core_construct_ids",
+    "digest",
+    "parse_version",
+    "question_definition_sha256",
+    "ROUTE_SCHEMA",
+    "seal_release",
+    "seal_route_decision",
+    "unique_json_object",
+    "validate_module",
+    "validate_registry",
+    "validate_release",
+    "validate_route_decision",
+    "validate_schema",
+    "validate_upgrade",
+)

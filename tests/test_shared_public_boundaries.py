@@ -23,8 +23,9 @@ def test_capability_package_owns_code_and_legacy_import_resolves_to_it(monkeypat
 
     assert api.module_digest({'b': 2, 'a': 1}) == module_contract.digest({'a': 1, 'b': 2})
     assert api.module_digest is module_contract.digest
-    assert qualified_legacy is module_contract
-    assert Path(module_contract.__file__).resolve().parent == ROOT / 'scripts/iqs_scan/foundation'
+    assert qualified_legacy.digest is module_contract.digest
+    assert module_contract.__name__ == 'module_contract'
+    assert Path(module_contract.__file__).resolve() == ROOT / 'scripts/module_contract.py'
 
 
 EXPECTED_OWNER_APIS = {

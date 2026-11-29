@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-from scripts import search_receipt as receipt_module
+from iqs_scan.foundation import search_receipt as receipt_module
 
 
 def exposure():

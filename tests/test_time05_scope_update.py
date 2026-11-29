@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-import work_contract  # noqa: E402
+from iqs_scan.foundation import work_contract  # noqa: E402
 
 
 def _old_observation() -> dict:

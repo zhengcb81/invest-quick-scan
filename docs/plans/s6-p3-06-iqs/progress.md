@@ -124,3 +124,12 @@
 - 已安装 B13 真实模型策略命令缺仓外 schema，出口 2。新 wheel 在独立空目录和旧文件对同一原模板输出逐字节一致。wheel SHA 7402921bf85f422eb1b019c4d50fa698e34aeb4766d1fcf7de81b955afe421bf。见 b14-model-policy-b13-wheel-red.runner.json 和 b14-model-policy-wheel-proof.json。
 - 选择包含历史 G0 全树计算和多个临时 Git 仓库的混合组遇到本机短进程截止。分成实际验收及 provider 诊断两组，保留原完整范围交总控的同版双平台 CI。无正式部署、无付费、未改历史模型和归档绑定。
 - 分组最终通过验收和 StockWiki 原冻结回放 45 项、模型和 F4 原传输及原引用证据 60 项。收据 b14-native-acceptance-contracts.xml 和 b14-native-providers-and-owner-replay.xml。
+
+## P3-06B15 Foundation 与真正的子进程依赖（2026-11-29）
+
+- 父版本 adede54bba7a280e97b083552d0496009390bfc2，独立工区 C:/Temp/s6a/iqb15。原生三项初始失败（纯底层加载 schema、对象替换、owner 缺显式依赖），修后与原静态扫描共四项通过。收据 C:/Temp/s6a/iqb15-proof/b15-native-red.xml、b15-final-unchanged-scanner.xml。
+- 动态替换 12 降至 4。六个内部平铺文件移除，两条兼容文件静态化，25 个本仓测试改直接 owner。原冻结档案和公开验证 34 项通过，见 b15-archival-bindings-frozen.xml。
+- Workbench 现有组合 153 个通过。另两个 B12 前写的测试仍补丁到已经静态化的脚本，迁真实执行 owner 后，原两个案例及本节点定向共 4 项通过。总控组合也同步了同样修改。见 b15-workbench-protocol-and-f4.xml、b15-native-engine-test-existing-contract.xml。
+- 真实 StockQA 公开 cold/warm 工程夹具 2 项通过并生成原生账本。IQS preflight 对存在回执返回 0，对不存在返回 1 和 search_receipt_not_found。账本 SHA 不变，零新调用。见 stockqa-original-external-cold-warm.xml 和 b15-preflight-native-positive-negative.json。
+- 新 wheel SHA e4ca874f1913c8ac2d37042bf59c2f06693d045f832445c451cc39600ccb56e2。空目录无 extras 可以验证规范哈希和现有 temporal 帮助。离线安装锁定 extras 后，旧搜索回执文件和安装版返回逐字节相同验收结果。见 b15-installed-foundation-proof.json。
+- 历史 registry 混合组达到本机单进程限额。已拆分定点组，保留完整 CI。实测剩余尺寸、动态/延迟导入和缺项入口见 b15-measurable-p3-gaps.json。

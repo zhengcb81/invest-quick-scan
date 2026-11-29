@@ -1,6 +1,7 @@
 """IQS client for StockWiki's public dashboard owner commands."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 import copy
 from ..foundation.api import record_operation_failure
 import json
@@ -55,8 +56,8 @@ def _payload(value, allowed):
     return dict(value)
 
 
-def _env():
-    result = dict(os.environ)
+def _env(base: Mapping[str, str] | None = None):
+    result = dict(os.environ if base is None else base)
     for key in list(result):
         upper = key.upper()
         if any(term in upper for term in ("API_KEY", "APIKEY", "TOKEN", "SECRET", "PASSWORD")):
@@ -76,10 +77,14 @@ owner_environment = _env
 
 class OwnerGateway:
     """Trust paths only from deployment config, never request JSON."""
-    def __init__(self, config: dict):
+    def __init__(self, config: dict, *, child_environment: Mapping[str, str] | None = None):
         if not isinstance(config, dict):
             raise DashboardOwnerError("deployment_invalid", "Owner deployment must be an object", 503)
         self.config = copy.deepcopy(config)
+        self.__environment = dict(child_environment) if child_environment is not None else None
+
+    def _child_environment(self):
+        return _env() if self.__environment is None else _env(self.__environment)
 
     def _deployment(self):
         config = copy.deepcopy(self.config)
@@ -109,7 +114,7 @@ class OwnerGateway:
         if operation in {"company_result", "company_history"}:
             from .dashboard_company_projection import ProjectionError, read_company_assessment
             try:
-                return read_company_assessment(config, operation, payload, environment=_env())
+                return read_company_assessment(config, operation, payload, environment=self._child_environment())
             except ProjectionError as error:
                 raise DashboardOwnerError(error.code, error.message, error.status) from error
         wire_operation = "entity_view_inputs" if operation == "entity_view" else operation
@@ -143,7 +148,7 @@ class OwnerGateway:
         try:
             result = run_background(command, cwd=code, input=wire,
                                     text=True, encoding="utf-8", errors="strict", capture_output=True,
-                                    timeout=config.get("timeout_seconds", 30), env=_env())
+                                    timeout=config.get("timeout_seconds", 30), env=self._child_environment())
         except subprocess.TimeoutExpired as error:
             raise DashboardOwnerError("owner_timeout", "StockWiki owner request timed out", 504) from error
         except OSError as error:
@@ -202,7 +207,7 @@ class OwnerGateway:
             wire = json.dumps(payload, ensure_ascii=False, allow_nan=False)
             result = run_background(command, cwd=code, input=wire, text=True, encoding="utf-8",
                                     errors="strict", capture_output=True,
-                                    timeout=config.get("timeout_seconds", 30), env=_env())
+                                    timeout=config.get("timeout_seconds", 30), env=self._child_environment())
         except (ValueError, TypeError, RecursionError) as error:
             raise DashboardOwnerError("invalid_payload", "Expected a serializable JSON object") from error
         except subprocess.TimeoutExpired as error:

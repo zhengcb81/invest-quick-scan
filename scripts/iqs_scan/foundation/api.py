@@ -1,5 +1,7 @@
 """Public Python operations owned by the foundation capability."""
 
+from .canonical_json import canonical_bytes, digest as module_digest, unique_json_object
+
 from .feedback_io import (
     FEEDBACK_ATTEMPT_ENV,
     FEEDBACK_OUT_ENV,

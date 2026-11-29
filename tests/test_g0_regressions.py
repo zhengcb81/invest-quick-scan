@@ -12,9 +12,9 @@ from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker, Val
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import contract_validation as cv
+from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.tools import deployment_contract as dc
-import exchange_contract as ec
+from iqs_scan.foundation import exchange_contract as ec
 
 
 def load(path: str) -> dict:

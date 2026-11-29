@@ -370,7 +370,7 @@ def test_preview_all_36_uses_original_serializer_and_keeps_original_databases_un
 @pytest.mark.owner_assets
 @pytest.mark.parametrize("original", ["compact"], indirect=True)
 def test_snapshot_accepts_native_compact_g2b_without_rewriting_identity_or_historical_contracts(original):
-    from scripts import contract_validation as cv
+    from iqs_scan.foundation import contract_validation as cv
     gateway, base, _ = original
     historical_files = [ROOT / "schemas/quick_scan/identity.schema.json",
                         ROOT / "schemas/quick_scan/identity-wire-profile.schema.json"]

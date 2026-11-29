@@ -12,7 +12,7 @@ def values():
     profile_fixture.VendorIdentityProfileTests.setUpClass();f=profile_fixture.VendorIdentityProfileTests();obs=f.record()
     obs['entity_id']=SUBJECT['entity_id'];obs['security_id']=None;obs['segment_id']=None;obs['scope']='entity'
     obs['observation_id']='obs_'+qc._digest({k:v for k,v in obs.items() if k!='observation_id'})
-    import observation_profiles as profiles
+    from iqs_scan.foundation import observation_profiles as profiles
     catalog=profiles._read('schemas/observation-execution-profiles.json')['profiles']['vendor-http-identity-v1']
     profile=dict(profile_id='vendor-http-identity-v1',observation_schema_version='1.2.0',observation_schema_sha256=catalog['schema_sha256'])
     dispatch=dict(protocol='stockwiki.subject_dispatch_request/1.2.0',subject_ref=copy.deepcopy(SUBJECT),

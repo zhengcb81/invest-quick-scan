@@ -16,6 +16,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 
 from ._schema_resources import read_schema_json
+from .canonical_json import canonical_bytes, digest, unique_json_object
 
 API_PROTOCOL = "iqs.shared-contracts-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
@@ -62,25 +63,6 @@ def _is_extension_question(question: Mapping) -> bool:
             and question.get("aggregation") == "diagnostic"
             and question.get("construct_id") is None
             and not question.get("replaces"))
-
-
-def canonical_bytes(value: object) -> bytes:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True,
-                      separators=(",", ":"), allow_nan=False).encode("utf-8")
-
-
-def digest(value: object) -> str:
-    return hashlib.sha256(canonical_bytes(value)).hexdigest()
-
-
-def unique_json_object(pairs: list[tuple[str, object]]) -> dict:
-    """Decode JSON object pairs without silently dropping duplicate keys."""
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON key in module archive: {key}")
-        result[key] = value
-    return result
 
 
 # Retained for existing archive readers while they migrate to the public hook.

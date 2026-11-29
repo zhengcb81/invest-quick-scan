@@ -10,7 +10,7 @@ from jsonschema import validate, ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import contract_validation as cv
+from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.questions import question_sets as qs
 SCHEMA_PATH = ROOT / "schemas/quick_scan/metric.schema.json"
 CATALOG_PATH = ROOT / "questions/catalog.json"

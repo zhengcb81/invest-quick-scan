@@ -52,3 +52,7 @@
 ## B14 进度
 
 验收 7 项和 providers 4 项迁移完成。六个原文件入口继续执行原命令，五个仅内部调用的脚本已移除。余 12 项是 foundation 8 项、三个真实冻结模块名，以及 StockQA 实际夹具调用的 dashboard_owner。历史归档快照未改。
+
+## B15 进度
+
+八个 Foundation 动态替换移除。module_contract 显式保留原声明，search_receipt 保留原文件命令。余四项是三条实际历史实验冻结绑定和 StockQA 使用的 dashboard_owner。后者已有公开的 child_environment，待真实外仓消费者采用。

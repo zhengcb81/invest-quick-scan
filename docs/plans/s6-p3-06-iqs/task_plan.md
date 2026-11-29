@@ -120,3 +120,19 @@
 - [x] 将模型策略校验指向已打包的原始 schema。Windows 按 UTF-8 复核历史已付回执。保持公开 F4 读取和付费账本。
 - [ ] ROOT 独审、双平台 CI 和发布。余 12 个替换包含 foundation 的 8 项，以及 3 个冻结模块名和 1 个 Workbench 真实跨仓消费者。后续按退出表处理，冻结历史只用原源码与原证据。
 - [ ] 修复已确认的历史 observation_import_preflight 跨仓读穿透。先查 StockQA 已有可被 CLI 使用的回执读取端口；没有合适公开能力时列入 StockQA 独立清单。保留已有命令和原有回执判定，移除本仓的内部表访问和隐藏默认路径。
+
+## P3-06B15 Foundation 与工作台子进程接线
+
+- [x] 退役八个 foundation 模块替换，保留两个已有公开的契约及搜索回执文件。哈希、规范 JSON 和重名校验独立于 schema。
+- [x] Workbench 的 StockWiki 子进程接受显式固定的环境快照，继续处理凭据脱敏。StockQA 夹具采用新公开参数后，退役旧 dashboard_owner 动态替换。
+- [x] 用真实 StockQA owner 账本验证旧预检的原回执通过及缺失拒绝。公开查询由 StockQA 实现，IQS 下一独立切片接入。
+- [ ] ROOT 独审、同版 Windows/Linux CI 和发布。三项冻结模块名称和 dashboard_owner 路径的动态替换还有实际历史或跨仓消费者。
+
+### P3-06 可测剩余验收
+
+| 要求 | 已验到 | 剩余 |
+| --- | --- | --- |
+| B-01 底层纯净 | 阻断上层包、SQLite、网络和 jsonschema 后，实际规范 JSON、SHA、时间解析和重名校验能运行 | 其余核心契约分别在独立子进程阻断边界。观察预检的 StockQA SQL 归所属模块。实扫仍有 66 处 AT-06 延迟内部导入，原卡目标 0。 |
+| B-02 协议可替换 | 两个脱敏环境快照通过真正 StockWiki 子进程调用路径 | RequestPorts 有 8 项。按实际准备、执行、批次、交付、查询拆分，每个用例只接受所需公开协议，≤5 个方法，使用非继承替身驱动。组合复验 HTTP 并发、强停原作业及实际零新费用。 |
+| B-03 洁净安装 | 已声明的 temporal CLI 在空目录可运行。旧搜索回执脚本和安装版验证同一夹具字节一致 | 目标 iqs-workbench、iqs-thin-scan、iqs-snapshot、iqs-query 缺 4/4；仍需注册并走真正 PEP 621 入口、显式工作根、空目录帮助及离线样例。 |
+| 生产体量和外部边界 | AT-01 0，包内显式 from None 0 | 12 个生产文件超 600L。最大 foundation contract_validation 1,528L。Workbench execution 1,379L、prepare 1,220L、job facade 1,206L、batches 978L。按实际职责拆分，并查归档执行的跨仓导入。 |

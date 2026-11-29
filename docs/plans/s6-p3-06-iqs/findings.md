@@ -103,3 +103,9 @@ Dashboard 通过原 job 文件发一个真实 TCP 请求时，连接关闭可让
 - 模型策略离线验证器在新安装中假设 checkout 的 schemas 路径存在。源码和安装都由既有 foundation 资源口读取原 schema，不复制一套合同。现有模板在空环境和文件入口输出相同，未调用供应商。
 - 本机 CP936 暴露 paid recovery 测试用系统区域设置读原生 UTF-8 JSON 的两个故障。统一该测试读明确编码，四种原有恢复路径及费用保护均复验。
 - 原公开 observation_import_preflight 的命令地址继续可用。巡检发现该旧实现仍用进程全局 _WORK 和默认历史运行目录，直接打开由 StockQA 持有的 SQLite 并查询具体表。该问题归后续 owner 接口。需用真实已付回执复验成功和缺失，由 StockQA 查询，IQS 只消费声明的只读回执。
+
+## P3-06B15 底层事实与剩余外部消费者
+
+- 规范 JSON 的公开 API 原先初始化整套 schema，简单 SHA 也加载 jsonschema。原生阻断先复现，再将规范字节、SHA、去重交给独立的纯实现。新旧公开操作继续指向同一函数。
+- Workbench 原本只能改全局环境或补丁私有 _env。OwnerGateway 可以接收确定的 child_environment 快照，继续脱敏。StockQA 的 tests/integration/test_qa_c06_02_subprocess_cli.py 迁到该参数后退役旧模块替换。
+- 真实 owner 测试产生的账本 byte SHA 不变。旧 preflight 对已存在的 operation_id 通过，缺失 ID 返回 search_receipt_not_found。StockQA 公开 stockqa-execution-inspect 接收显式账本及 operation_ids、返回 found 并保留不可读原因，IQS 只消费公开口。三套冻结实验绑定保留原样。

@@ -10,9 +10,9 @@ from referencing import Registry, Resource
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import exchange_contract as ec
+from iqs_scan.foundation import exchange_contract as ec
 import standard_answers as sa
-import contract_validation as cv
+from iqs_scan.foundation import contract_validation as cv
 
 EXCHANGE = json.loads((ROOT / "schemas/quick_scan/exchange.schema.json").read_text(encoding="utf-8"))
 QUERY = json.loads((ROOT / "schemas/quick_scan/query.schema.json").read_text(encoding="utf-8"))

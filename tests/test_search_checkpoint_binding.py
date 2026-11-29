@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.execution import search_checkpoint_binding as binding
 
-from scripts import search_receipt as receipts
+from iqs_scan.foundation import search_receipt as receipts
 
 
 def exposure():

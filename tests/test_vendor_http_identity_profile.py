@@ -10,7 +10,7 @@ from jsonschema import ValidationError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from iqs_scan.workbench import c06_authority as exporter
 import standard_answers as sa
-import observation_profiles as profiles
+from iqs_scan.foundation import observation_profiles as profiles
 import test_c06_authority as legacy_fixture
 from test_standard_answers import rehash
 

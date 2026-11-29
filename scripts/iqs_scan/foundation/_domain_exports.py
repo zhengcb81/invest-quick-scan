@@ -6,14 +6,11 @@ from .json_io import (
 )
 from .module_contract import (
     ROUTE_SCHEMA,
-    canonical_bytes,
-    digest as module_digest,
     core_construct_ids,
     parse_version,
     question_definition_sha256,
     seal_release,
     seal_route_decision,
-    unique_json_object,
     validate_module,
     validate_registry,
     validate_release,

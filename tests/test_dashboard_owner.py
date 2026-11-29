@@ -63,6 +63,32 @@ print(json.dumps({{'protocol': {reply_protocol!r}, 'operation': {reply_operation
     assert list(workspace.iterdir()) == []
 
 
+def test_owner_gateway_uses_detached_child_environment_without_private_patch(tmp_path, monkeypatch):
+    code = tmp_path / "owner_code"
+    package = code / "stockwiki"
+    package.mkdir(parents=True)
+    workspace = tmp_path / "state"
+    workspace.mkdir()
+    (package / "quick_scan_dashboard_cli.py").write_text(
+        "import json, os, sys\n"
+        "request = json.load(sys.stdin)\n"
+        "print(json.dumps({'protocol': 'stockwiki.quick_scan_dashboard_reply/1.0.0', "
+        "'operation': request['operation'], 'result': {"
+        "'fixture_route': os.environ.get('IQS_FIXTURE_ROUTE'), "
+        "'secret_forwarded': 'IQS_FIXTURE_API_KEY' in os.environ}}))\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("IQS_FIXTURE_ROUTE", "host-route-must-not-replace-the-declared-port")
+    variables = {**os.environ, "IQS_FIXTURE_ROUTE": "first", "IQS_FIXTURE_API_KEY": "synthetic-only"}
+    config = {"stockwiki_root": str(code), "workspace_root": str(workspace), "stockwiki_python": sys.executable}
+    first = OwnerGateway(config, child_environment=variables)
+    variables["IQS_FIXTURE_ROUTE"] = "second"
+    second = OwnerGateway(config, child_environment=variables)
+    assert first.coverage() == {"fixture_route": "first", "secret_forwarded": False}
+    assert second.coverage() == {"fixture_route": "second", "secret_forwarded": False}
+    assert list(workspace.iterdir()) == []
+
+
 def test_running_dashboard_legacy_worker_forwards_to_owner_command(tmp_path):
     code = tmp_path / "code"
     package = code / "stockwiki"

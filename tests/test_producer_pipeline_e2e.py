@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import contract_validation as cv
-import exchange_contract as ec
+from iqs_scan.foundation import contract_validation as cv
+from iqs_scan.foundation import exchange_contract as ec
 import standard_answers as sa
 from live_e2e_sandbox import LiveE2ESandbox
 

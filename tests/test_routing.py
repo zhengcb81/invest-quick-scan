@@ -12,7 +12,7 @@ from jsonschema import ValidationError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-import module_contract as mc
+from iqs_scan.foundation import module_contract as mc
 from iqs_scan.questions import module_registry as registry
 from iqs_scan.questions import question_selection as selection
 from iqs_scan.questions import question_sets as qs
