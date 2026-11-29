@@ -4,6 +4,7 @@ from iqs_scan.questions.question_sets import (
     ANSWER_RULE,
     API_PROTOCOL,
     PUBLIC_API_EXPORTS,
+    RENDERER_VERSION,
     applied_contexts,
     basic_questions,
     compose,
@@ -12,6 +13,7 @@ from iqs_scan.questions.question_sets import (
     main,
     metric_mapping,
     normalize,
+    renderer_rules_sha256,
     summarize,
     validate_manifest_metric_contract,
 )
@@ -20,6 +22,7 @@ __all__ = (
     "ANSWER_RULE",
     "API_PROTOCOL",
     "PUBLIC_API_EXPORTS",
+    "RENDERER_VERSION",
     "applied_contexts",
     "basic_questions",
     "compose",
@@ -28,6 +31,7 @@ __all__ = (
     "main",
     "metric_mapping",
     "normalize",
+    "renderer_rules_sha256",
     "summarize",
     "validate_manifest_metric_contract",
 )

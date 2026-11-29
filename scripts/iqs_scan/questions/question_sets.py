@@ -184,9 +184,9 @@ def _apply_question_budget(questions, maximum, mandatory_question_ids=(), *, pro
         questions, maximum, mandatory_question_ids, protect_basic=protect_basic, reserved=reserved)
 
 
-def _published_selection(profile, mode, modules, release, route_decision, contexts, package=None):
+def _published_selection(profile, mode, modules, release, route_decision, contexts, package=None, *, root=None):
     return _selection_contract.published_selection(
-        profile, mode, modules, release, route_decision, contexts, package, root=ROOT)
+        profile, mode, modules, release, route_decision, contexts, package, root=ROOT if root is None else root)
 
 
 def _module_locks(release, selected):
@@ -209,7 +209,8 @@ def _validate_published_manifest(manifest):
 
 def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=None,
             route_decision=None, max_questions=None, now_utc=None, expected_route_decision_id=None,
-            fact_question_ids=None):
+            fact_question_ids=None, root=None):
+    source_root = Path(root) if root is not None else ROOT
     profile = json.loads(json.dumps(profile, ensure_ascii=False))
     if profile.get('diagnostic_exclusions'):
         raise ValueError('new scans cannot exclude basic diagnostics; retain each question and return '
@@ -224,9 +225,9 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
             isinstance(profile.get('entity_id'), str) and profile['entity_id'].strip()):
         raise ValueError('screening requires a verified stable profile entity_id')
     if package_id is None:
-        package, modules, release, contexts = module_registry.load_current(root=ROOT)
+        package, modules, release, contexts = module_registry.load_current(root=source_root)
     else:
-        package, modules, release, contexts = module_registry.load_package(package_id, root=ROOT)
+        package, modules, release, contexts = module_registry.load_package(package_id, root=source_root)
     renderer = renderer_for_release(release['renderer_version'], package['renderer_rules_sha256'])
     if answer_format == 'standard-1' and not module_registry.observation_ingest_ready(package):
         raise ValueError('module package cannot issue standard observations; historical read only')
@@ -241,10 +242,10 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         if profile != route_engine.profile_from_route(route_decision):
             raise ValueError('profile differs from frozen routing context')
         route_engine.validate_route_for_execution(
-            route_decision, root=ROOT, now_utc=now_utc,
+            route_decision, root=source_root, now_utc=now_utc,
             expected_decision_id=expected_route_decision_id)
     chosen, selected, replacements = _published_selection(
-        profile, mode, modules, release, route_decision, contexts, package)
+        profile, mode, modules, release, route_decision, contexts, package, root=source_root)
     required_diagnostics = {q['id'] for module_id in library.ALWAYS_APPLICABLE_DIAGNOSTICS
                             for q in modules[module_id]['questions']}
     if not required_diagnostics <= {q['id'] for q in chosen}:
@@ -260,7 +261,9 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
             raise ValueError('fact questions require standard-1')
         facts = manifest_contract.archived_facts(package, profile, mode, fact_question_ids)
     chosen, deferred = _apply_question_budget(chosen, max_questions, mandatory, reserved=len(facts))
-    metric_mappings = [metric_mapping(q, metric_schema=metric_schema) for q in chosen]
+    metric_mappings = [
+        manifest_contract.metric_mapping(q, metric_schema=metric_schema, root=source_root) for q in chosen
+    ]
     prompts = []
     manifest_questions = []
     for question, mapping in zip(chosen + facts, metric_mappings + [None] * len(facts), strict=True):
@@ -339,7 +342,7 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         }
     if answer_format == 'screening-1':
         manifest['screening_protocol_version'] = SCREENING_PROTOCOL_VERSION
-    validate_manifest_metric_contract(manifest)
+    manifest_contract.validate_manifest_metric_contract(manifest, root=source_root)
     output_dir = Path(output_dir)
     if any((output_dir / name).exists() for name in ('questions.json', 'manifest.json')):
         raise ValueError('output already contains a question run; use a fresh directory')
@@ -360,7 +363,7 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
 
 
 def compose_from_route(route_decision, output_dir, *, now_utc, expected_route_decision_id,
-                       answer_format='screening-1', max_questions=None, fact_question_ids=None):
+                       answer_format='screening-1', max_questions=None, fact_question_ids=None, root=None):
     """Execute a v2 dispatch without inventing a legacy profile or current time."""
     from . import routing as route_engine
     return compose(route_engine.profile_from_route(route_decision),
@@ -368,7 +371,7 @@ def compose_from_route(route_decision, output_dir, *, now_utc, expected_route_de
                    package_id=route_decision['module_package_id'], route_decision=route_decision,
                    fact_question_ids=fact_question_ids,
                    max_questions=max_questions, now_utc=now_utc,
-                   expected_route_decision_id=expected_route_decision_id)
+                   expected_route_decision_id=expected_route_decision_id, root=root)
 
 
 def routing_question(company, ticker, exchange, as_of):

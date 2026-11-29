@@ -9,7 +9,6 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from unittest.mock import patch
 
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
@@ -49,8 +48,7 @@ def bundle(tmp_path):
     route = routing.resolve_route_decision(identity, package_id=package["package_id"],
                                           now_utc=NOW, root=root)
     run = root / "run"
-    with patch.object(qs, "ROOT", root):
-        qs.compose_from_route(route, run, now_utc=NOW, expected_route_decision_id=route["decision_id"])
+    qs.compose_from_route(route, run, now_utc=NOW, expected_route_decision_id=route["decision_id"], root=root)
     route_file = run / "route.json"
     route_file.write_bytes(json.dumps(route, ensure_ascii=False, indent=2).encode("utf-8") + b"\r\n")
     return root, route_file, run / "manifest.json", route
