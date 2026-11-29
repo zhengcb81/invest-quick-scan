@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -59,7 +60,8 @@ LEGACY_REASON = {
 def run(args, *, cwd, timeout=120, stdin_document=None):
     """Windowless subprocess with the repo's sanitised environment filter."""
     environment = {key: value for key, value in os.environ.items() if key.upper() in _PASS_ENV}
-    environment.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1")
+    environment.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1",
+                       PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1")
     return subprocess.run(
         [str(part) for part in args], cwd=str(cwd), env=environment,
         input=stdin_document,  # implies stdin=PIPE; DEVNULL keeps the channel closed otherwise
@@ -153,37 +155,70 @@ print(json.dumps({"probe": "p3-06a-green", "protocol": PROTOCOL, "decision": res
 """
 
 
+def _copy_wheel_source(source: Path, destination: Path) -> None:
+    """Copy the distribution manifest and the canonical package into an empty source root."""
+    shutil.copy2(source / "pyproject.toml", destination / "pyproject.toml")
+    shutil.copytree(source / "scripts/iqs_scan", destination / "scripts/iqs_scan",
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+
+
+def _checkout_state(checkout: Path, markers: dict[Path, bytes]) -> dict[Path, bytes]:
+    return {path.relative_to(checkout): path.read_bytes() for relative in markers
+            for path in (checkout / relative.parent).rglob("*") if path.is_file()}
+
+
 @pytest.fixture(scope="session")
 def clean_install(tmp_path_factory):
-    """Build the wheel from the real tree and install it into a clean offline venv."""
-    scratch = tmp_path_factory.mktemp("p3-06a-install")
-    dist = scratch / "dist"
-    dist.mkdir()
-    build = run([sys.executable, "-m", "pip", "wheel", "--no-deps", "--no-build-isolation",
-                 "--wheel-dir", dist, ROOT], cwd=scratch, timeout=600)
-    assert build.returncode == 0, stderr_of(build)[-2000:]
-    wheels = list(dist.glob("iqs_scan-*.whl"))
-    assert len(wheels) == 1, f"expected one wheel, got {wheels}"
-    venv = scratch / "venv"
-    create = run([sys.executable, "-m", "venv", venv], cwd=scratch, timeout=300)
-    assert create.returncode == 0, stderr_of(create)[-2000:]
-    bin_dir = venv / ("Scripts" if WINDOWS else "bin")
-    venv_python = bin_dir / ("python.exe" if WINDOWS else "python")
-    install = run([venv_python, "-m", "pip", "install", "--no-index", "--no-deps",
-                   "--quiet", wheels[0]], cwd=scratch, timeout=300)
-    assert install.returncode == 0, stderr_of(install)[-2000:]
-    console = bin_dir / ("iqs-temporal-assess.exe" if WINDOWS else "iqs-temporal-assess")
-    assert console.is_file(), f"console script missing: {console}"
-    installed = run([venv_python, "-c", "import iqs_scan; print(iqs_scan.__file__)"], cwd=scratch)
-    assert installed.returncode == 0 and "site-packages" in installed.stdout.decode("utf-8", "replace"), \
-        f"wheel not importable from the clean venv: {stderr_of(installed)[-500:]}"
-    try:
-        yield {"scratch": scratch, "venv_python": venv_python, "console": console}
-    finally:
-        # In-tree wheel-build scratch must never survive into the worktree.
-        for leftover in ("build", "dist", "scripts/iqs_scan.egg-info"):
-            shutil.rmtree(ROOT / leftover, ignore_errors=True)
-        shutil.rmtree(scratch, ignore_errors=True)
+    """Build and install the real package in owned scratch, preserving the input checkout."""
+    owned = tmp_path_factory.mktemp("iqs-wheel")
+    with TemporaryDirectory(prefix="checkout-", dir=owned) as input_dir:
+        checkout = Path(input_dir)
+        _copy_wheel_source(ROOT, checkout)
+        markers = {
+            Path("build/existing-build.txt"): b"retained native build",
+            Path("dist/existing-dist.txt"): b"retained wheel inventory",
+            Path("scripts/iqs_scan.egg-info/existing-install.txt"): b"retained install state",
+        }
+        for relative, content in markers.items():
+            path = checkout / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+
+        try:
+            with TemporaryDirectory(prefix="install-", dir=owned) as install_dir:
+                scratch = Path(install_dir)
+                source = scratch / "source"
+                source.mkdir()
+                _copy_wheel_source(checkout, source)
+                dist = scratch / "dist"
+                dist.mkdir()
+                build = run(
+                    [sys.executable, "-m", "pip", "wheel", "--no-index", "--no-deps",
+                     "--no-build-isolation", "--wheel-dir", dist, source],
+                    cwd=scratch, timeout=240,
+                )
+                assert build.returncode == 0, stderr_of(build)[-2000:]
+                wheels = list(dist.glob("iqs_scan-*.whl"))
+                assert len(wheels) == 1, f"expected one wheel, got {wheels}"
+                venv = scratch / "venv"
+                create = run([sys.executable, "-m", "venv", venv], cwd=scratch, timeout=180)
+                assert create.returncode == 0, stderr_of(create)[-2000:]
+                bin_dir = venv / ("Scripts" if WINDOWS else "bin")
+                venv_python = bin_dir / ("python.exe" if WINDOWS else "python")
+                install = run([venv_python, "-m", "pip", "install", "--no-index", "--no-deps",
+                               "--quiet", wheels[0]], cwd=scratch, timeout=180)
+                assert install.returncode == 0, stderr_of(install)[-2000:]
+                console = bin_dir / ("iqs-temporal-assess.exe" if WINDOWS else "iqs-temporal-assess")
+                assert console.is_file(), f"console script missing: {console}"
+                installed = run([venv_python, "-c", "import iqs_scan; print(iqs_scan.__file__)"],
+                                cwd=scratch)
+                assert installed.returncode == 0 and "site-packages" in installed.stdout.decode(
+                    "utf-8", "replace"
+                ), f"wheel not importable from the clean venv: {stderr_of(installed)[-500:]}"
+                yield {"scratch": scratch, "venv_python": venv_python, "console": console,
+                       "checkout": checkout, "markers": markers}
+        finally:
+            assert _checkout_state(checkout, markers) == markers
 
 
 def observation(question_id="IQS_01", *, cutoff="2026-11-01", **overrides):
@@ -417,6 +452,10 @@ def run_old_entry(args, cwd, stdin_document=None):
 
 class TestCleanInstallEntry:
     """Old publish entry vs the installed wheel: same bytes, same exits."""
+
+    def test_wheel_build_preserves_existing_checkout_state(self, clean_install):
+        checkout = clean_install["checkout"]
+        assert _checkout_state(checkout, clean_install["markers"]) == clean_install["markers"]
 
     def test_sealed_c04_golden_cases_are_byte_identical_across_entries(
             self, clean_install, tmp_path):

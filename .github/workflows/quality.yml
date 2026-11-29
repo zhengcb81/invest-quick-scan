@@ -36,7 +36,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements.txt pytest
+      - name: Install test and wheel build dependencies
+        run: python -m pip install -r requirements.txt pytest "setuptools>=68" wheel
       - name: Collect complete standalone offline inventory
         run: python -B scripts/ci_tests.py collect --revision "${{ env.TEST_REVISION }}" --output "${{ runner.temp }}/iqs-s6"
       - name: Execute complete standalone offline suite
