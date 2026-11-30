@@ -29,8 +29,14 @@ SECOND = "ENT_22222222-2222-4222-8222-222222222222"
 
 
 def _tree(root):
-    return {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in root.rglob("*") if path.is_file()}
+    """Fingerprint business files while diagnostic owners keep their append-only records."""
+    diagnostic_roots = (Path("runs/state/logs"), Path("runs/state/observations/native"))
+    snapshot = {}
+    for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        if path.is_file() and not any(relative.is_relative_to(scope) for scope in diagnostic_roots):
+            snapshot[str(relative)] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return snapshot
 
 
 @pytest.mark.parametrize("reply_protocol, reply_operation", [
@@ -303,9 +309,10 @@ def test_unknown_entity_or_universe_is_named_not_empty(owner):
 @pytest.mark.owner_assets
 def test_member_list_projects_original_identity_name_and_security_without_writes(owner):
     gateway, workspace, _ = owner
-    command = {"action": "add", "entity_id": ENTITY, "reason": "explicit isolated member"}
-    preview = gateway.universe_preview(command)
-    gateway.universe_apply({**command, "preview_token": preview["preview_token"]})
+    apply_keyed_membership(gateway, {
+        "action": "add", "entity_id": ENTITY, "universe_id": "TEST",
+        "reason": "explicit isolated member", "idempotency_key": "original-member",
+    })
     original = gateway.entity(ENTITY)
     before = _tree(workspace)
     member = gateway.universe_list()["members"][0]
@@ -511,24 +518,28 @@ def test_name_preview_never_activates_and_id_required_for_apply(owner):
 
 
 @pytest.mark.owner_assets
-def test_universe_original_add_remove_restore_and_stale_preview(owner):
+def test_universe_original_add_remove_restore_and_stale_request(owner):
     gateway, _, _ = owner
-    request = {"action": "add", "entity_id": ENTITY, "reason": "User selected this existing issuer"}
+    request = {
+        "action": "add", "universe_id": "TEST", "entity_id": ENTITY,
+        "reason": "User selected this existing issuer",
+    }
     first = gateway.universe_preview(request)
     assert first["can_apply"] and first["member"] is None
-    added = gateway.universe_apply({**request, "preview_token": first["preview_token"]})
-    assert added["member"]["version"] == 1
+    original = {**request, "idempotency_key": "member-add", "expected_member_version": 0}
+    added = apply_keyed_membership(gateway, original)
+    assert added["member_version"] == 1
     with pytest.raises(DashboardOwnerError) as error:
-        gateway.universe_apply({**request, "preview_token": first["preview_token"]})
-    assert error.value.code == "preview_stale"
-    current = gateway.universe_preview(request)
-    repeat = gateway.universe_apply({**request, "preview_token": current["preview_token"]})
-    assert repeat["member"]["version"] == 1
+        apply_keyed_membership(gateway, {**original, "idempotency_key": "stale-repeat"})
+    assert error.value.code == "member_version_conflict"
+    replay = apply_keyed_membership(gateway, original)
+    assert replay["member_version"] == 1 and replay["request_id"] == added["request_id"]
     for action, version in (("remove", 2), ("restore", 3)):
-        command = {**request, "action": action}
-        preview = gateway.universe_preview(command)
-        result = gateway.universe_apply({**command, "preview_token": preview["preview_token"]})
-        assert result["member"]["version"] == version
+        result = apply_keyed_membership(gateway, {
+            **request, "action": action, "idempotency_key": "member-" + action,
+            "expected_member_version": version - 1,
+        })
+        assert result["member_version"] == version
     assert gateway.universe_list()["member_count"] == 1
 
 
@@ -662,3 +673,23 @@ def test_score_conditions_use_original_three_valued_owner_grammar(owner):
         gateway.search(view="unrecognized_view")
     assert error.value.code == "view_invalid"
     assert _tree(workspace) == before
+
+
+def test_legacy_owner_file_has_its_own_module_and_only_the_public_runtime(tmp_path):
+    program = """
+import importlib
+import sys
+sys.path.insert(0, sys.argv[1])
+legacy = importlib.import_module('dashboard_owner')
+canonical = importlib.import_module('iqs_scan.workbench.dashboard_owner')
+assert legacy is not canonical
+assert legacy.OwnerGateway is canonical.OwnerGateway
+assert legacy.owner_environment is canonical.owner_environment
+assert not hasattr(legacy, '_env')
+"""
+    result = subprocess.run(
+        [sys.executable, "-B", "-I", "-c", program, str(ROOT / "scripts")],
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", timeout=30,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    assert result.returncode == 0, result.stderr
