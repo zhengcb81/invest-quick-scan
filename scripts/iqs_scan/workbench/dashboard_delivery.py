@@ -1,10 +1,11 @@
-"""Publish original sealed outbox bytes for the local UI; never seal or score."""
+"""Read, bind and publish StockQA delivery through its public wire protocol."""
 from __future__ import annotations
 
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -14,6 +15,83 @@ from .dashboard_errors import DashboardExecutionError
 DELIVERY_REQUEST_PROTOCOL = 'stockqa.delivery_scope_request/1.0.0'
 DELIVERY_RESPONSE_PROTOCOL = 'stockqa.delivery_scope_response/1.0.0'
 DELIVERY_COMMAND = 'src.utils.quick_scan_delivery_scope_cli'
+
+
+def acknowledge_delivery(bundle, receipt, *, config, call):
+    """Apply exact StockWiki acknowledgements to the registered original work."""
+    return _delivery_control(bundle, 'acknowledge', {'receipt': receipt}, config=config, call=call)
+
+
+def bind_delivery_consumer(bundle, target, source_ref, *, config, call):
+    """Bind the independent receiver before importing the delivery."""
+    return _delivery_control(
+        bundle, 'bind', {'target': target, 'source_ref': source_ref}, config=config, call=call,
+    )
+
+
+def _delivery_control(bundle, operation, payload, *, config, call):
+    root = Path(config.get('stockqa_root', ''))
+    ledger = Path(bundle.get('work_store', ''))
+    mapping = bundle.get('work_item_ids')
+    if (not root.is_absolute() or not root.is_dir()
+        or not ledger.is_absolute() or not ledger.is_file() or not isinstance(mapping, dict) or not mapping):
+        raise DashboardExecutionError('ack_owner_unconfigured', '缺少原StockQA账本及逐观察work引用', 409)
+    if (any(not isinstance(observation, str) or not observation or not isinstance(work, str) or not work
+            for observation, work in mapping.items()) or len(set(mapping.values())) != len(mapping)):
+        raise DashboardExecutionError('ack_scope_mismatch', '回执与已登记观察范围不一致', 409)
+    acks = []
+    if operation == 'acknowledge':
+        receipt = payload['receipt']
+        acks = receipt.get('acks') if isinstance(receipt, dict) else None
+        if (not isinstance(acks, list) or not acks or any(not isinstance(ack, dict) for ack in acks)
+            or any(not isinstance(ack.get('observation_id'), str) for ack in acks)
+            or len({ack['observation_id'] for ack in acks}) != len(acks)
+            or not {ack['observation_id'] for ack in acks} <= set(mapping)):
+            raise DashboardExecutionError('ack_scope_mismatch', '回执与已登记观察范围不一致', 409)
+    command = [str(config.get('stockqa_python', sys.executable)), '-B', '-X', 'utf8', '-m',
+               'src.utils.quick_scan_delivery_control_cli', '--ledger', str(ledger)]
+    response = call(command, root, root, input_value={
+        'protocol': 'stockqa.delivery_control_request/1.0.0', 'operation': operation,
+        'payload': {'work_item_ids': mapping, **payload},
+    })
+    statuses = ('delivered', 'owner_rejected') if operation == 'acknowledge' else ('bound',)
+    if (not isinstance(response, dict)
+        or response.get('protocol') != 'stockqa.delivery_control_response/1.0.0'
+        or response.get('operation') != operation or response.get('status') not in statuses
+        or not isinstance(response.get('items'), list)
+        or not all(isinstance(row, dict) for row in response['items'])
+        or not _delivery_control_items_match(operation, response, mapping, acks)
+        or any(type(response.get(counter)) is not int or response[counter] != 0
+               for counter in ('API_requests', 'network_calls'))):
+        raise DashboardExecutionError('owner_delivery_control_invalid', '原交付控制响应与公开协议不一致。', 409)
+    return {field: response[field] for field in ('status', 'items', 'API_requests', 'network_calls')}
+
+def _delivery_control_items_match(operation, response, mapping, acks):
+    items = response['items']
+    if len(items) != len(mapping):
+        return False
+    if operation == 'bind':
+        return (all(isinstance(row.get('work_item_id'), str)
+                    and isinstance(row.get('binding_sha256'), str)
+                    and re.fullmatch(r'[a-f0-9]{64}', row['binding_sha256']) for row in items)
+                and {row['work_item_id'] for row in items} == set(mapping.values()))
+
+    states = {'accepted': 'delivered', 'already_present': 'delivered',
+              'rejected': 'rejected', 'conflict': 'conflict'}
+    requested = {ack['observation_id']: states.get(ack.get('status'), 'ack_rejected')
+                 if isinstance(ack.get('status'), str) else 'ack_rejected' for ack in acks}
+    unseen = set(mapping)
+    for row in items:
+        observation, state = row.get('observation_id'), row.get('state')
+        if (not isinstance(observation, str) or observation not in unseen
+            or row.get('work_item_id') != mapping[observation]):
+            return False
+        expected_state = requested.get(observation, 'ack_missing')
+        if state != expected_state and not (observation in requested and state == 'ack_rejected'):
+            return False
+        unseen.remove(observation)
+    delivered = all(row['state'] == 'delivered' for row in items)
+    return response['status'] == ('delivered' if delivered else 'owner_rejected')
 
 
 def _immutable(path, raw, *, expected_digest=None):

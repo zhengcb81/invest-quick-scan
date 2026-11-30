@@ -28,6 +28,7 @@ from ..foundation.api import (
 from .dashboard_locks import control_lock, ControlBusyError
 
 
+from . import dashboard_delivery
 from .dashboard_errors import DashboardExecutionError
 from .dashboard_execution_registry import ExecutionBundleRegistry
 from .dashboard_execution_runtime import ExecutionRuntime
@@ -428,18 +429,16 @@ class ExecutionGateway:
 
     def delivery_registration(self, bundle_id):
         """Identify the original output scope, independent of future sends."""
-        from .dashboard_delivery import describe_delivery_scope
         key, bundle = self._select({'bundle_id': bundle_id}, recovery=True)
-        scope = describe_delivery_scope(bundle)
+        scope = dashboard_delivery.describe_delivery_scope(bundle)
         grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
         return {**grouping, 'bundle_id': key, 'entity_id': bundle['entity_id'],
                 'delivery_scope': scope, 'bundle_fingerprint': _digest(scope), 'API_requests': 0}
 
     def delivery_receivers(self, bundle_id):
         """Read exact original outbox destination facts; do not bind a receiver."""
-        from .dashboard_delivery import read_delivery_receivers
         _, bundle = self._select({'bundle_id': bundle_id}, recovery=True)
-        return read_delivery_receivers(bundle=bundle, config=self.config, call=self._call)
+        return dashboard_delivery.read_delivery_receivers(bundle=bundle, config=self.config, call=self._call)
 
     @staticmethod
     def inspection_work_items(inspection):
@@ -515,8 +514,7 @@ class ExecutionGateway:
                 "received_response_scope_verified": bool(recovery_only), "registered_action_checked": True}
 
     def _read_work_scope(self, bundle, root, runtime):
-        from .dashboard_delivery import read_work_scope
-        return read_work_scope(bundle=bundle, config=self.config, call=self._call)
+        return dashboard_delivery.read_work_scope(bundle=bundle, config=self.config, call=self._call)
 
     def _inspect_work(self, bundle, root, runtime, admission):
         """Original fixed read-only ledger inspection, not consent or dispatch."""
@@ -1298,82 +1296,16 @@ class ExecutionGateway:
         with self._lock:
             return self._settings_owner(path, root, "save", payload)
 
-    def _delivery_control(self, bundle, operation, payload):
-        root = Path(self.config.get('stockqa_root', ''))
-        ledger = Path(bundle.get('work_store', ''))
-        mapping = bundle.get('work_item_ids')
-        if (not root.is_absolute() or not root.is_dir()
-            or not ledger.is_absolute() or not ledger.is_file() or not isinstance(mapping, dict) or not mapping):
-            raise DashboardExecutionError('ack_owner_unconfigured', '缺少原StockQA账本及逐观察work引用', 409)
-        if (any(not isinstance(observation, str) or not observation or not isinstance(work, str) or not work
-                for observation, work in mapping.items()) or len(set(mapping.values())) != len(mapping)):
-            raise DashboardExecutionError('ack_scope_mismatch', '回执与已登记观察范围不一致', 409)
-        acks = []
-        if operation == 'acknowledge':
-            receipt = payload['receipt']
-            acks = receipt.get('acks') if isinstance(receipt, dict) else None
-            if (not isinstance(acks, list) or not acks or any(not isinstance(ack, dict) for ack in acks)
-                or any(not isinstance(ack.get('observation_id'), str) for ack in acks)
-                or len({ack['observation_id'] for ack in acks}) != len(acks)
-                or not {ack['observation_id'] for ack in acks} <= set(mapping)):
-                raise DashboardExecutionError('ack_scope_mismatch', '回执与已登记观察范围不一致', 409)
-        command = [str(self.config.get('stockqa_python', sys.executable)), '-B', '-X', 'utf8', '-m',
-                   'src.utils.quick_scan_delivery_control_cli', '--ledger', str(ledger)]
-        response = self._call(command, root, root, input_value={
-            'protocol': 'stockqa.delivery_control_request/1.0.0', 'operation': operation,
-            'payload': {'work_item_ids': mapping, **payload},
-        })
-        statuses = ('delivered', 'owner_rejected') if operation == 'acknowledge' else ('bound',)
-        if (not isinstance(response, dict)
-            or response.get('protocol') != 'stockqa.delivery_control_response/1.0.0'
-            or response.get('operation') != operation or response.get('status') not in statuses
-            or not isinstance(response.get('items'), list)
-            or not all(isinstance(row, dict) for row in response['items'])
-            or not self._delivery_control_items_match(operation, response, mapping, acks)
-            or any(type(response.get(counter)) is not int or response[counter] != 0
-                   for counter in ('API_requests', 'network_calls'))):
-            raise DashboardExecutionError('owner_delivery_control_invalid', '原交付控制响应与公开协议不一致。', 409)
-        return {field: response[field] for field in ('status', 'items', 'API_requests', 'network_calls')}
-
-    @staticmethod
-    def _delivery_control_items_match(operation, response, mapping, acks):
-        items = response['items']
-        if len(items) != len(mapping):
-            return False
-        if operation == 'bind':
-            return (all(isinstance(row.get('work_item_id'), str)
-                        and isinstance(row.get('binding_sha256'), str)
-                        and re.fullmatch(r'[a-f0-9]{64}', row['binding_sha256']) for row in items)
-                    and {row['work_item_id'] for row in items} == set(mapping.values()))
-
-        states = {'accepted': 'delivered', 'already_present': 'delivered',
-                  'rejected': 'rejected', 'conflict': 'conflict'}
-        requested = {ack['observation_id']: states.get(ack.get('status'), 'ack_rejected')
-                     if isinstance(ack.get('status'), str) else 'ack_rejected' for ack in acks}
-        unseen = set(mapping)
-        for row in items:
-            observation, state = row.get('observation_id'), row.get('state')
-            if (not isinstance(observation, str) or observation not in unseen
-                or row.get('work_item_id') != mapping[observation]):
-                return False
-            expected_state = requested.get(observation, 'ack_missing')
-            if state != expected_state and not (observation in requested and state == 'ack_rejected'):
-                return False
-            unseen.remove(observation)
-        delivered = all(row['state'] == 'delivered' for row in items)
-        return response['status'] == ('delivered' if delivered else 'owner_rejected')
-
     def acknowledge_delivery(self, bundle, receipt):
         """Pass exact StockWiki ACKs to registered original work."""
-        return self._delivery_control(bundle, 'acknowledge', {'receipt': receipt})
+        return dashboard_delivery.acknowledge_delivery(bundle, receipt, config=self.config, call=self._call)
 
     def export_delivery(self, payload):
-        from .dashboard_delivery import export_deliveries
         name, bundle = self._select(payload, recovery=True)
-        return export_deliveries(bundle_id=name, bundle=bundle, config=self.config,
+        return dashboard_delivery.export_deliveries(bundle_id=name, bundle=bundle, config=self.config,
             state_root=self.state_root, call=self._call,
             inspection_work_items=self.inspection_work_items)
 
     def bind_delivery_consumer(self, bundle, target, source_ref):
         """Freeze the receiver from its independent public DTO BEFORE importing."""
-        return self._delivery_control(bundle, 'bind', {'target': target, 'source_ref': source_ref})
+        return dashboard_delivery.bind_delivery_consumer(bundle, target, source_ref, config=self.config, call=self._call)

@@ -152,3 +152,9 @@
 - Windows RED [测试收据](C:/Temp/s6a/iqb18-proof/b18-reconcile-provenance-red.xml) 一项失败。只做过核查的原作业渠道正常，另一个只借错位副本的作业被误判成功。
 - Windows 原 Job Facade、真实回环 HTTP 和未改的边界套件 [测试收据](C:/Temp/s6a/iqb18-proof/b18-recovery-native-green.xml) 通过 86 项。验证原并发锁、未知动作持久化及同键回放。HTTP 使用一次性本机端口与隔离配置。
 - 仍保留已冻结的三个实验绑定和 StockQA 旧夹具使用的工作台别名。这里没有修改主线或部署。等待 ROOT 组合和双平台同版验收。
+
+## B19 · 原交付协议的单一所有者（2026-11-30）
+
+- 隔离工区 `C:/Temp/s6a/iq-dl` 起点 `9c6de473f7faa35fbfe17eba08f647975858d806`。两条独立的无网进程测试在旧版确认 receiver 绑定和 ACK 处理必须加载较大的执行网关，交付模块自身无法调用这两个操作。测试阻断执行网关导入，仍用真实本机进程交换公开 StockQA 协议，断言原账本字节、工作项和零费用。 [RED](C:/Temp/s6a/iqdl-red.xml)
+- 将绑定、确认、行匹配和响应验证与既有交付读取归同一 owner。执行网关对原调用者保留入口，依赖单向，沿同一 transport 保留原错误诊断。不改变请求或回执协议。原生进程、公开合同和包边界 45 项通过。使用已发布 StockQA 原生账本的绑定、精确 ACK 回放和缺库零创建两项通过。更宽本机组合到墙钟限额，未记作通过。 [定向](C:/Temp/s6a/iqdl-green.xml) · [原生联合](C:/Temp/s6a/iqdl-two.xml)
+- 历史实验绑定、StockQA 旧夹具和其他 Workbench 域仍按 P3-06 的退出表接续。

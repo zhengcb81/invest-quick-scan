@@ -180,3 +180,94 @@ def test_stockqa_projection_rejects_ambiguous_owner_json(registered_delivery, in
         gateway.delivery_receivers('original')
     assert exc.value.code == 'owner_transport_unavailable'
     assert ledger.read_bytes() == b'original outbox'
+
+@pytest.mark.parametrize('operation', ['bind', 'acknowledge'])
+def test_delivery_control_uses_its_contract_without_loading_execution(tmp_path, operation):
+    """Exercise the original wire through a separate native owner process."""
+    from iqs_scan.workbench._background_process import run_background
+
+    root = tmp_path / 'owner'
+    owner = root / 'src/utils/quick_scan_delivery_control_cli.py'
+    owner.parent.mkdir(parents=True)
+    ledger = tmp_path / 'ledger.sqlite'
+    ledger.write_bytes(b'original ledger')
+    owner.write_text(
+        """
+import json
+from pathlib import Path
+import sys
+
+assert Path.cwd() == Path(__file__).resolve().parents[2]
+assert sys.argv[1] == '--ledger'
+assert Path(sys.argv[2]).read_bytes() == b'original ledger'
+wire = json.load(sys.stdin)
+assert wire['protocol'] == 'stockqa.delivery_control_request/1.0.0'
+assert wire['payload']['work_item_ids'] == {'obs-1': 'work-1'}
+if wire['operation'] == 'bind':
+    assert wire['payload']['target'] == {'store_id': 'receiver'}
+    assert wire['payload']['source_ref'] == 'original-status'
+    status = 'bound'
+    items = [{'work_item_id': 'work-1', 'binding_sha256': 'a' * 64}]
+else:
+    assert wire['operation'] == 'acknowledge'
+    assert wire['payload']['receipt'] == {
+        'acks': [{'observation_id': 'obs-1', 'status': 'accepted'}],
+    }
+    status = 'delivered'
+    items = [{'observation_id': 'obs-1', 'work_item_id': 'work-1', 'state': 'delivered'}]
+print(json.dumps(dict(protocol='stockqa.delivery_control_response/1.0.0',
+                      operation=wire['operation'], status=status, items=items,
+                      API_requests=0, network_calls=0)))
+""",
+        encoding='utf-8',
+    )
+    runner = """
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, sys.argv[1])
+
+class BlockExecution:
+    def find_spec(self, name, *_):
+        if name == 'iqs_scan.workbench.dashboard_execution':
+            raise AssertionError('delivery control loaded the execution gateway')
+
+sys.meta_path.insert(0, BlockExecution())
+from iqs_scan.workbench import dashboard_delivery
+from iqs_scan.workbench._background_process import run_background
+
+root, ledger, operation = sys.argv[2:]
+bundle = {'work_store': ledger, 'work_item_ids': {'obs-1': 'work-1'}}
+config = {'stockqa_root': root, 'stockqa_python': sys.executable}
+
+def call(command, code_root, cwd, *, input_value):
+    assert code_root == cwd == Path(root)
+    completed = run_background(command, cwd=cwd, input=json.dumps(input_value),
+                               text=True, encoding='utf-8', capture_output=True,
+                               check=True, timeout=20)
+    return json.loads(completed.stdout)
+
+if operation == 'bind':
+    result = dashboard_delivery.bind_delivery_consumer(
+        bundle, {'store_id': 'receiver'}, 'original-status', config=config, call=call,
+    )
+else:
+    result = dashboard_delivery.acknowledge_delivery(
+        bundle, {'acks': [{'observation_id': 'obs-1', 'status': 'accepted'}]},
+        config=config, call=call,
+    )
+print(json.dumps(result))
+"""
+    scripts = Path(__file__).resolve().parents[1] / 'scripts'
+    result = run_background(
+        [sys.executable, '-I', '-S', '-B', '-c', runner, str(scripts),
+         str(root), str(ledger), operation],
+        cwd=tmp_path, capture_output=True, text=True, encoding='utf-8', timeout=30,
+    )
+    assert result.returncode == 0, result.stderr
+    response = json.loads(result.stdout)
+    assert response['status'] == ('bound' if operation == 'bind' else 'delivered')
+    assert response['items'][0]['work_item_id'] == 'work-1'
+    assert response['API_requests'] == response['network_calls'] == 0
+    assert ledger.read_bytes() == b'original ledger'
