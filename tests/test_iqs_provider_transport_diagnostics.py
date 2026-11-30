@@ -206,18 +206,24 @@ def test_scan_preserves_two_question_failures_from_a_real_truncated_response(
         monkeypatch.delenv("RESEARCH_FEEDBACK_RUN_ID")
         monkeypatch.delenv("RESEARCH_FEEDBACK_ATTEMPT_ID")
     endpoint, requests = truncated_provider
-    provider = {"endpoint": endpoint, "key_env": "IQS_PROVIDER_FIXTURE_KEY", "cost_micros": 0}
-    monkeypatch.setenv(provider["key_env"], CANARY)
-    # Configure only the vendor address. The scan, socket, error mapping,
-    # observation store and separate cold CLI read are the real runtime.
-    monkeypatch.setattr(thin_scan.model_config, "search_providers", lambda: [provider])
-    monkeypatch.setattr(thin_scan.model_config, "models", list)
+    search_key = "IQS_PROVIDER_FIXTURE_KEY"
+    model_key = "IQS_PROVIDER_UNUSED_MODEL_FIXTURE_KEY"
+    monkeypatch.setenv(search_key, CANARY)
+    monkeypatch.delenv(model_key, raising=False)
+    routes = tmp_path / "models.json"
+    # Exercise the deployed route-config loader and the real loopback socket.
+    # The fixture model has no credential and cannot make a model request.
+    routes.write_text(json.dumps({
+        "models": [{"id": "unused", "model": "unused", "endpoint": endpoint, "api_key_env": model_key}],
+        "search": [{"id": "truncated", "endpoint": endpoint, "api_key_env": search_key, "cost_micros": 0}],
+    }), encoding="utf-8")
     questions = tmp_path / "questions.json"
     questions.write_text(json.dumps({"questions": [
         {"id": "q-1", "question": CANARY}, {"id": "q-2", "question": CANARY},
     ]}), encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["thin-scan", "--company", "Synthetic Issuer", "--out", str(tmp_path / "result"),
-                                     "--questions", str(questions), "--max-searches-per-question", "2"])
+                                     "--model-config", str(routes), "--questions", str(questions),
+                                     "--max-searches-per-question", "2"])
 
     assert thin_scan.main() == 0
     observations = rows(outbox)
