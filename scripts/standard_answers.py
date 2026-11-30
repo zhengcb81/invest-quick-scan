@@ -1,9 +1,54 @@
-"""Compatibility entry for iqs_scan.answers.standard_answers."""
-import sys
+"""Public compatibility entry for iqs_scan.answers.standard_answers."""
 
-from iqs_scan.answers import standard_answers as _implementation
+from iqs_scan.answers.standard_answers import (
+    ANSWER_VALIDATION_API_PROTOCOL,
+    PUBLIC_API_EXPORTS,
+    ROOT,
+    build_observations,
+    compare,
+    compose_facts,
+    digest,
+    main,
+    metric_coordinate,
+    observation_metadata,
+    period_shape,
+    question_field_id,
+    read_resource,
+    select_facts,
+    standard_prompt,
+    validate_content,
+    validate_fact_library,
+    validate_metric_coordinates,
+    validate_observation,
+    validate_visible_channels,
+    validator,
+    visible_answer_schema,
+)
 
-if __name__ == '__main__':
-    _implementation.main()
-else:
-    sys.modules[__name__] = _implementation
+__all__ = [
+    "ANSWER_VALIDATION_API_PROTOCOL",
+    "PUBLIC_API_EXPORTS",
+    "ROOT",
+    "build_observations",
+    "compare",
+    "compose_facts",
+    "digest",
+    "main",
+    "metric_coordinate",
+    "observation_metadata",
+    "period_shape",
+    "question_field_id",
+    "read_resource",
+    "select_facts",
+    "standard_prompt",
+    "validate_content",
+    "validate_fact_library",
+    "validate_metric_coordinates",
+    "validate_observation",
+    "validate_visible_channels",
+    "validator",
+    "visible_answer_schema",
+]
+
+if __name__ == "__main__":
+    main()

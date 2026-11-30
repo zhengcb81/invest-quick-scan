@@ -140,17 +140,48 @@ def confined(root, value):
     if not target.is_relative_to(root.resolve()): raise ValueError('input_escape')
     return target
 
-def verify_files(root, files):
+def _generated_cache_source(relative):
+    """Resolve only Python's normal source-backed cache naming convention."""
+    path = PurePosixPath(relative)
+    if len(path.parts) < 2 or path.parts[-2] != '__pycache__' or path.suffix != '.pyc':
+        return None
+    try:
+        return Path(importlib.util.source_from_cache(str(Path(relative)))).as_posix().casefold()
+    except (ValueError, NotImplementedError):
+        return None
+
+
+def _required_frozen_paths(registration):
+    return {
+        *registration['module_bindings'].values(),
+        *registration['documents'].values(),
+        registration['pricing_module'],
+    }
+
+
+def verify_files(root, files, *, required_paths=()):
     seen = set()
+    checked = []
+    required = {relative.casefold() for relative in required_paths}
     for item in files:
-        if set(item) != {'path','bytes','raw_sha256'}: raise ValueError('invalid_input_ref')
-        key = item['path'].casefold()
-        if key in seen: raise ValueError('duplicate_input_path')
+        if set(item) != {'path', 'bytes', 'raw_sha256'}:
+            raise ValueError('invalid_input_ref')
+        relative = item['path']
+        key = relative.casefold()
+        if key in seen:
+            raise ValueError('duplicate_input_path')
         seen.add(key)
-        path = confined(root, item['path'])
-        if not path.is_file() or path.stat().st_size != item['bytes'] or raw_sha(path) != item['raw_sha256']:
+        checked.append((key, confined(root, relative), item))
+    for key, path, item in checked:
+        if not path.is_file():
+            if (not path.exists() and key not in required
+                    and _generated_cache_source(item['path']) in seen):
+                continue  # Frozen source is independently checked below or above.
+            raise ValueError('frozen_input_changed')
+        if path.stat().st_size != item['bytes'] or raw_sha(path) != item['raw_sha256']:
             raise ValueError('frozen_input_changed')
     return seen
+
 
 def activate_sources(root, registration):
     """No imports until every frozen byte is checked; refuse foreign cached modules."""
@@ -212,7 +243,7 @@ def prepare_registration(root, settings):
     result = dict(settings)
     result.update(protocol=PROTOCOL, sdk_options=dict(SDK_OPTIONS), limits=dict(LIMITS), providers=PROVIDERS,
                   cases=cohort(settings['experiment_id'],settings['phase']))
-    verify_files(root, result['files'])
+    verify_files(root, result['files'], required_paths=_required_frozen_paths(result))
     controller = activate_sources(root,result)
     data = {key:load(confined(root,path)) for key,path in result['documents'].items()}
     result.update(company_key=data['board']['company_key'], cutoff=data['board']['cutoff'],
@@ -233,7 +264,7 @@ def preflight(root, registration_path, expected_sha):
         raise ValueError('unsupported_registered_protocol')
     if ((r['protocol']==PROTOCOL and r.get('sdk_options')!=SDK_OPTIONS) or (r['protocol']==LEGACY_PROTOCOL and 'sdk_options' in r)):
         raise ValueError('unsupported_registered_sdk_options')
-    verify_files(root,r['files'])
+    verify_files(root, r['files'], required_paths=_required_frozen_paths(r))
     required = {'questions','board','answer_schema','metrics','identity','policy'}
     if set(r['documents']) != required: raise ValueError('invalid_documents')
     locked = {x['path'].casefold() for x in r['files']}

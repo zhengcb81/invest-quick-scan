@@ -1,6 +1,15 @@
-"""Compatibility entry for iqs_scan.experiments.company_agent_contrast."""
-import sys
+"""Public compatibility entry for iqs_scan.experiments.company_agent_contrast."""
 
-from iqs_scan.experiments import company_agent_contrast as _implementation
+from iqs_scan.experiments.company_agent_contrast import (
+    compile_tools,
+    execute_case,
+    make_context,
+    prefix_text,
+)
 
-sys.modules[__name__] = _implementation
+__all__ = [
+    "compile_tools",
+    "execute_case",
+    "make_context",
+    "prefix_text",
+]

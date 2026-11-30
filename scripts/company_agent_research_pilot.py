@@ -1,9 +1,32 @@
-"""Compatibility entry for iqs_scan.experiments.company_agent_research_pilot."""
-import sys
+"""Public compatibility entry for iqs_scan.experiments.company_agent_research_pilot."""
 
-from iqs_scan.experiments import company_agent_research_pilot as _implementation
+from iqs_scan.experiments.company_agent_research_pilot import (
+    AnswerSink,
+    SAFE_VALIDATION_MESSAGES,
+    build_prefix,
+    canonical,
+    load,
+    main,
+    public_board,
+    run_session,
+    safe_validation_error,
+    sha,
+    write,
+)
 
-if __name__ == '__main__':
-    _implementation.main()
-else:
-    sys.modules[__name__] = _implementation
+__all__ = [
+    "AnswerSink",
+    "SAFE_VALIDATION_MESSAGES",
+    "build_prefix",
+    "canonical",
+    "load",
+    "main",
+    "public_board",
+    "run_session",
+    "safe_validation_error",
+    "sha",
+    "write",
+]
+
+if __name__ == "__main__":
+    main()

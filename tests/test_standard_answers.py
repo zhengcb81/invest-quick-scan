@@ -12,7 +12,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from iqs_scan.questions import question_sets as qs
-import standard_answers as sa
+from iqs_scan.answers import standard_answers as sa
 
 
 def content(q, fact=False):
