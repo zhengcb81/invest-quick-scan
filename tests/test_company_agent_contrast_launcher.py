@@ -222,6 +222,10 @@ def test_missing_registered_bytecode_is_derived_when_its_source_is_frozen(tmp_pa
     with pytest.raises(ValueError, match='frozen_input_changed'):
         launch.verify_files(tmp_path, files[1:])
 
+    different_source = dict(files[1], path='code/__pycache__/Answer_decoder.cpython-313.pyc')
+    with pytest.raises(ValueError, match='frozen_input_changed'):
+        launch.verify_files(tmp_path, [files[0], different_source])
+
     source.write_bytes(b'def read_answer():\n    return "changed"\n')
     with pytest.raises(ValueError, match='frozen_input_changed'):
         launch.verify_files(tmp_path, files)

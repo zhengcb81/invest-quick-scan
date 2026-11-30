@@ -146,7 +146,7 @@ def _generated_cache_source(relative):
     if len(path.parts) < 2 or path.parts[-2] != '__pycache__' or path.suffix != '.pyc':
         return None
     try:
-        return Path(importlib.util.source_from_cache(str(Path(relative)))).as_posix().casefold()
+        return Path(importlib.util.source_from_cache(str(Path(relative)))).as_posix()
     except (ValueError, NotImplementedError):
         return None
 
@@ -161,6 +161,7 @@ def _required_frozen_paths(registration):
 
 def verify_files(root, files, *, required_paths=()):
     seen = set()
+    frozen_paths = set()
     checked = []
     required = {relative.casefold() for relative in required_paths}
     for item in files:
@@ -171,11 +172,12 @@ def verify_files(root, files, *, required_paths=()):
         if key in seen:
             raise ValueError('duplicate_input_path')
         seen.add(key)
+        frozen_paths.add(relative)
         checked.append((key, confined(root, relative), item))
     for key, path, item in checked:
         if not path.is_file():
             if (not path.exists() and key not in required
-                    and _generated_cache_source(item['path']) in seen):
+                    and _generated_cache_source(item['path']) in frozen_paths):
                 continue  # Frozen source is independently checked below or above.
             raise ValueError('frozen_input_changed')
         if path.stat().st_size != item['bytes'] or raw_sha(path) != item['raw_sha256']:
