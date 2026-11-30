@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -19,75 +17,10 @@ import time
 import uuid
 
 from ..foundation.api import operation_scope, read_owned_operation_failure, record_operation_failure
-
-# One byte bound for both sides of the atomic record protocol. Synthetic
-# 5,000-scope engineering DTOs, including completed launch references, are
-# exercised below this limit; raw owner work/answer payloads never belong here.
-MAX_RECORD_BYTES = 16 * 1024 * 1024
-
-
-class DashboardBatchError(ValueError):
-    def __init__(self, code, message, status=400, details=None):
-        super().__init__(message)
-        self.code, self.message, self.status = code, message, status
-        self.details = details or {}
-
+from .dashboard_batch_records import BATCH_PROTOCOL, BatchRecords, DashboardBatchError, batch_digest
 
 def _now():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def _digest(value):
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
-        allow_nan=False, separators=(",", ":")).encode("utf-8")).hexdigest()
-
-
-def _read(path):
-    def pairs(items):
-        value = {}
-        for key, item in items:
-            if key in value:
-                raise ValueError("duplicate_json_key")
-            value[key] = item
-        return value
-    for attempt in range(8):
-        try:
-            raw = path.read_bytes()
-            break
-        except PermissionError:
-            if attempt == 7:
-                raise
-            time.sleep(min(0.005 * 2 ** attempt, 0.04))
-    if len(raw) > MAX_RECORD_BYTES:
-        raise ValueError("batch_record_too_large")
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=pairs,
-        parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite_json")))
-
-
-def _write(path, value):
-    raw = (json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
-    if len(raw) > MAX_RECORD_BYTES:
-        # Reject before touching any persisted bytes. A record the reader cannot
-        # restore must never replace the previous complete crash-recovery state.
-        raise ValueError("batch_record_too_large")
-    pending = path.with_name(path.name + "." + uuid.uuid4().hex + ".pending")
-    try:
-        with pending.open("xb") as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Windows indexers/AV can briefly hold a reader without FILE_SHARE_DELETE.
-        # Retry only the same atomic rename; never repeat an execution call.
-        for attempt in range(8):
-            try:
-                os.replace(pending, path)
-                break
-            except PermissionError:
-                if attempt == 7:
-                    raise
-                time.sleep(min(0.005 * 2 ** attempt, 0.04))
-    finally:
-        pending.unlink(missing_ok=True)
 
 
 class BatchGateway:
@@ -97,9 +30,8 @@ class BatchGateway:
     daemon that polls original process references. No daemon starts on a read or
     merely by constructing a gateway, including after a service restart.
     """
-    PROTOCOL = "iqs.dashboard_batch_reference/1.0.0"
+    PROTOCOL = BATCH_PROTOCOL
     _ACTIVE = {"launching", "running", "attached"}
-    _STATES = {"running", "draining", "paused", "blocked", "owner_ready", "needs_original_inspection", "abandoned"}
 
     def __init__(self, execution, state_root, *, max_concurrency=1,
                  poll_interval=0.5, autostart=True, diagnostic_root=None):
@@ -108,6 +40,7 @@ class BatchGateway:
         if isinstance(poll_interval, bool) or not isinstance(poll_interval, (int, float)) or not 0.01 <= poll_interval <= 30:
             raise DashboardBatchError("batch_poll_invalid", "轮询间隔无效")
         self.execution, self.state_root = execution, Path(state_root)
+        self.__records = BatchRecords(self.state_root, self._ordered_groups)
         self.diagnostic_root = Path(diagnostic_root) if diagnostic_root is not None else self.state_root
         self.max_concurrency, self.poll_interval = max_concurrency, poll_interval
         self.autostart = bool(autostart)
@@ -163,62 +96,24 @@ class BatchGateway:
 
     @staticmethod
     def has_records(state_root):
-        return next(Path(state_root).glob('batch-*.json'), None) is not None
+        return BatchRecords.has_records(state_root)
 
     def active(self):
         return any(row['state'] in {'running', 'draining', 'needs_original_inspection'} for row in self._records())
 
     def _records(self):
-        if not self.state_root.is_dir():
-            return []
-        records = []
-        for path in sorted(self.state_root.glob("batch-*.json")):
-            try:
-                record = _read(path)
-                entries = record.get("entries")
-                if (record.get("protocol") != self.PROTOCOL
-                    or re.fullmatch(r"batch-[a-f0-9]{32}", str(record.get("batch_id", ""))) is None
-                    or path.stem != record["batch_id"] or record.get("state") not in self._STATES
-                    or not isinstance(entries, list) or not entries or len(entries) > 5000
-                    or type(record.get("max_concurrency")) is not int
-                    or not 1 <= record["max_concurrency"] <= 4
-                    or any(not isinstance(entry, dict) or not self._valid_reference(entry) for entry in entries)):
-                    raise ValueError("batch_record_invalid")
-                if [row["bundle_id"] for row in self._ordered_groups(entries)] != [row["bundle_id"] for row in entries]:
-                    raise ValueError("batch_scope_order_changed")
-                expected = _digest([[row["bundle_id"], row["entity_id"], row["bundle_fingerprint"]] for row in entries])
-                if record.get("selection_sha256") != expected:
-                    raise ValueError("batch_selection_changed")
-                records.append(record)
-            except (OSError, ValueError, TypeError, KeyError, AttributeError) as source_error:
-                raise DashboardBatchError("batch_record_corrupt", "公司批记录损坏；先核原owner，不能按空批重新派发", 409) from source_error
-        return records
-
-    @staticmethod
-    def _valid_reference(entry):
-        return (isinstance(entry.get("bundle_id"), str)
-            and re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", entry["bundle_id"]) is not None
-            and isinstance(entry.get("entity_id"), str) and bool(entry["entity_id"].strip())
-            and re.fullmatch(r"[a-f0-9]{64}", str(entry.get("bundle_fingerprint", ""))) is not None
-            and entry.get("state") in {"selected", "launching", "running", "attached", "owner_ready", "blocked", "failed"}
-            and (entry.get("run_id") is None or re.fullmatch(r"run-[a-f0-9]{32}", str(entry["run_id"])) is not None))
+        return self.__records.list()
 
     def _path(self, batch_id):
-        if not isinstance(batch_id, str) or re.fullmatch(r"batch-[a-f0-9]{32}", batch_id) is None:
-            raise DashboardBatchError("batch_unknown", "没有该公司批", 404)
-        return self.state_root / (batch_id + ".json")
+        return self.__records.path(batch_id)
 
     def _record(self, batch_id):
-        self._path(batch_id)
-        found = [value for value in self._records() if value["batch_id"] == batch_id]
-        if not found:
-            raise DashboardBatchError("batch_unknown", "没有该公司批", 404)
-        return found[0]
+        return self.__records.read(batch_id)
 
     def _save(self, record):
         record["updated_at"] = _now()
         record["cursor"] = next((index for index, row in enumerate(record["entries"]) if row["state"] != "owner_ready"), len(record["entries"]))
-        _write(self._path(record["batch_id"]), record)
+        self.__records.write(record)
 
     def _inspect(self, bundle_id, expected=None, *, work_only=False, execution=None):
         gateway = self.execution if execution is None else execution
@@ -507,7 +402,7 @@ class BatchGateway:
             if not selection:
                 raise DashboardBatchError("batch_preview_required", "旧预览选择已失效；请明确选择已登记执行包后启动", 409)
             entries = selection["entries"]
-            selection_hash = _digest([[row["bundle_id"], row["entity_id"], row["bundle_fingerprint"]] for row in entries])
+            selection_hash = batch_digest([[row["bundle_id"], row["entity_id"], row["bundle_fingerprint"]] for row in entries])
             records = self._records()
             prior = next((row for row in records if row["selection_sha256"] == selection_hash), None)
             if prior:

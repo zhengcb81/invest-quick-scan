@@ -9,7 +9,7 @@ from contextlib import nullcontext
 import pytest
 
 from iqs_scan.workbench.dashboard_batches import BatchGateway, DashboardBatchError
-from iqs_scan.workbench import dashboard_batches
+from iqs_scan.workbench import dashboard_batch_records
 
 
 def fingerprint(value):
@@ -629,6 +629,31 @@ def test_corrupt_record_is_not_silently_empty_and_live_cross_instance_lock_block
     assert execution.started == []
 
 
+def test_reading_one_batch_does_not_depend_on_unrelated_damaged_record(setup):
+    gateway, execution = setup
+    first = start(gateway, ("a",))
+    second = start(gateway, ("b",))
+    first_path = gateway.state_root / (first + ".json")
+    second_path = gateway.state_root / (second + ".json")
+    first_bytes = first_path.read_bytes()
+    second_path.write_bytes(b'{"broken":')
+    sequential = BatchGateway(execution, gateway.state_root, autostart=False)
+    try:
+        restored = sequential.get(first)
+        assert restored["batch_id"] == first
+        assert restored["entries"][0]["bundle_id"] == "a"
+        with pytest.raises(DashboardBatchError) as failed:
+            sequential.get(second)
+        assert failed.value.code == "batch_record_corrupt"
+        assert isinstance(failed.value.__cause__, json.JSONDecodeError)
+    finally:
+        sequential.close()
+
+    assert first_path.read_bytes() == first_bytes
+    assert second_path.read_bytes() == b'{"broken":'
+    assert execution.started == []
+
+
 def test_exception_releases_kernel_lock_for_another_instance(setup):
     gateway, execution = setup
     with pytest.raises(RuntimeError):
@@ -834,7 +859,7 @@ def test_resume_racing_with_finished_worker_schedules_a_replacement(tmp_path, mo
 
 def test_transient_windows_replace_contention_retries_only_record_write_not_execution(setup, monkeypatch):
     gateway, execution = setup
-    original_replace = dashboard_batches.os.replace
+    original_replace = dashboard_batch_records.os.replace
     failures = 0
     def contended_replace(source, target):
         nonlocal failures
@@ -842,7 +867,7 @@ def test_transient_windows_replace_contention_retries_only_record_write_not_exec
             failures += 1
             raise PermissionError("simulated Windows reader lock")
         return original_replace(source, target)
-    monkeypatch.setattr(dashboard_batches.os, "replace", contended_replace)
+    monkeypatch.setattr(dashboard_batch_records.os, "replace", contended_replace)
     batch_id = start(gateway, ("a",))
     gateway._step(batch_id)
     assert failures == 2 and execution.started == ["a"]
@@ -852,16 +877,16 @@ def test_transient_windows_replace_contention_retries_only_record_write_not_exec
 def test_record_failure_after_native_launch_is_recovered_by_reference_not_redispatch(setup, monkeypatch):
     gateway, execution = setup
     batch_id = start(gateway, ("a",))
-    original_replace = dashboard_batches.os.replace
+    original_replace = dashboard_batch_records.os.replace
     def failed_after_launch(source, target):
         if execution.started:
             raise PermissionError("simulated persistent record failure")
         return original_replace(source, target)
-    monkeypatch.setattr(dashboard_batches.os, "replace", failed_after_launch)
+    monkeypatch.setattr(dashboard_batch_records.os, "replace", failed_after_launch)
     with pytest.raises(PermissionError):
         gateway._step(batch_id)
     assert execution.started == ["a"]
-    monkeypatch.setattr(dashboard_batches.os, "replace", original_replace)
+    monkeypatch.setattr(dashboard_batch_records.os, "replace", original_replace)
     restarted = BatchGateway(execution, gateway.state_root, autostart=False)
     try:
         with pytest.raises(DashboardBatchError) as raised:
@@ -1453,7 +1478,7 @@ def test_maximum_engineering_pool_completed_record_round_trip_has_capacity_headr
         gateway._settle(record)
         gateway._save(record)
         path = gateway.state_root / (batch_id + ".json")
-        assert path.stat().st_size < dashboard_batches.MAX_RECORD_BYTES * 0.75
+        assert path.stat().st_size < dashboard_batch_records.MAX_RECORD_BYTES * 0.75
         gateway.close()
         restarted = BatchGateway(execution, gateway.state_root, autostart=False)
         restored = restarted.get(batch_id)
@@ -1472,16 +1497,16 @@ def test_batch_record_read_and_write_share_byte_limit_and_oversize_preserves_old
     path = tmp_path / "batch-record.json"
     value = {"message": "原owner检查"}
     expected = (json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf8")
-    monkeypatch.setattr(dashboard_batches, "MAX_RECORD_BYTES", len(expected))
-    dashboard_batches._write(path, value)
-    assert path.read_bytes() == expected and dashboard_batches._read(path) == value
+    monkeypatch.setattr(dashboard_batch_records, "MAX_RECORD_BYTES", len(expected))
+    dashboard_batch_records.write_batch_file(path, value)
+    assert path.read_bytes() == expected and dashboard_batch_records.read_batch_file(path) == value
     with pytest.raises(ValueError, match="batch_record_too_large"):
-        dashboard_batches._write(path, {"message": "原owner检查多"})
+        dashboard_batch_records.write_batch_file(path, {"message": "原owner检查多"})
     assert path.read_bytes() == expected and list(tmp_path.glob("*.pending")) == []
     # Reader uses the same byte bound, including UTF-8 and the final newline.
     path.write_bytes(expected + b" ")
     with pytest.raises(ValueError, match="batch_record_too_large"):
-        dashboard_batches._read(path)
+        dashboard_batch_records.read_batch_file(path)
 
 
 def test_all_original_inspection_paths_persist_only_necessary_status_not_scope_identity(setup):

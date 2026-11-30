@@ -166,3 +166,9 @@
 - 原生隔离的 4 条 RED、28 条定向和架构、3 条实际问库/源归属用例。宽组曾达墙钟限额，已按实际受影响行为复验。第一次将实验延迟绑定换成本地包会失去历史选择并触发原静态规则，终版保留原冻结选择。 [缓存反例](C:/Temp/s6a/iqarc-red.xml) · [模块反例](C:/Temp/s6a/iqstatic-red.xml) · [主组](C:/Temp/s6a/iqstatic-owner-final.xml) · [问库组合](C:/Temp/s6a/iqstatic-owners.xml)
 
 - 独审发现大小写相近的不同源码可能被误认为缺失缓存的来源。真实反例先失败，现使用清单的精确逻辑路径验证派生关系，重复和必需资源检查保留。终版 16 项实验与原入口回归通过，独审复核通过。 [RED](C:/Temp/s6a/iq-case-red.xml) · [终版](C:/Temp/s6a/iq-case-green.xml)
+
+## B21 · 原批次目录和单次状态读取
+
+- 历史归档 e0792e9 已在 StockQA 发布原作业绑定之后推入 master。正式 Windows 四分片、Ubuntu 和覆盖汇总共六项通过。[正式 CI](https://github.com/zhengcb81/invest-quick-scan/actions/runs/46516736517)
+- 原设计用全目录扫描查一个批次，另一个文件损坏即可拒绝正常历史批。公开 get 真实文件用例先复现，存储 owner 现在按批 ID 读取并验证原 JSON，错误保留原文件读取原因。调度 start 与实际派发仍检视全部相关活动，保持既有重复保护，无网络或真实费用。
+- 原批次断电、写入冲突、状态恢复和架构测试 131 项通过。两处注入写入失败的原用例已经接到实际文件 owner。独审确认真实情况与原字节一致。[RED](C:/Temp/s6a/iq-batch-record-red.xml) · [定向复验](C:/Temp/s6a/iq-batch-record-exact.xml)
