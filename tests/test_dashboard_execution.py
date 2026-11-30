@@ -530,9 +530,17 @@ def test_settings_lists_only_original_provider_names_models_and_enabled_flags(de
 
 def test_list_2000_task_references_does_not_run_2000_inspection_processes(tmp_path, monkeypatch):
     gateway=ExecutionGateway({'state_root':str(tmp_path/'state')})
-    rows=[{'run_id':f'run-{index:032x}','bundle_id':f'b{index}', 'process_state':'process_exited',
-        'launcher_state':'running','started_at':f'{index:04}'} for index in range(2000)]
-    monkeypatch.setattr(gateway,'_records',lambda: [dict(row) for row in rows])
+    rows = [
+        {"run_id": f"run-{index:032x}", "bundle_id": f"b{index}", "process_state": "process_exited",
+         "launcher_state": "running", "started_at": f"{index:04}"}
+        for index in range(2000)
+    ]
+
+    def records(run_ids=None):
+        return [dict(row) for row in rows if run_ids is None or row["run_id"] in run_ids]
+
+    monkeypatch.setattr(gateway, "_records", records)
+
     def no_inspect(*args,**kwargs):raise AssertionError('Readonly reference listing must not launch owner inspectors')
     monkeypatch.setattr(gateway,'preview',no_inspect)
     page=gateway.tasks(inspect_owner=False)
