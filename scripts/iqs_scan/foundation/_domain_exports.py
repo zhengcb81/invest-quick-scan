@@ -20,12 +20,14 @@ from .module_contract import (
 )
 from .contract_validation import (
     JsonSchemaValidationError,
-    identity_cli_request_schema,
-    identity_schema_for_wire_profile,
-    validate_analysis_subject,
-    validate_entity,
     validate_parsed_answer,
     validate_work_item,
+)
+from .analysis_subject_contract import validate_analysis_subject
+from .identity_contract import (
+    identity_cli_request_schema,
+    identity_schema_for_wire_profile,
+    validate_entity,
 )
 from .observation_profiles import (
     schema_for as observation_schema_for,
