@@ -592,12 +592,20 @@ def test_setup_returns_its_own_committed_revision_even_if_a_second_owner_saves_f
     assert successor["data"]["revision_sha256"] != result["data"]["revision_sha256"]
 
 
-def test_condition_and_query_validation(product):
-    assert call(product, path='/api/product/results?limit=nope')[0] == 400
-    assert call(product, path='/api/product/results?filters=%5B%5D')[0] == 400
-    status, reply = call(product, path='/api/product/results?conditions=%5B%7B%22field%22%3A%22IQS_01%22%2C%22op%22%3A%22gte%22%2C%22value%22%3A8%7D%5D&condition_combine=any')
-    assert status == 200 and reply['data']['selection']['conditions'][0]['value'] == 8
-    assert reply['data']['selection']['condition_combine'] == 'any'
+def test_condition_and_query_validation(tmp_path):
+    service = DashboardService(tmp_path, owner_factory=Owner, execution_factory=Execution)
+    for query in ("limit=nope", "filters=%5B%5D"):
+        status, reply = service.dispatch("GET", f"/api/product/results?{query}")
+        assert (status, reply["error"]["code"]) == (400, "invalid_query")
+
+    target = (
+        "/api/product/results?conditions="
+        "%5B%7B%22field%22%3A%22IQS_01%22%2C%22op%22%3A%22gte%22%2C%22value%22%3A8%7D%5D"
+        "&condition_combine=any"
+    )
+    status, reply = service.dispatch("GET", target)
+    assert status == 200 and reply["data"]["selection"]["conditions"][0]["value"] == 8
+    assert reply["data"]["selection"]["condition_combine"] == "any"
 
 
 def test_original_snapshot_is_bound_to_filters_and_config(product):
