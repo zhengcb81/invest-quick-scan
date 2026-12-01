@@ -23,13 +23,16 @@ import uuid
 
 from ..foundation.api import (
     child_feedback_environment, operation_scope, physical_path, record_operation_failure,
-    redacted_output_lines, register_process_log, replace_after_readers_close,
+    redacted_output_lines, register_process_log,
 )
 from .dashboard_locks import control_lock, ControlBusyError
 
 
 from . import dashboard_delivery
 from .dashboard_errors import DashboardExecutionError
+from .dashboard_execution_references import (
+    ExecutionReferenceStore, STOPPED_PROCESS_EVIDENCE, execution_json_digest, read_execution_json,
+)
 from .dashboard_execution_registry import ExecutionBundleRegistry
 from .dashboard_execution_runtime import ExecutionRuntime
 from .dashboard_json import decode_owner_json, owner_refusal
@@ -137,69 +140,6 @@ def _process_created_after(pid, observed_at):
         return None
 
 
-def _read(path):
-    raw = Path(path).read_bytes()
-    if len(raw) > 8 * 1024 * 1024:
-        raise ValueError("input_too_large")
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate_json_key")
-            result[key] = value
-        return result
-    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=pairs,
-                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite_json")))
-
-
-def _write(path, value):
-    temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".pending")
-    try:
-        with temporary.open("x", encoding="utf-8", newline="\n") as stream:
-            json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        replace_after_readers_close(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
-
-
-def _digest(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
-                                     allow_nan=False, separators=(",", ":")).encode()).hexdigest()
-
-
-_STOPPED_EVIDENCE = {'known_local_exit', 'absent', 'original_pid_reused'}
-
-
-def _valid_retirement(record):
-    proof = record.get('retirement')
-    fields = {'protocol', 'observed_at', 'process_evidence', 'bundle_fingerprint',
-              'work_inspection_sha256', 'work_item_count', 'work_status_counts', 'proof_sha256'}
-    if not isinstance(proof, dict) or set(proof) != fields:
-        return False
-    try:
-        moment = proof['observed_at']
-        if (proof['protocol'] != 'iqs.dashboard_stopped_reference/1.0.0'
-            or not isinstance(moment, str) or not moment.endswith('Z')
-            or datetime.fromisoformat(moment.replace('Z', '+00:00')).utcoffset() is None
-            or proof['process_evidence'] not in _STOPPED_EVIDENCE
-            or proof['bundle_fingerprint'] != record['bundle_fingerprint']
-            or re.fullmatch('[a-f0-9]{64}', str(proof['work_inspection_sha256'])) is None
-            or type(proof['work_item_count']) is not int or proof['work_item_count'] < 1
-            or not isinstance(proof['work_status_counts'], dict)
-            or not proof['work_status_counts']
-            or set(proof['work_status_counts']) - {'pending', 'failed', 'result_ready', 'delivered'}
-            or any(type(count) is not int or count < 1 for count in proof['work_status_counts'].values())
-            or sum(proof['work_status_counts'].values()) != proof['work_item_count']
-            or proof['proof_sha256'] != _digest({k:v for k,v in proof.items() if k != 'proof_sha256'})):
-            return False
-        return True
-    except (KeyError, TypeError, ValueError, OverflowError):
-        return False
-
-
 _RECOVERY_FIELDS = ('entity_id', 'company', 'provider', 'confirmation_id', 'questions',
     'manifest', 'identity_snapshot', 'c06_authority', 'owner_config', 'admission_config',
     'inspection_request', 'shared_company_config', 'security_scope_id', 'runtime_dir')
@@ -210,6 +150,7 @@ class ExecutionGateway:
         self.config = dict(config or {})
         self.__registry = _registry if _registry is not None else ExecutionBundleRegistry(self.config.get("bundles", {}))
         self.state_root = Path(self.config.get("state_root", REPO_ROOT / "runs/dashboard-execution"))
+        self.__references = ExecutionReferenceStore(self.state_root, lambda bundle: bundle in self.__registry)
         self.__runtime = _runtime if _runtime is not None else ExecutionRuntime()
         self._lock = self.__runtime.lock
         self._processes = self.__runtime.processes
@@ -271,7 +212,7 @@ class ExecutionGateway:
         admission = None
         if "admission_config" not in missing:
             try:
-                admission = _read(bundle["admission_config"])
+                admission = read_execution_json(bundle["admission_config"])
                 for field in (("work_store",) if recovery else ("work_store", "budget_policy_file")):
                     path = Path(admission.get(field, ""))
                     if not path.is_absolute() or not path.is_file():
@@ -280,7 +221,7 @@ class ExecutionGateway:
                 missing.append("admission_config_invalid")
         if not inspect_only and "identity_snapshot" not in missing:
             try:
-                identity=_read(bundle['identity_snapshot'])
+                identity=read_execution_json(bundle['identity_snapshot'])
                 values=[identity.get('entity_id')]
                 if isinstance(identity.get('payload'),dict): values.append(identity['payload'].get('entity_id'))
                 values=[value for value in values if value is not None]
@@ -290,7 +231,7 @@ class ExecutionGateway:
                 missing.append("identity_invalid")
         if "inspection_request" in fields and "inspection_request" not in missing:
             try:
-                if _read(bundle["inspection_request"]).get("entity_id") != bundle.get("entity_id"):
+                if read_execution_json(bundle["inspection_request"]).get("entity_id") != bundle.get("entity_id"):
                     missing.append("inspection_entity_mismatch")
             except (OSError, ValueError, TypeError, AttributeError):
                 missing.append("inspection_request_invalid")
@@ -311,7 +252,7 @@ class ExecutionGateway:
                     inputs[name] = hashlib.sha256(raw).hexdigest()
                 except (OSError, TypeError):
                     inputs[name] = "unavailable"
-        return _digest({"registration": bundle, "input_bytes": inputs})
+        return execution_json_digest({"registration": bundle, "input_bytes": inputs})
 
     def _environment(self, root, *, paid=False, record=None):
         env = dict(os.environ)
@@ -395,19 +336,19 @@ class ExecutionGateway:
         fingerprint = record['bundle_fingerprint'] if record is not None else observed
         try:
             if analysis_subject_id is not None:
-                subject_key = _read(bundle["owner_config"])["subject_key"]
+                subject_key = read_execution_json(bundle["owner_config"])["subject_key"]
                 subject, separator, revision = subject_key.rpartition("@")
                 if not separator or not revision.isdecimal() or subject != analysis_subject_id:
                     raise DashboardExecutionError("bundle_subject_mismatch", "登记执行包的分析主体不匹配。", 409)
             if as_of is not None or listing_id is not None:
-                profile = _read(bundle["manifest"])["profile"]
+                profile = read_execution_json(bundle["manifest"])["profile"]
                 if profile["entity_id"] != entity_id:
                     raise DashboardExecutionError("bundle_entity_mismatch", "登记执行包的题目范围不匹配。", 409)
                 if as_of is not None and profile.get("as_of") != as_of:
                     raise DashboardExecutionError("bundle_as_of_mismatch", "登记执行包的资料截止日不匹配。", 409)
                 if listing_id is not None:
                     security_id = bundle.get("security_id") or profile["security_id"]
-                    identity = _read(bundle["identity_snapshot"])
+                    identity = read_execution_json(bundle["identity_snapshot"])
                     original = identity.get("payload", identity)
                     listings = [listing for listing in original["listings"]
                                 if security_id and listing.get("security_id") == security_id]
@@ -433,7 +374,7 @@ class ExecutionGateway:
         scope = dashboard_delivery.describe_delivery_scope(bundle)
         grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
         return {**grouping, 'bundle_id': key, 'entity_id': bundle['entity_id'],
-                'delivery_scope': scope, 'bundle_fingerprint': _digest(scope), 'API_requests': 0}
+                'delivery_scope': scope, 'bundle_fingerprint': execution_json_digest(scope), 'API_requests': 0}
 
     def delivery_receivers(self, bundle_id):
         """Read exact original outbox destination facts; do not bind a receiver."""
@@ -541,7 +482,7 @@ class ExecutionGateway:
     def _retirement_work_summary(self, bundle, inspection, *, received_recovery=False):
         """Validate original scope metadata; cached UI evidence never controls writes."""
         work = self.inspection_work_items(inspection)
-        expected = _read(bundle['inspection_request']).get('question_ids')
+        expected = read_execution_json(bundle['inspection_request']).get('question_ids')
         actual = [row.get('question_id') for row in work]
         if (type(inspection.get('API_requests')) is not int or inspection['API_requests'] != 0
             or not isinstance(expected, list) or not expected or any(not isinstance(qid, str) or not qid for qid in expected)
@@ -553,7 +494,7 @@ class ExecutionGateway:
         counts = {}
         for row in work:
             counts[row['status']] = counts.get(row['status'], 0) + 1
-        return {'work_inspection_sha256': _digest(inspection), 'work_item_count': len(work), 'work_status_counts': counts}
+        return {'work_inspection_sha256': execution_json_digest(inspection), 'work_item_count': len(work), 'work_status_counts': counts}
 
     def _seal_preflight(self, record, bundle, *, inspection=None, permissions=None, process_evidence=None):
         """Check original stopped scope; never require funds or a new model call."""
@@ -568,7 +509,7 @@ class ExecutionGateway:
             raise DashboardExecutionError('seal_permissions_blocked', '原登记范围的当前权限不可用，不能恢复。', 409)
         # The original recovery reader owns the paid subset. Other pending or
         # unknown questions cannot authorize sends and must not hide saved work.
-        if (process_evidence or _process_recovery_evidence(record, False)) not in _STOPPED_EVIDENCE:
+        if (process_evidence or _process_recovery_evidence(record, False)) not in STOPPED_PROCESS_EVIDENCE:
             raise DashboardExecutionError('original_process_unknown', '尚未确认原进程停止，不能恢复。', 409)
         return root, runtime
 
@@ -616,7 +557,7 @@ class ExecutionGateway:
         if read_only:
             return {**grouping, "bundle_id": key, "entity_id": bundle['entity_id'], "status": "inspected",
                     "bundle_fingerprint": fingerprint, "preview_id": None,
-                    "inspection_sha256": _digest(inspection), "readonly_recovery": readonly,
+                    "inspection_sha256": execution_json_digest(inspection), "readonly_recovery": readonly,
                     "can_start": False, "inspection": inspection, "API_requests": 0, "database_writes": 0,
                     "missing": [], "blocked_reasons": [], "permissions_check": {"status": "not_checked"},
                     "required_action": None,
@@ -636,7 +577,7 @@ class ExecutionGateway:
             blocked.append(permissions['reason'])
         return {**grouping, "bundle_id": key, "entity_id": bundle["entity_id"], "status": "ready" if ready else "blocked",
                 "bundle_fingerprint": fingerprint,
-                "preview_id": None, "inspection_sha256": _digest(inspection), "readonly_recovery": readonly,
+                "preview_id": None, "inspection_sha256": execution_json_digest(inspection), "readonly_recovery": readonly,
                 "can_start": ready, "missing": blocked,
                 "blocked_reasons": blocked, "inspection": inspection, "API_requests": 0, "database_writes": 0,
                 "permissions_check": permissions,
@@ -666,37 +607,9 @@ class ExecutionGateway:
                     'delegation_expired_or_future', 'delegation_revoked'} else 'inspect_original_owner_permissions'))
         return preview, snapshot, bundle
 
-    def _records(self):
-        if not self.state_root.is_dir():
-            return []
-        values = []
-        for path in sorted(self.state_root.glob("run-*.json")):
-            value = None
-            try:
-                value = _read(path)
-                if (isinstance(value, dict) and value.get("protocol") == "iqs.dashboard_process_reference/1.0.0"
-                    and re.fullmatch(r"run-[a-f0-9]{32}", str(value.get("run_id", "")))
-                    and path.stem == value["run_id"]
-                    and isinstance(value.get("bundle_id"), str)
-                    and re.fullmatch(r"[a-f0-9]{64}", str(value.get("bundle_fingerprint", "")))
-                    and value.get("process_state") in {"starting", "running", "process_exited", "launch_failed", "needs_original_inspection", "observed_stopped"}
-                    and value.get("launcher_state") in {"running", "draining", "paused", "retired"}
-                    and ((value.get('process_state') == 'observed_stopped') == (value.get('launcher_state') == 'retired'))
-                    and (value.get('launcher_state') != 'retired' or _valid_retirement(value))):
-                    values.append(value)
-                else:
-                    raise ValueError("invalid_process_reference")
-            except (OSError, ValueError):
-                # Preserve the file and expose only this local row as unknown.
-                # Unrelated companies still recheck their ORIGINAL native work.
-                bundle_id = value.get('bundle_id') if isinstance(value, dict) else None
-                values.append({'run_id': path.stem,
-                    'bundle_id': bundle_id if isinstance(bundle_id, str) and bundle_id in self.__registry else None,
-                    'process_state': 'needs_original_inspection', 'launcher_state': 'unknown',
-                    'reference_error': 'process_reference_corrupt', 'work_completion_authoritative': False,
-                    'allowed_actions': [], 'blocked_reasons': ['process_reference_corrupt'],
-                    'progress_label': '本条启动记录损坏；原文件保留，请核对该任务的原owner。'})
-        return values
+    def _records(self, run_ids=None):
+        return self.__references.query(run_ids)
+
 
     def active_references(self):
         """Complete local safety check without inspecting every historical work item."""
@@ -708,11 +621,9 @@ class ExecutionGateway:
             or any(value is not None and (not isinstance(value, list) or len(value) > 5000 or
                 any(not isinstance(item, str) for item in value)) for value in (bundle_ids, run_ids))):
             raise DashboardExecutionError('task_query_invalid', '任务筛选或分页无效')
-        values = self._records()
+        values = self._records() if run_ids is None else self._records(run_ids)
         if bundle_ids is not None:
             values = [row for row in values if row['bundle_id'] in bundle_ids]
-        if run_ids is not None:
-            values = [row for row in values if row['run_id'] in run_ids]
         values.sort(key=lambda row: row.get('started_at', ''), reverse=True)
         total = len(values)
         values = values[offset:offset+limit]
@@ -781,7 +692,7 @@ class ExecutionGateway:
                         self._retirement_work_summary(self.__registry.bundle(value['bundle_id']), preview['inspection'])
                         if stopped_evidence is None:
                             stopped_evidence = _process_recovery_evidence(value, False)
-                        if stopped_evidence in _STOPPED_EVIDENCE:
+                        if stopped_evidence in STOPPED_PROCESS_EVIDENCE:
                             actions.append('retire')
                     except DashboardExecutionError:
                         pass
@@ -881,7 +792,7 @@ class ExecutionGateway:
             return {'protocol':'iqs.prelaunch_reconciliation/1.0.0','status':'local_refusal_reconciled',
                 'bundle_id':current['bundle_id'],'bundle_fingerprint':current['bundle_fingerprint'],
                 'recorded_code':reasons[0],'launch_requested_at':entry['launch_requested_at'],
-                'original_references_absent':True,'current_preflight_sha256':_digest(preview),
+                'original_references_absent':True,'current_preflight_sha256':execution_json_digest(preview),
                 'past_HTTP_history_attested':False,'API_requests':0,'database_writes':0}
 
     def _attached_start(self, key):
@@ -947,7 +858,7 @@ class ExecutionGateway:
                     record['operation'] = 'seal'
                 path = self.state_root / (run_id + ".json")
                 child_env = self._environment(root, paid=not recovery, record=record)
-                _write(path, record)  # A crash now requires inspection, never blind resend.
+                self.__references.write(path, record)  # A crash now requires inspection, never blind resend.
                 try:
                     process = start_background(self._command(bundle, root, folder / "result.json", recovery=recovery), cwd=runtime,
                         env=child_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -955,13 +866,13 @@ class ExecutionGateway:
                     diagnostic = self._failed_launch(exc, record)
                     record.update(process_state="launch_failed", finished_at=_now(), exit_code=None,
                                   failure_diagnostic=diagnostic)
-                    _write(path, record)
+                    self.__references.write(path, record)
                     raise DashboardExecutionError("launch_failed", "本机无法启动原执行器；请检查部署", 503,
                         {"failure_diagnostic": diagnostic}, prelaunch_not_started=True) from exc
                 record.update(process_state="running", pid=process.pid)
                 self._processes[run_id] = process
                 try:
-                    _write(path, record)
+                    self.__references.write(path, record)
                 finally:
                     threading.Thread(target=self._finish, args=(process, path, record), daemon=True).start()
                 return {"status": "started", "run": record, "process_started": True, "paid_dispatch_started": False if recovery else None}
@@ -1032,7 +943,7 @@ class ExecutionGateway:
                     output = Path(record['result_path'])
                     scope_path = output.with_suffix(output.suffix+'.scope.json')
                     if scope_path.stat().st_size <= 1024*1024:
-                        scope = _read(scope_path)
+                        scope = read_execution_json(scope_path)
                         saved, remaining = scope.get('saved_question_ids'), scope.get('remaining_question_ids')
                         if (scope.get('recovery_mode') == 'received_original_response'
                             and scope.get('status') == 'partial' and isinstance(saved, list)
@@ -1056,13 +967,13 @@ class ExecutionGateway:
                     for attempt in range(200):
                         try:
                             with self._control_lock('finish'):
-                                current = _read(path)
+                                current = read_execution_json(path)
                                 if current.get('process_state') == 'observed_stopped' and current.get('launcher_state') == 'retired':
                                     break  # Another original control already observed this launch stopped.
                                 known_failure = (record.get('process_state') == 'process_exited'
                                     and type(record.get('exit_code')) is int and record['exit_code'] != 0)
                                 record['launcher_state'] = 'paused' if known_failure or record.get('operation') == 'seal' or current.get('launcher_state') == 'draining' else current.get('launcher_state', 'running')
-                                _write(path, record)
+                                self.__references.write(path, record)
                             break
                         except DashboardExecutionError as error:
                             if error.code != 'launch_in_progress' or attempt == 199:
@@ -1106,7 +1017,7 @@ class ExecutionGateway:
                     log_path=str(self.state_root / run_id / f'process-seal-{attempt}.log'),
                     process_state='starting', launcher_state='running')
                 child_env = self._environment(root, paid=False, record=record)
-                _write(path, record)
+                self.__references.write(path, record)
                 try:
                     process = start_background(self._command(bundle, root, record['result_path'], recovery=True),
                         cwd=runtime, env=child_env, stdout=subprocess.PIPE,
@@ -1114,11 +1025,11 @@ class ExecutionGateway:
                 except OSError as error:
                     diagnostic = self._failed_launch(error, record)
                     record.update(process_state='launch_failed', launcher_state='paused', failure_diagnostic=diagnostic)
-                    _write(path, record)
+                    self.__references.write(path, record)
                     raise DashboardExecutionError('launch_failed', '无法启动原回答恢复进程。', 503,
                                                   {'failure_diagnostic': diagnostic}) from error
                 record.update(process_state='running', pid=process.pid)
-                _write(path, record)
+                self.__references.write(path, record)
                 self._processes[run_id] = process
                 threading.Thread(target=self._finish, args=(process, path, record), daemon=True).start()
                 return {'status': 'started', 'run': record, 'process_started': True,
@@ -1131,21 +1042,21 @@ class ExecutionGateway:
                 bundle = self._recovery_bundle(record, bundle)
                 work = self._retirement_work(bundle)
                 evidence = _process_recovery_evidence(record, False)
-                if evidence not in _STOPPED_EVIDENCE:
+                if evidence not in STOPPED_PROCESS_EVIDENCE:
                     raise DashboardExecutionError('original_process_unknown', '未能确认原启动已停止，不能退役引用', 409)
                 proof = {'protocol': 'iqs.dashboard_stopped_reference/1.0.0', 'observed_at': _now(),
                     'process_evidence': evidence, 'bundle_fingerprint': record['bundle_fingerprint'], **work}
-                proof['proof_sha256'] = _digest(proof)
+                proof['proof_sha256'] = execution_json_digest(proof)
                 record.update(process_state='observed_stopped', launcher_state='retired', retirement=proof,
                     work_completion_authoritative=False,
                     completion_notice='仅确认旧启动已停止；原工作、答案、费用和权限未改变。新执行仍须原同scope准备。')
-                _write(path, record)
+                self.__references.write(path, record)
                 return {'status': 'retired', 'run': record, 'process_started': False, 'API_requests': 0,
                     'owner_database_writes': 0, 'paid_dispatch_started': False}
             if action == "pause":
                 state = "draining" if record["process_state"] in {"running", "starting"} else "paused"
                 record.update(launcher_state=state, pause_scope="company_boundary", pause_requested_at=_now())
-                _write(path, record)
+                self.__references.write(path, record)
                 return {"run": record, "state": state, "pause_scope": "company_boundary", "process_started": False,
                         "notice": "停止本次启动的后续公司派发；当前公司的在途调用继续安全完成"}
             if action == "resume":
@@ -1179,20 +1090,20 @@ class ExecutionGateway:
                 else:
                     record.pop('operation', None)  # A normal native resume may send.
                 child_env = self._environment(root, paid=not recovery, record=record)
-                _write(path, record)
+                self.__references.write(path, record)
                 try:
                     process = start_background(self._command(bundle, root, record["result_path"], recovery=recovery), cwd=runtime,
                         env=child_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 except OSError as error:
                     diagnostic = self._failed_launch(error, record)
                     record.update(process_state="launch_failed", launcher_state="paused", failure_diagnostic=diagnostic)
-                    _write(path, record)
+                    self.__references.write(path, record)
                     raise DashboardExecutionError("launch_failed", "无法恢复原执行器", 503,
                                                   {"failure_diagnostic": diagnostic}) from error
                 record.update(process_state="running", pid=process.pid)
                 self._processes[run_id] = process
                 try:
-                    _write(path, record)
+                    self.__references.write(path, record)
                 finally:
                     threading.Thread(target=self._finish, args=(process, path, record), daemon=True).start()
                 return {"run": record, "state": "running", "process_started": True, "paid_dispatch_started": False if recovery else None,
@@ -1200,7 +1111,7 @@ class ExecutionGateway:
             raise DashboardExecutionError("control_unsupported", "不支持该控制动作", 409, {"action": action, "supported": ["inspect", "pause", "resume", "retire", "seal"]})
 
     def _control_record(self, run_id):
-        records = [row for row in self._records() if row["run_id"] == run_id]
+        records = self._records((run_id,))
         if not records:
             raise DashboardExecutionError("run_unknown", "没有该启动记录", 404)
         record = records[0]
@@ -1279,7 +1190,7 @@ class ExecutionGateway:
         result = self._settings_owner(path, root, "read")
         if result.get('policy') is None:
             template = Path(self.config.get('iqs_root', REPO_ROOT))/'examples/model-policy.template.json'
-            result['policy'] = _read(template)
+            result['policy'] = read_execution_json(template)
             return {**result, 'configured': False, 'editable': True, 'needs_initial_policy': True,
                 'reason': 'original_policy_missing', 'policy_owner': 'StockQAbyLLM',
                 'credential_values_returned': False}

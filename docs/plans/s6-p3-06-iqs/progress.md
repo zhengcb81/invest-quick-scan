@@ -172,3 +172,7 @@
 - 历史归档 e0792e9 已在 StockQA 发布原作业绑定之后推入 master。正式 Windows 四分片、Ubuntu 和覆盖汇总共六项通过。[正式 CI](https://github.com/zhengcb81/invest-quick-scan/actions/runs/46516736517)
 - 原设计用全目录扫描查一个批次，另一个文件损坏即可拒绝正常历史批。公开 get 真实文件用例先复现，存储 owner 现在按批 ID 读取并验证原 JSON，错误保留原文件读取原因。调度 start 与实际派发仍检视全部相关活动，保持既有重复保护，无网络或真实费用。
 - 原批次断电、写入冲突、状态恢复和架构测试 131 项通过。两处注入写入失败的原用例已经接到实际文件 owner。独审确认真实情况与原字节一致。[RED](C:/Temp/s6a/iq-batch-record-red.xml) · [定向复验](C:/Temp/s6a/iq-batch-record-exact.xml)
+
+## PR #17 修复精确测试接线
+
+在官方 `d4eb4059f896f3d1df68da97901a4e8ba5ef29f4` 日志中核对 Windows 0、1、2 合计五个失败，Ubuntu 完整运行也出现同样的五个失败。两个根因在本地 RED 已复现。官方离线入口受影响快速组 98 项通过，原工具命令组 8 项通过，均零失败及跳过，隔离测试根恢复。C06 使用的 IQS 运行源码保留同一字节。[官方原运行](https://github.com/zhengcb81/invest-quick-scan/actions/runs/46741981090) · [本地 RED](C:/Temp/s6a/iq-rf-ci-proof/red.xml) · [快速组收据](C:/Temp/s6a/iq-rf-ci-proof/affected-receipt.json) · [工具命令收据](C:/Temp/s6a/iq-rf-ci-proof/entrypoint-receipt.json)
