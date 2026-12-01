@@ -1,11 +1,9 @@
 """Runtime diagnostics explain failures without becoming execution prerequisites."""
 
-from contextlib import nullcontext
 import io
 import json
 from pathlib import Path
 import sqlite3
-import threading
 import time
 from types import SimpleNamespace
 
@@ -29,13 +27,18 @@ class Output:
 
 
 def original_process(tmp_path):
-    gateway = object.__new__(dashboard_execution.ExecutionGateway)
-    gateway.state_root = tmp_path
-    gateway._lock = threading.RLock()
-    gateway._control_lock = lambda _: nullcontext()
-    record = {"run_id": "run-original", "launcher_state": "running",
-              "process_state": "running", "log_path": str(tmp_path / "process.log")}
-    path = tmp_path / "run-original.json"
+    gateway = dashboard_execution.ExecutionGateway({"state_root": str(tmp_path)})
+    run_id = "run-" + "a" * 32
+    record = {
+        "protocol": "iqs.dashboard_process_reference/1.0.0",
+        "run_id": run_id,
+        "bundle_id": "original",
+        "bundle_fingerprint": "b" * 64,
+        "launcher_state": "running",
+        "process_state": "running",
+        "log_path": str(tmp_path / "process.log"),
+    }
+    path = tmp_path / f"{run_id}.json"
     path.write_text(json.dumps(record), encoding="utf-8")
     output = Output()
     waits = []
@@ -46,7 +49,7 @@ def original_process(tmp_path):
         return 0
 
     process = SimpleNamespace(stdout=output, wait=wait)
-    gateway._processes = {record["run_id"]: process}
+    gateway._processes[run_id] = process
     return gateway, process, record, path, waits
 
 
@@ -102,8 +105,7 @@ def test_error_projection_keeps_cause_location_not_messages_or_locals():
 
 
 def test_owner_wrapper_retains_safe_diagnostic_and_native_cause(tmp_path, monkeypatch):
-    gateway = object.__new__(dashboard_execution.ExecutionGateway)
-    gateway.state_root = tmp_path
+    gateway = dashboard_execution.ExecutionGateway({"state_root": str(tmp_path)})
     source = PermissionError(13, SECRET)
 
     def unavailable(*_args, **_kwargs):
