@@ -169,13 +169,13 @@ def gates():
             "delivery": FakeDeliveryJobs(), "batches": FakeBatches()}
 
 
-def make_facade(tmp_path, gates, universe="default"):
+def make_facade(tmp_path, gates, universe="default", **ports):
     return OwnerJobFacade(tmp_path / "owner-jobs",
         execution=lambda: gates["execution"],
         preparation_jobs=lambda: gates["prep"],
         delivery_jobs=lambda: gates["delivery"],
         batches=lambda: gates["batches"],
-        universe_id=universe)
+        universe_id=universe, **ports)
 
 
 def submit(facade, request=None, **kwargs):
@@ -329,8 +329,10 @@ def test_crash_window_resubmit_binds_same_run_without_double_start(tmp_path, gat
               "limits_ref": None, "limits_target": "bundle.spend_authorization",
               "return_to": None, "state": "submitting", "created_at": _now(),
               "updated_at": _now(), "submission": None, "error": None}
-    facade._save_command(record)
-    facade._bind_idempotency("idem-C", "cmd-crash")
+    from iqs_scan.workbench.dashboard_job_command_journal import FileCommandJournal
+
+    with FileCommandJournal(facade.state_root).submission("cmd-crash", "idem-C") as binding:
+        binding.record_intent(record)
     result = facade.submit_run_scan(body)
     # The replay re-drives the recorded intent once and binds the run.
     assert result["attached"] is True
@@ -782,7 +784,9 @@ def test_crash_orphan_is_adopted_only_for_an_exact_replay(tmp_path, gates):
               "limits_ref": None, "limits_target": "bundle.spend_authorization",
               "return_to": None, "state": "submitting", "created_at": _now(),
               "updated_at": _now(), "submission": None, "error": None}
-    facade._save_command(record)  # No idempotency index: crash window.
+    from iqs_scan.workbench.dashboard_job_command_journal import FileCommandJournal
+
+    FileCommandJournal(facade.state_root).save(record)  # No idempotency index: crash window.
     result = facade.submit_run_scan(body)
     assert result["attached"] is True
     assert result["command"]["owner_job_id"].startswith("run-")
@@ -930,3 +934,97 @@ def test_recovery_accepts_a_storage_neutral_journal_through_the_native_facade(tm
     assert observed == ["unknown"]
     assert first["API_requests"] == second["API_requests"] == 0
     assert not state.exists()
+
+def test_submission_and_cold_read_work_through_a_non_inheriting_command_journal(tmp_path, gates):
+    from contextlib import contextmanager
+    from copy import deepcopy
+    from types import SimpleNamespace
+
+    class MemoryJournal:
+        def __init__(self):
+            self.rows = {}
+            self.by_key = {}
+
+        def load(self, command_id, *, missing_ok=False):
+            record = self.rows.get(command_id)
+            if record is None and not missing_ok:
+                raise OwnerJobError("command_unknown", "missing fixture record", 404)
+            return deepcopy(record)
+
+        def save(self, record):
+            self.rows[record["command_id"]] = deepcopy(record)
+
+        def catalog(self):
+            return SimpleNamespace(records=tuple(deepcopy(list(self.rows.values()))), degraded=False)
+
+        @contextmanager
+        def submission(self, command_id, idempotency_key):
+            def read():
+                bound = self.by_key.get(idempotency_key)
+                return self.load(bound) if bound is not None else None
+
+            def record_intent(record, *, adopt_existing=False):
+                if not adopt_existing:
+                    self.save(record)
+                assert self.rows[command_id]["state"] == "submitting"
+                self.by_key[idempotency_key] = command_id
+
+            yield SimpleNamespace(read=read, record_intent=record_intent)
+
+    # A file cannot be a parent for the normal journal's directory/lock paths.
+    unavailable = tmp_path / "no-filesystem"
+    unavailable.write_bytes(b"original sentinel")
+    journal = MemoryJournal()
+    native = gates["execution"]
+    start = native.start
+
+    def observe_intent(payload):
+        assert journal.by_key == {"idem-1": "cmd-1"}
+        assert journal.load("cmd-1")["state"] == "submitting"
+        return start(payload)
+
+    native.start = observe_intent
+    initial = submit(make_facade(unavailable, gates, command_journal=journal))
+    cold = make_facade(unavailable, gates, command_journal=journal)
+    repeated = submit(cold)
+    assert repeated["attached"] is True
+    assert cold.get_command("cmd-1")["command"] == initial["command"] == repeated["command"]
+    assert [row["command_id"] for row in cold.list_jobs()["items"]] == ["cmd-1"]
+    assert len(native.start_calls) == 1
+    assert initial["API_requests"] == repeated["API_requests"] == 0
+    assert unavailable.read_bytes() == b"original sentinel"
+
+
+def test_job_catalog_is_partial_when_one_command_record_lacks_its_identity(tmp_path, gates):
+    facade = make_facade(tmp_path, gates)
+    owner_job_id = submit(facade)["job_view"]["owner_job_id"]
+    damaged = facade.state_root / "commands" / "malformed.json"
+    original = b'{"protocol":"iqs.owner_command/1.0.0","state":"submitted"}'
+    damaged.write_bytes(original)
+
+    page = make_facade(tmp_path, gates).list_jobs()
+    assert [row["owner_job_id"] for row in page["items"]] == [owner_job_id]
+    assert page["page"]["total"] == 1
+    assert page["page"]["total_status"] == "estimate"
+    assert page["API_requests"] == 0
+    assert len(gates["execution"].start_calls) == 1
+    assert damaged.read_bytes() == original
+
+def test_file_command_submission_cannot_be_reused_after_its_locks_are_released(tmp_path):
+    from iqs_scan.workbench.dashboard_job_command_journal import FileCommandJournal
+
+    journal = FileCommandJournal(tmp_path)
+    record = {
+        "protocol": "iqs.owner_command/1.0.0",
+        "command_id": "cmd-scope",
+        "idempotency_key": "idem-scope",
+        "state": "submitting",
+    }
+    with journal.submission("cmd-scope", "idem-scope") as binding:
+        assert binding.read() is None
+
+    with pytest.raises(RuntimeError, match="command_submission_closed"):
+        binding.record_intent(record)
+    with pytest.raises(RuntimeError, match="command_submission_closed"):
+        binding.read()
+    assert journal.load("cmd-scope", missing_ok=True) is None

@@ -3,13 +3,19 @@
 import hashlib
 import json
 import os
+import re
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 PROTOCOL = "iqs.owner_command/1.0.0"
+_COMMAND_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 _MAX_RECORD_BYTES = 16 * 1024 * 1024
+
+
+def command_id_is_valid(value):
+    return isinstance(value, str) and _COMMAND_ID.fullmatch(value) is not None
 
 
 def now():
