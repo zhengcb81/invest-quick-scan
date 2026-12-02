@@ -27,10 +27,10 @@ import time
 from pathlib import Path
 
 from .dashboard_errors import DashboardExecutionError, OwnerJobError
-from .dashboard_job_records import PROTOCOL, digest as _digest, now as _now
-from .dashboard_job_records import read_record as _read, write_record as _write
+from .dashboard_job_command_journal import CommandJournal, FileCommandJournal
+from .dashboard_job_records import PROTOCOL, command_id_is_valid, digest as _digest, now as _now
 from .dashboard_job_recovery import FileJobRecoveryJournal, JobRecoveryJournal
-from .dashboard_locks import control_lock, ControlBusyError
+from .dashboard_locks import ControlBusyError
 
 from .dashboard_iqs_link import company_return_entity, safe_entity_id, safe_return_to
 
@@ -54,7 +54,6 @@ LIMITS_REF_REGISTRY = {
     "iqs.bundle.spend_authorization": "bundle.spend_authorization",
 }
 
-_COMMAND_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 _IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}")
 OWNER_JOB_ID_PATTERN = r"run-[a-f0-9]{32}|prepjob_[a-f0-9]{32}|deliveryjob_[a-f0-9]{32}|batch-[a-f0-9]{32}"
 _OWNER_JOB_ID = {
@@ -103,26 +102,16 @@ class OwnerJobFacade:
     """
 
     def __init__(self, state_root, *, execution, preparation_jobs, delivery_jobs, batches,
-                 universe_id=None, recovery_journal: JobRecoveryJournal | None = None):
+                 universe_id=None, recovery_journal: JobRecoveryJournal | None = None,
+                 command_journal: CommandJournal | None = None):
         self.state_root = Path(state_root)
         self._recovery = recovery_journal if recovery_journal is not None else FileJobRecoveryJournal(self.state_root)
+        self._commands = command_journal if command_journal is not None else FileCommandJournal(self.state_root)
         self._execution = execution
         self._preparation_jobs = preparation_jobs
         self._delivery_jobs = delivery_jobs
         self._batches = batches
         self._universe_id = universe_id
-
-    # ------------------------------------------------------------------ paths
-    @property
-    def _commands_root(self):
-        return self.state_root / "commands"
-
-    @property
-    def _idem_root(self):
-        return self.state_root / "idempotency"
-
-    def _lock_path(self, kind, key):
-        return self.state_root / "locks" / (kind + "-" + _digest(key)[:32] + ".lock")
 
     # ------------------------------------------------------------ validation
     @staticmethod
@@ -134,7 +123,7 @@ class OwnerJobFacade:
             raise OwnerJobError("command_invalid",
                 "命令必须是完整CommandRequest字段且不含未知字段。", details={
                     "expected_fields": sorted(required)})
-        if not isinstance(command["command_id"], str) or not _COMMAND_ID.fullmatch(command["command_id"]):
+        if not command_id_is_valid(command["command_id"]):
             raise OwnerJobError("command_id_invalid", "command_id格式无效。")
         if not isinstance(command["idempotency_key"], str) or not _IDEMPOTENCY_KEY.fullmatch(command["idempotency_key"]):
             raise OwnerJobError("idempotency_key_invalid", "idempotency_key格式无效。")
@@ -202,67 +191,6 @@ class OwnerJobFacade:
                 "return_to指向的公司与命令公司不一致（跨scope注入）。")
         return validated
 
-    # ------------------------------------------------------------- ledger I/O
-    def _command_path(self, command_id):
-        """Digest-named ledger file; the raw command_id never touches the filesystem.
-
-        The Dashboard contract puts no pattern on command_id, so the record is
-        addressed by its content digest (32 hex, the same MAX_PATH-safe
-        convention as the action ledger) while the file body keeps the raw id.
-        """
-        if not isinstance(command_id, str) or not _COMMAND_ID.fullmatch(command_id):
-            raise OwnerJobError("command_id_invalid", "command_id格式无效。")
-        return self._commands_root / (_digest({"command_id": command_id})[:32] + ".json")
-
-    def _load_command(self, command_id):
-        path = self._command_path(command_id)
-        try:
-            record = _read(path)
-        except FileNotFoundError as source_error:
-            raise OwnerJobError("command_unknown", "没有该命令记录。", 404) from source_error
-        except (OSError, ValueError, TypeError, AttributeError) as source_error:
-            raise OwnerJobError("command_corrupt",
-                "命令记录损坏；原文件保留，不按空记录重发。", 409) from source_error
-        if (record.get("protocol") != PROTOCOL or record.get("command_id") != command_id):
-            raise OwnerJobError("command_corrupt", "命令记录协议不匹配。", 409)
-        return record
-
-    def _save_command(self, record):
-        record["updated_at"] = _now()
-        _write(self._command_path(record["command_id"]), record)
-
-    def _command_by_idempotency(self, idempotency_key):
-        digest = _digest({"idempotency_key": idempotency_key})
-        path = self._idem_root / (digest + ".json")
-        try:
-            index = _read(path)
-            if (index.get("protocol") != PROTOCOL or index.get("idempotency_key_digest") != digest
-                    or not isinstance(index.get("command_id"), str)):
-                raise ValueError("idempotency_index_invalid")
-        except FileNotFoundError:
-            return None
-        except (OSError, ValueError, TypeError, AttributeError) as source_error:
-            raise OwnerJobError("idempotency_index_corrupt",
-                "幂等索引损坏；提交被拒绝，不冒新命令。", 409) from source_error
-        try:
-            record = self._load_command(index["command_id"])
-        except OwnerJobError as error:
-            # The index is written only AFTER the command record exists, so a
-            # dangling index means the record was removed out of band; the key
-            # must stay blocked rather than mint a fresh command.
-            raise OwnerJobError("idempotency_index_dangling",
-                "幂等索引指向的命令记录缺失；提交被拒绝，请核对owner-jobs目录。", 409,
-                details={"command_id": index.get("command_id"),
-                         "index_error": error.code}) from error
-        if record.get("idempotency_key") != idempotency_key:
-            raise OwnerJobError("idempotency_index_corrupt", "幂等索引与原命令不匹配。", 409)
-        return record
-
-    def _bind_idempotency(self, idempotency_key, command_id):
-        _write(self._idem_root / (_digest({"idempotency_key": idempotency_key}) + ".json"),
-               {"protocol": PROTOCOL, "idempotency_key_digest": _digest({"idempotency_key": idempotency_key}),
-                "command_id": command_id, "bound_at": _now()})
-
     # ------------------------------------------------------------- submission
     def submit_run_scan(self, body):
         """G-m8-IQS-01: the new Dashboard entrance INTO the existing chain.
@@ -299,9 +227,8 @@ class OwnerJobFacade:
                 "另一命令或动作正在记录；请重试，不并发落账。", 409) from source_error
 
     def _submit_locked(self, command, entity_id, return_to, scope):
-        with (control_lock(self._lock_path("key", command["idempotency_key"])),
-              control_lock(self._lock_path("command", command["command_id"]))):
-            existing = self._command_by_idempotency(command["idempotency_key"])
+        with self._commands.submission(command["command_id"], command["idempotency_key"]) as binding:
+            existing = binding.read()
             if existing is not None:
                 # G-m8-IQS-04: same key → same owner_job_id, no second submit,
                 # hence no second billing. A DIFFERENT body under the same key
@@ -328,12 +255,12 @@ class OwnerJobFacade:
                 # run of the same bundle and never launches a second process.
                 record = existing
             else:
-                if self._command_path(command["command_id"]).exists():
+                orphan = self._commands.load(command["command_id"], missing_ok=True)
+                if orphan is not None:
                     # A crash between the intent write and the idempotency
                     # index write leaves an unbound orphan. The record itself
                     # carries the key, so an exact replay ADOPTS it (bind the
                     # index, re-drive); anything else stays a hard refusal.
-                    orphan = self._load_command(command["command_id"])
                     adoptable = (orphan.get("state") == "submitting"
                                  and orphan.get("idempotency_key") == command["idempotency_key"]
                                  and [key for key, value in (
@@ -344,7 +271,7 @@ class OwnerJobFacade:
                     if not adoptable:
                         raise OwnerJobError("command_id_reused",
                             "command_id已存在；同命令请复用同一idempotency_key。", 409)
-                    self._bind_idempotency(command["idempotency_key"], command["command_id"])
+                    binding.record_intent(orphan, adopt_existing=True)
                     record = existing = orphan
                 else:
                     record = {"protocol": PROTOCOL, "command_id": command["command_id"],
@@ -356,8 +283,7 @@ class OwnerJobFacade:
                         "return_to": return_to, "state": "submitting",
                         "created_at": _now(), "updated_at": _now(),
                         "submission": None, "error": None}
-                    self._save_command(record)  # Intent is durable BEFORE any dispatch.
-                    self._bind_idempotency(command["idempotency_key"], command["command_id"])
+                    binding.record_intent(record)  # Intent and binding are durable before dispatch.
             execution = self._execution()
             if record["state"] == "needs_original_inspection":
                 started = self._read_start_reference(execution, record)
@@ -375,7 +301,7 @@ class OwnerJobFacade:
                         self._refuse_submission(record, exc)
                     record["registration"] = {key: registration[key] for key in
                         ("bundle_id", "entity_id", "bundle_fingerprint")}
-                    self._save_command(record)
+                    self._commands.save(record)
                 try:
                     started = execution.start(record["registration"])
                 except DashboardExecutionError as exc:
@@ -399,13 +325,13 @@ class OwnerJobFacade:
                     "bundle_id": run.get("bundle_id"),
                     "bundle_fingerprint": run.get("bundle_fingerprint"),
                     "started_at": run.get("started_at")})
-            self._save_command(record)
+            self._commands.save(record)
             return self._submission_reply(record, attached=existing is not None)
 
     def _refuse_submission(self, record, error):
         record.update(state="refused",
             error={"code": error.code, "message": error.message}, finished_at=_now())
-        self._save_command(record)
+        self._commands.save(record)
         raise OwnerJobError("submission_refused", "原owner明确拒绝启动；本次未开始派发。",
             error.status, details={"command_id": record["command_id"],
                                    "refusal_code": error.code})
@@ -413,7 +339,7 @@ class OwnerJobFacade:
     def _unknown_submission(self, record, *, attached):
         record.update(state="needs_original_inspection", error={"code": "start_reference_unknown",
             "message": "原启动结果未知。请查询命令，或使用原命令与幂等键查回原启动引用。"})
-        self._save_command(record)
+        self._commands.save(record)
         return self._submission_reply(record, attached=attached)
 
     def _submission_reply(self, record, *, attached):
@@ -767,7 +693,7 @@ class OwnerJobFacade:
 
     def get_command(self, command_id):
         """G-m8-IQS-05: the durable command_id <-> owner_job_id binding."""
-        record = self._load_command(command_id)
+        record = self._commands.load(command_id)
         if record["state"] in {"submitting", "needs_original_inspection"} and record.get("registration"):
             observed = self._read_start_reference(self._execution(), record)
             if observed is not None:
@@ -1029,21 +955,14 @@ class OwnerJobFacade:
         """Bounded merged window over commands + four native catalogs."""
         rows = []
         bound_ids = set()
-        if self._commands_root.is_dir():
-            for path in sorted(self._commands_root.glob("*.json")):
-                try:
-                    record = _read(path)
-                except (OSError, ValueError, TypeError, AttributeError):
-                    self._catalog_degraded = True
-                    continue
-                if record.get("protocol") != PROTOCOL:
-                    self._catalog_degraded = True
-                    continue
-                if record.get("owner_job_id"):
-                    bound_ids.add(record["owner_job_id"])
-                rows.append({"source": "command", "owner_job_id": record.get("owner_job_id"),
-                             "sort_key": record["command_id"],
-                             "updated_at": record.get("updated_at"), "record": record})
+        catalog = self._commands.catalog()
+        self._catalog_degraded = self._catalog_degraded or catalog.degraded
+        for record in catalog.records:
+            if record.get("owner_job_id"):
+                bound_ids.add(record["owner_job_id"])
+            rows.append({"source": "command", "owner_job_id": record.get("owner_job_id"),
+                         "sort_key": record["command_id"],
+                         "updated_at": record.get("updated_at"), "record": record})
         for kind in _OWNER_JOB_ID:
             for row_id, row in self._native_window(kind).items():
                 if row_id in bound_ids:
