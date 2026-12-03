@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## 只读刷新预览验收
+
+候选 e031c51ea854d49675f28fd5fccc42c7be433888 本机 79 项通过，并经独立审查和同版 CI 6/6，合入 master@76710c7efcea8469695ed19ff78cd4f60f729324。14,500 行的原样归档、原 ID、三种历史协议方言及真实不合法输入均复验，零 provider 调用。[验收记录](review/p3-r06/refresh-preview-read/handoff.md)
+
 ## 2026-12-03 IQS-G05 已注册透镜
 
 候选 2780fae36b6540fea00c5546a7afe0a2e3b767cb 通过 7 项与 6 子例接收回归、离线 CLI 六组和 wheel 三个公开操作。测试清单登记后的本地验证 25 项通过，正式 CI 6/6，合入 master@37eaaedbc221eb1d55b773a2863494a617cfd233。[回执](review/p3-r06/iqs-g05-lens/handoff.json)

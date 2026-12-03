@@ -1,0 +1,79 @@
+{
+  "schema": "iqs-refresh-preview-read-acceptance/1",
+  "status": "accepted_and_merged",
+  "scope": "IQS-G06 and IQS-G07 refresh preview read slice",
+  "base": "20e924829d209acb916381386cb577be2b13d989",
+  "source": "e031c51ea854d49675f28fd5fccc42c7be433888",
+  "published_ref": "refs/heads/master",
+  "published_commit": "76710c7efcea8469695ed19ff78cd4f60f729324",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/21",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47005073072",
+    "success_jobs": 6
+  },
+  "red_old_validate_preview": {
+    "fresh": {
+      "exit": 0,
+      "status": "validated",
+      "error_code": null
+    },
+    "expired": {
+      "exit": 2,
+      "status": "rejected",
+      "error_code": "refresh_contract_rejected"
+    },
+    "additive_envelope": {
+      "exit": 2,
+      "status": "rejected",
+      "error_code": "refresh_contract_rejected"
+    },
+    "different_owner_bytes": {
+      "exit": 2,
+      "status": "rejected",
+      "error_code": "refresh_contract_rejected"
+    },
+    "well_formed_large": {
+      "exit": 2,
+      "status": "rejected",
+      "error_code": "refresh_contract_rejected"
+    },
+    "large_preview_bytes": 10861570
+  },
+  "green": {
+    "local_tests_passed": 79,
+    "agnostic_owner_dialects": [
+      "1.0.0",
+      "1.1.0",
+      "1.6.0"
+    ],
+    "independent_review": {
+      "source": "e031c51ea854d49675f28fd5fccc42c7be433888",
+      "verdict": "PASS",
+      "reviewer": "independent Codex agent published_audit",
+      "tests_passed": 79,
+      "separate_original_rows": 19900,
+      "separate_original_preview_bytes": 14786770,
+      "checks": [
+        "original file SHA unchanged",
+        "original canonical preview/identity retained",
+        "expired status diagnostic",
+        "live compatibility retained",
+        "owner, re-sealed policy and impossible read time rejected"
+      ],
+      "note": "Read-only JSON Schema numeric equivalence for an independently re-sealed preview is accepted. Live validation retains literal integer requirements."
+    },
+    "real_cli": "scripts/refresh_contract_cli.py --operation inspect-preview --input <original.json>",
+    "complete_original_rows": 14500,
+    "no_dispatch_permission": true,
+    "audit_hook_denied_network_subprocess_and_writes": true,
+    "provider_calls": 0,
+    "owner_database_writes": 0,
+    "original_owner_data_untouched": true,
+    "scratch_restored": true
+  },
+  "still_open": [
+    "StockWiki legacy confirmation compatibility and StockQA admission/recovery owner transition",
+    "G06 behavior in paid preparation and G07 non-refresh representations",
+    "P3-06 whole-module acceptance"
+  ]
+}
