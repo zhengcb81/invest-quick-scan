@@ -1,0 +1,59 @@
+{
+  "schema": "iqs-query-reader-extension-acceptance/1",
+  "scope": "IQS-G10 read CLI transport and independent owner-reference compatibility",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "74e4507c07ea718670a1cf96d4544cc964db1daf",
+  "source": "5ebd490186dd6cfd6062672153b8d37cd1922fe2",
+  "published_ref": "refs/heads/master",
+  "published_commit": "a63f2fbd38e7abf25d8d0c80df3c7d5194991a03",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/23",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47015600506",
+    "success_jobs": 6,
+    "initial": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47013729644",
+    "initial_failure": "F05 obsolete unknown outer key expectation; conformance assertion updated without runtime diff"
+  },
+  "red": {
+    "false_refusals": 6,
+    "true_controls_passed": 8,
+    "entry": "scripts/query_contract_cli.py",
+    "blocked_read_inputs": [
+      "profile request",
+      "profile query hash",
+      "facts capabilities",
+      "profile response wrapper",
+      "profile response owner context",
+      "profile response original reference"
+    ]
+  },
+  "green": {
+    "local_passed": 188,
+    "production_runtime_unchanged_after_independent_review": true,
+    "independent_review": {
+      "source": "45d9d4a04e84473099d8d821c18634e479e9891c",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "focused_cli_cases_passed": 15,
+      "checks": [
+        "canonical original input hash frozen before projection",
+        "additive reader metadata only",
+        "required bindings and original provenance remain exact",
+        "real malformed input remains rejected"
+      ]
+    },
+    "same_underlying_query_result": true,
+    "input_sha256_includes_complete_original_payload": true,
+    "verified_owner_required_reference_values_unchanged": true,
+    "bindings_operation_contract_unchanged": true,
+    "provider_requests": 0,
+    "database_writes": 0,
+    "identity_attested": false,
+    "scratch_restored": true
+  },
+  "open": [
+    "external search receipt semantics for answers explicitly composed from local source evidence",
+    "remaining pool/internal wire contracts",
+    "P3-06 combined overall acceptance"
+  ]
+}

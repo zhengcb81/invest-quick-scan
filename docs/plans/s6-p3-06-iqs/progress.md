@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G10 只读接收发布
+
+候选 5ebd490186dd6cfd6062672153b8d37cd1922fe2 的 188 项本机、15 项独立和正式 6/6 CI 通过，合入 master@a63f2fbd38e7abf25d8d0c80df3c7d5194991a03。旧版六条兼容信息误拒可重放，完整输入和有效原始引用继续验真。[回执](review/p3-r06/query-reader-extension/handoff.json)
+
 ## G08 搜索分页
 
 候选 e41f1b831472aa496ac35bdeb6e02e91901034d1 由精确同版独审和 CI 6/6 验收，合入 master@b286519df6b68341dc9fe3d02d2eebd1ebd28605。实际同条件令牌续页、缓存过期、无令牌、查询切换和配置隔离均通过，真实 StockWiki 公开读取零调用外部供应商。[验收记录](review/p3-r06/result-snapshot-refresh/handoff.md)
