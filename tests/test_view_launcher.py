@@ -228,19 +228,29 @@ print(json.dumps({'member': member, 'database': str(store.database_path),
 '''
     seed_env = _env(tmp_path)
     seed_env['PYTHONPATH'] = os.pathsep.join((str(stockwiki), str(stockwiki / 'tests')))
+    no_window = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     seeded = subprocess.run([sys.executable, '-B', '-X', 'utf8', '-c', seed,
                              str(stockwiki), str(owner_workspace)],
                             cwd=stockwiki, env=seed_env, capture_output=True,
-                            text=True, encoding='utf8', timeout=60)
+                            text=True, encoding='utf8', timeout=60, creationflags=no_window)
     assert seeded.returncode == 0, seeded.stderr
 
     seeded_state = json.loads(seeded.stdout)
-    data_root = Path(seeded_state["data_root"])
-    database = Path(seeded_state["database"]).relative_to(data_root)
+    workspace = owner_workspace.resolve(strict=True)
+    data_root = Path(seeded_state["data_root"]).resolve(strict=True)
+    database_path = Path(seeded_state["database"]).resolve(strict=True)
+    assert data_root.is_dir() and data_root.is_relative_to(workspace)
+    assert database_path.is_file() and database_path.is_relative_to(data_root)
+    database = database_path.relative_to(data_root)
 
     def business_files():
-        return {path.relative_to(data_root): hashlib.sha256(path.read_bytes()).hexdigest()
-                for path in data_root.rglob("*") if path.is_file()}
+        hashes = {}
+        for path in data_root.rglob("*"):
+            if path.is_file():
+                resolved = path.resolve(strict=True)
+                assert resolved.is_relative_to(data_root)
+                hashes[path.relative_to(data_root)] = hashlib.sha256(resolved.read_bytes()).hexdigest()
+        return hashes
 
     def read_membership(base_url):
         with urllib.request.urlopen(base_url + "api/product/universe?universe_id=IQS_WORKBENCH_TEST", timeout=20) as response:
@@ -295,7 +305,7 @@ set_member_pin(store, "IQS_WORKBENCH_TEST", "ENT_IQS_WORKBENCH", pinned=True, at
 """
         changed = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", pin_member, str(owner_workspace)],
                                  cwd=stockwiki, env=seed_env, capture_output=True, text=True,
-                                 encoding="utf8", timeout=30)
+                                 encoding="utf8", timeout=30, creationflags=no_window)
         assert changed.returncode == 0, changed.stderr
         member_after_pin = read_membership(ready["url"])
         assert not seeded_state["member"]["manual_pin"] and member_after_pin["manual_pin"]
