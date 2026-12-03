@@ -15,6 +15,8 @@ from ..foundation.api import (
     redact_diagnostic_text,
 )
 from ._background_process import run_background
+from .dashboard_configuration import ProductError
+from .dashboard_configuration_file import DashboardConfigurationFile
 
 ROOT = REPO_ROOT
 GENERATED = {"bank", "versions", "roster", "answers", "manifest"}
@@ -167,8 +169,6 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
         return run_background(command, check=False).returncode
 
     from .dashboard_http import product_handler
-    from .dashboard_configuration import ProductError
-    from .dashboard_configuration_file import DashboardConfigurationFile
     from .dashboard_service import DashboardService
     from .workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
     config_path = args.dashboard_config.resolve() if args.dashboard_config else data_root / "config" / "dashboard.local.json"
