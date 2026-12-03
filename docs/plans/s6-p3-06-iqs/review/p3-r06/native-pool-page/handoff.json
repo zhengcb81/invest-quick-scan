@@ -1,0 +1,58 @@
+{
+  "schema": "iqs-native-pool-page-acceptance/1",
+  "scope": "IQS G07 verified native pool page within actual capacity",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "13ca8b6ae9ce5a5b94bea96c885d44cb4df5ad60",
+  "source": "675d7753ff75631d3aff2b7cfe0cacad23f58060",
+  "published_ref": "refs/heads/master",
+  "published_commit": "4163d24ea0d1c31baef14295546fec1c955cc278",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/31",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47051065884",
+    "success_jobs": 6
+  },
+  "baseline": {
+    "page_refusal": "pool_response_too_large",
+    "full_page_bytes": 11875613,
+    "ipc_payload_bytes": 35567768,
+    "owner_index_bytes": 11987533,
+    "verified_control_pages": [
+      50,
+      50,
+      1
+    ]
+  },
+  "green": {
+    "local_passed": 177,
+    "exact_focused_passed": 1,
+    "inventory_final_focused_passed": 3,
+    "superseded_ci": {
+      "run_id": 47050161032,
+      "cause": "unassigned test_query_pool_response.py",
+      "fix": "registered in existing offline integration group"
+    },
+    "independent_review": {
+      "source": "0b510475e7915fa1e497f883d75ae0b64fe673fb",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "passed": 1,
+      "release_delta": "one test suite membership line"
+    },
+    "native_complete_pages": [
+      100,
+      1
+    ],
+    "observation_references": 18180,
+    "same_frozen_watermark": true,
+    "tampered_original_reference_refused": true,
+    "other_owner_mounts_written": false,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  },
+  "open": [
+    "loopback transport configuration",
+    "remaining other representation bounds"
+  ]
+}
