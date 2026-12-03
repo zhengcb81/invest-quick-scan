@@ -529,12 +529,33 @@ def resolve_route_decision(route_input, *, package_id, route_response=None, exec
             raise ValueError("unknown diagnostic or missing user rationale")
         decision(mid, "selected", "policy", "high", "user_requested", reason)
     overrides = list(user_policy.get("manual_overrides", []))
-    for mid, approval in user_policy.get("enabled_lenses", {}).items():
-        if mid not in rules or rules[mid]["predicate"] != "user_lens":
-            raise ValueError("unknown user investment lens")
-        if not isinstance(approval, dict) or set(approval) != {"actor", "reason", "valid_until"}:
-            raise ValueError("lens approval must not override module identity or decision")
-        overrides.append({"module_id": mid, "decision": "selected", **approval})
+    raw_lenses = user_policy.get("enabled_lenses", [])
+    lens_selections = []
+    if isinstance(raw_lenses, dict):
+        # Legacy approval mapping: each lens still carries its own manual
+        # authorization record and is read back per that record.
+        for mid, approval in raw_lenses.items():
+            if mid not in rules or rules[mid]["predicate"] != "user_lens":
+                raise ValueError("unknown user investment lens")
+            if not isinstance(approval, dict) or set(approval) != {"actor", "reason", "valid_until"}:
+                raise ValueError("lens approval must not override module identity or decision")
+            overrides.append({"module_id": mid, "decision": "selected", **approval})
+    elif isinstance(raw_lenses, list):
+        # Pure registered lens id list (owner ruling 2026-12-02): selecting a
+        # lens is a user policy request, so no actor/reason/valid_until set is
+        # required. Duplicates collapse into one decision; a manual_overrides
+        # entry for the same module still applies later and keeps its own record.
+        for entry in raw_lenses:
+            if not isinstance(entry, str) or not entry:
+                raise ValueError("user lens selection must be a registered lens id string")
+            if entry not in rules or rules[entry]["predicate"] != "user_lens":
+                raise ValueError("unknown user investment lens")
+            if entry not in lens_selections:
+                lens_selections.append(entry)
+    else:
+        raise ValueError("enabled_lenses must be a list of registered lens ids or a legacy approval mapping")
+    for mid in lens_selections:
+        decision(mid, "selected", "policy", "high", "user_requested", "Explicit user lens request")
     seen_overrides = set()
     for override in overrides:
         if (set(override) != {"module_id", "decision", "actor", "reason", "valid_until"}
@@ -719,12 +740,13 @@ def validate_route_snapshot(decision, *, root=ROOT):
             allowed = {("always", "selected", "universal_core"),
                        ("default_diagnostic", "selected", "default_mandatory"),
                        ("user_diagnostic", "selected", "user_requested"),
+                       ("user_lens", "selected", "user_requested"),
                        ("user_diagnostic", "rejected", "not_requested"), ("user_lens", "rejected", "not_requested")}
             if (rule["predicate"], item["decision"], item["reason_code"]) not in allowed:
                 raise ValueError("policy basis cannot assert objective classification")
         if item["decision"] == "selected":
             selected.add(mid)
-            if item["confidence"] == "low" or (rule["axis"] == "lens" and item["basis"] != "manual"):
+            if item["confidence"] == "low" or (rule["axis"] == "lens" and item["basis"] not in {"manual", "policy"}):
                 raise ValueError("unconfirmed or unauthorized selected module")
         if item["basis"] == "searched_llm" and decision["execution"] is None:
             raise ValueError("searched classification requires execution receipt")
