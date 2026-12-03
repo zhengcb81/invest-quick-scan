@@ -24,27 +24,6 @@ WINDOWS_DEVICE_NAMES = {"CON", "NUL", "AUX", "PRN", *(f"COM{i}" for i in range(1
                         *(f"LPT{i}" for i in range(1, 10))}
 
 
-def _load_config(path: Path | None, data_root: Path, validate_config):
-    if path is None:
-        path = data_root / "config" / "dashboard.local.json"
-    if not path.is_file():
-        return validate_config({}, data_root)
-    if path.stat().st_size > 1_048_576:
-        raise ValueError("dashboard configuration exceeds the read limit")
-
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate configuration key")
-            result[key] = value
-        return result
-
-    raw = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=pairs,
-                     parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite configuration")))
-    return validate_config(raw, data_root)
-
-
 def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
     root = static_root.resolve()
     index = root / "index.html"
@@ -188,13 +167,14 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
         return run_background(command, check=False).returncode
 
     from .dashboard_http import product_handler
-    from .dashboard_service import DashboardService, validate_config
+    from .dashboard_configuration import ProductError
+    from .dashboard_configuration_file import DashboardConfigurationFile
+    from .dashboard_service import DashboardService
     from .workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
     config_path = args.dashboard_config.resolve() if args.dashboard_config else data_root / "config" / "dashboard.local.json"
     try:
-        config = _load_config(args.dashboard_config.resolve() if args.dashboard_config else None,
-                              data_root, validate_config)
-    except (OSError, UnicodeError, ValueError) as error:
+        config = DashboardConfigurationFile(config_path).load(data_root)
+    except (OSError, UnicodeError, ValueError, ProductError, RecursionError) as error:
         record_operation_failure(error, "dashboard.config", code="dashboard_config_invalid", refusal=True)
         parser.exit(2, f"Dashboard configuration is invalid: {redact_diagnostic_text(str(error))}\n")
     state_root = Path(config["state_root"]).resolve()

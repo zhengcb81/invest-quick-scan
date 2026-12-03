@@ -53,7 +53,9 @@ def redact(value):
 def reject_credentials(value):
     if isinstance(value, dict):
         for key, item in value.items():
-            if str(key).lower() in SECRET_KEYS:
+            if not isinstance(key, str):
+                raise ProductError('invalid_json_key', 'JSON对象的字段名必须是字符串。')
+            if key.lower() in SECRET_KEYS:
                 raise ProductError('inline_credentials_forbidden', '密钥只放环境变量，不通过界面保存。')
             reject_credentials(item)
     elif isinstance(value, list):
@@ -96,8 +98,10 @@ def validate_config(value, root):
             path = Path(item)
             result[key] = str((Path(root)/path if not path.is_absolute() else path).resolve())
     for kind in ('execution_bundles', 'import_bundles'):
-        if not isinstance(result[kind], dict) or len(result[kind]) > 5000:
+        if not isinstance(result[kind], dict):
             raise ProductError('invalid_bundles', '注册输入必须是以bundle_id为键的对象。')
+        if len(result[kind]) > 5000:
+            raise ProductError('invalid_bundles', f'{kind}最多可登记5000个输入包，本次为{len(result[kind])}个。')
         normalized = {}
         for name, bundle in result[kind].items():
             if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,95}', name):

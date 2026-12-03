@@ -222,9 +222,9 @@ def product(tmp_path):
         assert not thread.is_alive()
 
 
-def call(product, method='GET', path='/api/product/status', body=None, headers=None):
+def call(product, method='GET', path='/api/product/status', body=None, headers=None, *, timeout=5):
     _, port, _ = product
-    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=timeout)
     try:
         connection.request(method, path, body=body, headers=headers or {})
         response = connection.getresponse()
@@ -1088,3 +1088,213 @@ def test_additive_setup_keeps_in_flight_status_and_task_selection_on_their_origi
             server.shutdown()
             thread.join(5)
         assert not thread.is_alive()
+
+
+def _registered_setup(root):
+    inputs = root / "registered-inputs" / "portable-execution-bundle" / "immutable-owner-artifacts"
+    inputs.mkdir(parents=True)
+    names = {
+        "questions": "frozen-question-set.json",
+        "manifest": "frozen-scope-execution-manifest.json",
+        "identity_snapshot": "qualified-owner-identity.json",
+        "package": "published-work-package.json",
+    }
+    paths = {key: str(inputs / filename) for key, filename in names.items()}
+    for path in paths.values():
+        Path(path).write_bytes(b"{}")
+    return {"execution_bundles": {
+        f"SET_{i:04d}": dict(paths, company=f"Offline settings sample {i}",
+                             entity_id=f"ENT_{i:08x}-1111-4111-8111-111111111111", provider="offline")
+        for i in range(2200)
+    }}
+
+
+def _setup_wire(config, revision):
+    return json.dumps({"config": config, "revision_sha256": revision},
+                      ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+
+
+def test_setup_full_put_and_concurrent_revision_over_loopback(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    root = tmp_path / "data"
+    config = _registered_setup(root)
+    service = DashboardService(root)
+    path = "/api/product/setup"
+    with _isolated_endpoint(service, root) as endpoint:
+        status, view = call(endpoint, path=path)
+        assert status == 200
+        wire = _setup_wire(config, view["data"]["revision_sha256"])
+        assert len(wire) > 1024 * 1024
+        status, result = call(endpoint, "PUT", path, wire, write_headers(endpoint), timeout=30)
+        assert status == 200, result.get("error")
+        revision = result["data"]["revision_sha256"]
+        assert revision == hashlib.sha256(service.config_path.read_bytes()).hexdigest()
+        assert result["data"]["config"]["execution_bundles"] == config["execution_bundles"]
+
+        def edit(label):
+            return call(endpoint, "PUT", path, _setup_wire({**config, "workspace_label": label}, revision),
+                        write_headers(endpoint), timeout=30)
+
+        with ThreadPoolExecutor(max_workers=2) as editors:
+            replies = list(editors.map(edit, ["first editor", "second editor"]))
+        assert sorted(status for status, _ in replies) == [200, 409]
+        conflict, = [reply for status, reply in replies if status == 409]
+        assert conflict["error"]["code"] == "stale_setup"
+        winner, = [reply["data"] for status, reply in replies if status == 200]
+        stored = service.config_path.read_bytes()
+        assert json.loads(stored) == winner["config"]
+        assert hashlib.sha256(stored).hexdigest() == winner["revision_sha256"]
+
+
+def test_preexisting_large_setup_reopens_in_launcher_snapshot_and_http(tmp_path, monkeypatch, capsys):
+    from iqs_scan.workbench.open_dashboard import installed_main
+    from iqs_scan.workbench.workbench_snapshot_cli import main as snapshot_main
+
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    root = tmp_path / "data"
+    config = _registered_setup(root)
+    original = DashboardService(root)
+    status, saved = original.dispatch("PUT", "/api/product/setup", {
+        "config": config, "revision_sha256": hashlib.sha256(b"").hexdigest(),
+    })
+    assert status == 200
+    prior = original.config_path.read_bytes()
+    assert len(prior) > 1024 * 1024
+    ui = tmp_path / "ui"
+    (ui / "src/app").mkdir(parents=True)
+    (ui / "src/app/index.html").write_text("IQS fixture", encoding="utf-8")
+    assert installed_main(["--data-root", str(root), "--ui-root", str(ui), "--plan"]) == 0
+    assert json.loads(capsys.readouterr().out)["writes"] is False
+    output = tmp_path / "snapshot.json"
+    assert snapshot_main(["--data-root", str(root), "--output", str(output)]) == 0
+    assert json.loads(capsys.readouterr().out)["status"] == "written" and output.is_file()
+
+    reopened = DashboardService(root)
+    with _isolated_endpoint(reopened, root) as endpoint:
+        status, result = call(endpoint, path="/api/product/setup")
+        view = result["data"]
+        assert status == 200 and view["revision_sha256"] == saved["data"]["revision_sha256"]
+        assert reopened.config_path.read_bytes() == prior
+        view["config"]["workspace_label"] = "reopened workspace"
+        status, result = call(endpoint, "PUT", "/api/product/setup",
+                              _setup_wire(view["config"], view["revision_sha256"]), write_headers(endpoint), timeout=30)
+        assert status == 200
+        assert result["data"]["config"]["execution_bundles"] == config["execution_bundles"]
+        assert json.loads(reopened.config_path.read_bytes())["workspace_label"] == "reopened workspace"
+
+
+def test_setup_configured_io_budget_and_unchanged_ordinary_route(tmp_path, monkeypatch):
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    monkeypatch.setenv("IQS_DASHBOARD_SETUP_MAX_BYTES", str(4096))
+    service = DashboardService(tmp_path)
+    path = "/api/product/setup"
+    with _isolated_endpoint(service, tmp_path) as endpoint:
+        headers = write_headers(endpoint)
+        # Ask for the response before sending bytes. These declarations must be refused at the headers.
+        framed = {**headers, "Content-Length": str(2 * 1024 * 1024)}
+        refused, reply = call(endpoint, "PUT", path, headers=framed)
+        assert refused == 413 and reply["error"]["code"] == "setup_request_byte_budget_exceeded"
+        assert "4096" in reply["error"]["message"]
+        ordinary, reply = call(endpoint, "POST", "/api/product/tasks/preview", headers=framed)
+        assert ordinary == 413 and reply["error"]["code"] == "body_too_large"
+        unauthorized, reply = call(endpoint, "PUT", path, headers={**framed, "X-IQS-CSRF": "wrong"})
+        assert unauthorized == 403 and reply["error"]["code"] == "csrf_required"
+        assert not service.config_path.exists()
+
+        # A compact relative-path request fits on the wire; normalized committed bytes exceed the file budget.
+        entries = {f"B{i}": {"questions": "question.json"} for i in range(75)}
+        revision = hashlib.sha256(b"").hexdigest()
+        wire = _setup_wire({"execution_bundles": entries}, revision)
+        assert len(wire) < 4096
+        refused, reply = call(endpoint, "PUT", path, wire, headers)
+        assert refused == 413 and reply["error"]["code"] == "setup_file_byte_budget_exceeded"
+        assert "4096" in reply["error"]["message"] and not service.config_path.exists()
+        status, _ = call(endpoint, "PUT", path, _setup_wire({"workspace_label": "small"}, revision), headers)
+        assert status == 200
+
+    original = service.config_path.read_bytes()
+    monkeypatch.setenv("IQS_DASHBOARD_SETUP_MAX_BYTES", str(len(original)))
+    reopened = DashboardService(tmp_path)
+    revision = hashlib.sha256(original).hexdigest()
+    # The exact admitted file bytes can be sent back with their revision.
+    exact = b'{"config":' + original + b',"revision_sha256":"' + revision.encode("ascii") + b'"}'
+    with _isolated_endpoint(reopened, tmp_path) as endpoint:
+        status, result = call(endpoint, "PUT", path, exact, write_headers(endpoint))
+        assert status == 200 and result["data"]["revision_sha256"] == revision
+    monkeypatch.setenv("IQS_DASHBOARD_SETUP_MAX_BYTES", str(len(original) - 1))
+    with pytest.raises(ProductError) as failure:
+        DashboardService(tmp_path)
+    assert failure.value.code == "setup_file_byte_budget_exceeded"
+    assert service.config_path.read_bytes() == original
+
+
+def test_large_setup_still_obeys_registry_validation(tmp_path, monkeypatch):
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    config = {"execution_bundles": {f"SET_{n}": {"company": "registered sample " * 13}
+                                    for n in range(5001)}}
+    service = DashboardService(tmp_path)
+    wire = _setup_wire(config, hashlib.sha256(b"").hexdigest())
+    assert len(wire) > 1024 * 1024
+    with _isolated_endpoint(service, tmp_path) as endpoint:
+        status, reply = call(endpoint, "PUT", "/api/product/setup", wire, write_headers(endpoint))
+        assert status == 400 and reply["error"]["code"] == "invalid_bundles"
+        assert "5000" in reply["error"]["message"] and not service.config_path.exists()
+
+
+def test_setup_upload_deadline_and_native_document_depth(tmp_path, monkeypatch):
+    import socket
+    from iqs_scan.workbench import dashboard_http
+
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    service = DashboardService(tmp_path)
+    path = "/api/product/setup"
+    with _isolated_endpoint(service, tmp_path) as endpoint:
+        _, port, _ = endpoint
+        monkeypatch.setattr(dashboard_http, "_BODY_TIMEOUT", 0.25)
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as peer:
+            prefix = (f"PUT {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+                      f"Origin: http://127.0.0.1:{port}\r\nX-IQS-CSRF: {service.csrf_token}\r\n"
+                      "Content-Type: application/json\r\nContent-Length: 2147483648\r\n\r\n{")
+            peer.sendall(prefix.encode("ascii"))
+            reply = http.client.HTTPResponse(peer)
+            reply.begin()
+            assert reply.status == 400 and json.loads(reply.read())["error"]["code"] == "invalid_json"
+        assert not service.config_path.exists()
+        bindings = {"id": "original"}
+        for _ in range(70):
+            bindings = {"scope": bindings}
+        config = {"execution_bundles": {"registered": {"expected_scope_bindings": bindings}}}
+        wire = _setup_wire(config, hashlib.sha256(b"").hexdigest())
+        headers = write_headers(endpoint)
+        status, result = call(endpoint, "PUT", path, wire, headers)
+        assert status == 200 and result["data"]["config"]["execution_bundles"] == config["execution_bundles"]
+        status, result = call(endpoint, "POST", "/api/product/tasks/preview", wire, headers)
+        assert status == 400 and result["error"]["code"] == "invalid_json"
+
+
+def test_setup_rejects_invalid_json_before_replacing_the_revision(tmp_path, monkeypatch):
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    service = DashboardService(tmp_path)
+    path = "/api/product/setup"
+    status, saved = service.dispatch("PUT", path, {
+        "config": {"workspace_label": "original"}, "revision_sha256": hashlib.sha256(b"").hexdigest(),
+    })
+    assert status == 200
+    revision = saved["data"]["revision_sha256"]
+    prior = service.config_path.read_bytes()
+    for bad_value, code in ((float("inf"), "config_invalid_json"), ({1: "numeric", "1": "string"}, "invalid_json_key")):
+        status, result = service.dispatch("PUT", path, {
+            "config": {"execution_bundles": {"input": {"expected_scope_bindings": bad_value}}},
+            "revision_sha256": revision,
+        })
+        assert status == 400 and result["error"]["code"] == code
+        assert service.config_path.read_bytes() == prior
+    assert service.dispatch("GET", path)[1]["data"]["revision_sha256"] == revision

@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import hmac
 import json
+import time
 from urllib.parse import urlsplit
 
 from ..foundation.api import operation_scope
 
 MAX_BODY = 1024 * 1024
+_BODY_TIMEOUT = 10
+# A setup PUT carries the configuration plus a fixed SHA-256 revision and JSON keys.
+_SETUP_ENVELOPE_BYTES = len(json.dumps({"config": None, "revision_sha256": "0" * 64})) - len("null")
 
 
 def _json_constant(value):
@@ -52,14 +56,37 @@ def product_handler(base_handler, service):
             response = service.respond(method, self.path, body)
             self._reply(response.status, response.payload, diagnostic_root=response.diagnostic_root)
 
-        def _deny(self, status, code, message, *, error=None):
+        def _deny(self, status, code, message, *, error=None, drain=True):
             root = self._request_diagnostic_root
             service.record_transport_refusal(code, error=error, diagnostic_root=root)
-            self._drain_rejected_body()
+            if drain:
+                self._drain_rejected_body()
             self.close_connection = True
             self._reply(status, {'ok': False, 'error': {'code': code, 'message': message, 'details': {}}},
                         diagnostic_root=root)
             return False
+
+        def _setup_write(self):
+            return self.command == "PUT" and urlsplit(self.path).path.rstrip("/") == "/api/product/setup"
+
+        def _read_setup_body(self, length):
+            # Allocate only for bytes delivered by this authenticated loopback client.
+            deadline = time.monotonic() + _BODY_TIMEOUT
+            raw = bytearray()
+            read = getattr(self.rfile, "read1", self.rfile.read)
+            try:
+                while len(raw) < length:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("setup upload timed out")
+                    self.connection.settimeout(remaining)
+                    chunk = read(min(64 * 1024, length - len(raw)))
+                    if not chunk:
+                        break
+                    raw.extend(chunk)
+            finally:
+                self.connection.settimeout(_BODY_TIMEOUT)
+            return raw
 
         def _drain_rejected_body(self):
             """Consume a small declared body before closing, so TCP delivers the denial."""
@@ -70,9 +97,16 @@ def product_handler(base_handler, service):
             lengths = self.headers.get_all('Content-Length', [])
             if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
                 return
-            length = int(lengths[0])
+            try:
+                length = int(lengths[0])
+            except ValueError:
+                return
             if not 0 <= length <= MAX_BODY:
                 return
+            if self._setup_write():
+                budget = service.setup_file_byte_budget
+                if budget is not None and length > budget + _SETUP_ENVELOPE_BYTES:
+                    return
             if length:
                 try:
                     self.connection.settimeout(2)
@@ -128,12 +162,23 @@ def product_handler(base_handler, service):
             if self.headers.get('Transfer-Encoding') is not None:
                 self._deny(400, 'invalid_transfer_encoding', '不支持分块请求。')
                 return
+            setup = self._setup_write()
             lengths = self.headers.get_all('Content-Length', [])
             try:
                 if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
                     raise ValueError('length')
                 length = int(lengths[0])
-                if not 1 <= length <= MAX_BODY:
+                if not length:
+                    self._deny(413, 'body_too_large', '请求内容不能为空。')
+                    return
+                if setup:
+                    budget = service.setup_file_byte_budget
+                    if budget is not None and length > budget + _SETUP_ENVELOPE_BYTES:
+                        self._deny(413, 'setup_request_byte_budget_exceeded',
+                                   f'设置字节预算为 {budget}，含版本封装最多 {budget + _SETUP_ENVELOPE_BYTES} 字节，本次为 {length}。',
+                                   drain=False)
+                        return
+                elif length > MAX_BODY:
                     self._deny(413, 'body_too_large', '请求内容必须在1MiB以内。')
                     return
             except ValueError as error:
@@ -144,15 +189,16 @@ def product_handler(base_handler, service):
                 self._deny(415, 'json_required', '请提交JSON对象。')
                 return
             try:
-                self.connection.settimeout(10)
-                raw = self.rfile.read(length)
+                self.connection.settimeout(_BODY_TIMEOUT)
+                raw = self._read_setup_body(length) if setup else self.rfile.read(length)
                 self._request_body_consumed = len(raw) == length
                 if len(raw) != length:
                     raise ValueError('incomplete body')
                 body = json.loads(raw.decode('utf-8'), parse_constant=_json_constant, object_pairs_hook=_unique_object)
                 if not isinstance(body, dict):
                     raise ValueError('object required')
-                pending = [(body, 0)]
+                # Complete settings are validated against their native configuration schema.
+                pending = [] if setup else [(body, 0)]
                 while pending:
                     value, depth = pending.pop()
                     if depth > 64:
@@ -162,7 +208,7 @@ def product_handler(base_handler, service):
                     elif isinstance(value, list):
                         pending.extend((item, depth + 1) for item in value)
             except (ValueError, UnicodeError, OSError, RecursionError) as error:
-                self._deny(400, 'invalid_json', '请求须为有效且无重复字段的JSON对象。', error=error)
+                self._deny(400, 'invalid_json', '请求须为有效且无重复字段的JSON对象。', error=error, drain=not setup)
                 return
             self._respond(self.command, body)
 

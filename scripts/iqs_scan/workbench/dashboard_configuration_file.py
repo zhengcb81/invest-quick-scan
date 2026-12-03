@@ -8,12 +8,19 @@ from pathlib import Path
 import secrets
 
 from ..foundation.api import ControlBusyError, control_lock
-from .dashboard_configuration import ProductError
+from .dashboard_configuration import ProductError, validate_config
+from .dashboard_json import decode_owner_json
 
 
 @dataclass(frozen=True, slots=True)
 class ConfigurationRevision:
     content: bytes
+    exists: bool = True
+
+    def document(self):
+        if not self.exists:
+            return {}
+        return decode_owner_json(self.content.decode("utf-8-sig"))
 
     @property
     def sha256(self) -> str:
@@ -23,14 +30,48 @@ class ConfigurationRevision:
 class DashboardConfigurationFile:
     def __init__(self, path: Path):
         self.__path = path
+        setting = os.environ.get("IQS_DASHBOARD_SETUP_MAX_BYTES")
+        self.max_bytes = None
+        if setting is not None:
+            try:
+                self.max_bytes = int(setting)
+                if self.max_bytes <= 0:
+                    raise ValueError("nonpositive byte budget")
+            except ValueError as error:
+                raise ProductError("invalid_setup_byte_budget",
+                                   "IQS_DASHBOARD_SETUP_MAX_BYTES 必须为正整数字节数。") from error
+
+    def _check_file_bytes(self, size):
+        if self.max_bytes is not None and size > self.max_bytes:
+            raise ProductError("setup_file_byte_budget_exceeded",
+                               f"设置文件为 {size} 字节，超出配置的 {self.max_bytes} 字节读写预算。", 413)
 
     def read(self) -> ConfigurationRevision:
-        content = self.__path.read_bytes() if self.__path.is_file() else b""
-        return ConfigurationRevision(content)
+        try:
+            stream = self.__path.open("rb")
+        except FileNotFoundError:
+            return ConfigurationRevision(b"", exists=False)
+        with stream:
+            if self.max_bytes is None:
+                return ConfigurationRevision(stream.read())
+            self._check_file_bytes(os.fstat(stream.fileno()).st_size)
+            # Keep a concurrent in-place edit inside the same budget, even after fstat.
+            content = bytearray()
+            while chunk := stream.read(min(64 * 1024, self.max_bytes - len(content) + 1)):
+                self._check_file_bytes(len(content) + len(chunk))
+                content.extend(chunk)
+            return ConfigurationRevision(bytes(content))
+
+    def load(self, data_root: Path) -> dict:
+        return validate_config(self.read().document(), data_root)
 
     def commit(self, config: dict, *, expected_sha256: str) -> ConfigurationRevision:
-        text = json.dumps(config, ensure_ascii=False, indent=2) + "\n"
-        committed = ConfigurationRevision(text.replace("\n", os.linesep).encode("utf-8"))
+        try:
+            text = json.dumps(config, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+            committed = ConfigurationRevision(text.replace("\n", os.linesep).encode("utf-8"))
+        except (TypeError, ValueError) as error:
+            raise ProductError("config_invalid_json", "设置必须能编码为有效的 UTF-8 JSON。") from error
+        self._check_file_bytes(len(committed.content))
         self.__path.parent.mkdir(parents=True, exist_ok=True)
         lock_path = self.__path.with_name(self.__path.name + ".lock")
         try:

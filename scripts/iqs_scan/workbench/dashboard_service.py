@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from copy import deepcopy
-import json
 from pathlib import Path
 import secrets
 import threading
@@ -25,7 +24,6 @@ class DashboardService:
                  return_bridge_factory=None):
         self.root = Path(root).resolve()
         self.config_path = Path(config_path or self.root/'config/dashboard.local.json').resolve()
-        self.__settings_file = DashboardConfigurationFile(self.config_path)
         self.csrf_token = secrets.token_urlsafe(32)
         self._lock = threading.RLock()
         self._commands_in_flight = 0
@@ -38,6 +36,7 @@ class DashboardService:
         self._deployment = None
         self._runtime_origin = None
         try:
+            self.__settings_file = DashboardConfigurationFile(self.config_path)
             self._load()
         except (ProductError, OSError) as error:
             code = error.code if isinstance(error, ProductError) else "dashboard_config_unreadable"
@@ -60,7 +59,7 @@ class DashboardService:
         if revision == self._config_revision:
             return
         try:
-            supplied = json.loads(raw.decode('utf-8-sig')) if raw else {}
+            supplied = snapshot.document() if raw else {}
         except (ValueError, UnicodeError) as exc:
             raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
         config = validate_config(supplied, self.root)
@@ -166,6 +165,11 @@ class DashboardService:
         self._assert_inactive(next_config=config)
         self._save_config(config, inactive_checked=True)
         return self._setup()
+
+    @property
+    def setup_file_byte_budget(self):
+        """Optional local byte budget for the complete settings document."""
+        return self.__settings_file.max_bytes
 
     def transport_diagnostic_root(self):
         """Capture early transport ownership without loading a new deployment."""
