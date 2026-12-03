@@ -136,17 +136,16 @@ Dashboard动作空间 `{cancel, resume, retry, reconcile}` 对 owner 原生动�
 
 `GET /api/product/jobs?cursor=<opaque>&limit=<1..100>`（首页省略cursor）：
 
-- 目录=命令账本（全部）+ 四类原生目录的有界窗口（runs 分页至 2000×5；prepjob/deliveryjob
-  各50；batch 100——沿用各模块自身上限）。
+- 目录由命令账本和四类原作业存储的完整本地引用组成。每页仍为 1–100 条，仅对请求页读取作业详情。
 - 返回 `{items:[JobView…], annotations:[…], page:{next_cursor, snapshot_id, total, total_status},
   work_completion_authoritative_default:false}`。
 - **每项都标 `work_completion_authoritative`（annotation内，恒false）**：本地启动引用、交付摘要、
   编排投影都不是工作完成的权威；只有原owner核查是，且核查结果以observed_at注明。
 - 已绑定命令的job只经命令投影一次（不重复列出）；未绑定job的JobView `command_id=""`，
   annotation `command_bound=false`（诚实标注"无命令绑定"，不伪造command_id）。
-- 某一原生目录不可读时：该窗口缺失不冒充为空，`total_status` 降为 `estimate`；单行不可投影时
+- 某一原生目录不可读时：缺失不冒充为空，`total_status` 降为 `estimate`；单行不可投影时
   以unknown+reference_error呈现，不隐藏。
-- cursor是窗口内位置token（`v1:<offset>`），不承诺跨写稳定；Dashboard按页重读。
+- 新 cursor 依原作业的排序键继续翻页，同一目录正常翻页不会遗漏或重复。历史 `v1` 位置 token 仍可读取。目录变化时可利用 `snapshot_id` 判断是否从首页刷新。
 
 ## 5. 深链返回与命令绑定（G-m8-IQS-05）
 

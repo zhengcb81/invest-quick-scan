@@ -607,6 +607,9 @@ class ExecutionGateway:
                     'delegation_expired_or_future', 'delegation_revoked'} else 'inspect_original_owner_permissions'))
         return preview, snapshot, bundle
 
+    def catalog(self):
+        return self.__references.catalog()
+
     def _records(self, run_ids=None):
         return self.__references.query(run_ids)
 

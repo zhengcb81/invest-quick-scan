@@ -18,6 +18,7 @@ from typing import Any
 from ..foundation.api import (
     operation_scope, read_owned_operation_failure, record_operation_failure, replace_after_readers_close,
 )
+from .dashboard_job_catalog import read_job_catalog
 from .dashboard_locks import control_lock, ControlBusyError
 
 
@@ -73,6 +74,9 @@ class _RequestDelivery:
 
     def get(self, job_id):
         return self.__jobs.get(job_id, execution=self.__attempt.execution)
+
+    def catalog(self):
+        return self.__jobs.catalog()
 
     def list(self):
         return self.__jobs.list(execution=self.__attempt.execution)
@@ -157,34 +161,43 @@ class DeliveryJobs:
             raise DeliveryJobError('delivery_job_invalid','交付任务ID无效。',400)
         return self.state_root/(job_id+'.json')
 
+    def _read_record(self, path):
+        raw=path.read_bytes()
+        if len(raw)>16*1024*1024: raise ValueError('large')
+        value=json.loads(raw.decode('utf8'))
+        if (value.get('protocol')!='iqs.delivery_job/1.0.0' or value.get('job_id')!=path.stem
+            or re.fullmatch('[a-f0-9]{64}',str(value.get('deployment_sha256',''))) is None
+            or value.get('state') not in {'running','partial','completed','abandoned'}
+            or not isinstance(value.get('entries'),list) or not value['entries']
+            or any(not isinstance(row,dict) or row.get('state') not in {'selected','importing','pending','delivered'}
+                or re.fullmatch('[A-Za-z0-9_.-]{1,100}',str(row.get('bundle_id',''))) is None
+                or re.fullmatch('[a-f0-9]{64}',str(row.get('bundle_fingerprint',''))) is None
+                for row in value['entries'])):
+            raise ValueError('invalid')
+        profile=value.get('deployment_fingerprint_profile',LEGACY_DEPLOYMENT_PROFILE)
+        if profile not in {LEGACY_DEPLOYMENT_PROFILE,PREVIOUS_DEPLOYMENT_PROFILE,STABLE_DEPLOYMENT_PROFILE}:
+            raise ValueError('unknown_profile')
+        if value['state']=='completed' and not self._completed_history(value):
+            raise ValueError('invalid_completed_summary')
+        receiver = value.get('receiver')
+        if receiver is not None and (not isinstance(receiver, dict)
+            or set(receiver) != {'component','namespace','store_id'}
+            or receiver.get('component') != 'StockWiki' or receiver.get('namespace') != 'quick_scan'
+            or not isinstance(receiver.get('store_id'), str) or not receiver['store_id']):
+            raise ValueError('invalid_receiver')
+        return value
+
+    def catalog(self):
+        return read_job_catalog(self.state_root, "deliveryjob_*.json", self._read_record)
+
     def _read(self,path,*,allow_completed_history=False,execution=None):
         execution = self.execution if execution is None else execution
         for attempt in range(8):
             try:
-                raw=path.read_bytes()
-                if len(raw)>16*1024*1024: raise ValueError('large')
-                value=json.loads(raw.decode('utf8'))
-                if (value.get('protocol')!='iqs.delivery_job/1.0.0' or value.get('job_id')!=path.stem
-                    or re.fullmatch('[a-f0-9]{64}',str(value.get('deployment_sha256',''))) is None
-                    or value.get('state') not in {'running','partial','completed','abandoned'}
-                    or not isinstance(value.get('entries'),list) or not value['entries']
-                    or any(not isinstance(row,dict) or row.get('state') not in {'selected','importing','pending','delivered'}
-                        or re.fullmatch('[A-Za-z0-9_.-]{1,100}',str(row.get('bundle_id',''))) is None
-                        or re.fullmatch('[a-f0-9]{64}',str(row.get('bundle_fingerprint',''))) is None
-                        for row in value['entries'])):
-                    raise ValueError('invalid')
-                profile=value.get('deployment_fingerprint_profile',LEGACY_DEPLOYMENT_PROFILE)
-                if profile not in {LEGACY_DEPLOYMENT_PROFILE,PREVIOUS_DEPLOYMENT_PROFILE,STABLE_DEPLOYMENT_PROFILE}:
-                    raise ValueError('unknown_profile')
-                if value['state']=='completed' and not self._completed_history(value):
-                    raise ValueError('invalid_completed_summary')
-                expected=self.deployment_fingerprints.get(profile)
+                value = self._read_record(path)
+                profile = value.get('deployment_fingerprint_profile', LEGACY_DEPLOYMENT_PROFILE)
+                expected = self.deployment_fingerprints.get(profile)
                 receiver = value.get('receiver')
-                if receiver is not None and (not isinstance(receiver, dict)
-                    or set(receiver) != {'component','namespace','store_id'}
-                    or receiver.get('component') != 'StockWiki' or receiver.get('namespace') != 'quick_scan'
-                    or not isinstance(receiver.get('store_id'), str) or not receiver['store_id']):
-                    raise ValueError('invalid_receiver')
                 same_target=(isinstance(expected,str) and value.get('deployment_sha256')==expected
                     or profile == STABLE_DEPLOYMENT_PROFILE and receiver is not None)
                 verified=True
