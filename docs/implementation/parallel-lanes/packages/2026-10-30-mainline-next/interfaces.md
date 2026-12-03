@@ -7,7 +7,7 @@
 产物：
 - content/time-policy-catalog.json，protocol=iqs.temporal_policy_candidate/1.0.0。
 - content/legacy-parity.json；content/time-casebook.json；schemas与integration/temporal-evolution.md。
-- Python公开函数 assess_reuse(observation, question_policy, *, now_utc, information_cutoff, context, verification_verifier=None) -> dict。无I/O，真实clock由调用者显式给，不读浏览器今天；返回decision=reuse_candidate/refresh_required/not_assessable/not_applicable/blocked_context，reason_codes、actual_source_dates、policy_ref、legacy_equivalent、candidate_only=true。
+- Python公开函数 assess_reuse(observation, question_policy, *, now_utc, information_cutoff, context, verification_verifier=None) -> dict。无I/O，真实clock由调用者显式给，不读浏览器今天；返回 decision、reason_codes、actual_source_dates、policy_ref、legacy_equivalent。候选模式的 decision 包括 reuse_candidate、reuse_with_advisory、refresh_required、not_assessable、not_applicable、blocked_context。reuse_with_advisory 表示已验证归属的历史收据过期，或未改变调查主体及范围的身份版本更新；它不确认当前验证时钟。候选标记继续为 candidate_only=true、production_ready=false，历史 TTL 比对保持原判定。
 
 catalog.entries每行必有question_id、field_id、module_id、question_kind=score/fact、knowledge_kind=market_sensitive/periodic_financial/structural/event_sensitive/mixed、required_clocks数组、policy_family、max_age_proposal_hours(nullable)、rationale、legacy_fallback、source_refs。字段来源明确；若一个问题混合多个时间，不能取一个最大日期掩盖旧数据。问卷集合从冻结catalog/facts派生，逐ID全覆盖、不硬编码数量。
 

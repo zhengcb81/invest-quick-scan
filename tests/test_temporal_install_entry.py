@@ -700,6 +700,7 @@ def test_candidate_advisory_uses_historical_receipt_without_claiming_live_verifi
     ("older_revision", "identity_revision_changed", "blocked_context"),
     ("withdrawn", "verification_receipt_withdrawn", "refresh_required"),
     ("foreign_receipt", "verification_receipt_scope_mismatch", "refresh_required"),
+    ("foreign_withdrawal", "verification_receipt_scope_mismatch", "refresh_required"),
     ("wrong_coverage", "verification_coverage_cutoff_mismatch", "refresh_required"),
     ("invalid_receipt_time", "verification_receipt_invalid", "refresh_required"),
     ("invalidating_event", "event_invalidated", "refresh_required"),
@@ -707,7 +708,8 @@ def test_candidate_advisory_uses_historical_receipt_without_claiming_live_verifi
 def test_invalid_context_with_expired_receipt_never_gets_advisory_reuse(fault, reason, decision):
     obs, context, policy, receipt = _candidate_advisory_fixture()
     cutoff = obs["information_cutoff"]
-    if fault not in {"withdrawn", "foreign_receipt", "wrong_coverage", "invalid_receipt_time"}:
+    receipt_faults = {"withdrawn", "foreign_receipt", "foreign_withdrawal", "wrong_coverage", "invalid_receipt_time"}
+    if fault not in receipt_faults:
         context["identity_revision"] = 2
     if fault == "entity":
         context["entity_id"] = "OTHER_ENTITY"
@@ -721,8 +723,10 @@ def test_invalid_context_with_expired_receipt_never_gets_advisory_reuse(fault, r
         obs["identity_revision"] = 3
     elif fault == "withdrawn":
         receipt["withdrawn_at"] = "2026-11-01T10:30:00Z"
-    elif fault == "foreign_receipt":
+    elif fault in {"foreign_receipt", "foreign_withdrawal"}:
         receipt["entity_id"] = "OTHER_ENTITY"
+        if fault == "foreign_withdrawal":
+            receipt["withdrawn_at"] = "2026-11-01T10:30:00Z"
     elif fault == "wrong_coverage":
         receipt["coverage"]["cutoff"] = "2026-10-30"
     elif fault == "invalid_receipt_time":
@@ -735,8 +739,10 @@ def test_invalid_context_with_expired_receipt_never_gets_advisory_reuse(fault, r
     assert result["decision"] == decision and reason in result["reason_codes"]
     assert result["candidate_only"] is True and result["production_ready"] is False
     assert result["actual_source_dates"]["verified_at"] is None
-    if fault in {"withdrawn", "foreign_receipt", "wrong_coverage", "invalid_receipt_time"}:
+    if fault in receipt_faults:
         assert "verification_receipt_expired" not in result["reason_codes"]
+    if fault == "foreign_withdrawal":
+        assert "verification_receipt_withdrawn" not in result["reason_codes"]
 
 
 def test_candidate_advisory_public_api_from_clean_install(clean_install):

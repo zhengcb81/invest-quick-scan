@@ -474,8 +474,6 @@ def _verification_check(
     verified_dt = _parse_utc(verified_at, code="verification_receipt_invalid")
     if verified_dt > now_dt:
         return "invalid", ["verification_receipt_invalid"], receipt
-    if receipt.get("withdrawn_at"):
-        return "withdrawn", ["verification_receipt_withdrawn"], receipt
     expires_at = receipt.get("expires_at")
     expires_dt = None
     if expires_at is not None:
@@ -511,6 +509,8 @@ def _verification_check(
         return "invalid", ["verification_receipt_invalid"], receipt
     if searched_dt > verified_dt:
         return "invalid", ["verification_receipt_invalid"], receipt
+    if receipt.get("withdrawn_at"):
+        return "withdrawn", ["verification_receipt_withdrawn"], receipt
     if ((expires_dt is not None and expires_dt <= now_dt)
             or (max_age_hours is not None and now_dt >= verified_dt + timedelta(hours=max_age_hours))):
         return "expired", ["verification_receipt_expired"], receipt
