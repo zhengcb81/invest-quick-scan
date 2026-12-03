@@ -1,0 +1,46 @@
+{
+  "schema": "iqs-full-research-lead-acceptance/1",
+  "scope": "IQS G07 research context lead projection and frozen replay",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "4835cf086a4b60f2c678d6b007e9c060620577d2",
+  "source": "a2184c1f3c87386c4633354688681e026510aba4",
+  "published_ref": "refs/heads/master",
+  "published_commit": "21098a8e8e55f14a6c48b37fb51cba2f738ad059",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/30",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47040586937",
+    "success_jobs": 6
+  },
+  "baseline": {
+    "validated_profiles": 2,
+    "valid_observations": 1501,
+    "public_build_exit": 2,
+    "underlying_cause": "research_lead_limit_exceeded",
+    "input_file_bytes": 7032748
+  },
+  "green": {
+    "local_passed": 176,
+    "independent_review": {
+      "source": "a2184c1f3c87386c4633354688681e026510aba4",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "passed": 11
+    },
+    "replayed_leads": 1501,
+    "canonical_response_bytes": 7752957,
+    "canonical_response_and_owner_array_bytes": 8285224,
+    "lineage_source_status": "not_recorded",
+    "verified_source_scope_preserved": true,
+    "formal_evidence_accepted": false,
+    "financial_accuracy_proven": false,
+    "provider_requests": 0,
+    "database_writes": 0,
+    "scratch_restored": true
+  },
+  "open": [
+    "pool projection and paging",
+    "loopback transport limits",
+    "other output representations"
+  ]
+}

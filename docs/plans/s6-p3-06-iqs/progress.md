@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G07 研究线索全量回放发布
+
+候选 a2184c1f3c87386c4633354688681e026510aba4 的 176 项本机、11 项同版独审及正式 CI 6/6 通过，合入 master@21098a8e8e55f14a6c48b37fb51cba2f738ad059。公开研究命令保留分属两个已验证范围的 1,501 条完整线索及原件。回放未增加任何正式证据、供应商请求或数据库写入。[回执](review/p3-r06/full-research-leads/handoff.json)
+
 ## G07 完整作业目录发布
 
 75b46f630c24c44c6ae2255ed50d63dd9d3800fe 的 392 项扩展本机测试、63 项精准最终测试、12 项同版独审及正式 CI 6/6 通过，合入 master@232fdf6c76f0df0ecc65758e1c7b2036b04ae89a。公开 CLI 由旧的精确 200 条恢复到 203 条原始工作，复验万条之后的运行、旧游标、插入及真实坏记录。[回执](review/p3-r06/full-owner-job-catalog/handoff.json)
