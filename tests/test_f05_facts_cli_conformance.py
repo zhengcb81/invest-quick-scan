@@ -95,15 +95,21 @@ def test_cli_facts_request_rejects_duplicate_json_key():
     assert json.loads(out) == rejected_output('facts-request')
 
 
-def test_cli_facts_request_rejects_wrong_version_extra_field_and_bad_wire():
+def test_cli_facts_request_accepts_outer_metadata_and_rejects_invalid_business_wire():
     request, _, _, _ = strict_pair()
-    old = dict(request, schema_version='2.6.0')
-    code, out, _ = run_cli('facts-request', {'request': old})
-    assert code == 2 and json.loads(out) == rejected_output('facts-request')
-    code, out, _ = run_cli('facts-request', {'request': request, 'extra': True})
-    assert code == 2 and json.loads(out) == rejected_output('facts-request')
-    code, out, _ = run_cli('facts-request', {'request': dict(request, operation='search')})
-    assert code == 2 and json.loads(out) == rejected_output('facts-request')
+    envelope = {'request': request, 'producer_metadata': {'diagnostic': 'optional'}}
+    code, out, err = run_cli('facts-request', envelope)
+    assert code == 0, err
+    assert json.loads(out) == {**valid_output('facts-request', envelope), 'result': request}
+
+    invalid = (
+        dict(request, schema_version='2.6.0'),
+        dict(request, operation='search'),
+        dict(request, extra_business_field=True),
+    )
+    for bad_request in invalid:
+        code, out, _ = run_cli('facts-request', {'request': bad_request})
+        assert code == 2 and json.loads(out) == rejected_output('facts-request')
 
 
 def test_cli_facts_query_hash_matches_contract():
