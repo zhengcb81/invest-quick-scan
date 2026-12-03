@@ -1,0 +1,41 @@
+{
+  "schema": "iqs-zero-row-fact-acceptance/1",
+  "scope": "IQS-G16 confirmed absence unit of standard fact observations",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "74e4507c07ea718670a1cf96d4544cc964db1daf",
+  "source": "1b786a41c7e0984763c0bfcce21c431b9722e72e",
+  "published_ref": "refs/heads/master",
+  "published_commit": "b3a7b2cd21115713341b8134186bdb9d728f1f32",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/25",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47018653921",
+    "success_jobs": 6
+  },
+  "red": {
+    "false_refusals": 1,
+    "controls_passed": 6,
+    "entry": "scripts/standard_answers.py build"
+  },
+  "green": {
+    "local_passed": 130,
+    "local_subtests_passed": 8,
+    "independent_review": {
+      "source": "1b786a41c7e0984763c0bfcce21c431b9722e72e",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "focused_cases_passed": 7
+    },
+    "original_answer_and_receipt_preserved": true,
+    "unknown_stays_unknown": true,
+    "evidence_still_bound": true,
+    "prompt_and_archive_bytes_unchanged": true,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  },
+  "open": [
+    "provisional identities in standard observations",
+    "explicit replay of historical packages"
+  ]
+}
