@@ -615,18 +615,116 @@ def test_original_snapshot_is_bound_to_filters_and_config(product):
     status, page = call(product, path=f'/api/product/results?view=quality&offset=50&snapshot_token={token}')
     assert status == 200 and page['data']['selection']['snapshot'] == {'ordered_ids':['e1','e2']}
     assert page['data']['selection']['view'] == 'quality'
-    assert call(product, path=f'/api/product/results?view=recovery&offset=50&snapshot_token={token}')[0] == 409
-    assert call(product, path='/api/product/results?offset=50')[0] == 409
+    assert page['data']['snapshot_token'] == token
+    status, other = call(product, path=f'/api/product/results?view=recovery&offset=50&snapshot_token={token}')
+    assert status == 200 and other['data']['selection']['snapshot'] is None
+    assert other['data']['selection']['view'] == 'recovery'
+    assert other['data']['args'][2] == 50
+    assert other['data']['snapshot_token'] != token
+    assert other['data']['snapshot_refreshed'] is True
+    assert reply['data']['snapshot_refreshed'] is False
+    assert page['data']['snapshot_refreshed'] is False
+    status, again = call(product, path=f'/api/product/results?view=quality&offset=50&snapshot_token={token}')
+    assert status == 200 and again['data']['snapshot_token'] == token
+
+    status, unbound = call(product, path='/api/product/results?offset=50')
+    assert status == 200 and unbound['data']['selection']['snapshot'] is None
+    assert unbound['data']['args'][2] == 50
+    assert unbound['data']['snapshot_token'] not in {token, other['data']['snapshot_token']}
+    assert unbound['data']['snapshot_refreshed'] is True
 
 
-def test_old_unbound_snapshot_is_rejected_as_stale_instead_of_crashing(tmp_path):
+def test_old_unbound_snapshot_refreshes_instead_of_crashing(tmp_path):
     service = DashboardService(tmp_path, owner_factory=Owner)
     status, reply = service.dispatch('GET', '/api/product/results')
     assert status == 200
     token = reply['data']['snapshot_token']
     service._snapshots._entries[token].pop('config_revision')
     status, reply = service.dispatch('GET', f'/api/product/results?offset=1&snapshot_token={token}')
-    assert status == 409 and reply['error']['code'] == 'snapshot_expired'
+    assert status == 200 and reply['data']['selection']['snapshot'] is None
+    assert reply['data']['snapshot_token'] != token and reply['data']['snapshot_refreshed'] is True
+
+
+def test_expired_snapshot_rebuilds_real_http_page_with_current_order_and_exact_selection(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from urllib.parse import urlencode
+    from iqs_scan.workbench import dashboard_requests
+
+    clock = [10.0]
+    monkeypatch.setattr(dashboard_requests, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+    executions = []
+    rows = ["ENT_A", "ENT_B", "ENT_C"]
+    searches = []
+
+    class RecordingOwner(Owner):
+        def search(self, query, limit, offset, **kwargs):
+            searches.append((query, limit, offset, kwargs))
+            assert query == "ABC"
+            assert kwargs["filters"] == {"market": "HK"}
+            assert kwargs["conditions"] == [{"field": "IQS_01", "op": "gte", "value": 8}]
+            assert kwargs["condition_combine"] == "any" and kwargs["view"] == "pending"
+            snapshot = kwargs["snapshot"]
+            ordered = snapshot["ordered_ids"] if snapshot is not None else list(rows)
+            return {
+                "rows": [{"entity_id": entity, "ticker": "ABC", "display_name": "Same name"}
+                         for entity in ordered[offset:offset + limit]],
+                "scope": "query_only",
+                "next_offset": offset + limit if offset + limit < len(ordered) else None,
+                "snapshot": {"ordered_ids": ordered},
+                "network_calls": 0,
+                "llm_calls": 0,
+            }
+
+    def execution_factory(config):
+        executions.append(config)
+        pytest.fail("pagination entered the execution gateway")
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    service = DashboardService(tmp_path, owner_factory=RecordingOwner, execution_factory=execution_factory)
+    params = {
+        "query": "ABC", "filters": json.dumps({"market": "HK"}), "limit": 1,
+        "conditions": json.dumps([{"field": "IQS_01", "op": "gte", "value": 8}]),
+        "condition_combine": "any", "view": "pending",
+    }
+    with LoopbackServer(("127.0.0.1", 0), product_handler(Handler, service)) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        target = (service, server.server_address[1], tmp_path)
+
+        def page(**fields):
+            status, reply = call(target, path="/api/product/results?" + urlencode({**params, **fields}))
+            assert status == 200, reply
+            data = reply["data"]
+            assert data["network_calls"] == data["llm_calls"] == 0
+            return data
+
+        try:
+            first = page()
+            old = first["snapshot_token"]
+            assert first["rows"][0]["entity_id"] == "ENT_A"
+            rows[:] = ["ENT_C", "ENT_A", "ENT_B"]
+            stable = page(offset=1, snapshot_token=old)
+            assert stable["rows"][0]["entity_id"] == "ENT_B"
+            assert stable["snapshot_token"] == old
+
+            clock[0] += 901
+            fresh = page(offset=1, snapshot_token=old)
+            renewed = fresh["snapshot_token"]
+            assert renewed != old and fresh["snapshot_refreshed"] is True
+            assert stable["snapshot_refreshed"] is False
+            assert fresh["rows"][0]["entity_id"] == "ENT_A"
+            latest = page(offset=2, snapshot_token=renewed)
+            assert latest["rows"][0]["entity_id"] == "ENT_B"
+            assert latest["snapshot_token"] == renewed and latest["snapshot_refreshed"] is False
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert [request[3]["snapshot"] is None for request in searches] == [True, False, True, False]
+    assert executions == []
 
 
 def test_finished_process_allows_setup_and_unknown_process_blocks_even_on_first_access(tmp_path):
@@ -790,7 +888,8 @@ def test_read_keeps_original_deployment_during_config_change_and_snapshot_cannot
             if not kwargs.get('snapshot'):
                 entered.set()
                 assert release.wait(3)
-            return {'workspace': self.config['workspace_root'], 'snapshot': {'ordered_ids': ['original']}}
+            return {'workspace': self.config['workspace_root'], 'applied_snapshot': kwargs.get('snapshot'),
+                    'snapshot': {'ordered_ids': [Path(self.config['workspace_root']).name]}}
     class Idle(Execution):
         def active_references(self): return {'items': []}
     config = tmp_path / "original-config.json"
@@ -823,7 +922,11 @@ def test_read_keeps_original_deployment_during_config_change_and_snapshot_cannot
     assert status == 200 and result['data']['workspace'] == str(tmp_path / 'original')
     token = result['data']['snapshot_token']
     status, result = service.dispatch('GET', f'/api/product/results?offset=50&snapshot_token={token}')
-    assert status == 409 and result['error']['code'] == 'snapshot_expired'
+    assert status == 200, result
+    assert result['data']['workspace'] == str(tmp_path / 'replacement')
+    assert result['data']['applied_snapshot'] is None
+    assert result['data']['snapshot']['ordered_ids'] == ['replacement']
+    assert result['data']['snapshot_token'] != token and result['data']['snapshot_refreshed'] is True
 
 
 @pytest.mark.parametrize('document', ['{', '[]', '{"runs":{}}', '{"runs":["bad-row"]}'])
