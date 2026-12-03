@@ -409,3 +409,90 @@ def test_explicit_read_failure_cannot_be_reported_as_complete_empty():
     res['result']['coverage']['status']='complete'
     seal(req,res)
     with pytest.raises(ValueError): validate(req,res,owner)
+
+
+def _query_cli(tmp_path, operation, payload):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    source = tmp_path / "query-input.json"
+    source.write_bytes(json.dumps(payload).encode() if isinstance(payload, dict) else payload)
+    cli = Path(__file__).resolve().parents[1] / "scripts/query_contract_cli.py"
+    proc = subprocess.run(
+        [sys.executable, "-B", "-X", "utf8", str(cli), "--operation", operation, "--input", str(source)],
+        text=True, encoding="utf8", capture_output=True, timeout=40, check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    return proc.returncode, json.loads(proc.stdout)
+
+
+@pytest.mark.parametrize("operation", ["request", "query-hash", "facts-capabilities"])
+def test_read_cli_accepts_outer_metadata_without_changing_query_contract(tmp_path, operation):
+    request, _, _ = pair()
+    data = {} if operation == "facts-capabilities" else {"request": request}
+    code, original = _query_cli(tmp_path, operation, data)
+    assert code == 0
+    with_extension = {**data, "producer_metadata": {"trace": "read-only", "from_version": "2.5"}}
+    code, accepted = _query_cli(tmp_path, operation, with_extension)
+    assert code == 0 and accepted["result"] == original["result"]
+    assert accepted["input_sha256"] == digest(with_extension) != original["input_sha256"]
+    assert accepted["API_requests"] == accepted["database_writes"] == 0
+    assert accepted["identity_attested"] is False
+
+
+@pytest.mark.parametrize("boundary", ["cli", "owner", "reference"])
+def test_read_cli_preserves_owner_record_with_additive_context(tmp_path, boundary):
+    request, response, owner = advanced_pair()
+    original = copy.deepcopy(response)
+    data = {"request": request, "response": response, "owner": owner}
+    if boundary == "cli":
+        data["producer_metadata"] = {"operation_trace": "optional"}
+    elif boundary == "owner":
+        owner["producer_metadata"] = {"owner_release": "compatible"}
+    else:
+        _, ref = next(iter(owner["observation_refs"].items()))
+        ref["storage_epoch"] = 12
+    code, reply = _query_cli(tmp_path, "response", data)
+    assert code == 0 and reply["result"] == original
+    assert reply["input_sha256"] == digest(data)
+    assert reply["identity_attested"] is False
+
+
+@pytest.mark.parametrize("fault", ["missing", "owner", "ref_without_null", "original_bytes", "cutoff",
+                                  "duplicate", "unknown_dialect", "binding_input", "request_shape"])
+def test_ignored_read_metadata_cannot_change_authority_or_request_scope(tmp_path, fault):
+    request, response, owner = advanced_pair(bound=fault != "ref_without_null")
+    data = {"request": request, "response": response, "owner": owner, "producer_metadata": {"read": True}}
+    operation = "response"
+    if fault == "missing":
+        data.pop("owner")
+    elif fault == "owner":
+        owner["store_id"] = "STORE_OTHER"
+    elif fault == "ref_without_null":
+        _, reference = next(iter(owner["observation_refs"].items()))
+        assert reference["binding_sha256"] is None
+        reference.pop("binding_sha256")
+        reference["extra"] = "cannot replace the required null"
+    elif fault == "original_bytes":
+        row = response["result"]["profiles"][0]["observations"][0]
+        row["raw_sha256"] = "9" * 64
+        seal(request, response)
+    elif fault == "cutoff":
+        request["payload"]["information_cutoff"] = "2026-10-10"
+    elif fault == "unknown_dialect":
+        operation = "originals"
+        data = {"rows": [], "query_schema_version": "9.0.0", "producer_metadata": {"read": True}}
+    elif fault == "binding_input":
+        operation = "bindings"
+        data = {"items": [], "metadata_or_directive": True}
+    elif fault == "request_shape":
+        operation = "request"
+        data = {"request": ["not an object"], "producer_metadata": {"read": True}}
+    else:
+        raw = json.dumps(data).encode()
+        data = b'{"owner":{},' + raw[1:]
+    code, reply = _query_cli(tmp_path, operation, data)
+    assert code == 2 and reply["error_code"] == "query_contract_rejected"
+    assert reply["API_requests"] == reply["database_writes"] == 0
+    assert reply["identity_attested"] is False
