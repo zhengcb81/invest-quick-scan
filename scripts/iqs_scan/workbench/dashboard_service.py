@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from copy import deepcopy
-import json
 from pathlib import Path
 import secrets
 import threading
@@ -25,7 +24,6 @@ class DashboardService:
                  return_bridge_factory=None):
         self.root = Path(root).resolve()
         self.config_path = Path(config_path or self.root/'config/dashboard.local.json').resolve()
-        self.__settings_file = DashboardConfigurationFile(self.config_path)
         self.csrf_token = secrets.token_urlsafe(32)
         self._lock = threading.RLock()
         self._commands_in_flight = 0
@@ -38,6 +36,7 @@ class DashboardService:
         self._deployment = None
         self._runtime_origin = None
         try:
+            self.__settings_file = DashboardConfigurationFile(self.config_path)
             self._load()
         except (ProductError, OSError) as error:
             code = error.code if isinstance(error, ProductError) else "dashboard_config_unreadable"
@@ -55,12 +54,11 @@ class DashboardService:
     def _load(self, *, inactive_checked_config=None, keep_active_revision=False,
               snapshot: ConfigurationRevision | None = None):
         snapshot = self.__settings_file.read() if snapshot is None else snapshot
-        raw = snapshot.content
         revision = snapshot.sha256
-        if revision == self._config_revision:
+        if revision == self._config_revision and snapshot.exists == self.__config_persisted:
             return
         try:
-            supplied = json.loads(raw.decode('utf-8-sig')) if raw else {}
+            supplied = snapshot.document()
         except (ValueError, UnicodeError) as exc:
             raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
         config = validate_config(supplied, self.root)
@@ -78,7 +76,7 @@ class DashboardService:
         )
         self.__config = config
         self._config_revision = revision
-        self.__config_persisted = bool(raw)
+        self.__config_persisted = snapshot.exists
         self._snapshots = ResultSnapshots()
 
     def _assert_inactive(self, *, next_config=None):
@@ -166,6 +164,11 @@ class DashboardService:
         self._assert_inactive(next_config=config)
         self._save_config(config, inactive_checked=True)
         return self._setup()
+
+    @property
+    def setup_file_byte_budget(self):
+        """Optional local byte budget for the complete settings document."""
+        return self.__settings_file.max_bytes
 
     def transport_diagnostic_root(self):
         """Capture early transport ownership without loading a new deployment."""
