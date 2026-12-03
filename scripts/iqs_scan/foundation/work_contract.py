@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 
+from ._schema_resources import _matches_identity_reference
+
 API_PROTOCOL = "iqs.work-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "freshness_status", "parse_utc", "ttl_valid_until",
@@ -218,8 +220,6 @@ def logical_work_key_v2(entity_id: str, question_id: str, generation: int,
                         source_binding_version: int, identity_state: str,
                         source_binding_refs: list[str]) -> tuple:
     """Identity-bound work key. An owner revision change cannot reuse old paid work."""
-    from ._schema_resources import _matches_identity_reference
-
     base = _work_key_fields(entity_id, question_id, generation, scope, scope_id)
     if not _matches_identity_reference("entity", entity_id):
         raise ValueError("entity_id must match an owner identity reference")
