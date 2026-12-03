@@ -28,6 +28,8 @@ _PROFILE_SCHEMA=read_bundled_schema("quick_scan/query-v2.schema.json")
 _PROFILE_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA,format_checker=FormatChecker())
 _SUBJECT_REF_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA['$defs']['SubjectRef'],format_checker=FormatChecker())
 MAX_INPUT_BYTES=8*1024*1024
+# The legacy top-level shim imports this historical size. The reader does not enforce it.
+MAX_OBSERVATION_BYTES=512*1024
 _ANSWER_SCHEMA=read_bundled_schema("answer-content.schema.json")
 _ANSWER_REGISTRY=Registry().with_resource(_ANSWER_SCHEMA['$id'],Resource.from_contents(_ANSWER_SCHEMA))
 
