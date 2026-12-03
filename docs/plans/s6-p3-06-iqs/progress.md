@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G17 离线候选时间评估发布
+
+ef939da67d4ea549608847eb164ccce7c21f7b62 的本机 85 项、独立 4 项和正式 6/6 CI 通过，合入 master@2d02909730c1a61223c10d6499dedb507066edaf，仅能给候选提供诊断。旧 TTL 和正式任务无改动。[回执](review/p3-r06/temporal-candidate-advisory/handoff.json)
+
 ## G10 只读接收发布
 
 候选 5ebd490186dd6cfd6062672153b8d37cd1922fe2 的 188 项本机、15 项独立和正式 6/6 CI 通过，合入 master@a63f2fbd38e7abf25d8d0c80df3c7d5194991a03。旧版六条兼容信息误拒可重放，完整输入和有效原始引用继续验真。[回执](review/p3-r06/query-reader-extension/handoff.json)

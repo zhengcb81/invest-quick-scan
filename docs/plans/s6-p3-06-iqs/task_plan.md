@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 离线时间政策
 
+## G17 候选时间评估
+
+- [x] 将已验证的历史收据过期及不改变观测范围的身份版本提示移到离线候选诊断。保留真实冲突及回滚拒绝，发布后只允许候选用途。[验收记录](review/p3-r06/temporal-candidate-advisory/handoff.md)
+
 ## G10 只读接收
 
 - [x] 已关闭文件传输的兼容扩展误拒和独立引用上下文的重复闭集合。[验收记录](review/p3-r06/query-reader-extension/handoff.md)

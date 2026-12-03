@@ -1,0 +1,39 @@
+{
+  "schema": "iqs-temporal-candidate-advisory-acceptance/1",
+  "scope": "IQS-G17 offline candidate assessment",
+  "status": "accepted_and_merged",
+  "base": "74e4507c07ea718670a1cf96d4544cc964db1daf",
+  "source": "ef939da67d4ea549608847eb164ccce7c21f7b62",
+  "published_ref": "refs/heads/master",
+  "published_commit": "2d02909730c1a61223c10d6499dedb507066edaf",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/24",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47017587614",
+    "success_jobs": 6
+  },
+  "red": {
+    "false_classifications": 7,
+    "true_controls_passed": 5,
+    "independent_followup": "unrelated withdrawn receipt must remain a distinct scope mismatch",
+    "entry": "installed package public API iqs_scan.workbench.iqs_temporal_vendor.assess_reuse"
+  },
+  "green": {
+    "local_passed": 85,
+    "independent_review": {
+      "source": "ef939da67d4ea549608847eb164ccce7c21f7b62",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "focused_cases_passed": 4,
+      "followup": "foreign withdrawal remains a scope mismatch and cannot authorize candidate reuse"
+    },
+    "installed_package_callable": true,
+    "advisory_receipts_conferred_current_verification": false,
+    "material_context_drift_and_withdrawal_blocked": true,
+    "candidate_only": true,
+    "production_ready": false,
+    "original_legacy_assessment_unchanged": true,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  }
+}
