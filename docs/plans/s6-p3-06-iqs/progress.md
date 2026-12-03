@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G07 原始观察完整读取发布
+
+候选 27de277be5f416c17cddafaf9f47809bddc0fbba 的 201 项本机、10 项独审、及正式 6/6 CI 通过，合入 master@04b9330a5e1e47c3448b2eb665c9ec6b15909057。三条读命令原样返回 622,132 字节的观察，七条无效控制仍拒绝。[回执](review/p3-r06/full-original-observation/handoff.json)
+
 ## G16 零项观察发布
 
 候选 1b786a41c7e0984763c0bfcce21c431b9722e72e 的 130 项和 8 子测、7 项独审及正式 6/6 CI 通过，合入 master@b3a7b2cd21115713341b8134186bdb9d728f1f32。回放公共命令确认有明确覆盖的零项与未披露仍不同。[回执](review/p3-r06/zero-row-fact/handoff.json)

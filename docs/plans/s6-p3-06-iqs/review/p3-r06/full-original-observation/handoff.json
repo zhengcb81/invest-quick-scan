@@ -1,0 +1,56 @@
+{
+  "schema": "iqs-full-original-observation-acceptance/1",
+  "scope": "IQS-G07 complete owner observation projection",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "18f52e2397362eb84147546df96def55c455aba5",
+  "source": "27de277be5f416c17cddafaf9f47809bddc0fbba",
+  "published_ref": "refs/heads/master",
+  "published_commit": "04b9330a5e1e47c3448b2eb665c9ec6b15909057",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/26",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47024734815",
+    "success_jobs": 6,
+    "initial_url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47023071463",
+    "initial_failure": "legacy shim import of historical MAX_OBSERVATION_BYTES; export restored without a read restriction"
+  },
+  "red": {
+    "entry": "scripts/query_contract_cli.py",
+    "false_refusals": 3,
+    "correct_controls_in_baseline_matrix": 5,
+    "routes": [
+      "response v2.0.0",
+      "response v2.6.0",
+      "research-build"
+    ],
+    "fixture_original_bytes": 622132,
+    "fixture_original_base64_chars": 829512,
+    "vendor_baseline_cause": "original_json_base64 maxLength 699052 from genuine vendor sealed fixture",
+    "reproduction": "pytest -q tests/test_query_contract_v2.py -k preserves_large_original_observation"
+  },
+  "green": {
+    "local_passed": 201,
+    "change_after_review": "historical compatibility symbol only; reader and all three schemas unchanged",
+    "independent_review": {
+      "source": "67e86d34d6499162d08c7ada0bb88d39b51659dd",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "focused_cases_passed": 10,
+      "followup_source": "27de277be5f416c17cddafaf9f47809bddc0fbba",
+      "followup_verdict": "PASS",
+      "followup_scope": "Root reviewed the exact two compatibility export lines; all reader and schema semantics unchanged."
+    },
+    "typed_profile_and_original_kept": true,
+    "negative_controls": 7,
+    "extra_native_vendor_1_2_original_bytes": 638154,
+    "preserved_raw_sha_and_owner_refs": true,
+    "query_transport_limits_unchanged": true,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  },
+  "open": [
+    "unrelated query/pool/HTTP size and paging controls",
+    "S6 P3-06 IQS combined runtime acceptance"
+  ]
+}
