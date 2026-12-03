@@ -4,10 +4,13 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -140,6 +143,55 @@ def test_released_fact_uses_original_answer_and_authority_contracts(tmp_path):
                       'budget_policy': 'basic-required-v1'}
         with pytest.raises(ValueError):
             frozen_release_projection.create_projection(over_limit, root=release_root)
+
+
+@pytest.mark.parametrize("variant, exit_code", [
+    ("confirmed_absence", 0),
+    ("still_unknown", 0),
+    ("partial_coverage", 2),
+    ("no_explanation", 2),
+    ("no_evidence", 2),
+    ("future_evidence", 2),
+    ("wrong_receipt", 2),
+])
+def test_public_builder_distinguishes_zero_rows_from_unknown(tmp_path, variant, exit_code):
+    manifest, answers, receipts = fixture(fact=True)
+    answer = next(iter(answers.values()))
+    answer.update(items=[], summary="The audited disclosure confirms no commercial customers during the reporting period.",
+                  coverage={"status": "complete_for_scope", "reason": "Narrowly scoped to the issuer and disclosed period."})
+    answer["evidence"][0]["claim"] = "The factual disclosure explicitly states no customer sales in the period."
+    if variant == "still_unknown":
+        answer.update(status="insufficient_evidence", evidence=[], summary="Customer data was not disclosed.",
+                      coverage={"status": "unknown", "reason": "Only unrelated materials were available."})
+    if variant == "partial_coverage":
+        answer["coverage"]["status"] = "partial"
+    if variant == "no_explanation":
+        answer["coverage"]["reason"] = " "
+    if variant == "no_evidence":
+        answer["evidence"] = []
+    if variant == "future_evidence":
+        answer["evidence"][0]["published_at"] = "2026-09-23"
+    if variant == "wrong_receipt":
+        receipts["manifest_sha256"] = "0" * 64
+    output = tmp_path / "bundle.json"
+    documents = {"manifest": manifest, "answers": answers, "receipts": receipts}
+    arguments = [sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/standard_answers.py"), "build"]
+    for field, value in documents.items():
+        source = tmp_path / f"{field}.json"
+        source.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        arguments.extend([f"--{field}", str(source)])
+    arguments.extend(["--output", str(output)])
+    result = subprocess.run(arguments, cwd=tmp_path, capture_output=True, text=True, encoding="utf-8",
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=40)
+    assert result.returncode == exit_code, result.stderr
+    if exit_code:
+        assert not output.exists()
+        return
+    assert json.loads(result.stdout)["network_used"] is False
+    record = json.loads(output.read_text(encoding="utf-8"))["observations"][0]
+    assert record["answer"] == answer
+    assert record["execution"] == next(iter(receipts["requests"].values()))
+    assert record["observation_id"] == rehash(copy.deepcopy(record))["observation_id"]
 
 
 class StandardAnswerTests(unittest.TestCase):

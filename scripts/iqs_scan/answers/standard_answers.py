@@ -154,7 +154,9 @@ def validate_content(
     if successful and not answer['evidence']:
         raise ValueError('successful answer needs evidence')
     if kind == 'fact' and successful and not answer['items']:
-        raise ValueError('fact answer needs structured rows; unknown is not an empty asserted list')
+        coverage = answer['coverage']
+        if coverage['status'] != 'complete_for_scope' or not coverage['reason'].strip():
+            raise ValueError('zero fact rows need an explicit scope explanation and complete coverage')
     if answer['information_as_of'] and answer['information_as_of'] > cutoff:
         raise ValueError('answer information after cutoff')
     if answer['basis'] != 'forward' and any(
