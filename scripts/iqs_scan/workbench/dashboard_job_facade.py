@@ -72,10 +72,39 @@ _WORK_TERMINAL_SAVED = {"result_ready", "delivered"}
 _WORK_UNKNOWN = {"uncertain", "leased"}
 
 MAX_PAGE_LIMIT = 100
-# Bounded catalog windows (mirroring the native list caps; never a claim about
-# total history beyond them).
-_RUN_PAGE_SIZE = 2000
-_RUN_MAX_PAGES = 5
+
+
+
+def _catalog_key(row):
+    return row["updated_at"] or "", row["source"], row["sort_key"]
+
+
+def _job_cursor(cursor):
+    if cursor is None:
+        return 0, None
+    invalid = "cursor无效；请从第一页重新列出。"
+    if not isinstance(cursor, str):
+        raise OwnerJobError("cursor_invalid", invalid)
+    version, _, token = cursor.partition(":")
+    try:
+        decoded = base64.b64decode(token, altchars=b"-_", validate=True).decode("utf-8")
+        if version == "v1":
+            if not re.fullmatch(r"[0-9]+", decoded):
+                raise ValueError("invalid legacy offset")
+            return int(decoded), None
+        if version == "v2":
+            key = json.loads(decoded)
+            if not isinstance(key, list) or len(key) != 3 or not all(isinstance(value, str) for value in key):
+                raise ValueError("invalid catalog key")
+            return 0, tuple(key)
+    except (ValueError, UnicodeError, RecursionError) as source_error:
+        raise OwnerJobError("cursor_invalid", invalid) from source_error
+    raise OwnerJobError("cursor_invalid", invalid)
+
+
+def _next_job_cursor(row):
+    key = json.dumps(_catalog_key(row), separators=(",", ":"), ensure_ascii=False)
+    return "v2:" + base64.urlsafe_b64encode(key.encode("utf-8")).decode("ascii")
 
 
 def _owner_kind(owner_job_id):
@@ -866,39 +895,18 @@ class OwnerJobFacade:
 
     # ------------------------------------------------------------------ list
     def list_jobs(self, cursor=None, limit=50):
-        """G-m8-IQS-04: bounded public JobPage over the four native catalogs.
-
-        The catalog is a bounded window (runs paged to 2000x5, preparation and
-        delivery lists capped at 50, batches at 100 by their own modules).
-        ``cursor`` is an opaque position token in that window; it is NOT a
-        stability guarantee across mutating writes. Every item is annotated
-        with ``work_completion_authoritative`` (false product-wide).
-        """
+        """Page the original local catalogs without launching or inspecting work."""
         try:
             limit = int(limit)
         except (TypeError, ValueError) as source_error:
             raise OwnerJobError("page_invalid", "limit必须是整数。") from source_error
         if not 1 <= limit <= MAX_PAGE_LIMIT:
             raise OwnerJobError("page_invalid", f"limit须为1至{MAX_PAGE_LIMIT}。")
-        offset = 0
-        if cursor is not None:
-            if not isinstance(cursor, str) or not cursor.startswith("v1:"):
-                raise OwnerJobError("cursor_invalid", "cursor无效；请从第一页重新列出。")
-            try:
-                offset = int(base64.urlsafe_b64decode(cursor[3:].encode("ascii")).decode("ascii"))
-            except (ValueError, UnicodeError, TypeError) as source_error:
-                raise OwnerJobError("cursor_invalid", "cursor无效；请从第一页重新列出。") from source_error
-            if offset < 0:
-                raise OwnerJobError("cursor_invalid", "cursor无效；请从第一页重新列出。")
-        self._catalog_degraded = False
-        rows = self._collect_rows()
-        rows.sort(key=lambda row: (row["updated_at"] or "", row["sort_key"]), reverse=True)
-        total = len(rows)
-        window = rows[offset:offset + limit]
-        bound = {}
-        for row in window:
-            if row["source"] == "command" and row["record"].get("owner_job_id"):
-                bound.setdefault(row["record"]["owner_job_id"], row["record"]["command_id"])
+        offset, after = _job_cursor(cursor)
+        rows, degraded = self._collect_rows()
+        rows.sort(key=_catalog_key, reverse=True)
+        remaining = rows[offset:] if after is None else [row for row in rows if _catalog_key(row) < after]
+        window = remaining[:limit]
         items, annotations = [], []
         for row in window:
             try:
@@ -912,27 +920,22 @@ class OwnerJobFacade:
                         "work_completion_authoritative": False,
                         "command_state": record.get("state")}
                 else:
-                    view, annotation = self.project_job(row["owner_job_id"],
-                        command_id=bound.get(row["owner_job_id"], ""))
+                    view, annotation = self.project_job(row["owner_job_id"])
             except OwnerJobError as error:
                 # One unreadable row must not hide the rest or fake a status.
-                self._catalog_degraded = True
+                degraded = True
                 view, annotation = self._unreachable_row(row, error)
             items.append(view)
-            annotation.setdefault("command_id", bound.get(row.get("owner_job_id"), ""))
+            annotation.setdefault("command_id", "")
             annotations.append(annotation)
-        next_cursor = None
-        if offset + limit < total:
-            next_cursor = "v1:" + base64.urlsafe_b64encode(
-                str(offset + limit).encode("ascii")).decode("ascii")
-        snapshot = _digest({"universe": self._universe_id() if callable(self._universe_id) else self._universe_id,
-                            "total": total, "max_updated_at": rows[0]["updated_at"] if rows else None})
+        next_cursor = _next_job_cursor(window[-1]) if len(remaining) > limit else None
+        universe = self._universe_id() if callable(self._universe_id) else self._universe_id
+        snapshot = _digest({"universe": universe, "keys": [_catalog_key(row) for row in rows]})
         return {"protocol": WIRE_PROTOCOL,
                 "items": items,
                 "annotations": annotations,
                 "page": {"next_cursor": next_cursor, "snapshot_id": snapshot,
-                         "total": total,
-                         "total_status": "exact" if self._catalog_fully_visible() else "estimate"},
+                         "total": len(rows), "total_status": "estimate" if degraded else "exact"},
                 "work_completion_authoritative_default": False,
                 "mapping_version": MAPPING_VERSION, "API_requests": 0}
 
@@ -952,59 +955,32 @@ class OwnerJobFacade:
         return view, annotation
 
     def _collect_rows(self):
-        """Bounded merged window over commands + four native catalogs."""
+        """Merge compact owner references and keep command-bound jobs unique."""
         rows = []
         bound_ids = set()
-        catalog = self._commands.catalog()
-        self._catalog_degraded = self._catalog_degraded or catalog.degraded
-        for record in catalog.records:
+        commands = self._commands.catalog()
+        degraded = commands.degraded
+        for record in commands.records:
             if record.get("owner_job_id"):
                 bound_ids.add(record["owner_job_id"])
             rows.append({"source": "command", "owner_job_id": record.get("owner_job_id"),
                          "sort_key": record["command_id"],
                          "updated_at": record.get("updated_at"), "record": record})
-        for kind in _OWNER_JOB_ID:
-            for row_id, row in self._native_window(kind).items():
-                if row_id in bound_ids:
-                    continue  # Bound jobs project once, through their command.
-                rows.append({"source": "native", "owner_job_id": row_id,
-                             "sort_key": row_id,
-                             "updated_at": row.get("updated_at") or row.get("created_at"),
-                             "record": row})
-        return rows
 
-    def _native_window(self, kind):
-        """Bounded native id->record window for one kind, tolerant to errors."""
-        window = {}
-        try:
-            if kind == "run":
-                gateway = self._execution()
-                for page in range(_RUN_MAX_PAGES):
-                    result = gateway.tasks(inspect_owner=False, limit=_RUN_PAGE_SIZE, offset=page * _RUN_PAGE_SIZE)
-                    for row in result.get("tasks", []):
-                        if isinstance(row, dict) and isinstance(row.get("run_id"), str):
-                            window[row["run_id"]] = row
-                    if result.get("next_offset") is None:
-                        break
-            elif kind == "prepjob":
-                for job in self._preparation_jobs().list().get("jobs", []):
-                    if isinstance(job, dict) and isinstance(job.get("job_id"), str):
-                        window[job["job_id"]] = job
-            elif kind == "deliveryjob":
-                for job in self._delivery_jobs().list().get("jobs", []):
-                    if isinstance(job, dict) and isinstance(job.get("job_id"), str):
-                        window[job["job_id"]] = job
-            elif kind == "batch":
-                listing = self._batches().list(limit=100, offset=0)
-                for batch in listing.get("batches", []):
-                    if isinstance(batch, dict) and isinstance(batch.get("batch_id"), str):
-                        window[batch["batch_id"]] = batch
-        except Exception:
-            # A single unavailable catalog must not fake emptiness: the page
-            # reports the bounded window of the remaining readable catalogs,
-            # and total_status drops to 'estimate'.
-            self._catalog_degraded = True
-        return window
-
-    def _catalog_fully_visible(self):
-        return not getattr(self, "_catalog_degraded", False)
+        for kind, gateway in (("run", self._execution), ("prepjob", self._preparation_jobs),
+                              ("deliveryjob", self._delivery_jobs), ("batch", self._batches)):
+            try:
+                native = gateway().catalog()
+            except Exception:
+                # The product only estimates when a real owner read failed.
+                degraded = True
+                continue
+            degraded = degraded or native.degraded
+            for reference in native.references:
+                if _owner_kind(reference.job_id) != kind:
+                    degraded = True
+                    continue
+                if reference.job_id not in bound_ids:
+                    rows.append({"source": "native", "owner_job_id": reference.job_id,
+                                 "sort_key": reference.job_id, "updated_at": reference.updated_at})
+        return rows, degraded

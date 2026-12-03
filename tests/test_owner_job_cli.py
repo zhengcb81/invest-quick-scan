@@ -19,6 +19,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from iqs_scan.workbench.dashboard_http import product_handler
+from iqs_scan.workbench.dashboard_job_catalog import NativeJobCatalog, NativeJobRef
 from iqs_scan.workbench.dashboard_service import DashboardService
 
 
@@ -60,6 +61,10 @@ class Execution:
         Execution.controls.append((run_id, action))
         return {'run': {'run_id': run_id}, 'preview': {'inspection_sha256': 'a' * 64,
                 'inspection': {'work_items': [{'question_id': 'q1', 'status': 'delivered'}]}}}
+
+    def catalog(self):
+        return NativeJobCatalog(tuple(NativeJobRef(job_id, row.get('created_at') or '')
+                                      for job_id, row in self.runs.items()))
 
     def tasks(self, *, bundle_ids=None, run_ids=None, inspect_owner=True, limit=50, offset=0):
         rows = [dict(row, run_id=run_id) for run_id, row in sorted(Execution.runs.items())
@@ -298,6 +303,91 @@ def test_cli_submit_status_act_list_end_to_end(product):
     done = run_cli(port, '--operation', 'get-command', '--command-id', 'dash-cmd-1')
     assert done.returncode == 0
     assert json.loads(done.stdout)['data']['command']['owner_job_id'] == run_id
+
+
+
+def test_cli_job_catalog_can_read_past_all_native_display_windows(product):
+    service, port, _ = product
+    state = Path(service.config['state_root'])
+    created = '2026-11-07T00:00:00Z'
+    fingerprint = 'f' * 64
+    expected = set()
+    fingerprints = {}
+
+    def save(folder, job_id, value):
+        root = state / folder
+        root.mkdir(parents=True, exist_ok=True)
+        path = root / (job_id + '.json')
+        content = json.dumps(value, sort_keys=True).encode('utf-8')
+        path.write_bytes(content)
+        fingerprints[path] = content
+        expected.add(job_id)
+
+    from iqs_scan.workbench.dashboard_batch_records import BATCH_PROTOCOL, batch_digest
+
+    for index in range(51):
+        suffix = f'{index:032x}'
+        prep_id = 'prepjob_' + suffix
+        save('preparation-jobs', prep_id, {
+            'protocol': 'iqs.preparation_job/1.0.0', 'job_id': prep_id, 'state': 'registered',
+            'session': 'closed', 'created_at': created, 'preview_id': 'prepare_' + suffix,
+        })
+        delivery_id = 'deliveryjob_' + suffix
+        save('delivery-jobs', delivery_id, {
+            'protocol': 'iqs.delivery_job/1.0.0', 'job_id': delivery_id,
+            'state': 'abandoned', 'session': 'closed', 'created_at': created,
+            'deployment_sha256': fingerprint, 'entries': [
+                {'bundle_id': 'b1', 'bundle_fingerprint': fingerprint, 'state': 'selected'},
+            ],
+        })
+    for index in range(101):
+        batch_id = 'batch-' + f'{index:032x}'
+        save('batches', batch_id, {
+            'protocol': BATCH_PROTOCOL, 'batch_id': batch_id, 'state': 'abandoned',
+            'created_at': created, 'max_concurrency': 1,
+            'selection_sha256': batch_digest([['b1', 'ENT_HTTP', fingerprint]]),
+            'entries': [{'bundle_id': 'b1', 'entity_id': 'ENT_HTTP',
+                         'bundle_fingerprint': fingerprint, 'state': 'selected'}],
+        })
+    seen, snapshot, cursor = [], None, None
+    for _ in range(3):
+        options = ['--cursor', cursor] if cursor else []
+        done = run_cli(port, '--operation', 'list-jobs', '--limit', '100', *options)
+        assert done.returncode == 0, done.stdout + done.stderr
+        data = json.loads(done.stdout)['data']
+        page = data['page']
+        assert page['total_status'] == 'exact'
+        assert page['total'] == len(expected)
+        if snapshot is None:
+            snapshot = page['snapshot_id']
+        assert page['snapshot_id'] == snapshot
+        assert data['API_requests'] == 0 and data['work_completion_authoritative_default'] is False
+        seen.extend(row['owner_job_id'] for row in data['items'])
+        cursor = page['next_cursor']
+    assert cursor is None
+    assert len(seen) == len(expected) and set(seen) == expected
+    assert not Execution.started and not Execution.controls
+    assert all(path.read_bytes() == original for path, original in fingerprints.items())
+
+
+def test_cli_job_catalog_retains_corrupt_reference_without_hiding_healthy_record(product):
+    service, port, _ = product
+    state = Path(service.config['state_root']) / 'preparation-jobs'
+    state.mkdir(parents=True)
+    corrupt = 'prepjob_' + '1' * 32
+    healthy = 'prepjob_' + '2' * 32
+    original = {'protocol': 'iqs.preparation_job/1.0.0', 'job_id': healthy,
+                'state': 'registered', 'session': 'closed', 'created_at': '2026-11-07T00:00:00Z'}
+    (state / (healthy + '.json')).write_text(json.dumps(original), encoding='utf-8')
+    corrupt_path = state / (corrupt + '.json')
+    corrupt_path.write_bytes(b'{unreadable')
+    done = run_cli(port, '--operation', 'list-jobs')
+    assert done.returncode == 0
+    data = json.loads(done.stdout)['data']
+    assert data['page']['total_status'] == 'estimate'
+    assert {row['owner_job_id']: row['status_known'] for row in data['items']} == {healthy: True, corrupt: False}
+    assert data['API_requests'] == 0 and not Execution.started and not Execution.controls
+    assert corrupt_path.read_bytes() == b'{unreadable'
 
 
 def test_cli_maps_owner_business_refusal_to_exit_2(product):

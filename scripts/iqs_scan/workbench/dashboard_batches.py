@@ -331,6 +331,9 @@ class BatchGateway:
                "details_ref": diagnostic.get("details_ref") if diagnostic["recorded"] else None}
         return {"code": code, "message": message, "failure_diagnostic": ref}
 
+    def catalog(self):
+        return self.__records.catalog()
+
     def list(self, limit=50, offset=0):
         if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
             raise DashboardBatchError("batch_pagination_invalid", "每页需为1至100条，偏移需为非负整数")

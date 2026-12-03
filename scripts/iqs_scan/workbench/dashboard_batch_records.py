@@ -12,6 +12,7 @@ import uuid
 from collections.abc import Callable
 
 
+from .dashboard_job_catalog import read_job_catalog
 BATCH_PROTOCOL = "iqs.dashboard_batch_reference/1.0.0"
 BATCH_STATES = frozenset({
     "running", "draining", "paused", "blocked", "owner_ready",
@@ -131,6 +132,9 @@ class BatchRecords:
 
     def read(self, batch_id: str) -> dict:
         return self.__load(self.path(batch_id), requested=True)
+
+    def catalog(self):
+        return read_job_catalog(self.__root, "batch-*.json", self.__load)
 
     def list(self) -> list[dict]:
         return [self.__load(path) for path in sorted(self.__root.glob("batch-*.json"))]

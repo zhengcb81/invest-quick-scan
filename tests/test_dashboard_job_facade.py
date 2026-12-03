@@ -14,6 +14,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from iqs_scan.workbench.dashboard_job_facade import (OwnerJobError, OwnerJobFacade, RECOVERY_DURABLE,
                                   RECOVERY_UNAVAILABLE)
 
+from iqs_scan.workbench.dashboard_job_catalog import NativeJobCatalog, NativeJobRef
+
+
+def catalog_for(records):
+    return NativeJobCatalog(tuple(
+        NativeJobRef(job_id, row.get("updated_at") or row.get("created_at") or "")
+        for job_id, row in records.items()
+    ))
+
+
 JOBVIEW_FIELDS = {"command_id", "owner", "owner_job_id", "status", "status_known",
                   "allowed_actions", "started_at", "updated_at", "cost", "cost_state",
                   "error", "recovery_capability"}
@@ -48,6 +58,9 @@ class FakeExecution:
         self.control_calls = []
         self.runs = {}
         self._counter = 0
+
+    def catalog(self):
+        return catalog_for(self.runs)
 
     def launch(self, run_id, record):
         base = {"run_id": run_id, "bundle_id": "b1", "bundle_fingerprint": "f" * 64,
@@ -103,6 +116,9 @@ class FakePrepJobs:
         self.jobs = {}
         self.control_calls = []
 
+    def catalog(self):
+        return catalog_for(self.jobs)
+
     def get(self, job_id):
         if job_id not in self.jobs:
             class Unknown(Exception):
@@ -120,6 +136,9 @@ class FakeDeliveryJobs:
     def __init__(self):
         self.jobs = {}
         self.control_calls = []
+
+    def catalog(self):
+        return catalog_for(self.jobs)
 
     def get(self, job_id):
         if job_id not in self.jobs:
@@ -143,6 +162,9 @@ class FakeBatches:
     def __init__(self):
         self.batches = {}
         self.control_calls = []
+
+    def catalog(self):
+        return catalog_for(self.batches)
 
     def get(self, batch_id):
         if batch_id not in self.batches:
@@ -661,7 +683,7 @@ def test_list_jobs_bounded_page_cursor_and_authoritative_flag(tmp_path, gates):
     page = facade.list_jobs(limit=5)
     assert len(page["items"]) == 5
     assert page["page"]["total"] == 8
-    assert page["page"]["next_cursor"].startswith("v1:")
+    assert page["page"]["next_cursor"].startswith("v2:")
     assert page["page"]["total_status"] == "exact"
     assert page["work_completion_authoritative_default"] is False
     assert all(row["work_completion_authoritative"] is False for row in page["annotations"])
@@ -672,6 +694,50 @@ def test_list_jobs_bounded_page_cursor_and_authoritative_flag(tmp_path, gates):
     assert len(ids) == 8  # bound jobs listed once, through their command
     unbound = [row for row in second["annotations"] if row["command_bound"] is False]
     assert unbound and unbound[0]["owner_job_id"] == "run-" + "1" * 32
+
+
+
+def test_job_catalog_legacy_cursor_reaches_run_after_10000(tmp_path, gates, monkeypatch):
+    gateway = gates["execution"]
+    for index in range(10001):
+        gateway.launch("run-" + f"{index:032x}", {"process_state": "running", "launcher_state": "running"})
+    lookups = []
+    tasks = gateway.tasks
+
+    def exact_only(**options):
+        lookups.append(options["run_ids"])
+        assert options["inspect_owner"] is False
+        return tasks(**options)
+
+    monkeypatch.setattr(gateway, "tasks", exact_only)
+    page = make_facade(tmp_path, gates).list_jobs(cursor="v1:MTAwMDA=", limit=2)
+    assert page["page"]["total"] == 10001
+    assert page["page"]["total_status"] == "exact"
+    assert page["page"]["next_cursor"] is None
+    expected = "run-" + "0" * 32
+    assert [row["owner_job_id"] for row in page["items"]] == [expected]
+    assert lookups == [[expected]]
+
+
+def test_job_catalog_key_cursor_does_not_repeat_after_newer_insert(tmp_path, gates):
+    facade = make_facade(tmp_path, gates)
+    gateway = gates["execution"]
+
+    def record(index, when):
+        job_id = "run-" + f"{index:032x}"
+        gateway.launch(job_id, {"process_state": "running", "launcher_state": "running", "created_at": when})
+        return job_id
+
+    old = record(1, "2026-11-07T00:00:00Z")
+    visible = record(2, "2026-11-08T00:00:00Z")
+    first = facade.list_jobs(limit=1)
+    assert [row["owner_job_id"] for row in first["items"]] == [visible]
+    latest = record(3, "2026-11-09T00:00:00Z")
+    second = facade.list_jobs(cursor=first["page"]["next_cursor"], limit=1)
+    assert [row["owner_job_id"] for row in second["items"]] == [old]
+    assert second["page"]["snapshot_id"] != first["page"]["snapshot_id"]
+    assert second["page"]["next_cursor"] is None
+    assert [row["owner_job_id"] for row in facade.list_jobs(limit=1)["items"]] == [latest]
 
 
 def test_bound_command_projects_jobview_command_id(tmp_path, gates):

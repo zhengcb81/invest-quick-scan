@@ -12,6 +12,7 @@ import re
 import uuid
 
 from ..foundation.api import record_operation_failure, replace_after_readers_close
+from .dashboard_job_catalog import read_job_catalog
 
 
 def read_execution_json(path):
@@ -85,23 +86,38 @@ class ExecutionReferenceStore:
         self.__is_registered = is_registered
 
     def query(self, run_ids: Iterable[str] | None = None) -> list[dict]:
-        selected = frozenset(run_ids) if run_ids is not None else None
-        return [
-            self.__observe(path)
-            for path in sorted(self.__root.glob("run-*.json"))
-            if selected is None or path.stem in selected
+        if run_ids is None:
+            return [self.__observe(path) for path in sorted(self.__root.glob("run-*.json"))]
+
+        paths = [
+            self.__root / (run_id + ".json") for run_id in set(run_ids)
+            if isinstance(run_id, str) and re.fullmatch(r"run-[a-f0-9]{32}", run_id)
         ]
+        values = []
+        for path in sorted(paths):
+            try:
+                path.stat()
+            except FileNotFoundError:
+                continue
+            except OSError:
+                pass  # The original reader records unreadable history.
+            values.append(self.__observe(path))
+        return values
+
+    def catalog(self):
+        return read_job_catalog(self.__root, "run-*.json", self.__read)
 
     def write(self, path: Path, record: dict) -> None:
         _write(path, record)
+
+    def __read(self, path: Path) -> dict:
+        return _validate_reference(read_execution_json(path), path.stem)
 
     def __observe(self, path: Path) -> dict:
         value = None
         try:
             value = read_execution_json(path)
-            if not _matches_reference(value, path.stem):
-                raise ValueError("invalid_process_reference")
-            return value
+            return _validate_reference(value, path.stem)
         except (OSError, ValueError) as error:
             cause = execution_json_digest([type(error).__name__, str(error)])[:16]
             occurrence = execution_json_digest([path.stem, cause])[:24]
@@ -129,6 +145,12 @@ class ExecutionReferenceStore:
             if reference := diagnostic.get("details_ref"):
                 row["failure_details_ref"] = reference
             return row
+
+
+def _validate_reference(value: object, file_id: str) -> dict:
+    if not _matches_reference(value, file_id):
+        raise ValueError("invalid_process_reference")
+    return value
 
 
 def _matches_reference(value: object, file_id: str) -> bool:

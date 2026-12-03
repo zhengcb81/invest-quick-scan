@@ -15,6 +15,7 @@ from ..foundation.api import (
     operation_scope, read_owned_operation_failure, record_operation_checkpoint, record_operation_failure,
     replace_after_readers_close,
 )
+from .dashboard_job_catalog import read_job_catalog
 from .dashboard_locks import control_lock, ControlBusyError
 
 
@@ -215,6 +216,9 @@ class PreparationJobs:
             except Exception as exc:
                 record['phase_read_error'] = getattr(exc, 'code', 'preparation_phase_unavailable')
         return record
+
+    def catalog(self):
+        return read_job_catalog(self.state_root, "prepjob_*.json", self._read)
 
     def list(self):
         if not self.state_root.exists():
