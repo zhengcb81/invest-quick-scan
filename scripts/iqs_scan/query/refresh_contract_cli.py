@@ -15,14 +15,23 @@ def main(argv=None):
     return execute(parse_refresh_args(argv))
 
 
+def _read_input(handle, max_bytes):
+    if max_bytes is None:
+        return handle.read()
+    raw = handle.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError("refresh_input_too_large")
+    return raw
+
+
 def execute(args: Namespace) -> int:
     try:
+        max_bytes = None if args.operation == "inspect-preview" else contract.MAX_BYTES
         if args.input == Path('-'):
-            raw = sys.stdin.buffer.read(contract.MAX_BYTES + 1)
+            raw = _read_input(sys.stdin.buffer, max_bytes)
         else:
             with args.input.open('rb') as handle:
-                raw = handle.read(contract.MAX_BYTES + 1)
-        if len(raw)>contract.MAX_BYTES:raise ValueError('refresh_input_too_large')
+                raw = _read_input(handle, max_bytes)
         value=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=module_contract.unique_json_object)
         if not isinstance(value,dict):raise ValueError('refresh_object_required')
         if args.operation=='targets':
@@ -43,6 +52,11 @@ def execute(args: Namespace) -> int:
             if set(value) != {'request', 'preview', 'owner_state'}:
                 raise ValueError('refresh_input_fields')
             result = contract.validate_frozen_record(**value)
+        elif args.operation == 'inspect-preview':
+            fields = ('preview', 'request', 'owner_state', 'now')
+            if not value.keys() >= set(fields):
+                raise ValueError('refresh_input_fields')
+            result = contract.inspect_preview(**{key: value[key] for key in fields})
         else:
             if set(value)!={'preview','request','owner_state','now'}:raise ValueError('refresh_input_fields')
             result=contract.validate_preview(**value)

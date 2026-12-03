@@ -25,5 +25,6 @@ def parse_query_args(argv: Sequence[str] | None = None) -> Namespace:
 def parse_refresh_args(argv: Sequence[str] | None = None) -> Namespace:
     parser=RuntimeArgumentParser(description='Fixed offline preview validator. Never authenticates a supplied owner JSON.')
     parser.add_argument('--input',type=Path,required=True)
-    parser.add_argument('--operation',choices=('request','policy','preview','validate-preview','targets','frozen-record'),required=True)
+    parser.add_argument('--operation', choices=('request', 'policy', 'preview', 'validate-preview',
+                                                 'inspect-preview', 'targets', 'frozen-record'), required=True)
     return parser.parse_args(argv)
