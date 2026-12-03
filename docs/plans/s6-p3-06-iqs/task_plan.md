@@ -1,5 +1,11 @@
 # S6 P3-06 IQS 离线时间政策
 
+## 2026-12-03 当前切片
+
+- [x] IQS-G05 的显式透镜列表已按同版独审、公开命令、离线 wheel 和正式双平台验收，并入 master。[发布交接](review/p3-r06/iqs-g05-lens/handoff.md)
+- [ ] 通用手动覆盖、G14 风险与题目优先级、P3-06 原整卡按各自验收项收尾。
+
+
 用 PLAN_ID=s6-p3-06-iqs、PWF_PLAN_ROOT=docs/plans 读取本卡。父计划为 company-wiki 的模块蓝图 M08。
 
 1. 以发布 788f8d0ec8abff0a3f68af40bfd0960ce940991b 冻结旧路径，实际 -I -S 没有任何 StockWiki 模块可用。验证正式离线 assess_reuse 的两种政策。

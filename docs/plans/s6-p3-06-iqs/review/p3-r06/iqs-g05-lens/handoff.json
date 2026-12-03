@@ -1,0 +1,131 @@
+{
+  "schema": "iqs-g05-lens-acceptance/1",
+  "scope": "IQS-G05 enabled_lenses",
+  "state": "merged",
+  "base_commit": "d94ce2da7491e49076b7028d796cc27f5b8067bf",
+  "candidate_commit": "2780fae36b6540fea00c5546a7afe0a2e3b767cb",
+  "published_ref": "refs/heads/master",
+  "published_commit": "37eaaedbc221eb1d55b773a2863494a617cfd233",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/20",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47000864396",
+    "successful_jobs": 6,
+    "candidate_commit": "2780fae36b6540fea00c5546a7afe0a2e3b767cb"
+  },
+  "initial_ci": {
+    "candidate_commit": "b7dc45b9889a451c6e5c63af0a0d14c3f7880554",
+    "run_id": 46999845855,
+    "cause": "unassigned new routing regression file in the IQS offline suite manifest",
+    "repair": "register the existing tests in their owner suite without changing runtime or coverage assertions",
+    "local_tests_passed": 25
+  },
+  "git_blob_sha256": {
+    "routing_py_base": "928515d67767f090bd96ba4299388f7be2d14573347e30ad526037e2e0b9519d",
+    "routing_py_published": "088dca4bcfba1eb2f17f1ceb6a2e13298e248a5fe4d11b56c6fd6bdd016f4d15",
+    "new_regressions": "72f2ffda403a932c5a566eec1d2794e3ac1a470a2c40099c63de6b637b62f1d4",
+    "original_routing_tests_unchanged": "66c5514ab9b84236e95b9959a881eaa123d396ded13b270156de485c4f0f35b8"
+  },
+  "author_candidate": {
+    "state_at_intake": "uncommitted",
+    "working_tree_routing_sha256": "125079b662b318b2dbb372623fd301058e4e534e8671e6d6de7a352672933d03",
+    "regressions": {
+      "tests_passed": 44,
+      "subtests_passed": 35,
+      "exit_code": 0
+    },
+    "baseline_reproduction": [
+      {
+        "name": "bare_list",
+        "policy": {
+          "enabled_lenses": [
+            "fixture_lens"
+          ]
+        },
+        "exit_code": 1,
+        "error": "AttributeError: 'list' object has no attribute 'items' (routing.py:532)"
+      },
+      {
+        "name": "legacy_dict",
+        "exit_code": 0,
+        "result": "fixture_lens selected, basis=manual, reason_code=user_override, manual_override present"
+      },
+      {
+        "name": "empty",
+        "exit_code": 0,
+        "result": "investment_lenses=[], fixture_lens rejected/not_requested"
+      },
+      {
+        "name": "unknown_legacy",
+        "exit_code": 2,
+        "error": "Error: unknown user investment lens"
+      }
+    ],
+    "independent_source_review": {
+      "reviewer": "independent agent (Explore, fresh context)",
+      "verdict": "PASS",
+      "note": "diff confined to authorized sites; legacy branch byte-identical; TTL gate and generic manual_overrides untouched"
+    }
+  },
+  "receiving_review": {
+    "result": "accept",
+    "targets": [
+      "tests/test_registered_lens_selection.py",
+      "tests/test_routing.py::RoutingTests::test_new_lens_requires_registered_policy_and_explicit_nontransferable_authorization"
+    ],
+    "tests_passed": 7,
+    "subtests_passed": 6,
+    "native_quick_scan_cli": {
+      "cases": {
+        "explicit": {
+          "route": 0,
+          "compose": 0,
+          "lenses": [
+            "fixture_lens",
+            "lens_two"
+          ],
+          "id": "route_b243e835b2ac46af0dd6b26322fd769f067b3a39e1df84a4e7c71dcb311b2b09"
+        },
+        "legacy": {
+          "route": 0,
+          "compose": 0,
+          "lenses": [
+            "fixture_lens"
+          ],
+          "id": "route_14ce00a2acb1457a248aff7df8474c151d4e656f3caafb0f167bab6b5c2c782e"
+        },
+        "unrequested": {
+          "route": 0,
+          "compose": 0,
+          "lenses": [],
+          "id": "route_39c005d881f35986048b81e3a24cb23eea8110ab589ad06d78059805197245aa"
+        },
+        "invalid": {
+          "route": 2
+        },
+        "non_lens": {
+          "route": 2
+        },
+        "foreign_module": {
+          "route": 2
+        }
+      },
+      "package_unchanged_files": 56
+    },
+    "installed_wheel": {
+      "sha256": "7b54325ae60b3d4b3baf235136f54e35aa537546248c4489c3bbff7f1e957436",
+      "public_operations": [
+        "resolve_route_decision",
+        "validate_route_for_execution",
+        "compose_from_route"
+      ]
+    },
+    "isolated_test_roots_removed": true,
+    "provider_requests": 0,
+    "author_workspace_modified": false
+  },
+  "open_followup": [
+    "IQS-G05 general manual override",
+    "IQS-G14 risk and question priority",
+    "P3-06 architecture acceptance"
+  ]
+}

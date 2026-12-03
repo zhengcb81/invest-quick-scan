@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## 2026-12-03 IQS-G05 已注册透镜
+
+候选 2780fae36b6540fea00c5546a7afe0a2e3b767cb 通过 7 项与 6 子例接收回归、离线 CLI 六组和 wheel 三个公开操作。测试清单登记后的本地验证 25 项通过，正式 CI 6/6，合入 master@37eaaedbc221eb1d55b773a2863494a617cfd233。[回执](review/p3-r06/iqs-g05-lens/handoff.json)
+
 - 固定隔离工作区 C:/Temp/s6a/i36，收据放于 C:/Temp/s6a/i36-proof。已核对 8766 与在途内容恢复分支不属于本卡写范围。
 - 已复现两个原生 -I -S 的 ModuleNotFoundError，收据 standalone-red.xml。已改到 IQS 自有时间合同并删除两条死模块路径。
 - 固定矩阵记录真实 StockWiki 公共函数的原发布号 51816f59、纯值规则与源文件 LF 哈希。两个政策各用八项结果在无 StockWiki 的真实新进程重现，包括起始钟更早、精确过期、失效优先、保留未知、跨月和秒截断。
