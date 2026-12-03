@@ -1,0 +1,44 @@
+{
+  "schema": "iqs-historical-answer-replay-acceptance/1",
+  "scope": "IQS-G16 read-only historical inputs replay",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "77ec5f47ecbb36f14e78c104b5a333c1957c5856",
+  "source": "005ef755c62196719c0762895718af67f116f67a",
+  "published_ref": "refs/heads/master",
+  "published_commit": "9e77ef1ee308046c7fe06e796e371c05cdc7f220",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/27",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47031549427",
+    "success_jobs": 6
+  },
+  "baseline": {
+    "archive_package_id": "pkg_c569ac9753d6b2848264ace794e99e64e21c688ac550fb56d7fd1a9088ce28dd",
+    "manifest_questions": 43,
+    "manifest_validated": true,
+    "build_exit": 2,
+    "build_writes": 0,
+    "replay_entry_available": false,
+    "duplicate_receipt_false_acceptance_reproduced_before_reader_fix": true
+  },
+  "green": {
+    "local_passed": 183,
+    "local_subtests_passed": 61,
+    "independent_review": {
+      "source": "005ef755c62196719c0762895718af67f116f67a",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "passed": 10
+    },
+    "frozen_archive_manifest_verified": true,
+    "frozen_zero_row_fact_verified": true,
+    "frozen_identity_still_distinct": true,
+    "historical_observations_issued": false,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  },
+  "open": [
+    "provisional identity handling outside the canonical observation publishing route"
+  ]
+}

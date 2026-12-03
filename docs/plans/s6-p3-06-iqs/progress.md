@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G16 只读历史回答回放发布
+
+005ef755c62196719c0762895718af67f116f67a 的 183 项和 61 子测、独审 10 项以及正式 CI 6/6 通过，合入 master@9e77ef1ee308046c7fe06e796e371c05cdc7f220。已有历史包与零项事实的验证可在不出网时复跑。[回执](review/p3-r06/historical-answer-replay/handoff.json)
+
 ## G07 原始观察完整读取发布
 
 候选 27de277be5f416c17cddafaf9f47809bddc0fbba 的 201 项本机、10 项独审、及正式 6/6 CI 通过，合入 master@04b9330a5e1e47c3448b2eb665c9ec6b15909057。三条读命令原样返回 622,132 字节的观察，七条无效控制仍拒绝。[回执](review/p3-r06/full-original-observation/handoff.json)
