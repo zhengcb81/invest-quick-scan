@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G08 搜索分页
+
+候选 e41f1b831472aa496ac35bdeb6e02e91901034d1 由精确同版独审和 CI 6/6 验收，合入 master@b286519df6b68341dc9fe3d02d2eebd1ebd28605。实际同条件令牌续页、缓存过期、无令牌、查询切换和配置隔离均通过，真实 StockWiki 公开读取零调用外部供应商。[验收记录](review/p3-r06/result-snapshot-refresh/handoff.md)
+
 ## 只读刷新预览验收
 
 候选 e031c51ea854d49675f28fd5fccc42c7be433888 本机 79 项通过，并经独立审查和同版 CI 6/6，合入 master@76710c7efcea8469695ed19ff78cd4f60f729324。14,500 行的原样归档、原 ID、三种历史协议方言及真实不合法输入均复验，零 provider 调用。[验收记录](review/p3-r06/refresh-preview-read/handoff.md)

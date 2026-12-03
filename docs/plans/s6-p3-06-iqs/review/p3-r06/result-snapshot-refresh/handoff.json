@@ -1,0 +1,64 @@
+{
+  "schema": "iqs-result-snapshot-refresh-acceptance/1",
+  "scope": "IQS-G08 owner results search pagination",
+  "status": "accepted_and_merged",
+  "base": "e7a182f837241c9728b77ec88e7df198c6acd38f",
+  "source": "e41f1b831472aa496ac35bdeb6e02e91901034d1",
+  "published_ref": "refs/heads/master",
+  "published_commit": "b286519df6b68341dc9fe3d02d2eebd1ebd28605",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/22",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47009889905",
+    "success_jobs": 6
+  },
+  "baseline": {
+    "fresh_bound_token": "HTTP 200, originally frozen order",
+    "expired_token": "HTTP 409 snapshot_expired",
+    "legacy_unbound_token": "HTTP 409 snapshot_expired",
+    "cross_query_or_configuration": "HTTP 409 snapshot_expired",
+    "nonzero_offset_without_token": "HTTP 409 snapshot_required"
+  },
+  "green": {
+    "http_passed": 45,
+    "independent_review": {
+      "source": "e41f1b831472aa496ac35bdeb6e02e91901034d1",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "focused_http_cases_passed": 4,
+      "checks": [
+        "matching token returns isolated copy of prior snapshot",
+        "expired/unbound/mismatched tokens never gate authorized local search",
+        "original selection and offset retained",
+        "owner rows do not cross deployments",
+        "finite cache and stale token replacement retained"
+      ]
+    },
+    "real_owner_native_fixture": {
+      "stockwiki_source": "4a1a3bc286e5a75399f0e38e3baf372cdb362b39",
+      "path": "GET /api/product/results",
+      "rows": 2,
+      "pages_checked": 5,
+      "search_cases": [
+        "first",
+        "retained",
+        "expired",
+        "different_query",
+        "no_token"
+      ],
+      "provider_calls": 0,
+      "llm_calls": 0,
+      "runtime_service_restarted": false
+    },
+    "tracked_temporary_roots_restored": true
+  },
+  "existing_external_owner_fixture": {
+    "result": "verified_fail_same_on_base_and_candidate",
+    "owner_source": "4a1a3bc286e5a75399f0e38e3baf372cdb362b39",
+    "affected_direct_legacy_membership_tests": [
+      "test_member_list_projects_original_identity_name_and_security_without_writes",
+      "test_universe_original_add_remove_restore_and_stale_preview"
+    ],
+    "refusal": "membership_request_required: use apply_membership_request for schema 7+",
+    "follow_up": "legacy fixture or supported public membership request, owned separately"
+  }
+}
