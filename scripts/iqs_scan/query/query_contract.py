@@ -192,7 +192,7 @@ def validate_owner_observation_reference(row,expected_owner):
     expected={k:row[k] for k in ('payload_sha256','observation_sequence','ack_sequence',
                                   'ingest_status','qualification_status')}
     expected['binding_sha256']=_digest(row['subject_binding']) if row['subject_binding'] is not None else None
-    if set(ref)-{'question_contract'}!=set(expected) or any(ref.get(k)!=v for k,v in expected.items()):
+    if not expected.keys() <= ref.keys() or any(ref[k] != value for k, value in expected.items()):
         raise ValueError('query_owner_observation_reference_mismatch')
     # bool == 1 is not a valid sequence attestation.
     if any(type(ref[k]) is not int for k in ('observation_sequence','ack_sequence')):
@@ -355,9 +355,8 @@ def validate_response(value,*,expected_request,expected_owner):
 
 
 def _validate_response(value,*,expected_request,expected_owner,read_original):
-    if (not isinstance(expected_owner,dict) or not {'store_id'}<=set(expected_owner)
-        or set(expected_owner)-{'store_id','observation_refs'}
-        or not isinstance(expected_owner['store_id'],str) or not expected_owner['store_id'].strip()):
+    if (not isinstance(expected_owner,dict) or not isinstance(expected_owner.get('store_id'),str)
+        or not expected_owner['store_id'].strip()):
         raise ValueError('query_independent_owner_required')
     if any(value[n]!=expected_request[n] for n in ('schema_version','request_id','operation')):
         raise ValueError('query_request_binding_mismatch')
