@@ -539,8 +539,7 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/ResearchLead"
-              },
-              "maxItems": 1000
+              }
             },
             "missing_observation_ids": {
               "type": "array",
