@@ -1,0 +1,44 @@
+{
+  "schema": "iqs-owner-job-catalog-acceptance/1",
+  "scope": "IQS G07 read-only public job catalog",
+  "status": "accepted_and_merged",
+  "gate_complete": false,
+  "base": "0c18d64edf17822fa19d790af38e81f3011b0be7",
+  "source": "75b46f630c24c44c6ae2255ed50d63dd9d3800fe",
+  "published_ref": "refs/heads/master",
+  "published_commit": "232fdf6c76f0df0ecc65758e1c7b2036b04ae89a",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/29",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47037179555",
+    "success_jobs": 6
+  },
+  "baseline": {
+    "persisted_job_count": 203,
+    "public_exact_total": 200
+  },
+  "green": {
+    "native_component_passed": 392,
+    "exact_local_passed": 63,
+    "post_merge_g16_g07_public_combined_passed": 15,
+    "independent_review": {
+      "source": "75b46f630c24c44c6ae2255ed50d63dd9d3800fe",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "passed": 12
+    },
+    "public_exact_total": 203,
+    "all_rows_reachable_exactly_once": true,
+    "legacy_cursor_reaches_10001st_run": true,
+    "moving_catalog_key_cursor": true,
+    "damaged_ref_reports_estimate": true,
+    "old_source_bytes_preserved": true,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  },
+  "open": [
+    "research context volume",
+    "pool projection and paging",
+    "loopback transport limit"
+  ]
+}
