@@ -1,5 +1,9 @@
 # S6 P3-06 IQS 进度
 
+## G16 临时主体原始归属发布
+
+候选 12e129efb504f542d169736592beee23d4432b06 通过本机 143 项和 131 子测、修正导入后 128 项和 61 子测、独审 9 项与正式 CI 6/6，合入 master@5c40fbcec38c1530f435f454c42de3ea9c59d5a5。已见真实合同夹具下旧版 4 条误拒和 2 条正确拒绝。复验两种绑定号、临时身份不变、明确零项历史事实和发布边界。[回执](review/p3-r06/provisional-owner-observation/handoff.json)
+
 ## G16 只读历史回答回放发布
 
 005ef755c62196719c0762895718af67f116f67a 的 183 项和 61 子测、独审 10 项以及正式 CI 6/6 通过，合入 master@9e77ef1ee308046c7fe06e796e371c05cdc7f220。已有历史包与零项事实的验证可在不出网时复跑。[回执](review/p3-r06/historical-answer-replay/handoff.json)

@@ -1,0 +1,50 @@
+{
+  "schema": "iqs-provisional-owner-observation-acceptance/1",
+  "scope": "IQS-G16 owner-bound provisional work and historical observations",
+  "status": "accepted_and_merged",
+  "gate_complete": true,
+  "base": "0c18d64edf17822fa19d790af38e81f3011b0be7",
+  "source": "12e129efb504f542d169736592beee23d4432b06",
+  "published_ref": "refs/heads/master",
+  "published_commit": "5c40fbcec38c1530f435f454c42de3ea9c59d5a5",
+  "pull_request": "https://github.com/zhengcb81/invest-quick-scan/pull/28",
+  "official_ci": {
+    "url": "https://github.com/zhengcb81/invest-quick-scan/actions/runs/47036177335",
+    "success_jobs": 6
+  },
+  "baseline": {
+    "released_owner_fixture_validation_passed": true,
+    "false_refusals": 4,
+    "required_refusals": 2
+  },
+  "green": {
+    "local_passed": 143,
+    "local_subtests_passed": 131,
+    "initial_exact_source": "2d8bc741eb87a46e7afefb8da49554e6d8bedcf4",
+    "initial_ci": {
+      "run_id": 47034895762,
+      "failed_rule": "AT-06",
+      "resolution": "use an ordinary module-level standard-library-only helper import"
+    },
+    "corrected_exact_local_passed": 128,
+    "corrected_exact_local_subtests_passed": 61,
+    "independent_review": {
+      "source": "12e129efb504f542d169736592beee23d4432b06",
+      "reviewer": "ROOT",
+      "verdict": "PASS",
+      "passed": 9
+    },
+    "owner_binding_dialects": [
+      "BND",
+      "BIND"
+    ],
+    "exact_owning_subject_retained": true,
+    "provisional_identity_retained": true,
+    "frozen_zero_fact_verified": true,
+    "foreign_scope_and_missing_sources_rejected": true,
+    "unauthorized_formal_publish_or_dispatch": false,
+    "provider_requests": 0,
+    "production_writes": 0,
+    "scratch_restored": true
+  }
+}
