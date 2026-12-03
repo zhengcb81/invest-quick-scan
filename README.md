@@ -13,7 +13,7 @@ python scripts/open_dashboard.py
 
 本机原部署地址为 `http://127.0.0.1:8766/`。服务已启动时可直接打开，无需再启动一份。重启此本机配置可运行 `python scripts/open_dashboard.py --no-refresh --port 8766 --dashboard-config config/dashboard.local.json`。
 
-完整设置由原子配置文件统一保存和读取。需要为本机部署限定读写工作量时，可在启动环境中设置正整数字节数 `IQS_DASHBOARD_SETUP_MAX_BYTES`。该预算计入 UTF-8 配置文件的实际字节，回环设置 PUT 另计固定的版本封装。缺省时按原配置结构校验。其他 API 请求仍限 1 MiB。
+完整设置由原子配置文件统一保存和读取。需要为本机部署限定读写工作量时，可在启动环境中设置正整数字节数 `IQS_DASHBOARD_SETUP_MAX_BYTES`。该预算计入 UTF-8 配置文件的实际字节，回环设置 PUT 另计固定的版本封装。缺省时按原配置结构校验。持续收到数据的设置上传沿用连接的空闲超时。需要整次上传时限时，可在启动环境用 `IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS` 指定有限正秒数。其他 API 请求仍限 1 MiB。
 
 终端打印本机地址，默认 `http://127.0.0.1:8765/`。端口被占用时使用其他空闲端口，以终端输出为准。浏览器打开后进入工作台。五个工作区为总览、扫描、公司研究、题库和设置；各自包含原有子页面，旧地址仍可使用。可维护名单、查看原结果、按题义和分数条件筛选、比较不同观测，并预览和运行已登记扫描包。Ctrl+C停止服务。
 

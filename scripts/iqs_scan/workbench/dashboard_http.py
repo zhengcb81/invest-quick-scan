@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hmac
 import json
+import math
+import os
 import time
 from urllib.parse import urlsplit
 
@@ -12,6 +14,23 @@ MAX_BODY = 1024 * 1024
 _BODY_TIMEOUT = 10
 # A setup PUT carries the configuration plus a fixed SHA-256 revision and JSON keys.
 _SETUP_ENVELOPE_BYTES = len(json.dumps({"config": None, "revision_sha256": "0" * 64})) - len("null")
+
+
+class _SetupUploadTimeout(TimeoutError):
+    """The operator's optional complete-upload deadline expired."""
+
+
+def _setup_upload_timeout():
+    value = os.environ.get("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS")
+    if value is None:
+        return None
+    try:
+        seconds = float(value)
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError("expected a finite positive duration")
+        return seconds
+    except ValueError as error:
+        raise ValueError("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS 必须为有限的正秒数。") from error
 
 
 def _json_constant(value):
@@ -29,6 +48,8 @@ def _unique_object(pairs):
 
 def product_handler(base_handler, service):
     """Extend a static handler; no listener, database or model client is created here."""
+    upload_seconds = _setup_upload_timeout()
+
     class ProductHandler(base_handler):
         def handle_one_request(self):
             with operation_scope():
@@ -71,19 +92,27 @@ def product_handler(base_handler, service):
 
         def _read_setup_body(self, length):
             # Allocate only for bytes delivered by this authenticated loopback client.
-            deadline = time.monotonic() + _BODY_TIMEOUT
+            deadline = time.monotonic() + upload_seconds if upload_seconds is not None else None
             raw = bytearray()
             read = getattr(self.rfile, "read1", self.rfile.read)
             try:
                 while len(raw) < length:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        raise TimeoutError("setup upload timed out")
-                    self.connection.settimeout(remaining)
-                    chunk = read(min(64 * 1024, length - len(raw)))
+                    if deadline is not None:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0:
+                            raise _SetupUploadTimeout()
+                        self.connection.settimeout(min(_BODY_TIMEOUT, remaining))
+                    try:
+                        chunk = read(min(64 * 1024, length - len(raw)))
+                    except TimeoutError as error:
+                        if deadline is not None and time.monotonic() >= deadline:
+                            raise _SetupUploadTimeout() from error
+                        raise
                     if not chunk:
                         break
                     raw.extend(chunk)
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise _SetupUploadTimeout()
             finally:
                 self.connection.settimeout(_BODY_TIMEOUT)
             return raw
@@ -207,6 +236,10 @@ def product_handler(base_handler, service):
                         pending.extend((item, depth + 1) for item in value.values())
                     elif isinstance(value, list):
                         pending.extend((item, depth + 1) for item in value)
+            except _SetupUploadTimeout as error:
+                self._deny(408, 'setup_upload_timeout', f'设置上传超过配置的 {upload_seconds:g} 秒总时限。',
+                           error=error, drain=False)
+                return
             except (ValueError, UnicodeError, OSError, RecursionError) as error:
                 self._deny(400, 'invalid_json', '请求须为有效且无重复字段的JSON对象。', error=error, drain=not setup)
                 return

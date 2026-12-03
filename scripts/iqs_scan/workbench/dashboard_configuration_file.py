@@ -76,7 +76,10 @@ class DashboardConfigurationFile:
         lock_path = self.__path.with_name(self.__path.name + ".lock")
         try:
             with control_lock(lock_path):
-                if self.read().sha256 != expected_sha256:
+                current = self.read()
+                # Only an absent file represents the initial empty SHA. An existing
+                # zero-byte file may have appeared after the request read that SHA.
+                if (current.exists and not current.content) or current.sha256 != expected_sha256:
                     raise ProductError(
                         "stale_setup", "连接配置已变化，请刷新重试；原准备不会重做。", 409,
                     )

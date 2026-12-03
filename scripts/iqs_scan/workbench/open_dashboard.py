@@ -197,7 +197,12 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
         record_operation_failure(error, "dashboard.snapshot", directory=state_root, code=code)
         sys.stderr.write(f"Cannot build the read-only dashboard snapshot: {redact_diagnostic_text(str(code))}\n")
         return 2
-    handler = product_handler(_handler(static_root, snapshot_path, load_workbench_snapshot), service)
+    try:
+        handler = product_handler(_handler(static_root, snapshot_path, load_workbench_snapshot), service)
+    except ValueError as error:
+        record_operation_failure(error, "dashboard.config", code="invalid_setup_upload_timeout",
+                                 directory=state_root, refusal=True)
+        parser.exit(2, str(error) + "\n")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     except OSError as error:

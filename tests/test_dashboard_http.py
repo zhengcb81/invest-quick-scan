@@ -1253,6 +1253,7 @@ def test_setup_upload_deadline_and_native_document_depth(tmp_path, monkeypatch):
 
     monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
     monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS", raising=False)
     service = DashboardService(tmp_path)
     path = "/api/product/setup"
     with _isolated_endpoint(service, tmp_path) as endpoint:
@@ -1298,3 +1299,77 @@ def test_setup_rejects_invalid_json_before_replacing_the_revision(tmp_path, monk
         assert status == 400 and result["error"]["code"] == code
         assert service.config_path.read_bytes() == prior
     assert service.dispatch("GET", path)[1]["data"]["revision_sha256"] == revision
+
+
+def test_empty_existing_setup_is_preserved_on_startup_reload_and_replace(tmp_path, monkeypatch):
+    from iqs_scan.workbench.dashboard_configuration_file import DashboardConfigurationFile
+
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    service = DashboardService(tmp_path)
+    file = DashboardConfigurationFile(service.config_path)
+    missing = file.read()
+    service.config_path.parent.mkdir(parents=True, exist_ok=True)
+    service.config_path.touch()
+    with pytest.raises(ProductError) as failure:
+        DashboardService(tmp_path)
+    assert failure.value.code == "config_invalid_json"
+    path = "/api/product/setup"
+    with _isolated_endpoint(service, tmp_path) as endpoint:
+        for method, body in (("GET", None), ("PUT", _setup_wire({"workspace_label": "new"}, missing.sha256))):
+            status, result = call(endpoint, method, path, body, write_headers(endpoint))
+            assert status == 400 and result["error"]["code"] == "config_invalid_json"
+            assert service.config_path.read_bytes() == b""
+
+    # Another process can create the empty file after the request's read but before the replace lock.
+    with pytest.raises(ProductError) as conflict:
+        file.commit(service.config, expected_sha256=missing.sha256)
+    assert conflict.value.code == "stale_setup" and service.config_path.read_bytes() == b""
+    service.config_path.unlink()
+    assert service.dispatch("PUT", path, {"config": {"workspace_label": "valid"},
+                                         "revision_sha256": missing.sha256})[0] == 200
+
+
+@pytest.mark.parametrize("configured_seconds", [None, "10"])
+def test_setup_progress_uses_only_an_explicit_total_deadline(tmp_path, monkeypatch, configured_seconds):
+    from types import SimpleNamespace
+    from iqs_scan.workbench import dashboard_http
+
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
+    monkeypatch.delenv("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS", raising=False)
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
+    if configured_seconds is not None:
+        monkeypatch.setenv("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS", configured_seconds)
+    elapsed = [0.0]
+    monkeypatch.setattr(dashboard_http, "time", SimpleNamespace(monotonic=lambda: elapsed[0]))
+
+    class SteadyReader:
+        def __init__(self, source):
+            self.source = source
+
+        def __getattr__(self, name):
+            return getattr(self.source, name)
+
+        def read1(self, size):
+            chunk = self.source.read1(min(size, 9))
+            elapsed[0] += 1.1
+            return chunk
+
+    class SteadyClient(http.server.BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.rfile = SteadyReader(self.rfile)
+
+        def log_message(self, *args):
+            pass
+
+    service = DashboardService(tmp_path)
+    wire = _setup_wire({"workspace_label": "steady progress across the upload"}, hashlib.sha256(b"").hexdigest())
+    with _isolated_endpoint(service, tmp_path, product_handler(SteadyClient, service)) as endpoint:
+        status, result = call(endpoint, "PUT", "/api/product/setup", wire, write_headers(endpoint))
+    assert elapsed[0] >= 10
+    if configured_seconds is None:
+        assert status == 200 and result["data"]["config"]["workspace_label"] == "steady progress across the upload"
+    else:
+        assert status == 408 and result["error"]["code"] == "setup_upload_timeout"
+        assert not service.config_path.exists()

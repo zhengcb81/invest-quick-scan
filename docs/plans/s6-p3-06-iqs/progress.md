@@ -10,6 +10,8 @@
 
 Windows 私有无窗相关组 107 通过，4 项外部 UI/VIEW 资源条件用例跳过。初轮四个恢复测试的子进程使用 CP936，统一 PYTHONUTF8、PYTHONIOENCODING 后整组通过。此记录只覆盖同版和临时工作区；正式 CI 与独立验收由总控续记。[最终相关组](C:/Temp/s6a/iq-g07-setup-related-final.xml)
 
+独立检查发现两项首候选问题。现存零字节文件和缺失文件的字节摘要相同，服务冷启动、热重载和替换锁必须同时识别存在状态。原连接只在无进展时超时，持续收到数据超过十秒仍可完成。两个反例在修改前均已复现。修复后经真实端口、虚拟时钟及实际空闲连接核对，5 项定向通过。显式总时限返回 408 与 setup_upload_timeout。原有并发和大文件读取一并复验。[空原件 RED](C:/Temp/s6a/iq-g07-setup-empty-red.xml) [慢传 RED](C:/Temp/s6a/iq-g07-setup-clock-red.xml) [定向 GREEN](C:/Temp/s6a/iq-g07-setup-review-target.xml)
+
 ## G07 筛选池页面在实际容量内完整返回
 
 候选 675d7753ff75631d3aff2b7cfe0cacad23f58060 的 177 项本机、清单修正后针对性复验 3 项、1 项独审及正式 CI 6/6 通过，合入 master@4163d24ea0d1c31baef14295546fec1c955cc278。真实 StockWiki 公开调用与同份合成捕获返回 100、1 条，完整复现原 11.9 MB 大页超限和新续页。18,180 条原引用与不具金融资格语义保留。[回执](review/p3-r06/native-pool-page/handoff.json)

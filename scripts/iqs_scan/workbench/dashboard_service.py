@@ -54,12 +54,11 @@ class DashboardService:
     def _load(self, *, inactive_checked_config=None, keep_active_revision=False,
               snapshot: ConfigurationRevision | None = None):
         snapshot = self.__settings_file.read() if snapshot is None else snapshot
-        raw = snapshot.content
         revision = snapshot.sha256
-        if revision == self._config_revision:
+        if revision == self._config_revision and snapshot.exists == self.__config_persisted:
             return
         try:
-            supplied = snapshot.document() if raw else {}
+            supplied = snapshot.document()
         except (ValueError, UnicodeError) as exc:
             raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
         config = validate_config(supplied, self.root)
@@ -77,7 +76,7 @@ class DashboardService:
         )
         self.__config = config
         self._config_revision = revision
-        self.__config_persisted = bool(raw)
+        self.__config_persisted = snapshot.exists
         self._snapshots = ResultSnapshots()
 
     def _assert_inactive(self, *, next_config=None):
