@@ -277,13 +277,15 @@ def test_public_historical_replay_retains_archive_receipt_and_scope_checks(tmp_p
     assert set(path.name for path in tmp_path.iterdir()) == {"manifest.json", "answers.json", "receipts.json"}
 
 
-def test_public_replay_preserves_confirmed_zero_fact_with_frozen_fact_release(tmp_path):
+def frozen_zero_row_fact_packet(tmp_path, *, entity_id=None):
     package_id = "pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129"
     template, answers, receipt = fixture(fact=True)
     from iqs_scan.questions import module_registry, routing
 
     composition = tmp_path / "compose"
-    profile = template["profile"]
+    profile = {**template["profile"]}
+    if entity_id is not None:
+        profile["entity_id"] = entity_id
     rules = {row["module_id"]: row for row in module_registry.load_routing_policy(package_id)["rules"]}
     facts = [{
         "module_id": name, "confidence": "high", "evidence_type": rules[name]["evidence_tags"][0],
@@ -307,6 +309,11 @@ def test_public_replay_preserves_confirmed_zero_fact_with_frozen_fact_release(tm
     answer["evidence"][0]["claim"] = "The issuer reports no commercial customers in this reporting period."
     receipt["manifest_sha256"] = sa.digest(manifest)
     receipt["requests"]["FACT_10"]["prompt_sha256"] = question["prompt_sha256"]
+    return manifest, answers, receipt
+
+
+def test_public_replay_preserves_confirmed_zero_fact_with_frozen_fact_release(tmp_path):
+    manifest, answers, receipt = frozen_zero_row_fact_packet(tmp_path)
     packet = {"manifest": manifest, "answers": answers, "receipts": receipt}
     observed = _run_standard_packet(tmp_path, "replay", packet)
     assert observed.returncode == 0, observed.stderr

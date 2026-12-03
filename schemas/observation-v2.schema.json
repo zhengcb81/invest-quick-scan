@@ -11,7 +11,7 @@
     },
     "entity_id": {
       "type": "string",
-      "pattern": "^ENT_[A-Za-z0-9_]+$"
+      "pattern": "^ENT_[A-Za-z0-9_-]+$"
     },
     "security_id": {
       "anyOf": [
@@ -327,7 +327,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^BND_[A-Za-z0-9_]+$"
+        "pattern": "^(?:BND|BIND)_[A-Za-z0-9_-]+$"
       }
     }
   },

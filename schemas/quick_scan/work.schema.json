@@ -204,7 +204,7 @@
         },
         "entity_id": {
           "type": "string",
-      "pattern": "^ENT_[A-Za-z0-9_]+$"
+      "pattern": "^ENT_[A-Za-z0-9_-]+$"
         },
         "question_id": {
           "type": "string",
@@ -219,7 +219,7 @@
         "identity_state": {"enum": ["provisional", "verified"]},
         "source_binding_refs": {
           "type": "array", "minItems": 1, "uniqueItems": true,
-          "items": {"type": "string", "pattern": "^BND_[A-Za-z0-9_]+$"}
+          "items": {"type": "string", "pattern": "^(?:BND|BIND)_[A-Za-z0-9_-]+$"}
         },
         "scope": {
           "$ref": "#/definitions/Scope"
@@ -362,10 +362,13 @@
         {
           "if": {"properties": {"schema_version": {"const": "2.0.0"}}, "required": ["schema_version"]},
           "then": {"required": ["identity_revision", "source_binding_version", "identity_state", "source_binding_refs"]},
-          "else": {"not": {"anyOf": [
-            {"required": ["identity_revision"]}, {"required": ["source_binding_version"]},
-            {"required": ["identity_state"]}, {"required": ["source_binding_refs"]}
-          ]}}
+          "else": {
+            "properties": {"entity_id": {"pattern": "^ENT_[A-Za-z0-9_]+$"}},
+            "not": {"anyOf": [
+              {"required": ["identity_revision"]}, {"required": ["source_binding_version"]},
+              {"required": ["identity_state"]}, {"required": ["source_binding_refs"]}
+            ]}
+          }
         },
         {
       "if": {
@@ -381,9 +384,11 @@
       "then": {
         "properties": {
           "scope_id": {
-            "pattern": "^SEC_[A-Za-z0-9_.]+$"
+            "pattern": "^SEC_[A-Za-z0-9_.-]+$"
           }
-        }
+        },
+        "if": {"properties": {"schema_version": {"const": "2.0.0"}}, "required": ["schema_version"]},
+        "else": {"properties": {"scope_id": {"pattern": "^SEC_[A-Za-z0-9_.]+$"}}}
       }
     },
     {

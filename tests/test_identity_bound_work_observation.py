@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import unittest
 
+import pytest
 from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker, ValidationError
 
 
@@ -13,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import contract_validation as cv
 import standard_answers as sa
 from iqs_scan.foundation import work_contract as wc
-from test_standard_answers import published_fixture, rehash
+from test_standard_answers import frozen_zero_row_fact_packet, published_fixture, rehash
 
 
 def owner_context(**updates):
@@ -42,8 +43,10 @@ def work_item(**updates):
     return item
 
 
-def v2_observation(work, **updates):
-    record = sa.build_observations(*published_fixture(entity_id="ENT_A"))['observations'][0]
+def v2_observation(work, *, original=None, **updates):
+    if original is None:
+        original = sa.build_observations(*published_fixture(entity_id="ENT_A"))['observations'][0]
+    record = dict(original)
     record.update(
         schema_version="2.0.0", entity_id=work["entity_id"],
         question_id=work["question_id"], work_item_id=work["work_item_id"],
@@ -104,6 +107,99 @@ def current_proofs(work, record):
                                  "question_id": record["question_id"]},
         expected_observation_id=record["observation_id"],
     )
+
+
+@pytest.fixture(params=["BND_V21", "BIND_" + "a" * 32])
+def provisional_owner_projection(request):
+    from test_identity_contract import IdentityContractTests
+
+    source = IdentityContractTests()
+    entity = source._provisional_entity_v21()
+    listing = entity["listings"][0]
+    binding_ref = request.param
+    listing["source_binding_ref"] = binding_ref
+    receipt = source._scope_receipt_v21(entity)
+    source.validate_entity(entity, trusted_identity_receipts={receipt["receipt_id"]: receipt},
+                           trusted_source_bindings=source._bindings_for_v21(entity),
+                           wire_profile=cv.STOCKWIKI_G2B_COMPACT_WIRE_PROFILE)
+    context = owner_context(entity_id=entity["entity_id"], active_source_binding_refs=[binding_ref],
+                            security_binding_refs={listing["security_id"]: binding_ref})
+    return context, listing["security_id"], binding_ref
+
+
+@pytest.mark.parametrize("scope", ["entity", "security"])
+def test_owner_bound_provisional_v21_uuid_stays_readable_as_history(provisional_owner_projection, scope):
+    owner, security_id, binding_ref = provisional_owner_projection
+    entity_id = owner["entity_id"]
+    scope_id = entity_id if scope == "entity" else security_id
+    item = work_item(entity_id=entity_id, scope=scope, scope_id=scope_id, source_binding_refs=[binding_ref])
+    key = wc.logical_work_key_v2(entity_id, item["question_id"], 1, scope, scope_id,
+                                 identity_revision=1, source_binding_version=1,
+                                 identity_state="provisional", source_binding_refs=[binding_ref])
+    assert key == (entity_id, item["question_id"], 1, scope, scope_id, 1, 1, "provisional", (binding_ref,))
+    cv.validate_work_item_v2(item, trusted_identity_context=owner)
+
+    record = v2_observation(item, scope=scope, security_id=security_id if scope == "security" else None)
+    original_bytes = json.dumps(record, sort_keys=True).encode("utf-8")
+    completed = completed_work_item(item, record)
+    cv.validate_observation_identity_v2(record, completed, trusted_dispatch_identity_context=owner,
+                                        expected_observation_id=record["observation_id"])
+    proofs = current_proofs(item, record)
+    proofs["trusted_dispatch_identity_context"] = owner
+    assert cv.observation_identity_is_current(record, owner, **proofs)
+    verified_revision = {**owner, "identity_state": "verified", "scan_eligibility": "eligible_verified",
+                         "identity_revision": 2}
+    assert not cv.observation_identity_is_current(record, verified_revision, **proofs)
+    assert json.dumps(record, sort_keys=True).encode("utf-8") == original_bytes
+    assert record["identity_state_at_answer"] == "provisional"
+
+
+def test_provisional_v21_persisted_zero_fact_keeps_frozen_subject(tmp_path, provisional_owner_projection):
+    owner, _, binding_ref = provisional_owner_projection
+    entity_id = owner["entity_id"]
+    packet = frozen_zero_row_fact_packet(tmp_path, entity_id=entity_id)
+    original, = sa.build_observations(*packet)["observations"]
+    item = work_item(entity_id=entity_id, scope_id=entity_id, question_id=original["question_id"],
+                     source_binding_refs=[binding_ref])
+    record = v2_observation(item, original=original)
+    cv.validate_observation_identity_v2(
+        record, completed_work_item(item, record), trusted_dispatch_identity_context=owner,
+        expected_observation_id=record["observation_id"],
+    )
+    assert record["identity_state_at_answer"] == "provisional"
+    assert record["answer"] == original["answer"]
+    assert record["answer"]["status"] == "answered" and record["answer"]["items"] == []
+    rejected = {**owner, "security_binding_refs": {}}
+    with pytest.raises(ValueError):
+        cv.validate_observation_identity_v2(
+            record, completed_work_item(item, record), trusted_dispatch_identity_context=rejected,
+            expected_observation_id=record["observation_id"],
+        )
+
+
+def test_v21_references_require_exact_owner_binding_and_keep_legacy_contract(provisional_owner_projection):
+    owner, security_id, binding_ref = provisional_owner_projection
+    entity_id = owner["entity_id"]
+    item = work_item(entity_id=entity_id, scope="security", scope_id=security_id, source_binding_refs=[binding_ref])
+    with pytest.raises(ValueError):
+        cv.validate_work_item_v2(item, trusted_identity_context=None)
+    with pytest.raises(ValueError):
+        cv.validate_work_item_v2({**item, "scope_id": "SEC_55555555-5555-4555-8555-555555555555"},
+                                 trusted_identity_context=owner)
+    with pytest.raises(ValueError):
+        cv.validate_work_item_v2({**item, "source_binding_refs": ["BIND_" + "1" * 32]},
+                                 trusted_identity_context=owner)
+    with pytest.raises(ValueError):
+        wc.logical_work_key_v2("ENT_not-a-canonical-reference", item["question_id"], 1, "security", security_id,
+                               identity_revision=1, source_binding_version=1, identity_state="provisional",
+                               source_binding_refs=[binding_ref])
+    with pytest.raises(ValueError):
+        wc.logical_work_key(entity_id, item["question_id"], 1, "security", security_id)
+    legacy = {key: value for key, value in item.items() if key not in (
+        "identity_revision", "source_binding_version", "identity_state", "source_binding_refs")}
+    legacy["schema_version"] = "1.0.0"
+    with pytest.raises(ValidationError):
+        cv.validate_work_item(legacy, scope_owner_entity_id=entity_id)
 
 
 class IdentityBoundWorkObservationTests(unittest.TestCase):

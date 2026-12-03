@@ -187,24 +187,30 @@ def reuse_decision(observation: dict, expected: dict, now: str, work_item: dict 
     return "reuse" if freshness_status(observation, now) == "fresh" else "dispatch"
 
 
-def logical_work_key(entity_id: str, question_id: str, generation: int, scope: str, scope_id: str) -> tuple:
-    """Stable task identity; run/model/attempt do not create new primary work."""
+def _work_key_fields(entity_id: str, question_id: str, generation: int,
+                     scope: str, scope_id: str) -> tuple:
     for name, value in (("entity_id", entity_id), ("question_id", question_id), ("scope_id", scope_id)):
         if not isinstance(value, str) or not _IDENTIFIER.fullmatch(value):
             raise ValueError(f"invalid {name}")
-    if not re.fullmatch(r"ENT_[A-Za-z0-9_]+", entity_id):
-        raise ValueError("entity_id must use the identity contract's ENT_ prefix")
     if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
         raise ValueError("generation must be a positive integer")
     if scope not in {"entity", "security", "segment"}:
         raise ValueError("scope must be entity, security, or segment")
     if scope == "entity" and scope_id != entity_id:
         raise ValueError("entity-scoped work must use entity_id as scope_id")
+    return entity_id, question_id, generation, scope, scope_id
+
+
+def logical_work_key(entity_id: str, question_id: str, generation: int, scope: str, scope_id: str) -> tuple:
+    """Stable legacy task identity."""
+    key = _work_key_fields(entity_id, question_id, generation, scope, scope_id)
+    if not re.fullmatch(r"ENT_[A-Za-z0-9_]+", entity_id):
+        raise ValueError("entity_id must use the identity contract's ENT_ prefix")
     if scope == "security" and not re.fullmatch(r"SEC_[A-Za-z0-9_.]+", scope_id):
         raise ValueError("security scope_id must use the identity contract's SEC_ prefix")
     if scope == "segment" and not re.fullmatch(r"SEG_[A-Za-z0-9_]+", scope_id):
         raise ValueError("segment scope_id must use the identity contract's SEG_ prefix")
-    return entity_id, question_id, generation, scope, scope_id
+    return key
 
 
 def logical_work_key_v2(entity_id: str, question_id: str, generation: int,
@@ -212,7 +218,13 @@ def logical_work_key_v2(entity_id: str, question_id: str, generation: int,
                         source_binding_version: int, identity_state: str,
                         source_binding_refs: list[str]) -> tuple:
     """Identity-bound work key. An owner revision change cannot reuse old paid work."""
-    base = logical_work_key(entity_id, question_id, generation, scope, scope_id)
+    from ._schema_resources import _matches_identity_reference
+
+    base = _work_key_fields(entity_id, question_id, generation, scope, scope_id)
+    if not _matches_identity_reference("entity", entity_id):
+        raise ValueError("entity_id must match an owner identity reference")
+    if scope != "entity" and not _matches_identity_reference(scope, scope_id):
+        raise ValueError("scope_id must match an owner identity reference")
     for name, value in (("identity_revision", identity_revision),
                         ("source_binding_version", source_binding_version)):
         if isinstance(value, bool) or not isinstance(value, int) or value < 1:
@@ -220,8 +232,7 @@ def logical_work_key_v2(entity_id: str, question_id: str, generation: int,
     if identity_state not in {"provisional", "verified"}:
         raise ValueError("invalid identity_state")
     if (not isinstance(source_binding_refs, list) or not source_binding_refs
-            or not all(isinstance(ref, str) and re.fullmatch(r"BND_[A-Za-z0-9_]+", ref)
-                       for ref in source_binding_refs)
+            or not all(_matches_identity_reference("binding", ref) for ref in source_binding_refs)
             or source_binding_refs != sorted(set(source_binding_refs))):
         raise ValueError("source_binding_refs must be sorted unique binding IDs")
     return (*base, identity_revision, source_binding_version,
