@@ -100,6 +100,7 @@ QUESTION_KINDS: tuple[str, ...] = ("score", "fact")
 
 DECISIONS: tuple[str, ...] = (
     "reuse_candidate",
+    "reuse_with_advisory",
     "refresh_required",
     "not_assessable",
     "not_applicable",

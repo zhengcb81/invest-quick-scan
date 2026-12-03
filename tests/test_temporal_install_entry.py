@@ -653,3 +653,114 @@ def test_installed_workbench_commands_are_discoverable_in_the_same_wheel(clean_i
     suffix = ".exe" if WINDOWS else ""
     names = {"iqs-workbench", "iqs-thin-scan", "iqs-snapshot", "iqs-query"}
     assert {name for name in names if (bin_dir / (name + suffix)).is_file()} == names
+
+
+def _candidate_advisory_fixture():
+    obs = observation(answer={"status": "scored", "evidence": SATISFYING_EVIDENCE})
+    context = context_for(obs)
+    context.update(routing_prior={"perimeter_sha256": "a" * 64},
+                   routing_current={"perimeter_sha256": "a" * 64})
+    policy = {**CATALOG[obs["question_id"]], "policy_selection": resolve_policy(CANDIDATE)}
+    receipt = {key: obs[key] for key in ("entity_id", "scope", "question_id", "field_id", "observation_id")}
+    receipt.update(scope_id=context["scope_id"], policy_version=CANDIDATE,
+                   verified_at="2026-11-01T10:00:00Z", expires_at="2026-11-01T11:00:00Z",
+                   coverage={"search_executed": True, "search_receipt_id": "search-original",
+                             "sources_checked": ["issuer filing"], "cutoff": obs["information_cutoff"],
+                             "searched_at": "2026-11-01T09:30:00Z"})
+    return obs, context, policy, receipt
+
+
+@pytest.mark.parametrize("revision", [1, 2])
+def test_candidate_advisory_uses_historical_receipt_without_claiming_live_verification(revision):
+    obs, context, policy, receipt = _candidate_advisory_fixture()
+    context["identity_revision"] = revision
+    snapshot = json.dumps([obs, context, policy, receipt], sort_keys=True)
+    result = assess_reuse(obs, policy,
+                         now_utc="2026-11-01T12:00:00Z", information_cutoff=obs["information_cutoff"],
+                         context=context, verification_verifier=lambda *_: receipt)
+    assert result["decision"] == "reuse_with_advisory"
+    assert result["candidate_only"] is True and result["production_ready"] is False
+    assert result["actual_source_dates"]["verified_at"] is None
+    assert result["actual_source_dates"]["searched_at"] is None
+    clock = next(clock for clock in result["clock_assessments"] if clock["clock"] == "verification_clock")
+    assert clock["status"] == "expired" and clock["decision_effect"] == "advisory"
+    assert clock["reading"] is None
+    assert "verification_receipt_expired" in result["reason_codes"]
+    assert ("identity_revision_changed" in result["reason_codes"]) is (revision != obs["identity_revision"])
+    assert "fresh_and_compatible" not in result["reason_codes"]
+    assert result["legacy_equivalent"]["decision"] == ("reuse_candidate" if revision == 1 else "dispatch_new_work")
+    assert json.dumps([obs, context, policy, receipt], sort_keys=True) == snapshot
+
+
+@pytest.mark.parametrize(("fault", "reason", "decision"), [
+    ("entity", "entity_changed", "blocked_context"),
+    ("scope", "scope_id_changed", "blocked_context"),
+    ("perimeter", "perimeter_changed", "blocked_context"),
+    ("cutoff", "cutoff_changed", "blocked_context"),
+    ("older_revision", "identity_revision_changed", "blocked_context"),
+    ("withdrawn", "verification_receipt_withdrawn", "refresh_required"),
+    ("foreign_receipt", "verification_receipt_scope_mismatch", "refresh_required"),
+    ("wrong_coverage", "verification_coverage_cutoff_mismatch", "refresh_required"),
+    ("invalid_receipt_time", "verification_receipt_invalid", "refresh_required"),
+    ("invalidating_event", "event_invalidated", "refresh_required"),
+])
+def test_invalid_context_with_expired_receipt_never_gets_advisory_reuse(fault, reason, decision):
+    obs, context, policy, receipt = _candidate_advisory_fixture()
+    cutoff = obs["information_cutoff"]
+    if fault not in {"withdrawn", "foreign_receipt", "wrong_coverage", "invalid_receipt_time"}:
+        context["identity_revision"] = 2
+    if fault == "entity":
+        context["entity_id"] = "OTHER_ENTITY"
+    elif fault == "scope":
+        context["scope_id"] = "OTHER_SCOPE"
+    elif fault == "perimeter":
+        context["routing_current"]["perimeter_sha256"] = "b" * 64
+    elif fault == "cutoff":
+        cutoff = "2026-10-30"
+    elif fault == "older_revision":
+        obs["identity_revision"] = 3
+    elif fault == "withdrawn":
+        receipt["withdrawn_at"] = "2026-11-01T10:30:00Z"
+    elif fault == "foreign_receipt":
+        receipt["entity_id"] = "OTHER_ENTITY"
+    elif fault == "wrong_coverage":
+        receipt["coverage"]["cutoff"] = "2026-10-30"
+    elif fault == "invalid_receipt_time":
+        receipt["expires_at"] = "2026-11-01T09:59:00Z"
+    else:
+        obs["event_invalidated_at"] = "2026-11-01T11:30:00Z"
+
+    result = assess_reuse(obs, policy, now_utc="2026-11-01T12:00:00Z", information_cutoff=cutoff,
+                         context=context, verification_verifier=lambda *_: receipt)
+    assert result["decision"] == decision and reason in result["reason_codes"]
+    assert result["candidate_only"] is True and result["production_ready"] is False
+    assert result["actual_source_dates"]["verified_at"] is None
+    if fault in {"withdrawn", "foreign_receipt", "wrong_coverage", "invalid_receipt_time"}:
+        assert "verification_receipt_expired" not in result["reason_codes"]
+
+
+def test_candidate_advisory_public_api_from_clean_install(clean_install):
+    obs, context, policy, receipt = _candidate_advisory_fixture()
+    context["identity_revision"] = 2
+    payload = {
+        "observation": obs, "question_policy": policy, "context": context, "receipt": receipt,
+        "information_cutoff": obs["information_cutoff"], "now_utc": "2026-11-01T12:00:00Z",
+    }
+    program = """
+import json, sys
+from pathlib import Path
+from iqs_scan.workbench import iqs_temporal_vendor
+assert 'site-packages' in Path(iqs_temporal_vendor.__file__).parts
+inputs = json.load(sys.stdin)
+receipt = inputs.pop('receipt')
+result = iqs_temporal_vendor.assess_reuse(**inputs, verification_verifier=lambda *_: receipt)
+print(json.dumps(result))
+"""
+    actual = run([clean_install["venv_python"], "-I", "-B", "-c", program],
+                 cwd=clean_install["scratch"], stdin_document=json.dumps(payload).encode())
+    assert actual.returncode == 0, stderr_of(actual)
+    result = json.loads(actual.stdout)
+    assert result["decision"] == "reuse_with_advisory"
+    assert result["candidate_only"] is True and result["production_ready"] is False
+    assert result["actual_source_dates"]["verified_at"] is None
+    assert result["legacy_equivalent"]["decision"] == "dispatch_new_work"
