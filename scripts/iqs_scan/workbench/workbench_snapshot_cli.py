@@ -7,27 +7,9 @@ import sys
 
 from ..foundation.api import RuntimeArgumentParser, record_operation_failure, redact_diagnostic_text
 
-from .dashboard_configuration import validate_config
+from .dashboard_configuration import ProductError
+from .dashboard_configuration_file import DashboardConfigurationFile
 from .workbench_snapshot import build_workbench_snapshot, write_workbench_snapshot
-
-
-def _config(path: Path | None, data_root: Path) -> dict:
-    if path is None:
-        path = data_root / "config" / "dashboard.local.json"
-    if not path.is_file():
-        return validate_config({}, data_root)
-    if path.stat().st_size > 1_048_576:
-        raise ValueError("dashboard configuration exceeds the read limit")
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate configuration key")
-            result[key] = value
-        return result
-    raw = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=pairs,
-                     parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite configuration")))
-    return validate_config(raw, data_root)
 
 
 def main(argv=None, *, default_data_root: Path | None = None) -> int:
@@ -50,11 +32,12 @@ def main(argv=None, *, default_data_root: Path | None = None) -> int:
         return 0
     diagnostic_root = None
     try:
-        config = _config(args.dashboard_config.resolve() if args.dashboard_config else None, root)
+        config_path = args.dashboard_config.resolve() if args.dashboard_config else root / "config/dashboard.local.json"
+        config = DashboardConfigurationFile(config_path).load(root)
         diagnostic_root = Path(config["state_root"])
         snapshot = build_workbench_snapshot(root, config)
         write_workbench_snapshot(output, snapshot)
-    except (OSError, UnicodeError, ValueError, RecursionError) as error:
+    except (OSError, UnicodeError, ValueError, ProductError, RecursionError) as error:
         record_operation_failure(error, "snapshot.export", directory=diagnostic_root, code="snapshot_export_failed")
         sys.stderr.write(f"Snapshot export failed: {redact_diagnostic_text(str(error))}\n")
         return 2

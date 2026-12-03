@@ -1,5 +1,21 @@
 # S6 P3-06 IQS 进度
 
+## G07 完整设置回环、重启和并发验收
+
+以 436399b833117f608b6ba71b55c3a8680437cd87 为基线，原始探针的 2,185,812 字节、2,200 条完整设置经直接 owner 返回 200 并写出 2,353,692 字节，旧回环返回 413 且没有写入，原小请求返回 200。四个新增公开回归在旧版均失败。[旧版收据](C:/Temp/s6a/iq-g07-setup-red.xml)
+
+源码 a72bc2b6e850d2dd4ca80d98aefc7d39bb87946b 对同一请求返回 200，实际文件 2,353,691 字节，全部注册项和实际文件 SHA 均匹配。另起正式启动进程在独立临时目录打开旧 2,353,692 字节原件，经随机本机端口读回全部 2,200 条，以 2,186,465 字节请求更新标签并验证新版本，另起快照 CLI 导出成功，零模型或供应商调用。[同输入探针](C:/Temp/s6a/iq-g07loop-green.py) [跨进程重启复验](C:/Temp/s6a/iq-g07loop-restart.py)
+
+并发编辑只提交一个同版请求，另一请求返回 stale_setup。已验证恰等于显式文件预算的原字节加 revision 可写回，预算不足、未授权、过期、5,001 条和超时输入均在正确边界拒绝。新增无效原生 JSON 回归先在候选发现替换已发生，再验证错误保留原文件和版本。[原子性反例](C:/Temp/s6a/iq-g07-setup-atomic-red.xml)
+
+Windows 私有无窗相关组 107 通过，4 项外部 UI/VIEW 资源条件用例跳过。初轮四个恢复测试的子进程使用 CP936，统一 PYTHONUTF8、PYTHONIOENCODING 后整组通过。此记录只覆盖同版和临时工作区；正式 CI 与独立验收由总控续记。[最终相关组](C:/Temp/s6a/iq-g07-setup-related-final.xml)
+
+独立检查发现两项首候选问题。现存零字节文件和缺失文件的字节摘要相同，服务冷启动、热重载和替换锁必须同时识别存在状态。原连接只在无进展时超时，持续收到数据超过十秒仍可完成。两个反例在修改前均已复现。修复后经真实端口、虚拟时钟及实际空闲连接核对，5 项定向通过。显式总时限返回 408 与 setup_upload_timeout。原有并发和大文件读取一并复验。[空原件 RED](C:/Temp/s6a/iq-g07-setup-empty-red.xml) [慢传 RED](C:/Temp/s6a/iq-g07-setup-clock-red.xml) [定向 GREEN](C:/Temp/s6a/iq-g07-setup-review-target.xml)
+
+独审在 88df0de6 上另用 1,320,172 字节设置、两个服务同时提交、两个正式启动入口和 16.5 秒持续传输复核，原件、空文件和显式时限的反例均通过。正式 Windows 第三个分片及 Ubuntu 的唯一失败均为启动器新增的两个函数内导入触发 AT-06。原静态检查在本机复现后，这两个无条件依赖已移到模块导入，原检查和基线保留。静态检查、HTTP 和启动器的 65 项独立运行通过。[独审](C:/Temp/s6a/iqmrpf38nz38/independent-iqs.json) [正式失败](https://github.com/zhengcb81/invest-quick-scan/actions/runs/47185610836) [本机 RED](C:/Temp/s6a/iq-g07-setup-imports-red.xml) [本机 GREEN](C:/Temp/s6a/iq-g07-setup-imports-green.xml)
+
+另立工作台跨仓只读夹具切片。旧 IQS 基线 436399b8 搭配 StockWiki 4a1a3bc2 也因新增的运行反馈 JSONL 和锁失败，临时业务库读取前后 SHA 相同。精确业务读取和实际写入反例由独立测试分支复验。[历史反例](C:/Temp/s6a/iq-g07-external-baseline.xml) [定向复验](C:/Temp/s6a/iq-sa-read-out.xml)
+
 ## G07 筛选池页面在实际容量内完整返回
 
 候选 675d7753ff75631d3aff2b7cfe0cacad23f58060 的 177 项本机、清单修正后针对性复验 3 项、1 项独审及正式 CI 6/6 通过，合入 master@4163d24ea0d1c31baef14295546fec1c955cc278。真实 StockWiki 公开调用与同份合成捕获返回 100、1 条，完整复现原 11.9 MB 大页超限和新续页。18,180 条原引用与不具金融资格语义保留。[回执](review/p3-r06/native-pool-page/handoff.json)
