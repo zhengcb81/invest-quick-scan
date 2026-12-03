@@ -16,7 +16,6 @@ from __future__ import annotations
 import hashlib
 import json
 import operator
-import re
 from typing import Iterable, Mapping
 
 from jsonschema import Draft202012Validator, FormatChecker
@@ -24,7 +23,7 @@ from jsonschema import ValidationError as JsonSchemaValidationError
 from referencing import Registry, Resource
 
 from ._contract_shared import _validate_draft7
-from ._schema_resources import read_schema_json
+from ._schema_resources import _matches_identity_reference, read_schema_json
 from .analysis_subject_contract import (
     analysis_subject_perimeter_sha256,
     analysis_subject_perimeter_snapshot,
@@ -182,23 +181,18 @@ def _owner_context_v2(context: Mapping[str, object] | None) -> Mapping[str, obje
     refs = context["active_source_binding_refs"]
     bindings = context["security_binding_refs"]
     segments = context["segment_ids"]
-    if (not isinstance(context["entity_id"], str)
-            or not re.fullmatch(r"ENT_[A-Za-z0-9_]+", context["entity_id"])
+    if (not _matches_identity_reference("entity", context["entity_id"])
             or not isinstance(refs, list) or not refs
-            or not all(isinstance(ref, str) and re.fullmatch(r"BND_[A-Za-z0-9_]+", ref)
-                       for ref in refs)
+            or not all(_matches_identity_reference("binding", ref) for ref in refs)
             or refs != sorted(set(refs))
             or not isinstance(bindings, Mapping) or not bindings
-            or not all(isinstance(security_id, str)
-                       and re.fullmatch(r"SEC_[A-Za-z0-9_.]+", security_id)
+            or not all(_matches_identity_reference("security", security_id)
                        and isinstance(ref, str) and ref in refs
                        for security_id, ref in bindings.items())
             or set(bindings.values()) != set(refs)
             or len(bindings) != len(set(bindings.values()))
             or not isinstance(segments, list)
-            or not all(isinstance(segment_id, str)
-                       and re.fullmatch(r"SEG_[A-Za-z0-9_]+", segment_id)
-                       for segment_id in segments)):
+            or not all(_matches_identity_reference("segment", segment_id) for segment_id in segments)):
         raise ValueError("trusted identity binding projection is invalid")
     if state == "provisional" and len(refs) != 1:
         raise ValueError("provisional identity must bind one source security")
