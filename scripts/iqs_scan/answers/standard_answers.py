@@ -6,7 +6,7 @@ No network, model calls, production storage, scheduling or automatic evidence ap
 from iqs_scan import REPO_ROOT
 import argparse
 import copy
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import re
@@ -306,6 +306,31 @@ def _published_observation_source(record):
     return question, resources
 
 
+def _validate_answer_subject(answer, expected):
+    for field in ("entity_id", "security_id", "segment_id"):
+        if field in answer and answer[field] != expected.get(field):
+            raise ValueError("answer subject differs from original observation: " + field)
+
+
+def _validate_execution_timeline(execution, cutoff, observed_at):
+    start, end = (datetime.fromisoformat(execution[key].replace("Z", "+00:00"))
+                  for key in ("started_at", "answered_at"))
+    if start.utcoffset() != timedelta(0) or end.utcoffset() != timedelta(0):
+        raise ValueError("execution timestamps must be UTC")
+    if end < start or observed_at != execution["answered_at"]:
+        raise ValueError("execution timestamp mismatch")
+    if cutoff > end.date().isoformat():
+        raise ValueError("cutoff cannot be later than answer time")
+
+
+def _validate_search_receipt(execution, status):
+    search_executed = execution["search_status"] == "executed"
+    if search_executed and not execution["search_receipt_id"]:
+        raise ValueError("search execution requires external receipt reference")
+    if status in ("scored", "answered") and not search_executed:
+        raise ValueError("cannot accept successful content without search execution receipt")
+
+
 def validate_observation(record, *, require_published=False, expected_observation_id=None):
     """Validate a record; strict ingest requires a v2 package and store-anchored ID.
 
@@ -353,30 +378,18 @@ def validate_observation(record, *, require_published=False, expected_observatio
         resources = None
     if not question or record['field_id'] != question.get('field_id', question.get('metric_id')):
         raise ValueError('unknown or mismatched field identity')
-    for field in ("entity_id", "security_id", "segment_id"):
-        if field in record["answer"] and record["answer"][field] != record.get(field):
-            raise ValueError("answer subject differs from original observation: " + field)
+    _validate_answer_subject(record["answer"], record)
     validate_content(record['answer'], question, record['information_cutoff'],
                      answer_schema=resources['schemas/answer-content.schema.json'] if resources else None,
                      metric_registry=resources['questions/metric-registry.json'] if resources else None)
-    e = record['execution']
-    start, end = (datetime.fromisoformat(e[k].replace('Z', '+00:00')) for k in ('started_at', 'answered_at'))
-    if start.utcoffset().total_seconds() != 0 or end.utcoffset().total_seconds() != 0:
-        raise ValueError('execution timestamps must be UTC')
-    if end < start or record['observed_at'] != e['answered_at']:
-        raise ValueError('execution timestamp mismatch')
-    if record['information_cutoff'] > end.date().isoformat():
-        raise ValueError('cutoff cannot be later than answer time')
+    _validate_execution_timeline(record['execution'], record['information_cutoff'], record['observed_at'])
     if record['scope'] == 'security' and not record['security_id']:
         raise ValueError('security scope requires security identity')
     if record['scope'] == 'segment' and not record['segment_id']:
         raise ValueError('segment scope requires segment identity')
     if record['answer']['question_id'] != record['question_id']:
         raise ValueError('envelope question mismatch')
-    if e['search_status'] == 'executed' and not e['search_receipt_id']:
-        raise ValueError('search execution requires external receipt reference')
-    if record['answer']['status'] in ('scored', 'answered') and e['search_status'] != 'executed':
-        raise ValueError('cannot accept successful content without search execution receipt')
+    _validate_search_receipt(record['execution'], record['answer']['status'])
     if record['task_mode'] == 'comparison' and not record['comparison_group_id']:
         raise ValueError('comparison request needs explicit group')
     content = {k: v for k, v in record.items() if k != 'observation_id'}
@@ -421,38 +434,87 @@ def observation_metadata(manifest, question, run_context):
     return copy.deepcopy(record)
 
 
-def build_observations(manifest, answers, receipts):
+def _standard_manifest_package(manifest):
     if manifest.get('answer_format') != 'standard-1':
         raise ValueError('standard manifest required; never relabel legacy records')
-    # A caller can recompute manifest and request hashes after tampering. The
-    # published path must first prove every question against archived bytes.
-    validate_manifest_metric_contract(manifest, root=ROOT)
-    published = 'module_package_id' in manifest
-    resources = None
-    if published:
-        package, _, release, _ = load_package(manifest['module_package_id'], root=ROOT)
-        if not observation_ingest_ready(package):
-            raise ValueError('historical package cannot issue new standard observations')
-        resources = package['format_resources']
-        if 'schemas/observation.schema.json' not in resources:
-            raise ValueError('historical observation schema unavailable in this module package')
-    profile = manifest['profile']
-    if not profile.get('entity_id'):
-        raise ValueError('verified entity_id required from identity owner')
+    # Even a caller who recomputes manifest and prompt hashes must match the archive.
+    mappings = validate_manifest_metric_contract(manifest, root=ROOT)
+    package = load_package(manifest['module_package_id'], root=ROOT)[0] if 'module_package_id' in manifest else None
+    return package, mappings
+
+
+def _saved_answers(manifest, answers, receipts, resources):
     if receipts.get('manifest_sha256') != digest(manifest):
         raise ValueError('receipt belongs to another manifest')
     known = {q['id']: q for q in manifest['questions']}
     if set(answers) - set(known) or set(answers) != set(receipts['requests']):
         raise ValueError('each submitted answer needs exactly one matching execution receipt')
-    records = []
     for qid, answer in answers.items():
-        q = known[qid]
-        validate_content(answer, q, profile['as_of'],
+        question = known[qid]
+        validate_content(answer, question, manifest['profile']['as_of'],
                          answer_schema=resources['schemas/answer-content.schema.json'] if resources else None,
                          metric_registry=resources['questions/metric-registry.json'] if resources else None)
         execution = receipts['requests'][qid]
-        if execution['prompt_sha256'] != hashlib.sha256(q['prompt'].encode()).hexdigest():
+        if execution['prompt_sha256'] != hashlib.sha256(question['prompt'].encode()).hexdigest():
             raise ValueError('execution prompt mismatch')
+        yield question, answer, execution
+
+
+def _read_replay_input(path):
+    value = json.loads(Path(path).read_text(encoding="utf-8-sig"),
+                       object_pairs_hook=module_contract.unique_json_object)
+    if not isinstance(value, dict):
+        raise ValueError("replay input must be a JSON object")
+    module_contract.canonical_bytes(value)
+    return value
+
+
+def _replay_saved_answers(manifest, answers, receipts):
+    package, mappings = _standard_manifest_package(manifest)
+    if package is None or not isinstance(mappings, dict):
+        raise ValueError("replay requires a frozen standard manifest and verified package")
+    resources = package["format_resources"]
+    if "schemas/observation.schema.json" not in resources:
+        raise ValueError("historical observation schema unavailable in this module package")
+    schema = resources["schemas/observation.schema.json"]
+    validator = Draft202012Validator(schema["properties"]["execution"], format_checker=FormatChecker())
+    profile = manifest["profile"]
+    validated = []
+    for question, answer, execution in _saved_answers(manifest, answers, receipts, resources):
+        validator.validate(execution)
+        _validate_execution_timeline(execution, profile["as_of"], execution["answered_at"])
+        _validate_search_receipt(execution, answer["status"])
+        _validate_answer_subject(answer, {
+            "entity_id": profile.get("entity_id"),
+            "security_id": profile.get("security_id") if question["scope"] == "security" else None,
+            "segment_id": profile.get("segment_id"),
+        })
+        validated.append(question["id"])
+    return {
+        "protocol": "iqs.standard_answer_replay/1.0.0",
+        "module_package_id": package["package_id"],
+        "manifest_sha256": receipts["manifest_sha256"],
+        "validated_question_ids": sorted(validated),
+        "missing_question_ids": sorted({question["id"] for question in manifest["questions"]} - set(validated)),
+        "network_used": False,
+        "observations_issued": False,
+        "identity_attested": False,
+    }
+
+
+def build_observations(manifest, answers, receipts):
+    package, _ = _standard_manifest_package(manifest)
+    resources = None
+    if package is not None:
+        if not observation_ingest_ready(package):
+            raise ValueError('historical package cannot issue new standard observations')
+        resources = package['format_resources']
+        if 'schemas/observation.schema.json' not in resources:
+            raise ValueError('historical observation schema unavailable in this module package')
+    if not manifest['profile'].get('entity_id'):
+        raise ValueError('verified entity_id required from identity owner')
+    records = []
+    for q, answer, execution in _saved_answers(manifest, answers, receipts, resources):
         record = dict(observation_metadata(manifest, q, receipts),
                       observed_at=execution['answered_at'], execution=execution, answer=answer)
         # Detach from caller-owned mutable answers/receipts before creating an immutable snapshot.
@@ -463,7 +525,7 @@ def build_observations(manifest, answers, receipts):
         records.append(validate_observation(record))
     return {'schema_version': '1.0.0', 'assembled_at': datetime.now(timezone.utc).isoformat(),
             'manifest_sha256': digest(manifest), 'observations': records,
-            'missing_question_ids': sorted(set(known) - set(answers)),
+            'missing_question_ids': sorted({question['id'] for question in manifest['questions']} - answers.keys()),
             'notice': 'Structural checks only; financial claims may remain unverified. StockWiki delivery status is separate.'}
 
 
@@ -610,13 +672,27 @@ def main():
     facts.add_argument('--profile', required=True); facts.add_argument('--mode', choices=('quick', 'full'), default='quick')
     facts.add_argument('--out-dir', required=True)
     build = sub.add_parser('build')
-    for key in ('manifest', 'answers', 'receipts', 'output'): build.add_argument('--' + key, required=True)
+    replay = sub.add_parser('replay', help='verify already saved inputs without producing observations')
+    for command in (build, replay):
+        for key in ('manifest', 'answers', 'receipts'):
+            command.add_argument('--' + key, required=True)
+    build.add_argument('--output', required=True)
     diff = sub.add_parser('compare')
     for key in ('left', 'right', 'axis', 'output'): diff.add_argument('--' + key, required=True)
     args = parser.parse_args()
     try:
         if args.command == 'validate-library': result = validate_fact_library()
         elif args.command == 'compose-facts': result = compose_facts(read_json(args.profile), args.mode, args.out_dir)
+        elif args.command == 'replay':
+            manifest = _read_replay_input(args.manifest)
+            answers = _read_replay_input(args.answers)
+            receipts = _read_replay_input(args.receipts)
+            try:
+                result = _replay_saved_answers(manifest, answers, receipts)
+            except ValidationError as error:
+                raise ValueError("replay input does not match the frozen schema") from error
+            print(json.dumps(result, ensure_ascii=False))
+            return
         elif args.command == 'build':
             result = build_observations(read_json(args.manifest), read_json(args.answers), read_json(args.receipts))
             if Path(args.output).exists(): raise ValueError('do not overwrite observations')

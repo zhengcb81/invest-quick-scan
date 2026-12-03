@@ -145,6 +145,21 @@ def test_released_fact_uses_original_answer_and_authority_contracts(tmp_path):
             frozen_release_projection.create_projection(over_limit, root=release_root)
 
 
+def _run_standard_packet(tmp_path, command, documents, *, output=None):
+    arguments = [sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/standard_answers.py"), command]
+    for field, value in documents.items():
+        source = tmp_path / f"{field}.json"
+        if isinstance(value, bytes):
+            source.write_bytes(value)
+        else:
+            source.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+        arguments.extend([f"--{field}", str(source)])
+    if output is not None:
+        arguments.extend(["--output", str(output)])
+    return subprocess.run(arguments, cwd=tmp_path, capture_output=True, text=True, encoding="utf-8",
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=40)
+
+
 @pytest.mark.parametrize("variant, exit_code", [
     ("confirmed_absence", 0),
     ("still_unknown", 0),
@@ -175,14 +190,7 @@ def test_public_builder_distinguishes_zero_rows_from_unknown(tmp_path, variant, 
         receipts["manifest_sha256"] = "0" * 64
     output = tmp_path / "bundle.json"
     documents = {"manifest": manifest, "answers": answers, "receipts": receipts}
-    arguments = [sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/standard_answers.py"), "build"]
-    for field, value in documents.items():
-        source = tmp_path / f"{field}.json"
-        source.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-        arguments.extend([f"--{field}", str(source)])
-    arguments.extend(["--output", str(output)])
-    result = subprocess.run(arguments, cwd=tmp_path, capture_output=True, text=True, encoding="utf-8",
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=40)
+    result = _run_standard_packet(tmp_path, "build", documents, output=output)
     assert result.returncode == exit_code, result.stderr
     if exit_code:
         assert not output.exists()
@@ -192,6 +200,118 @@ def test_public_builder_distinguishes_zero_rows_from_unknown(tmp_path, variant, 
     assert record["answer"] == answer
     assert record["execution"] == next(iter(receipts["requests"].values()))
     assert record["observation_id"] == rehash(copy.deepcopy(record))["observation_id"]
+
+
+@pytest.fixture(scope="module")
+def historical_standard_packet(tmp_path_factory):
+    from iqs_scan.questions import module_registry
+
+    package_id = "pkg_c569ac9753d6b2848264ace794e99e64e21c688ac550fb56d7fd1a9088ce28dd"
+    package, *_ = module_registry.load_package(package_id, root=ROOT)
+    assert not module_registry.observation_ingest_ready(package)
+    template, _, receipt = fixture()
+    composition = tmp_path_factory.mktemp("archive_packet")
+    # Only assemble the immutable saved-input shape for offline tests.
+    with patch.object(module_registry, "observation_ingest_ready", return_value=True):
+        qs.compose(template["profile"], "quick", composition, "standard-1", package_id=package_id)
+    manifest = qs.read_json(composition / "manifest.json")
+    (composition / "questions.json").unlink()
+    (composition / "manifest.json").unlink()
+    assert sa.validate_manifest_metric_contract(manifest, root=ROOT)
+    question = manifest["questions"][0]
+    request = {**next(iter(receipt["requests"].values())), "prompt_sha256": question["prompt_sha256"]}
+    receipt.update(manifest_sha256=sa.digest(manifest), requests={question["id"]: request})
+    return {"manifest": manifest, "answers": {question["id"]: content(question)}, "receipts": receipt}
+
+
+def test_public_historical_replay_verifies_saved_inputs_without_issuing_standard_observations(
+    tmp_path, historical_standard_packet
+):
+    packet = historical_standard_packet
+    output = tmp_path / "observations.json"
+    blocked = _run_standard_packet(tmp_path, "build", packet, output=output)
+    assert blocked.returncode == 2 and "historical package cannot issue" in blocked.stderr
+    assert not output.exists()
+    inputs = {path.name: path.read_bytes() for path in tmp_path.iterdir()}
+    checked = _run_standard_packet(tmp_path, "replay", packet)
+    assert checked.returncode == 0, checked.stderr
+    result = json.loads(checked.stdout)
+    assert result["protocol"] == "iqs.standard_answer_replay/1.0.0"
+    assert result["module_package_id"] == packet["manifest"]["module_package_id"]
+    assert result["manifest_sha256"] == packet["receipts"]["manifest_sha256"]
+    assert result["validated_question_ids"] == list(packet["answers"])
+    assert len(result["missing_question_ids"]) == packet["manifest"]["question_count"] - 1
+    assert result["network_used"] is result["observations_issued"] is result["identity_attested"] is False
+    assert {path.name: path.read_bytes() for path in tmp_path.iterdir()} == inputs
+
+
+@pytest.mark.parametrize("fault", [
+    "unfrozen", "changed_prompt", "wrong_receipt", "duplicate_receipt", "not_executed",
+    "invalid_receipt_time", "foreign_answer", "output",
+])
+def test_public_historical_replay_retains_archive_receipt_and_scope_checks(tmp_path, historical_standard_packet, fault):
+    packet = copy.deepcopy(historical_standard_packet)
+    manifest, answers, receipts = (packet[k] for k in ("manifest", "answers", "receipts"))
+    receipt = next(iter(receipts["requests"].values()))
+    output = None
+    if fault == "unfrozen":
+        manifest.pop("metric_contract_version")
+    elif fault == "changed_prompt":
+        manifest["questions"][0]["prompt"] += " changed outside the archive"
+        receipts["manifest_sha256"] = sa.digest(manifest)
+    elif fault == "wrong_receipt":
+        receipt["prompt_sha256"] = "0" * 64
+    elif fault == "duplicate_receipt":
+        original = json.dumps(receipts, ensure_ascii=False).encode()
+        packet["receipts"] = b'{"manifest_sha256": "wrong", ' + original[1:]
+    elif fault == "not_executed":
+        receipt.update(search_status="unverified", search_receipt_id=None)
+    elif fault == "invalid_receipt_time":
+        receipt["started_at"] = "2026-09-23T09:00:00Z"
+    elif fault == "foreign_answer":
+        next(iter(answers.values()))["entity_id"] = "OTHER_ENTITY"
+    else:
+        output = tmp_path / "observations.json"
+    result = _run_standard_packet(tmp_path, "replay", packet, output=output)
+    assert result.returncode == 2 and not result.stdout
+    assert set(path.name for path in tmp_path.iterdir()) == {"manifest.json", "answers.json", "receipts.json"}
+
+
+def test_public_replay_preserves_confirmed_zero_fact_with_frozen_fact_release(tmp_path):
+    package_id = "pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129"
+    template, answers, receipt = fixture(fact=True)
+    from iqs_scan.questions import module_registry, routing
+
+    composition = tmp_path / "compose"
+    profile = template["profile"]
+    rules = {row["module_id"]: row for row in module_registry.load_routing_policy(package_id)["rules"]}
+    facts = [{
+        "module_id": name, "confidence": "high", "evidence_type": rules[name]["evidence_tags"][0],
+        "rationale": "Synthetic operating scope", "sources": [{"title": "Issuer source",
+            "url": "https://example.invalid/" + name, "published_at": "2026-09-20",
+            "entity_id": profile["entity_id"], "claim": "Synthetic operating scope"}],
+    } for name in ("operating", "industrial", "mature")]
+    facts[1]["materiality"] = {"revenue_share": 0.75}
+    now = "2026-09-22T08:00:00Z"
+    route = routing.resolve_route_decision(
+        {**profile, "identity_ref": "synthetic:owner:fixture", "verified_facts": facts},
+        package_id=package_id, now_utc=now,
+    )
+    qs.compose_from_route(route, composition, now_utc=now, expected_route_decision_id=route["decision_id"],
+                          answer_format="standard-1", fact_question_ids=["FACT_10"])
+    manifest = qs.read_json(composition / "manifest.json")
+    question = next(q for q in manifest["questions"] if q["id"] == "FACT_10")
+    answer = answers["FACT_10"]
+    answer.update(items=[], summary="The issuer reports no commercial customers in this specific period.",
+                  coverage={"status": "complete_for_scope", "reason": "The disclosure covers the reporting issuer."})
+    answer["evidence"][0]["claim"] = "The issuer reports no commercial customers in this reporting period."
+    receipt["manifest_sha256"] = sa.digest(manifest)
+    receipt["requests"]["FACT_10"]["prompt_sha256"] = question["prompt_sha256"]
+    packet = {"manifest": manifest, "answers": answers, "receipts": receipt}
+    observed = _run_standard_packet(tmp_path, "replay", packet)
+    assert observed.returncode == 0, observed.stderr
+    result = json.loads(observed.stdout)
+    assert result["validated_question_ids"] == ["FACT_10"] and result["observations_issued"] is False
 
 
 class StandardAnswerTests(unittest.TestCase):
