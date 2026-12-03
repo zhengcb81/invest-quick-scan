@@ -496,3 +496,78 @@ def test_ignored_read_metadata_cannot_change_authority_or_request_scope(tmp_path
     assert code == 2 and reply["error_code"] == "query_contract_rejected"
     assert reply["API_requests"] == reply["database_writes"] == 0
     assert reply["identity_attested"] is False
+
+
+@pytest.mark.parametrize(("dialect", "fault", "exit_code"), [
+    ("legacy", None, 0),
+    ("vendor", None, 0),
+    ("research", None, 0),
+    ("legacy", "raw_sha", 2),
+    ("vendor", "wrong_profile", 2),
+    ("vendor", "raw_sha", 2),
+    ("vendor", "duplicate_key", 2),
+    ("legacy", "invalid_base64", 2),
+    ("legacy", "owner", 2),
+    ("research", "owner", 2),
+])
+def test_public_query_preserves_large_original_observation(tmp_path, dialect, fault, exit_code):
+    request, response, owner = advanced_pair()
+    row = response["result"]["profiles"][0]["observations"][0]
+    original = observation()
+    original["answer"]["published_source_notes"] = [
+        {"reference": f"filing-{part}", "description": "Annual filing footnote evidence from matched scope. " * 220}
+        for part in range(54)
+    ]
+    original["observation_id"] = "obs_" + digest({k: v for k, v in original.items() if k != "observation_id"})
+    row.update(projection(original))
+    raw = base64.b64decode(row["original_json_base64"])
+    assert len(raw) > 512 * 1024
+    reference = next(iter(owner["observation_refs"].values()))
+    reference.update(payload_sha256=row["payload_sha256"], binding_sha256=digest(row["subject_binding"]))
+    owner["observation_refs"] = {original["observation_id"]: reference}
+    if fault == "raw_sha":
+        row["raw_sha256"] = "0" * 64
+    elif fault == "duplicate_key":
+        duplicate = b'{"schema_version": "1.1.0",' + raw[1:]
+        row.update(original_json_base64=base64.b64encode(duplicate).decode(),
+                   raw_sha256=hashlib.sha256(duplicate).hexdigest())
+    elif fault == "invalid_base64":
+        row["original_json_base64"] = "%" + row["original_json_base64"]
+    elif fault == "owner":
+        reference["payload_sha256"] = "0" * 64
+    elif fault == "wrong_profile":
+        row["observation_wire_profile"] = "stockwiki-portable-observation/1.1.0"
+
+    if dialect == "vendor":
+        from iqs_scan.query import query_vendor_contract
+
+        request["schema_version"] = response["schema_version"] = "2.6.0"
+        response = query_vendor_contract.seal_response(response, request=request)
+    else:
+        seal(request, response)
+    if dialect == "research":
+        request.update(schema_version="2.4.0", operation="research_context")
+        request["payload"].update(origin_task_id="synthetic-research", purpose="Review original disclosure scope",
+                                  observation_ids=[original["observation_id"]], target_observation_ids=[])
+        owner.update(lineage_source_status="not_recorded", lineage_by_observation={})
+        operation = "research-build"
+        document = {"profile_response": response, "request": request, "owner": owner}
+    else:
+        operation = "response"
+        document = {"response": response, "request": request, "owner": owner}
+
+    code, reply = _query_cli(tmp_path, operation, document)
+    assert code == exit_code, reply
+    assert reply["API_requests"] == reply["database_writes"] == 0
+    assert reply["identity_attested"] is False
+    if exit_code:
+        return
+    result = reply["result"]["result"]
+    if dialect == "research":
+        assert result["formal_evidence_accepted"] is False
+        assert result["leads"][0]["observation_ids"] == [original["observation_id"]]
+        result = result["profile_result"]
+    restored = result["profiles"][0]["observations"][0]
+    assert digest(restored) == digest(row)
+    restored_bytes = base64.b64decode(restored["original_json_base64"])
+    assert hashlib.sha256(restored_bytes).hexdigest() == hashlib.sha256(raw).hexdigest() == restored["raw_sha256"]
