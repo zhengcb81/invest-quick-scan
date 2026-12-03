@@ -12,7 +12,7 @@ from iqs_scan.foundation.api import read_bundled_schema
 SCHEMA=read_bundled_schema("quick_scan/query-pool.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
 MAX_INDEX_BYTES=64*1024*1024
-MAX_RESPONSE_BYTES=8*1024*1024
+MAX_REQUEST_BYTES=8*1024*1024
 INDEX_KEYS={'protocol','universe_id','selection','owner_store_id','active_entity_count','rows','variants',
     'missing_entity_ids','missing_subject_refs','profile_batch_count','read_at','source_watermarks',
     'source_consistency','status','coverage','c06_envelope_validated','original_profile_envelopes_validated',
@@ -48,7 +48,7 @@ def validate_request(value):
                 return [f for part in node.get('all',node.get('any',[])) for f in leaves(part,depth+1)]
             selected=leaves(policy['root_rule'])+[g['field'] for g in policy.get('critical_gates',[])]
             if len(selected)>200 or not set(selected)<=fields:raise ValueError('pool_rule_fields_unrequested')
-        if len(module_contract.canonical_bytes(value))>MAX_RESPONSE_BYTES:raise ValueError('pool_request_too_large')
+        if len(module_contract.canonical_bytes(value))>MAX_REQUEST_BYTES:raise ValueError('pool_request_too_large')
     except (ValidationError,KeyError,TypeError,RecursionError) as exc:
         raise ValueError('pool_request_invalid') from exc
     return copy.deepcopy(value)
@@ -163,7 +163,6 @@ def validate_projected_response(response,*,request,index,selected_rows,store_id,
     operation enforces the shared paging, selection and snapshot invariants.
     """
     request_validator(request);index_validator(index,store_id=store_id)
-    if len(module_contract.canonical_bytes(response))>MAX_RESPONSE_BYTES:raise ValueError('pool_response_too_large')
     try:validator.validate(response)
     except ValidationError as error:raise ValueError('pool_response_invalid') from error
     if response['message_type']!='response' or any(response[k]!=request[k] for k in ('schema_version','operation','request_id')):
