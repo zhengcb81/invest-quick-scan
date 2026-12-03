@@ -37,25 +37,21 @@ class ResultSnapshots:
         self._entries = {}
         self._lock = threading.Lock()
 
-    def read(self, token, fingerprint, revision, offset):
+    def read(self, token, fingerprint, revision):
         with self._lock:
             now = time.monotonic()
             for key, entry in tuple(self._entries.items()):
                 if now - entry["time"] >= 900:
                     self._entries.pop(key)
-            if token:
-                entry = self._entries.get(token)
-                if (entry is None or entry["fingerprint"] != fingerprint
-                        or entry.get("config_revision") != revision):
-                    raise ProductError("snapshot_expired", "筛选快照已过期或条件已变化，请从第一页刷新。", 409)
+            entry = self._entries.get(token)
+            if (entry is not None and entry["fingerprint"] == fingerprint
+                    and entry.get("config_revision") == revision):
                 return deepcopy(entry["snapshot"])
-            if offset:
-                raise ProductError("snapshot_required", "翻页须使用第一页返回的筛选快照。", 409)
             return None
 
     def retain(self, token, snapshot, fingerprint, revision):
         with self._lock:
-            if not token:
+            if token not in self._entries:
                 if len(self._entries) >= 128:
                     self._entries.pop(next(iter(self._entries)))
                 token = secrets.token_urlsafe(24)
@@ -192,13 +188,16 @@ class DashboardRequest:
                     'condition_combine': combine, 'view': query.get('view', 'all_relevant'), 'limit': limit}
                 fingerprint = hashlib.sha256(json.dumps(selection, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
                 token = query.get('snapshot_token')
-                snapshot = self.snapshots.read(token, fingerprint, self.context.revision, offset)
+                snapshot = self.snapshots.read(token, fingerprint, self.context.revision)
                 result = self.ports.gateway('owner').search(selection['query'], limit, offset,
                     filters=filters, conditions=conditions or None, condition_combine=combine,
                     view=selection['view'], snapshot=snapshot)
                 if isinstance(result, dict) and isinstance(result.get('snapshot'), dict):
-                    result['snapshot_token'] = self.snapshots.retain(
-                        token, result['snapshot'], fingerprint, self.context.revision)
+                    output_token = self.snapshots.retain(
+                        token if snapshot is not None else None, result['snapshot'],
+                        fingerprint, self.context.revision)
+                    result['snapshot_token'] = output_token
+                    result['snapshot_refreshed'] = bool(token or offset) and output_token != token
                 return result
             if path == 'coverage':
                 return self.ports.gateway('owner').coverage()

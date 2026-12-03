@@ -34,7 +34,7 @@ import_bundles指向原package、release文件，可登记package_sha256、relea
 
 - GET status、setup、settings、tasks、doctor、coverage、universe、delivery。
 - GET results：query、limit（1–100）、offset、filters、conditions、condition_combine、view、snapshot_token。filters仅原市场/行业/证券类型；conditions为原`[{field,op,value}]`非空列表或省略，combine为all/any；view为原all_relevant/quality/recovery/pending。字段来自原coverage.by_field。
-- 首次分页保留原owner snapshot于服务内存并返回短snapshot_token；后页带同条件及token。15分钟、128个快照上限；过期/重启/更改条件409要求从第一页刷新，不能静默重排漏公司。
+- 首次分页保留 owner 快照并返回短 snapshot_token。匹配查询、筛选和当前配置的令牌继续使用同一排序，快照仍保留 15 分钟空闲期限及 128 条容量。过期、重启、找不到或不匹配的令牌，以及未附令牌的后续页，按当前请求的条件与 offset 重新查询。结果带新令牌和 snapshot_refreshed=true；合并多页的客户端据此清空旧页或重新读取第一页。换条件和配置只会读取新范围。匹配的旧快照及其已有 refresh_recommended 信号保持原语义。
 - GET entity/history/facts：精确id（或entity_id）。静态draft_runs另列，不合并为正式观察。缺少数据库不返回假0。
 - POST universe/preview、universe/apply；动作add/remove/restore/pin/unpin，含原entity_id/universe_id/reason。apply必须带原preview_token；名称只用于候选检索，不自动建立或激活身份。
 - POST tasks/preview、tasks/start：仅已登记bundle_id（可核entity_id），start不要求preview_id；旧客户端传入该字段时兼容忽略。POST tasks/{run_id}/inspect、pause、resume，逐任务allowed_actions不代替服务端守卫。
