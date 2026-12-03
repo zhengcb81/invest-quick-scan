@@ -460,11 +460,9 @@ def _verification_check(
     """verification_clock: only a caller-supplied trusted verifier counts.
 
     observed_at / imported_at / answer text are never verification evidence.
-    With a decided max_age the receipt must also be time-fresh
-    (now < verified_at + max_age); an undecided max_age never reuses.
+    Only independently bound receipts can be classified by age. An expired
+    receipt is historical context, never evidence of current verification.
     """
-    from datetime import timedelta
-
     if verifier is None:
         return "missing", ["verification_missing"], None
     receipt = verifier(obs, question_policy, ctx, now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"))
@@ -477,12 +475,13 @@ def _verification_check(
     if verified_dt > now_dt:
         return "invalid", ["verification_receipt_invalid"], receipt
     expires_at = receipt.get("expires_at")
-    if expires_at is not None and not isinstance(expires_at, str):
-        return "invalid", ["verification_receipt_invalid"], receipt
-    if isinstance(expires_at, str) and _parse_utc(expires_at, code="verification_receipt_invalid") <= now_dt:
-        return "expired", ["verification_receipt_expired"], receipt
-    if receipt.get("withdrawn_at"):
-        return "withdrawn", ["verification_receipt_withdrawn"], receipt
+    expires_dt = None
+    if expires_at is not None:
+        if not isinstance(expires_at, str):
+            return "invalid", ["verification_receipt_invalid"], receipt
+        expires_dt = _parse_utc(expires_at, code="verification_receipt_invalid")
+        if expires_dt <= verified_dt:
+            return "invalid", ["verification_receipt_invalid"], receipt
     binding_keys = ("entity_id", "scope", "scope_id", "question_id", "field_id", "observation_id")
     if any(receipt.get(k) != obs.get(k) for k in binding_keys):
         return "scope_mismatch", ["verification_receipt_scope_mismatch"], receipt
@@ -510,9 +509,11 @@ def _verification_check(
         return "invalid", ["verification_receipt_invalid"], receipt
     if searched_dt > verified_dt:
         return "invalid", ["verification_receipt_invalid"], receipt
-    if max_age_hours is not None:
-        if now_dt >= verified_dt + timedelta(hours=max_age_hours):
-            return "expired", ["verification_receipt_expired"], receipt
+    if receipt.get("withdrawn_at"):
+        return "withdrawn", ["verification_receipt_withdrawn"], receipt
+    if ((expires_dt is not None and expires_dt <= now_dt)
+            or (max_age_hours is not None and now_dt >= verified_dt + timedelta(hours=max_age_hours))):
+        return "expired", ["verification_receipt_expired"], receipt
     return "valid", ["verification_receipt_valid"], receipt
 
 
@@ -579,9 +580,17 @@ def assess_reuse(
     clock_assessments: list[dict[str, Any]] = []
     receipt_used: dict[str, Any] | None = None
     reasons: list[str] = []
-    if context_reasons:
+    advisories: list[str] = []
+    blocking_context = context_reasons
+    # A newer revision number alone does not establish a changed subject.
+    # Preserve substantive context checks and the frozen legacy comparison.
+    if (family == CANDIDATE_FAMILY and context_reasons == ["identity_revision_changed"]
+            and context["identity_revision"] > observation["identity_revision"]):
+        blocking_context = []
+        advisories.append("identity_revision_changed")
+    if blocking_context:
         decision = "blocked_context"
-        reasons = list(context_reasons)
+        reasons = list(blocking_context)
     elif family == LEGACY_FAMILY:
         valid_until = _legacy_legs(observation, ttl_hours)
         meta = {
@@ -645,6 +654,9 @@ def assess_reuse(
                     reasons.append(reason_code)
                 elif status == "valid":
                     status, reason_code, effect = "fresh", "verification_clock_fresh", "ok"
+                elif status == "expired":
+                    reason_code, effect = ver_reasons[0], "advisory"
+                    advisories.append(reason_code)
                 else:
                     reason_code, effect = ver_reasons[0], "refresh"
                     reasons.append(reason_code)
@@ -670,8 +682,9 @@ def assess_reuse(
             elif status == "not_applicable":
                 decision = "not_applicable"
             elif status in {"scored", "answered"}:
-                decision = "reuse_candidate"
-                reasons.append("fresh_and_compatible")
+                decision = "reuse_with_advisory" if advisories else "reuse_candidate"
+                if not advisories:
+                    reasons.append("fresh_and_compatible")
             else:
                 decision = "refresh_required"
                 reasons.extend(_status_reasons(status))
@@ -717,7 +730,7 @@ def assess_reuse(
         "field_id": observation["field_id"],
         "policy_ref": {"policy_family": family, "policy_version": version},
         "decision": decision,
-        "reason_codes": sorted(set(reasons)),
+        "reason_codes": sorted(set(reasons + advisories)),
         "actual_source_dates": actual_dates,
         "clock_assessments": clock_assessments if family == CANDIDATE_FAMILY else [],
         "legacy_equivalent": {
