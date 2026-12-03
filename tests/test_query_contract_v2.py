@@ -217,10 +217,10 @@ def observation(*,model='actual-a',status='scored'):
     return obs
 
 
-def projection(obs,*,bound=True):
+def projection(obs,*,bound=True,subject=SUBJECT):
     raw=json.dumps(obs,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
     binding={'protocol':'stockwiki.observation_subject_binding/1.0.0',
-             'receipt_id':'SYN_BINDING','subject_ref':copy.deepcopy(SUBJECT),
+             'receipt_id':'SYN_BINDING','subject_ref':copy.deepcopy(subject),
              'observation_id':obs['observation_id'],'payload_sha256':digest(obs),
              'execution_request_id':obs['execution']['request_id'],
              'execution_attempt_id':obs['execution']['attempt_id'],
@@ -571,3 +571,74 @@ def test_public_query_preserves_large_original_observation(tmp_path, dialect, fa
     assert digest(restored) == digest(row)
     restored_bytes = base64.b64decode(restored["original_json_base64"])
     assert hashlib.sha256(restored_bytes).hexdigest() == hashlib.sha256(raw).hexdigest() == restored["raw_sha256"]
+
+
+
+def test_public_research_keeps_all_verified_profile_leads_and_replays(tmp_path):
+    request, profile, owner = advanced_pair()
+    result = profile["result"]
+    second_subject = {
+        **SUBJECT, "analysis_subject_id": "ASJ_44444444-4444-4444-8444-444444444444",
+        "perimeter_sha256": "b" * 64,
+    }
+    request["payload"]["subject_refs"].append(second_subject)
+    result["profiles"].append({"subject_ref": second_subject, "canonical_name": "Related perimeter", "observations": []})
+    result["profiles"][0]["observations"].clear()
+    reference_template = next(iter(owner["observation_refs"].values()))
+    owner["observation_refs"].clear()
+
+    originals = []
+    for sequence in range(1, 1502):
+        original = observation()
+        original["execution"]["request_id"] = f"SYN_REQ_{sequence}"
+        original["execution"]["attempt_id"] = f"SYN_ATT_{sequence}"
+        original["answer"]["evidence"][0]["url"] = f"https://example.com/disclosure/{sequence}"
+        original["observation_id"] = "obs_" + digest({k: v for k, v in original.items() if k != "observation_id"})
+        target_profile = result["profiles"][sequence % 2]
+        row = projection(original, subject=target_profile["subject_ref"])
+        row.update(observation_sequence=sequence, ack_sequence=sequence)
+        target_profile["observations"].append(row)
+        owner["observation_refs"][row["observation_id"]] = {
+            **reference_template, "payload_sha256": row["payload_sha256"],
+            "binding_sha256": digest(row["subject_binding"]),
+            "observation_sequence": sequence, "ack_sequence": sequence,
+        }
+        originals.append((row["observation_id"], original["answer"]["evidence"][0]["url"]))
+
+    mark = result["watermark"]
+    mark.update(observation_sequence=1501, ack_sequence=1501)
+    mark["source_watermarks"][1]["sequence"] = 1501
+    seal(request, profile)
+    request.update(schema_version="2.4.0", operation="research_context")
+    request["payload"].update(origin_task_id="wide-profile", purpose="Read original disclosure history",
+                              observation_ids=[], target_observation_ids=[originals[0][0]])
+    owner.update(lineage_source_status="not_recorded", lineage_by_observation={})
+
+    code, reply = _query_cli(tmp_path, "research-build", {
+        "profile_response": profile, "request": request, "owner": owner,
+    })
+    assert code == 0, reply
+    assert reply["API_requests"] == reply["database_writes"] == 0
+    assert reply["identity_attested"] is False
+    frozen = reply["result"]
+    projected = frozen["result"]
+    leads = projected["leads"]
+    assert len(leads) == len(originals) == 1501
+    assert {lead["observation_ids"][0]: lead["evidence_urls"][0] for lead in leads} == dict(originals)
+    assert projected["profile_result"] == result
+    assert projected["lineage_source_status"] == "not_recorded"
+    assert projected["financial_accuracy_proven"] is projected["formal_evidence_accepted"] is False
+    assert all(lead["upstream_closure_status"] == "unknown"
+               and lead["independent_support_by_target"] == {originals[0][0]: False}
+               for lead in leads)
+    assert not projected["missing_observation_ids"]
+
+    request["payload"]["snapshot_id"] = projected["snapshot_id"]
+    request["requested_at"] = "2026-10-10T10:00:00Z"
+    reissued = {**frozen, "response_at": "2026-10-10T10:01:00Z"}
+    code, replay = _query_cli(tmp_path, "research-response", {
+        "response": reissued, "request": request, "owner": owner,
+    })
+    assert code == 0, replay
+    assert replay["result"] == reissued
+    assert replay["API_requests"] == replay["database_writes"] == 0

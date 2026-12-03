@@ -105,7 +105,6 @@ def _project(profile,request,owner):
                 upstream_observation_ids=upstream,upstream_closure_status=status,evidence_urls=urls,
                 handoff_reason=request['payload']['purpose'],formal_evidence_accepted=False,
                 independent_support_by_target=by_target))
-            if len(leads)>1000:raise ValueError('research_lead_limit_exceeded')
     missing=sorted(wanted-seen)
     status=profile['status']
     if status!='unavailable':
