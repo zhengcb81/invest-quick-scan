@@ -16,6 +16,8 @@ Windows 私有无窗相关组 107 通过，4 项外部 UI/VIEW 资源条件用�
 
 另立工作台跨仓只读夹具切片。旧 IQS 基线 436399b8 搭配 StockWiki 4a1a3bc2 也因新增的运行反馈 JSONL 和锁失败，临时业务库读取前后 SHA 相同。精确业务读取和实际写入反例由独立测试分支复验。[历史反例](C:/Temp/s6a/iq-g07-external-baseline.xml) [定向复验](C:/Temp/s6a/iq-sa-read-out.xml)
 
+#32 已于 2026-12-03 合入 master，合并提交 9aa3de054c3a030f1fdfd2755d06673d3f7cfc5a。最终源码 aa9f3d8e35c1bd2d02fbefa839d269bedf6337d4 的四个 Windows 分片、Ubuntu 全量和 coverage 共六项通过。独立验收另测默认 1,320,172 字节、原大配置读改、并发版本、空原件、显式预算与 16.5 秒持续传输，后续启动器仅调整两项静态导入。[合并 PR](https://github.com/zhengcb81/invest-quick-scan/pull/32) [正式 6/6](https://github.com/zhengcb81/invest-quick-scan/actions/runs/47188508650) [独立收据](C:/Temp/s6a/iqmrpf38nz38/independent-iqs.json)
+
 ## G07 筛选池页面在实际容量内完整返回
 
 候选 675d7753ff75631d3aff2b7cfe0cacad23f58060 的 177 项本机、清单修正后针对性复验 3 项、1 项独审及正式 CI 6/6 通过，合入 master@4163d24ea0d1c31baef14295546fec1c955cc278。真实 StockWiki 公开调用与同份合成捕获返回 100、1 条，完整复现原 11.9 MB 大页超限和新续页。18,180 条原引用与不具金融资格语义保留。[回执](review/p3-r06/native-pool-page/handoff.json)

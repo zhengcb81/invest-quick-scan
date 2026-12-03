@@ -1,5 +1,6 @@
 """Public thin launcher works without a user-configured PYTHONPATH."""
 from pathlib import Path
+import hashlib
 import json
 import os
 import queue
@@ -210,31 +211,59 @@ def test_company_dashboard_composes_current_ui_with_isolated_stockwiki_owner(tmp
 
     owner_workspace = tmp_path / 'owner-workspace'
     seed = r'''
+import json
 import sys
 from pathlib import Path
 stockwiki = Path(sys.argv[1])
 sys.path.insert(0, str(stockwiki / 'tests'))
 from test_quick_scan_universe import _seed, _entity, _plant
+from stockwiki.paths import WorkspacePaths
 from stockwiki.quick_scan_universe import add_member
 store, _ = _seed(Path(sys.argv[2]), 'IQS_WORKBENCH_TEST')
 _plant(store, _entity('ENT_IQS_WORKBENCH', ticker='600001', name='Isolated Workbench Member'))
-add_member(store, 'IQS_WORKBENCH_TEST', 'ENT_IQS_WORKBENCH',
-           added_reason='isolated workbench integration', at='2026-11-12T00:00:00Z')
+member = add_member(store, 'IQS_WORKBENCH_TEST', 'ENT_IQS_WORKBENCH',
+                    added_reason='isolated workbench integration', at='2026-11-12T00:00:00Z')
+print(json.dumps({'member': member, 'database': str(store.database_path),
+                  'data_root': str(WorkspacePaths.from_root(Path(sys.argv[2])).data_dir)}))
 '''
     seed_env = _env(tmp_path)
     seed_env['PYTHONPATH'] = os.pathsep.join((str(stockwiki), str(stockwiki / 'tests')))
+    no_window = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     seeded = subprocess.run([sys.executable, '-B', '-X', 'utf8', '-c', seed,
                              str(stockwiki), str(owner_workspace)],
                             cwd=stockwiki, env=seed_env, capture_output=True,
-                            text=True, encoding='utf8', timeout=60)
+                            text=True, encoding='utf8', timeout=60, creationflags=no_window)
     assert seeded.returncode == 0, seeded.stderr
 
-    def file_hashes(root):
-        import hashlib
-        return {path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
-                for path in root.rglob('*') if path.is_file()}
+    seeded_state = json.loads(seeded.stdout)
+    workspace = owner_workspace.resolve(strict=True)
+    data_root = Path(seeded_state["data_root"]).resolve(strict=True)
+    database_path = Path(seeded_state["database"]).resolve(strict=True)
+    assert data_root.is_dir() and data_root.is_relative_to(workspace)
+    assert database_path.is_file() and database_path.is_relative_to(data_root)
+    database = database_path.relative_to(data_root)
 
-    owner_before = file_hashes(owner_workspace)
+    def business_files():
+        hashes = {}
+        for path in data_root.rglob("*"):
+            if path.is_file():
+                resolved = path.resolve(strict=True)
+                assert resolved.is_relative_to(data_root)
+                hashes[path.relative_to(data_root)] = hashlib.sha256(resolved.read_bytes()).hexdigest()
+        return hashes
+
+    def read_membership(base_url):
+        with urllib.request.urlopen(base_url + "api/product/universe?universe_id=IQS_WORKBENCH_TEST", timeout=20) as response:
+            reply = json.loads(response.read())
+        assert reply["ok"] is True
+        roster = reply["data"]
+        assert roster["network_calls"] == roster["llm_calls"] == 0
+        assert roster["member_count"] == 1
+        member, = roster["members"]
+        return {field: member[field] for field in seeded_state["member"]}
+
+    original_files = business_files()
+    assert database in original_files
     process, reader, ready, _ui, state, snapshot_path = _start_dashboard(
         tmp_path, ui_root=ui, config_overrides={
             'stockwiki_root': str(stockwiki),
@@ -260,7 +289,28 @@ add_member(store, 'IQS_WORKBENCH_TEST', 'ENT_IQS_WORKBENCH',
         assert snapshot_path.is_file() and snapshot_path.parent.parent == state
         with urllib.request.urlopen(ready['url'], timeout=10) as response:
             assert response.status == 200 and response.read()
-        assert file_hashes(owner_workspace) == owner_before
+        assert read_membership(ready["url"]) == seeded_state["member"]
+        assert business_files() == original_files
+
+        # A real owner mutation is visible to both the byte check and the public reader.
+        pin_member = """\
+import sys
+from pathlib import Path
+from stockwiki.paths import WorkspacePaths
+from stockwiki.quick_scan_store import QuickScanStore
+from stockwiki.quick_scan_universe import set_member_pin
+
+store = QuickScanStore(WorkspacePaths.from_root(Path(sys.argv[1])))
+set_member_pin(store, "IQS_WORKBENCH_TEST", "ENT_IQS_WORKBENCH", pinned=True, at="2026-11-13T00:00:00Z")
+"""
+        changed = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", pin_member, str(owner_workspace)],
+                                 cwd=stockwiki, env=seed_env, capture_output=True, text=True,
+                                 encoding="utf8", timeout=30, creationflags=no_window)
+        assert changed.returncode == 0, changed.stderr
+        member_after_pin = read_membership(ready["url"])
+        assert not seeded_state["member"]["manual_pin"] and member_after_pin["manual_pin"]
+        assert member_after_pin["version"] == seeded_state["member"]["version"] + 1
+        assert business_files()[database] != original_files[database]
     finally:
         _stop_dashboard(process, reader)
 
