@@ -28,7 +28,6 @@ _PROFILE_SCHEMA=read_bundled_schema("quick_scan/query-v2.schema.json")
 _PROFILE_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA,format_checker=FormatChecker())
 _SUBJECT_REF_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA['$defs']['SubjectRef'],format_checker=FormatChecker())
 MAX_INPUT_BYTES=8*1024*1024
-MAX_OBSERVATION_BYTES=512*1024
 _ANSWER_SCHEMA=read_bundled_schema("answer-content.schema.json")
 _ANSWER_REGISTRY=Registry().with_resource(_ANSWER_SCHEMA['$id'],Resource.from_contents(_ANSWER_SCHEMA))
 
@@ -151,23 +150,35 @@ def seal_response(value,*,request):
     return value
 
 
-def _decode_original(raw):
-    return json.loads(raw.decode('utf-8'), object_pairs_hook=module_contract.unique_json_object)
-
-
-def _original(row,*,validator=None,decoded=None):
+def _read_original(row):
     try:
-        raw = base64.b64decode(row['original_json_base64'], validate=True) if decoded is None else decoded[0]
-        if len(raw)>MAX_OBSERVATION_BYTES or hashlib.sha256(raw).hexdigest()!=row['raw_sha256']:
+        raw = base64.b64decode(row['original_json_base64'], validate=True)
+        if hashlib.sha256(raw).hexdigest() != row['raw_sha256']:
             raise ValueError('query_original_bytes_mismatch')
-        obs = _decode_original(raw) if decoded is None else decoded[1]
-        module_contract.canonical_bytes(obs)
-        (_ORIGINAL_VALIDATOR if validator is None else validator).validate(obs)
+        observation = json.loads(raw.decode('utf-8'), object_pairs_hook=module_contract.unique_json_object)
+        if not isinstance(observation, dict):
+            raise ValueError('query_original_observation_invalid')
+        return observation
+    except (ValueError, TypeError, UnicodeError, RecursionError) as exc:
+        raise ValueError('query_original_observation_invalid') from exc
+
+
+def _original(row, *, select_observation_schema=None):
+    obs = _read_original(row)
+    validator = _ORIGINAL_VALIDATOR
+    if select_observation_schema is not None:
+        schema = select_observation_schema(obs.get('schema_version'), row.get('observation_wire_profile'))
+        if schema is not None:
+            portable = _portable_schema(schema, 'urn:iqs:stockwiki-portable-observation:1.2')
+            validator = Draft202012Validator(portable, registry=_ANSWER_REGISTRY, format_checker=FormatChecker())
+    try:
+        payload_sha256 = _digest(obs)
+        validator.validate(obs)
         standard_answers.validate_visible_channels(obs["answer"])
         for field in ("entity_id", "security_id", "segment_id"):
             if field in obs["answer"] and obs["answer"][field] != obs.get(field):
                 raise ValueError("query_original_answer_subject_mismatch")
-        if row['payload_sha256']!=_digest(obs) or row['observation_id']!=obs['observation_id']:
+        if row['payload_sha256']!=payload_sha256 or row['observation_id']!=obs['observation_id']:
             raise ValueError('query_original_reference_mismatch')
         if obs['observation_id']!='obs_'+_digest({k:v for k,v in obs.items() if k!='observation_id'}):
             raise ValueError('query_original_immutable_hash_mismatch')
@@ -453,23 +464,7 @@ class ProfileQueryDialect:
             raise ValueError('query_future_information_cutoff')
 
     def original_observation(self, row):
-        if self._select_observation_schema is None:
-            return _original(row)
-        encoded = row.get('original_json_base64')
-        if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_OBSERVATION_BYTES + 2) // 3):
-            raise ValueError('query_original_bytes_mismatch')
-        raw = base64.b64decode(encoded, validate=True)
-        if len(raw) > MAX_OBSERVATION_BYTES:
-            raise ValueError('query_original_bytes_mismatch')
-        observation = _decode_original(raw)
-        if not isinstance(observation, dict):
-            raise ValueError('query_original_observation_invalid')
-        schema = self._select_observation_schema(observation.get('schema_version'), row.get('observation_wire_profile'))
-        validator = None
-        if schema is not None:
-            portable = _portable_schema(schema, 'urn:iqs:stockwiki-portable-observation:1.2')
-            validator = Draft202012Validator(portable, registry=_ANSWER_REGISTRY, format_checker=FormatChecker())
-        return _original(row, validator=validator, decoded=(raw, observation))
+        return _original(row, select_observation_schema=self._select_observation_schema)
 
     def validate_response(self, value, *, expected_request, expected_owner):
         self.validate_request(expected_request)
