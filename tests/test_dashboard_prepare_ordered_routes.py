@@ -63,7 +63,7 @@ print(json.dumps({'protocol': 'stockwiki.quick_scan_prepare_reply/1.0.0', 'opera
     return prepare.PrepareGateway(config)
 
 
-def scope_inputs(tmp_path, monkeypatch, owner_policy):
+def scope_inputs(tmp_path, monkeypatch, owner_policy, *, reused=()):
     """Run real file/transport construction, replace only external owner calls."""
     directory = tmp_path / "scope"
     directory.mkdir()
@@ -71,32 +71,27 @@ def scope_inputs(tmp_path, monkeypatch, owner_policy):
     owner_config.mkdir()
     captures = []
 
-    def owner_prepare(config, operation, payload, *, iqs_release_root):
-        assert operation == "refresh_record" and payload == {"preview_id": "original-preview"}
-        assert iqs_release_root == str(tmp_path / "release")
-        return {"preview_id": "original-preview", "record_sha256": "a" * 64,
-                "owner_state": {"quote": {"max_http_requests": 1}}}
-
     def native(config, owner, module, arguments, *, input_value=None):
         captures.append((owner, module, list(arguments)))
-        if module == "stockwiki.quick_scan_query_v2_cli":
-            return {"result": {"status": "available", "missing_subject_refs": [],
-                               "watermark": {"snapshot_id": "original-snapshot"}}}
-        if module == "stockwiki.quick_scan_refresh_owner_cli":
-            if "--install-delegation-stdin" in arguments:
-                assert input_value["workspace_root"] == str((tmp_path / "owner").resolve())
-                assert input_value["preview_record_sha256"] == "a" * 64
-                assert input_value["preview_id"] == "original-preview"
-                return {"grant_id": "original-grant"}
-            if "--confirm-delegated" in arguments:
-                return {"confirmation_id": "original-confirmation"}
-            return {"preview_id": "original-preview", "status": "ready"}
-        assert module == "src.utils.quick_scan_refresh_admission_cli"
-        return {"registered_with_executor": True}
+        assert owner == "qa" and module == "src.utils.quick_scan_refresh_admission_cli"
+        assert "--confirmation-id" not in arguments
+        assert arguments[arguments.index("--question-manifest") + 1] == target["manifest"]
+        request = prepare._read(directory / "registration-request.json")
+        assert arguments[-2:] == ["--native-work-selection", str(directory / "registration-request.json")]
+        rows = []
+        for index, question_id in enumerate(request["question_ids"], 1):
+            row = {"question_id": question_id, "work_item_id": "WORK_" + str(index) * 32,
+                   "subject_ref": ref}
+            if question_id in reused:
+                row.update(work_item_id=None,
+                           reference={"observation_id": "OBS_" + str(index),
+                                      "payload_sha256": "a" * 64})
+            rows.append(row)
+        return {"protocol": "stockqa.refresh_admission/1.0.0", "status": "accepted",
+                "registered_with_executor": True, "API_requests": 0, "dispatch_started": False,
+                "registration": {"run_id": "native-run", "scan_id": "native-scan", "items": rows}}
 
     monkeypatch.setattr(prepare, "_native_cli", native)
-    monkeypatch.setattr(prepare, "_owner_prepare", owner_prepare)
-    monkeypatch.setattr(prepare, "_cached_scope_result", lambda *args, **kwargs: None)
     config = {"workspace_root": str(tmp_path / "owner"), "iqs_root": str(tmp_path / "iqs"),
               "prepare": {"admission_config": str(tmp_path / "admission.json"),
                           "authorization_reference": "synthetic-test-only", "agent": {},
@@ -107,9 +102,7 @@ def scope_inputs(tmp_path, monkeypatch, owner_policy):
     args = (config, directory,
             {"preview_id": "local-preview", "bank": {"entity_id": ref["entity_id"], "company": "Synthetic fixture",
                                                         "information_cutoff": "2026-11-01"}},
-            {}, [{"id": "Q_GENERIC", "metric_id": "M_GENERIC"}], target, ref,
-            owner_policy, {"consumer_id": "invest-quick-scan"},
-            {"iqs_release_root": str(tmp_path / "release")}, "run-synthetic")
+            [{"id": "Q_GENERIC", "metric_id": "M_GENERIC"}], target, ref, owner_policy, "run-synthetic")
     return args, captures, directory, owner_config
 
 
@@ -133,21 +126,37 @@ def test_invalid_ordered_targets_are_a_preapply_configuration_gap(tmp_path, muta
     assert "native_prepare_owner_policy_invalid" in gateway(tmp_path, owner_policy)._execution_gaps()
 
 
-def test_ordered_scope_preserves_exact_sequence_in_inspection_and_broad_snapshot(tmp_path, monkeypatch):
+def test_ordered_scope_registers_selected_questions_once_and_persists_original_work(tmp_path, monkeypatch):
     args, captures, directory, owner_config = scope_inputs(tmp_path, monkeypatch, policy())
     result = prepare._prepare_scope(*args)
-    query = json.loads((directory / "query.json").read_text(encoding="utf8"))
-    refresh = json.loads((directory / "refresh.json").read_text(encoding="utf8"))
+    request = prepare._read(directory / "registration-request.json")
     inspect = json.loads((directory / "inspection-request.json").read_text(encoding="utf8"))
-    assert query["schema_version"] == "2.6.0"
-    assert query["payload"]["model_filter"] is None
-    assert refresh["source_query"]["payload"]["snapshot_id"] == "original-snapshot"
-    assert refresh["protocol"] == "iqs.refresh_request/1.6.0"
+    assert request == {"question_ids": ["Q_GENERIC"], "provider": TARGETS[0]["provider"],
+                       "ordered_route_targets": TARGETS}
     assert inspect["ordered_route_targets"] == TARGETS
     assert inspect["model"] == TARGETS[0]["model"]
     assert result["execution_bundle"]["inspection_schema_version"] == "1.6.0"
-    assert len(captures) == 5
+    frozen = prepare._read(result["execution_bundle"]["native_work_selection"])
+    assert frozen == {"question_ids": ["Q_GENERIC"], "work_item_ids": ["WORK_" + "1" * 32]}
+    assert "confirmation_id" not in result and "spend_authorization" not in result["execution_bundle"]
+    assert len(captures) == 1
     assert not list(owner_config.iterdir())
+
+
+def test_reused_member_remains_an_original_reference_outside_runtime_selection(tmp_path, monkeypatch):
+    args, captures, directory, _ = scope_inputs(tmp_path, monkeypatch, policy(), reused=("Q_CACHED",))
+    args[3].insert(0, {"id": "Q_CACHED", "metric_id": "M_CACHED"})
+    result = prepare._prepare_scope(*args)
+    bundle = result["execution_bundle"]
+    assert result["question_count"] == 1
+    assert result["cached_scope"]["items"] == [
+        {"question_id": "Q_CACHED", "observation_id": "OBS_1", "payload_sha256": "a" * 64}
+    ]
+    assert prepare._read(directory / "registration-request.json")["question_ids"] == ["Q_CACHED", "Q_GENERIC"]
+    assert prepare._read(bundle["native_work_selection"]) == {
+        "question_ids": ["Q_GENERIC"], "work_item_ids": ["WORK_" + "2" * 32]
+    }
+    assert len(captures) == 1
 
 
 def test_invalid_ordered_scope_stops_before_native_calls(tmp_path, monkeypatch):
@@ -167,10 +176,10 @@ def test_old_scope_does_not_expand_to_ordered_models(tmp_path, monkeypatch, dial
     args, _, directory, _ = scope_inputs(tmp_path, monkeypatch, owner_policy)
     result = prepare._prepare_scope(*args)
     inspect = json.loads((directory / "inspection-request.json").read_text(encoding="utf8"))
-    query = json.loads((directory / "query.json").read_text(encoding="utf8"))
+    request = prepare._read(directory / "registration-request.json")
     assert "ordered_route_targets" not in inspect
+    assert "ordered_route_targets" not in request
     assert inspect["model"] == TARGETS[0]["model"]
-    assert query["schema_version"] == ("2.0.0" if dialect == "1.0.0" else "2.6.0")
     assert result["execution_bundle"]["inspection_schema_version"] == dialect
 
 

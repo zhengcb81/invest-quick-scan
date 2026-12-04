@@ -144,7 +144,7 @@ def test_status_declares_job_facade_routes(product):
     assert facade['wire_protocol'] == 'iqs-job/1'
     assert facade['mapping_version'] == 'iqs.owner_job_actions/1.0.0'
     assert facade['routes']['submit'] == 'POST jobs/submit'
-    assert 'iqs.bundle.spend_authorization' in facade['limits_ref_registry']
+    assert facade['limits_ref_registry'] == []
 
 
 def test_command_id_probe_reaches_facade_owner_id_validation(product):

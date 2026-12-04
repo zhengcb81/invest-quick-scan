@@ -1,7 +1,7 @@
 """Prepare company banks through original owner interfaces, without model calls.
 
-Bank preview writes only immutable IQS candidates. Explicit apply records the
-original owner route/capture/consent and admits it to StockQA's existing ledger.
+Bank preview writes only immutable IQS candidates. Explicit apply registers
+the selected original questions in StockQA's existing ledger.
 It never fabricates identity/scope authority or creates a budget, model client or
 work queue. Explicit issuer-only apply uses the original owner bootstrap API.
 """
@@ -173,17 +173,7 @@ def _recovery_subset(config, directory, manifest, native, policy):
         "full_bank_question_count": len(manifest["questions"]), "items": items}
 
 
-def _delegation_ttl_seconds(config):
-    """Duration for a NEW exact-scope native grant; never renew an old one."""
-    value = config.get('prepare', {}).get('delegation_ttl_seconds', 3600)
-    if type(value) is not int or not 900 <= value <= 86400:
-        raise DashboardPrepareError('preparation_delegation_duration_invalid',
-            'Use a finite native grant duration of 900–86400 seconds', 503)
-    return value
-
-
 def _timeouts(config):
-    _delegation_ttl_seconds(config)
     options = config.get("prepare", {})
     if 'work_lease_seconds' in options and (type(options['work_lease_seconds']) is not int
             or not 1 <= options['work_lease_seconds'] <= 86400):
@@ -391,7 +381,8 @@ def _phase_artifacts(directory):
         if scope.is_dir() and not scope.is_symlink():
             phases.extend(scope.name + "/" + name for name in (
                 "query.json", "capture.json", "refresh.json", "owner-preview.json", "grant.json",
-                "confirmation.json", "admission.json", "inspection-request.json", "prepared-scope.json"))
+                "confirmation.json", "registration-request.json", "admission.json",
+                "native-work-selection.json", "inspection-request.json", "prepared-scope.json"))
     return [name for name in phases if (directory / name).is_file()]
 
 
@@ -510,7 +501,7 @@ class PrepareGateway:
                     _ordered_route_targets(original_policy)
         except (OSError, ValueError, TypeError, KeyError):
             missing.append("native_prepare_owner_policy_invalid")
-        for key in ("admission_config", "runtime_dir", "spend_authorization"):
+        for key in ("admission_config", "runtime_dir"):
             value = self.options.get(key)
             if not isinstance(value, str) or not Path(value).is_absolute() or not Path(value).exists():
                 missing.append("prepare." + key)
@@ -526,18 +517,14 @@ class PrepareGateway:
         producer = self.options.get("producer")
         if not isinstance(producer, dict) or set(producer) != {"component_version", "build_id"} or any(not isinstance(value, str) or not value for value in producer.values()):
             missing.append("prepare.producer")
-        if not isinstance(self.options.get("authorization_reference"), str) or not self.options.get("authorization_reference"):
-            missing.append("prepare.authorization_reference")
-        agent = self.options.get("agent")
-        if not isinstance(agent, dict) or set(agent) != {"profile_id", "profile_sha256", "harness_ref"} or not re.fullmatch("[a-f0-9]{64}", str(agent.get("profile_sha256", ""))):
-            missing.append("prepare.agent")
         return missing
 
     def _configuration_binding(self, selection, *, owner_policy=None):
         """Bind this preparation, not append-only UI bundle registrations."""
         keys = ("iqs_root", "stockwiki_root", "stockwiki_python", "stockqa_root", "stockqa_python",
                 "workspace_root", "iqs_release_root")
-        options = {key: value for key, value in self.options.items() if key != "routing_profiles"}
+        options = {key: value for key, value in self.options.items()
+                   if key not in {"routing_profiles", "agent", "delegation_ttl_seconds", "spend_authorization"}}
         profile_id = selection.get("profile_id")
         profile = self.options.get("routing_profiles", {}).get(profile_id) if profile_id else None
         selected_profile = {key: profile.get(key) for key in ("entity_id", "verified_facts", "user_policy")} if profile else None
@@ -545,7 +532,7 @@ class PrepareGateway:
             owner_policy = _owner_prepare(self.config, 'policy', {})
         files = {owner_policy['path']:owner_policy['sha256']}
         paths = []
-        for key in ("admission_config", "spend_authorization", "search_policy", "shared_company_config"):
+        for key in ("admission_config", "search_policy", "shared_company_config"):
             if self.options.get(key):
                 paths.append(Path(self.options[key]))
         if self.options.get("runtime_dir"):
@@ -692,7 +679,7 @@ class PrepareGateway:
             # never an admitted bundle; do not delete another process's state.
             raise
         return {**record, "owner_database_writes": 0, "API_requests": 0, "dispatch_started": False,
-                "meaning": "Bank candidate only; prepare applies original owner route, capture and consent"}
+                "meaning": "Bank candidate only; apply registers the selected work with its owner"}
 
     def _validated_selection(self, payload):
         if not isinstance(payload, dict) or set(payload) != {"preview_id", "preview_token"}:
@@ -715,8 +702,7 @@ class PrepareGateway:
                     (record["selection"].get("scope_selector") == "issuer_only" and
                      native.get("scope_as_of") != native["owner_snapshot_as_of"])):
                 raise DashboardPrepareError("preview_stale", "This candidate predates frozen owner time; create a new bank preview", 409)
-            # Local elapsed time is not authority. Apply rechecks the current
-            # owner snapshot; original confirmations enforce their own expiry.
+            # Apply rechecks the current owner snapshot.
             if not record["can_prepare"]:
                 raise DashboardPrepareError("preparation_blocked", "Original preparation prerequisites are missing", 409, {"gaps": record["gaps"]})
         return directory, record
@@ -733,11 +719,10 @@ class PrepareGateway:
             preview_id = record["preview_id"]
             result_path = directory / "applied.json"
             if result_path.exists():
-                # Execution must still run its original current permission read.
                 return {**_read(result_path), "replayed": True}
             if (directory / "apply-started.json").exists():
                 raise DashboardPrepareError("preparation_partial", "An earlier preparation may have changed original owner state; inspect its journal before an explicit recovery", 409,
-                    {"preview_id": preview_id, "recovery": "Read preparation status and original immutable phase artifacts; never automatically repeat confirmation or admission"})
+                    {"preview_id": preview_id, "recovery": "Read preparation status and original immutable phase artifacts before another registration"})
             frozen_native = _read(directory / "native.json")
             native = self._worker("snapshot", {"entity_id": record["bank"]["entity_id"], "as_of": record["bank"]["information_cutoff"],
                                              "owner_snapshot_as_of": frozen_native["owner_snapshot_as_of"], "scope_as_of": frozen_native.get("scope_as_of"),
@@ -875,7 +860,7 @@ def _native_command(config, kind, module, arguments, input_value, owner_operatio
     env["PYTHONPATH"] = code_root
     cwd = config.get("prepare", {}).get("runtime_dir", code_root) if kind == "qa" else code_root
     timeout = _timeouts(config)[1] if timeout_override is None else timeout_override
-    stage = [value for value in arguments if value in {"--request", "--install-delegation", "--install-delegation-stdin", "--confirm-delegated", "--confirmation-id", "--input-locations"}]
+    stage = [value for value in arguments if value in {"--request", "--question-manifest", "--native-work-selection", "--input-locations"}]
     details = {"native_module": module, "native_selectors": stage, "timeout_seconds": timeout}
     try:
         done = run_background([interpreter, "-B", "-X", "utf8", "-m", module, *arguments], cwd=cwd, env=env,
@@ -944,8 +929,6 @@ def _apply(config, payload):
             'recovery_subset':None,'meaning':'Original fresh observations reused; no new executor work, grant, confirmation or paid admission'}
         _new(directory/'applied.json',result)
         return result
-    if record.get('cache_only_available'):
-        raise DashboardPrepareError('cache_no_longer_reusable','Original cached answers changed or expired; preview again before any new work',409)
     admission = _read(options["admission_config"])
     policy = _owner_prepare(config, 'policy', {})['policy']
     recovery = _recovery_subset(config, directory, manifest, native, policy)
@@ -971,7 +954,7 @@ def _apply(config, payload):
     frozen_dir = directory
     if native.get("bootstrap"):
         applied = _owner_prepare(config, 'bootstrap_apply', {'entity_id':record['bank']['entity_id'],
-            'scope_as_of':native['scope_as_of'], 'authorization_reference':options['authorization_reference'],
+            'scope_as_of':native['scope_as_of'], 'authorization_reference':options.get('authorization_reference', ''),
             'expected_preview_sha256':native['bootstrap']['preview_sha256']}, iqs_release_root=expected['iqs_release_root'])
         bootstrap, binding = applied['bootstrap'], applied['binding']
         if binding.get('entity_id') != record['bank']['entity_id'] or binding.get('subject_key') != bootstrap.get('subject_key'):
@@ -1060,10 +1043,15 @@ def _apply(config, payload):
         _new(target['questions'], question_config)
         scope_dir = directory / ("scope-" + str(index) + "-" + subject_ref["scope"])
         scope_dir.mkdir(parents=True, exist_ok=True)
-        item = _prepare_scope(config, scope_dir, record, manifest, group["questions"], target, subject_ref, policy,
-                              admission, expected, run_id + "-" + str(index))
+        item = _prepare_scope(config, scope_dir, record, group["questions"], target, subject_ref, policy,
+                              run_id + "-" + str(index))
         scope_records.append((scope_dir,item))
-        (cached_scopes if item.get('status')=='cached' else executions).append(item)
+        if item.get('status') == 'cached':
+            cached_scopes.append(item)
+        else:
+            executions.append(item)
+            if item.get('cached_scope'):
+                cached_scopes.append(item['cached_scope'])
     expected_scopes=[{'scope':item['subject_ref']['scope'],'scope_id':item['subject_ref']['scope_id']} for item in executions]
     for item in executions:item['execution_bundle']['expected_scope_bindings']=copy.deepcopy(expected_scopes)
     for scope_dir,item in scope_records:_new(scope_dir/'prepared-scope.json',item)
@@ -1076,10 +1064,10 @@ def _apply(config, payload):
               "recovery_subset": recovery, "execution_question_ids": record["execution_question_ids"],
               "execution_question_count": record["execution_question_count"], "full_bank_question_count": record["bank"]["question_count"],
               "API_requests": 0, "dispatch_started": False, "financial_accuracy_proven": False,
-              "owner_state_changed": True, "meaning": "All question scopes registered with native owner; execution still requires original current checks"}
+              "owner_state_changed": bool(executions), "meaning": "Selected questions use original observations or registered native work"}
     if first is not None:
         result.update(bundle_id=first['bundle_id'],bundle=first['execution_bundle'],execution_bundle=first['execution_bundle'],
-            confirmation_id=first['confirmation_id'],admission=first['admission'])
+            admission=first['admission'])
 
     # The child publishes before writing stdout. Lost HTTP/process responses can
     # reconcile this exact result without repeating any original owner writes.
@@ -1087,75 +1075,58 @@ def _apply(config, payload):
     return result
 
 
-def _prepare_scope(config, directory, record, manifest, selected_questions, target, subject_ref, policy, admission, expected, run_id):
+def _prepare_scope(config, directory, record, selected_questions, target, subject_ref, policy, run_id):
     options = config["prepare"]
     dialect = policy["protocol"].split("/")[-1]
     targets = _ordered_route_targets(policy)
-    field_ids = sorted({row.get("field_id", row.get("metric_id")) for row in selected_questions})
-    query = {"message_type": "request", "schema_version": "2.6.0" if dialect in {"1.1.0", "1.2.0", "1.3.0", "1.6.0"} else "2.0.0", "request_id": run_id + "-query",
-             "consumer_id": admission["consumer_id"], "operation": "get_profiles", "requested_at": _now(),
-             "payload": {"subject_refs": [subject_ref], "field_ids": field_ids, "information_cutoff": record["bank"]["information_cutoff"],
-                         "include_history": True, "model_filter": None, "snapshot_id": None}}
-    _new(directory / "query.json", query)
-    common = ["--root", config["workspace_root"], "--iqs-code-root", config["iqs_root"]]
-    capture = _native_cli(config, "wiki", "stockwiki.quick_scan_query_v2_cli", [*common, "--request", str(directory / "query.json")])
-    _new(directory / "capture.json", capture)
-    if capture["result"]["status"] == "unavailable" or capture["result"]["missing_subject_refs"]:
-        raise DashboardPrepareError("source_snapshot_unavailable", "Original C06 snapshot is unavailable", 409)
-    query["payload"]["snapshot_id"] = capture["result"]["watermark"]["snapshot_id"]
-    request = {"protocol": "iqs.refresh_request/" + dialect, "operation": "request_refresh", "request_id": run_id + "-refresh",
-               "consumer_id": admission["consumer_id"], "requested_at": _now(), "source_query": query, "subject_refs": [subject_ref],
-               "field_ids": field_ids, "origin_task_id": run_id, "reason": "User-selected dashboard bank; original owner admission only"}
+    selected_ids = [row["id"] for row in selected_questions]
+    request = {"question_ids": selected_ids, "provider": policy["provider"]}
+    if targets is not None:
+        request["ordered_route_targets"] = targets
+    if policy.get("cache_clock") is not None:
+        request["cache_clock"] = policy["cache_clock"]
     recovery = record.get("recovery_subset")
-    scope_refs = [{"work_item_id": row["work_item_id"], "decision_id": row["decision_id"]} for row in recovery["items"] if row["question_id"] in {q["id"] for q in selected_questions}] if recovery else None
     if recovery:
-        request.update(cohort_id=run_id, work_decision_refs=scope_refs)
-    _new(directory / "refresh.json", request)
-    owner_common = [*common, "--iqs-release-root", expected["iqs_release_root"]]
-    preview = _native_cli(config, "wiki", "stockwiki.quick_scan_refresh_owner_cli", [*owner_common, "--request", str(directory / "refresh.json")])
-    _new(directory / "owner-preview.json", preview)
-    original = _owner_prepare(config, "refresh_record", {"preview_id": preview["preview_id"]},
-                              iqs_release_root=expected["iqs_release_root"])
-    if original.get("preview_id") != preview["preview_id"]:
-        raise DashboardPrepareError("native_preview_scope_mismatch", "Owner returned another refresh preview", 502)
-    cached=_cached_scope_result(original['owner_state'],selected_questions,subject_ref,
-        cache_clock=policy.get('cache_clock','information_as_of'))
-    if cached is not None:return {'status':'cached',**cached}
-    if preview.get("status") != "ready":
-        raise DashboardPrepareError("native_preview_not_ready", "Original owner preview is not ready", 409, {"preview": preview})
-    install = {"protocol": "stockwiki.refresh_delegation_install/1.0.0", "workspace_root": str(Path(config["workspace_root"]).resolve()), "preview_id": preview["preview_id"],
-               "preview_record_sha256": original["record_sha256"], "agent": options["agent"], "authorization_reference": options["authorization_reference"],
-               "expires_at": (datetime.now(timezone.utc) + timedelta(seconds=_delegation_ttl_seconds(config))).isoformat().replace("+00:00", "Z")}
-    grant = _native_cli(config, "wiki", "stockwiki.quick_scan_refresh_owner_cli",
-                        [*owner_common, "--install-delegation-stdin"], input_value=install)
-    _new(directory / "grant.json", grant)
-    confirmation = _native_cli(config, "wiki", "stockwiki.quick_scan_refresh_owner_cli", [*owner_common, "--confirm-delegated", preview["preview_id"],
-        "--delegation-id", grant["grant_id"], "--idempotency-key", run_id])
-    _new(directory / "confirmation.json", confirmation)
-    admitted = _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--config", options["admission_config"], "--confirmation-id", confirmation["confirmation_id"]])
+        request["work_decision_refs"] = [
+            {key: row[key] for key in ("work_item_id", "decision_id")} for row in recovery["items"]
+            if row["question_id"] in selected_ids
+        ]
+    registration_path = directory / "registration-request.json"
+    _new(registration_path, request)
+    admitted = _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", [
+        "--config", options["admission_config"], "--question-manifest", target["manifest"],
+        "--native-work-selection", str(registration_path),
+    ])
     _new(directory / "admission.json", admitted)
-    if admitted.get("registered_with_executor") is not True:
-        raise DashboardPrepareError("native_admission_not_registered", "Original executor did not register this confirmation", 409)
-    inspect = {"entity_id": record["bank"]["entity_id"], "question_ids": [row["id"] for row in selected_questions],
-               "scope_bindings": {row["id"]: {"scope": subject_ref["scope"], "scope_id": subject_ref["scope_id"]} for row in selected_questions},
+    work, references = _registered_members(admitted, selected_ids, subject_ref)
+    cached_scope = {"subject_ref": subject_ref, "question_count": len(references), "items": references}
+    if references and policy.get("cache_clock") == "successful_scan":
+        cached_scope["cache_clock"] = "successful_scan"
+    if not work:
+        return {"status": "cached", **cached_scope}
+    runtime_selection = directory / "native-work-selection.json"
+    selection_bytes = _bytes({"question_ids": list(work), "work_item_ids": list(work.values())}) + b"\n"
+    _new_raw(runtime_selection, selection_bytes)
+    inspect = {"entity_id": record["bank"]["entity_id"], "question_ids": list(work),
+               "scope_bindings": {qid: {"scope": subject_ref["scope"], "scope_id": subject_ref["scope_id"]} for qid in work},
                "policy_id": policy["qa"]["policy_id"], "route_id": policy["qa"]["route_id"], "provider_config_ref": policy["qa"]["provider_config_ref"], "model": policy["model"]}
     if targets is not None:
         inspect["ordered_route_targets"] = targets
     if recovery:
-        inspect.update(cohort_id=run_id, work_decision_refs=scope_refs)
+        inspect.update(cohort_id=run_id, work_decision_refs=request["work_decision_refs"])
     _new(directory / "inspection-request.json", inspect)
     bundle = {"entity_id": record["bank"]["entity_id"], "company": record["bank"]["company"], "provider": policy["provider"],
               "company_preparation_id": record["preview_id"], "scope": subject_ref["scope"],
               "scope_id": subject_ref["scope_id"], "security_id": subject_ref["security_id"],
-              "confirmation_id": confirmation["confirmation_id"],
+              "native_work_selection": str(runtime_selection),
+              "native_work_selection_sha256": hashlib.sha256(selection_bytes).hexdigest(),
               **{key: target[key] for key in ('questions', 'manifest', 'identity_snapshot', 'c06_authority', 'owner_config')},
               "admission_config": options["admission_config"], "inspection_request": str(directory / "inspection-request.json"), "inspection_schema_version": dialect,
-              "spend_authorization": options["spend_authorization"], "runtime_dir": options["runtime_dir"], "pack_size": options.get("pack_size", 1),
+              "runtime_dir": options["runtime_dir"], "pack_size": options.get("pack_size", 1),
               "thinking": options.get("thinking", True), "max_output_tokens": options.get("max_output_tokens", 8192)}
     if recovery:
         bundle.update(recovery_subset=copy.deepcopy(recovery))
-    if recovery or record.get('selection',{}).get('question_ids') is not None:
-        bundle.update(execution_question_ids=[q['id'] for q in selected_questions], execution_question_count=len(selected_questions))
+    bundle.update(execution_question_ids=list(work), execution_question_count=len(work))
     if options.get("search_policy"):
         bundle["search_policy"] = options["search_policy"]
     if options.get('shared_company_config'):
@@ -1164,7 +1135,40 @@ def _prepare_scope(config, directory, record, manifest, selected_questions, targ
         bundle['work_lease_seconds'] = options['work_lease_seconds']
     if subject_ref["scope"] == "security":
         bundle["security_scope_id"] = subject_ref["security_id"]
-    return {"bundle_id": run_id, "execution_bundle": bundle, "subject_ref": subject_ref, "question_count": len(selected_questions), "confirmation_id": confirmation["confirmation_id"], "admission": admitted}
+    return {"bundle_id": run_id, "execution_bundle": bundle, "subject_ref": subject_ref,
+            "question_count": len(work), "admission": admitted,
+            **({"cached_scope": cached_scope} if references else {})}
+
+
+def _registered_members(admitted, selected_ids, subject_ref):
+    """Project the exact owner selection, separating new work from observation reuse."""
+    registration = admitted.get("registration")
+    if (admitted.get("protocol") != "stockqa.refresh_admission/1.0.0"
+            or admitted.get("status") != "accepted" or admitted.get("registered_with_executor") is not True
+            or type(admitted.get("API_requests")) is not int or admitted["API_requests"] != 0
+            or admitted.get("dispatch_started") is not False or not isinstance(registration, dict)
+            or not isinstance(registration.get("items"), list)):
+        raise DashboardPrepareError("native_admission_not_registered", "Original executor did not register selected work", 502)
+    rows = registration["items"]
+    if (any(not isinstance(row, dict) or row.get("subject_ref") != subject_ref
+            or row.get("question_id") not in selected_ids for row in rows)
+            or len(rows) != len(selected_ids) or {row["question_id"] for row in rows} != set(selected_ids)):
+        raise DashboardPrepareError("native_registration_scope_mismatch", "Original registration does not match selected questions", 502)
+    by_question = {row["question_id"]: row for row in rows}
+    work, references = {}, []
+    for question_id in selected_ids:
+        member = by_question[question_id]
+        work_id, reference = member.get("work_item_id"), member.get("reference")
+        if isinstance(work_id, str) and work_id and reference is None and work_id not in work.values():
+            work[question_id] = work_id
+        elif (work_id is None and isinstance(reference, dict)
+              and isinstance(reference.get("observation_id"), str) and reference["observation_id"]
+              and isinstance(reference.get("payload_sha256"), str) and reference["payload_sha256"]):
+            references.append({"question_id": question_id, "observation_id": reference["observation_id"],
+                               "payload_sha256": reference["payload_sha256"]})
+        else:
+            raise DashboardPrepareError("native_registration_member_invalid", "Original work or observation reference is missing", 502)
+    return work, references
 
 def worker_main():
     if sys.argv[1:] != ["--worker"]:

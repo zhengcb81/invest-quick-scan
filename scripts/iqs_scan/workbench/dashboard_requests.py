@@ -16,9 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 from .dashboard_assessment_views import AssessmentViews, pin_company_result_route
 from .dashboard_configuration import ProductError, reject_credentials
 from .dashboard_import_delivery import apply_import, record_partial_failure
-from .dashboard_job_facade import (
-    LIMITS_REF_REGISTRY, MAPPING_VERSION, WIRE_PROTOCOL, OWNER_JOB_ID_PATTERN as JOB_ID_PATTERN,
-)
+from .dashboard_job_facade import MAPPING_VERSION, WIRE_PROTOCOL, OWNER_JOB_ID_PATTERN as JOB_ID_PATTERN
 from .dashboard_membership_request import (
     apply_keyed_membership, preview_keyed_membership,
     membership_history as read_membership_history, membership_request_read as read_membership_request,
@@ -149,7 +147,7 @@ class DashboardRequest:
                                    'act': 'POST jobs/{owner_job_id}/{cancel|resume|retry|reconcile}',
                                    'list': 'GET jobs?cursor&limit',
                                    'command_binding': 'GET jobs/commands/{command_id}'},
-                        'limits_ref_registry': sorted(key for key in LIMITS_REF_REGISTRY if key),
+                        'limits_ref_registry': [],
                         'job_id_kinds': [kind for kind in ('run', 'prepjob', 'deliveryjob', 'batch')]}}
             if path == 'setup':
                 return self.setup_view()

@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from .dashboard_errors import DashboardExecutionError
+from .dashboard_json import decode_owner_json
 
 
 DELIVERY_REQUEST_PROTOCOL = 'stockqa.delivery_scope_request/1.0.0'
@@ -144,6 +145,41 @@ def _scope_inputs(bundle):
     return ledger, request
 
 
+def native_work_selection(bundle):
+    """Read the selection IQS froze from the original owner's registration."""
+    locator = bundle.get('native_work_selection')
+    if not locator:
+        return None
+    try:
+        path = Path(locator)
+        if not path.is_absolute():
+            raise ValueError("relative selection")
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != bundle['native_work_selection_sha256']:
+            raise ValueError("changed selection")
+        return decode_owner_json(raw)
+    except (OSError, ValueError, TypeError, KeyError) as error:
+        raise DashboardExecutionError(
+            'original_work_selection_changed', '无法读取原工作选择，不能改用其他工作。', 409
+        ) from error
+
+
+def _original_scope(bundle, request, *, required=True):
+    selection = native_work_selection(bundle)
+    if selection is not None:
+        if selection['question_ids'] != request['question_ids']:
+            raise DashboardExecutionError('delivery_original_scope_mismatch', '原交付题目范围已变化。', 409)
+        return {'work_item_ids': selection['work_item_ids']}
+    confirmation = bundle.get('confirmation_id')
+    if isinstance(confirmation, str) and confirmation:
+        return {'confirmation_id': confirmation}
+    if required:
+        raise DashboardExecutionError(
+            'delivery_original_scope_unavailable', '缺少原工作定位，不能猜测原交付范围。', 409
+        )
+    return {}
+
+
 def describe_delivery_scope(bundle):
     """Describe the immutable scope behind a registered delivery."""
     ledger, request = _scope_inputs(bundle)
@@ -158,22 +194,20 @@ def describe_delivery_scope(bundle):
     return {
         'entity_id': bundle['entity_id'], 'work_store': str(ledger.resolve()),
         'manifest': str(manifest.resolve()), 'question_ids': sorted(question_ids),
-        'confirmation_id': bundle.get('confirmation_id'),
+        **_original_scope(bundle, request),
         'scope_bindings': request.get('scope_bindings') or {
             qid: {'scope': 'entity', 'scope_id': bundle['entity_id']} for qid in question_ids},
     }
 
 
-def _project_delivery(*, config, ledger, request, call, operation, confirmation=None):
+def _project_delivery(*, config, ledger, request, call, operation, original):
     root = Path(config.get('stockqa_root', ''))
     if not root.is_absolute() or not root.is_dir():
         raise DashboardExecutionError('delivery_not_configured', '原交付代码根缺失。', 409)
     command = [str(config.get('stockqa_python', sys.executable)), '-B', '-X', 'utf8',
                '-m', DELIVERY_COMMAND, '--ledger', str(ledger)]
     scope = {'entity_id': request['entity_id'], 'question_ids': request['question_ids'],
-             'scope_bindings': request.get('scope_bindings')}
-    if confirmation is not None:
-        scope['confirmation_id'] = confirmation
+             'scope_bindings': request.get('scope_bindings'), **original}
     response = call(command, root, root, input_value={
         'protocol': DELIVERY_REQUEST_PROTOCOL, 'operation': operation, 'scope': scope,
     })
@@ -190,20 +224,17 @@ def _project_delivery(*, config, ledger, request, call, operation, confirmation=
 
 
 def read_delivery_receivers(*, bundle, config, call, state_root=None):
-    """Read the receiver of the original confirmation without binding it."""
+    """Read the receiver of the original work without binding it."""
     ledger, request = _scope_inputs(bundle)
-    confirmation = bundle.get('confirmation_id')
-    if not isinstance(confirmation, str) or not confirmation:
-        raise DashboardExecutionError('delivery_original_scope_unavailable', '缺少原confirmation，不能猜测原交付目标。', 409)
     return _project_delivery(config=config, ledger=ledger, request=request, call=call,
-                             operation='receivers', confirmation=confirmation)
+                             operation='receivers', original=_original_scope(bundle, request))
 
 
 def read_work_scope(*, bundle, config, call, runtime=None):
     """Observe native work rows without requiring today's spending policy."""
     ledger, request = _scope_inputs(bundle)
     result = _project_delivery(config=config, ledger=ledger, request=request, call=call,
-                               operation='inspect', confirmation=bundle.get('confirmation_id') or None)
+                               operation='inspect', original=_original_scope(bundle, request, required=False))
     return {**result, 'protocol': 'stockqa.read_only_work_projection/1.0.0',
             'reservation_created': False}
 
@@ -215,13 +246,10 @@ def export_deliveries(*, bundle_id, bundle, config, state_root, call, inspection
         if not Path(bundle.get(field,'')).is_absolute() or not Path(bundle[field]).is_file():
             raise DashboardExecutionError('delivery_not_configured','缺少原只读交付输入。',409,{'missing':[field]})
     ledger, request = _scope_inputs(bundle)
-    confirmation = bundle.get('confirmation_id')
-    if not isinstance(confirmation, str) or not confirmation:
-        raise DashboardExecutionError('delivery_original_scope_unavailable', '缺少原confirmation，不能用最新一代工作替代原交付范围。', 409)
     # Each original sealed package is independently exportable. Unfinished
     # questions remain not_exportable, without holding completed answers.
     result = _project_delivery(config=config, ledger=ledger, request=request, call=call,
-                               operation='export', confirmation=confirmation)
+                               operation='export', original=_original_scope(bundle, request))
     from iqs_scan.questions.api import create_projection
     manifest=json.loads(Path(bundle['manifest']).read_text(encoding='utf-8-sig'))
     release=create_projection(manifest,root=Path(config['iqs_release_root']))

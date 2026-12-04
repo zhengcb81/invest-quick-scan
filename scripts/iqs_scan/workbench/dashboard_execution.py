@@ -142,7 +142,8 @@ def _process_created_after(pid, observed_at):
 
 _RECOVERY_FIELDS = ('entity_id', 'company', 'provider', 'confirmation_id', 'questions',
     'manifest', 'identity_snapshot', 'c06_authority', 'owner_config', 'admission_config',
-    'inspection_request', 'shared_company_config', 'security_scope_id', 'runtime_dir')
+    'inspection_request', 'shared_company_config', 'security_scope_id', 'runtime_dir',
+    'native_work_selection', 'native_work_selection_sha256')
 
 
 class ExecutionGateway:
@@ -189,15 +190,21 @@ class ExecutionGateway:
                   ("questions", "manifest", "identity_snapshot", "c06_authority", "owner_config", "admission_config", "inspection_request"))
         if recovery and not inspect_only:
             fields = tuple(field for field in fields if field != 'inspection_request')
-        if not recovery and not inspect_only:
-            fields += ("spend_authorization",)
         for field in fields:
             path = Path(bundle.get(field, ""))
             if not path.is_absolute() or not path.is_file():
                 missing.append(field)
-        for field in (("entity_id",) if inspect_only else ("entity_id", "company", "provider", "confirmation_id")):
+        for field in (("entity_id",) if inspect_only else ("entity_id", "company", "provider")):
             if not isinstance(bundle.get(field), str) or not bundle[field].strip():
                 missing.append(field)
+        if not inspect_only:
+            if bundle.get("native_work_selection"):
+                try:
+                    dashboard_delivery.native_work_selection(bundle)
+                except DashboardExecutionError:
+                    missing.append("native_work_selection")
+            elif not bundle.get("confirmation_id"):
+                missing.append("original_work_locator")
         if not recovery and not (runtime / "llm_apis.json").is_file():
             missing.append("runtime_llm_config")
         configured = self.config.get("model_policy_path")
@@ -213,10 +220,9 @@ class ExecutionGateway:
         if "admission_config" not in missing:
             try:
                 admission = read_execution_json(bundle["admission_config"])
-                for field in (("work_store",) if recovery else ("work_store", "budget_policy_file")):
-                    path = Path(admission.get(field, ""))
-                    if not path.is_absolute() or not path.is_file():
-                        missing.append("admission_" + field)
+                path = Path(admission.get("work_store", ""))
+                if not path.is_absolute() or not path.is_file():
+                    missing.append("admission_work_store")
             except (OSError, ValueError, TypeError, AttributeError):
                 missing.append("admission_config_invalid")
         if not inspect_only and "identity_snapshot" not in missing:
@@ -245,7 +251,7 @@ class ExecutionGateway:
         if not execution:
             bundle = {key: bundle[key] for key in _RECOVERY_FIELDS if key in bundle}
         inputs = {}
-        for name in ("questions", "manifest", "identity_snapshot", "c06_authority", "owner_config", "admission_config", "spend_authorization", "inspection_request", "search_policy", "shared_company_config"):
+        for name in ("questions", "manifest", "identity_snapshot", "c06_authority", "owner_config", "admission_config", "inspection_request", "search_policy", "shared_company_config", "native_work_selection"):
             if name in bundle:
                 try:
                     raw = Path(bundle[name]).read_bytes()
@@ -424,53 +430,8 @@ class ExecutionGateway:
             'status_counts_is_cached_projection': cached,
             'progress_label': f'原scope工作快照：{parts}（共{len(rows)}题；{marker}；核实于{moment}）'}
 
-    def _registered_permissions(self, bundle, root, runtime, *, recovery_only=False):
-        """Read original registered consent/current authority, never admit new work.
-
-        The original reader owns receipt/deployment/input checks. It may create
-        and clean temporary validation copies in its configured runs directory;
-        this is not a claim of zero filesystem activity.
-        """
-        mode = "paid_response_recovery" if recovery_only else "current_permissions"
-        command = [str(self.config.get("stockqa_python", sys.executable)), "-B", "-X", "utf8",
-                   "-m", "src.utils.quick_scan_registered_permissions_cli",
-                   "--config", bundle["admission_config"]]
-        request = {"protocol": "stockqa.registered_permissions_request/1.0.0",
-                   "confirmation_id": bundle["confirmation_id"], "mode": mode}
-        try:
-            result = self._call(command, root, root, input_value=request)
-        except DashboardExecutionError as error:
-            return {"status": "blocked", "reason": error.code}
-        if (result.get("protocol") != "stockqa.registered_permissions_response/1.0.0"
-            or result.get("status") != "passed"
-            or result.get("confirmation_id") != bundle["confirmation_id"]
-            or result.get("mode") != mode
-            or result.get("permission_authenticated") is not True
-            or type(result.get("API_requests")) is not int or result["API_requests"] != 0
-            or type(result.get("network_calls")) is not int or result["network_calls"] != 0
-            or result.get("received_response_scope_verified") is not recovery_only):
-            return {"status": "blocked", "reason": "owner_permissions_contract_invalid"}
-        return {"status": "passed", "confirmation_id": bundle["confirmation_id"],
-                "inspection_mode": mode,
-                "received_response_scope_verified": bool(recovery_only), "registered_action_checked": True}
-
     def _read_work_scope(self, bundle, root, runtime):
         return dashboard_delivery.read_work_scope(bundle=bundle, config=self.config, call=self._call)
-
-    def _inspect_work(self, bundle, root, runtime, admission):
-        """Original fixed read-only ledger inspection, not consent or dispatch."""
-        command = [str(self.config.get("stockqa_python", sys.executable)), "-B", "-X", "utf8", "-m",
-                   "src.utils.quick_scan_refresh_inspect_cli", "--ledger", admission["work_store"],
-                   "--policy", admission["budget_policy_file"], "--request", bundle["inspection_request"],
-                   "--schema-version", bundle.get("inspection_schema_version", "1.0.0")]
-        if bundle.get("inspection_schema_version") in {"1.4.0", "1.5.0"}:
-            command.extend(["--admission-config", bundle["admission_config"]])
-        inspection = self._call(command, root, runtime)
-        if (inspection.get("protocol") != "stockqa.refresh_inspection/" + bundle.get("inspection_schema_version", "1.0.0")
-            or inspection.get("reservation_created") is not False
-            or not isinstance(inspection.get("quote"), dict)):
-            raise DashboardExecutionError("owner_inspection_contract_invalid", "原执行器返回了不匹配的预览结构", 409)
-        return inspection
 
     def _retirement_work(self, bundle):
         root, runtime, _, missing = self._deployment(bundle, recovery=True, inspect_only=True)
@@ -496,17 +457,14 @@ class ExecutionGateway:
             counts[row['status']] = counts.get(row['status'], 0) + 1
         return {'work_inspection_sha256': execution_json_digest(inspection), 'work_item_count': len(work), 'work_status_counts': counts}
 
-    def _seal_preflight(self, record, bundle, *, inspection=None, permissions=None, process_evidence=None):
+    def _seal_preflight(self, record, bundle, *, process_evidence=None):
         """Check original stopped scope; never require funds or a new model call."""
         bundle = self._recovery_bundle(record, bundle)
         if record['run_id'] in self._processes:
             raise DashboardExecutionError('company_still_draining', '原进程仍在运行，不能并发恢复。', 409)
-        root, runtime, admission, missing = self._deployment(bundle, recovery=True)
+        root, runtime, _, missing = self._deployment(bundle, recovery=True)
         if missing:
             raise DashboardExecutionError('seal_inputs_unavailable', '原恢复输入不完整，未启动模型。', 409, {'missing': missing})
-        permissions = self._registered_permissions(bundle, root, runtime, recovery_only=True)
-        if permissions.get('status') != 'passed' or permissions.get('received_response_scope_verified') is not True:
-            raise DashboardExecutionError('seal_permissions_blocked', '原登记范围的当前权限不可用，不能恢复。', 409)
         # The original recovery reader owns the paid subset. Other pending or
         # unknown questions cannot authorize sends and must not hide saved work.
         if (process_evidence or _process_recovery_evidence(record, False)) not in STOPPED_PROCESS_EVIDENCE:
@@ -521,10 +479,15 @@ class ExecutionGateway:
         still validates the frozen producer input bytes and exact paid scope.
         """
         original = record.get('recovery_inputs')
-        return {**bundle, **{key: original[key] for key in _RECOVERY_FIELDS if key in original}} if isinstance(original, dict) else bundle
+        if not isinstance(original, dict):
+            return bundle
+        frozen = {key: original[key] for key in _RECOVERY_FIELDS if key in original}
+        if original.get('confirmation_id') and not original.get('native_work_selection'):
+            frozen.update(native_work_selection=None, native_work_selection_sha256=None)
+        return {**bundle, **frozen}
 
     @operation_scope()
-    def preview(self, payload, *, read_only=False, check_permissions=True, _record=None):
+    def preview(self, payload, *, read_only=False, _record=None):
         key, registered = self._select(payload, recovery=True)
         if _record is None:
             key, bundle, _record = self._registration_context(key)
@@ -540,10 +503,6 @@ class ExecutionGateway:
             readonly = bool(work) and all(row.get('status') in {'result_ready', 'delivered'} for row in work)
             if not read_only:
                 root, runtime, admission, missing = self._deployment(bundle, recovery=readonly)
-                if not missing and not readonly:
-                    inspection = self._inspect_work(bundle, root, runtime, admission)
-                    work = self.inspection_work_items(inspection)
-                    readonly = bool(work) and all(row.get('status') in {'result_ready', 'delivered'} for row in work)
         if missing:
             return {**grouping, "bundle_id": key, "entity_id": bundle.get("entity_id"), "status": "blocked", "missing": missing,
                     "bundle_fingerprint": fingerprint,
@@ -551,9 +510,7 @@ class ExecutionGateway:
                     "readonly_recovery": readonly}
         if fingerprint is None:
             fingerprint = self._fingerprint(bundle)
-        quote = inspection.get("quote", {})
         work = self.inspection_work_items(inspection)
-        unknown = any(row.get("status") in {"uncertain", "leased"} for row in work)
         if read_only:
             return {**grouping, "bundle_id": key, "entity_id": bundle['entity_id'], "status": "inspected",
                     "bundle_fingerprint": fingerprint, "preview_id": None,
@@ -562,49 +519,28 @@ class ExecutionGateway:
                     "missing": [], "blocked_reasons": [], "permissions_check": {"status": "not_checked"},
                     "required_action": None,
                     "notice": "仅查看原工作状态；未检查派发权限，也未预留费用。真正启动或恢复时仍由原执行器检查。"}
-        # Batch scheduling only classifies original work/budget here. The
-        # locked start below performs the actual permission check once.
-        permissions = (self._registered_permissions(bundle, root, runtime, recovery_only=readonly)
-                       if check_permissions else {'status': 'not_checked'})
-        ready = (not unknown and (quote.get("budget_available") is True or readonly)
-                 and (not check_permissions or permissions['status'] == 'passed'))
-        blocked = []
-        if unknown:
-            blocked.append("owner_work_unknown")
-        elif quote.get("budget_available") is not True and not readonly:
-            blocked.append("owner_budget_or_original_work_blocked")
-        if check_permissions and permissions['status'] != 'passed':
-            blocked.append(permissions['reason'])
+        # IQS schedules existing work. StockQA reserves only at the send, per
+        # attempt. Other safe members can proceed beside an uncertain attempt.
+        ready = any(row.get("status") in {"pending", "failed", "result_ready", "delivered"} for row in work)
+        blocked = [] if ready else ["owner_work_unknown" if work else "owner_work_scope_missing"]
         return {**grouping, "bundle_id": key, "entity_id": bundle["entity_id"], "status": "ready" if ready else "blocked",
                 "bundle_fingerprint": fingerprint,
                 "preview_id": None, "inspection_sha256": execution_json_digest(inspection), "readonly_recovery": readonly,
                 "can_start": ready, "missing": blocked,
                 "blocked_reasons": blocked, "inspection": inspection, "API_requests": 0, "database_writes": 0,
-                "permissions_check": permissions,
-                "required_action": ("fresh_same_scope_owner_preparation" if permissions.get('reason') in {
-                    'delegation_expired_or_future', 'delegation_revoked'}
-                    else "inspect_original_owner_permissions") if check_permissions and permissions['status'] != 'passed' else None,
+                "permissions_check": {"status": "not_checked"}, "required_action": None,
                 "notice": ("仅恢复原已付结果；保留原登记和响应校验，不派发模型请求。" if readonly else
-                           "预览不预留费用；原owner同时检查已登记确认的当前权限。权限失效须重新准备同一scope，不能扩预算或重发旧任务。执行前仍会再次核验。"
-                           if check_permissions else "仅分类原工作和预算；不是派发许可，实际启动时检查当前权限。")}
+                           "预览只读取原工作；StockQA 仅在实际发送时按配置核算，新旧作业不会重复发送。")}
 
     def _execution_preflight(self, key, *, record=None):
         """Classify the original scope before snapshotting this operation's inputs."""
-        preview = self.preview({'bundle_id': key}, check_permissions=False, _record=record)
+        preview = self.preview({'bundle_id': key}, _record=record)
         _, registered = self._select({'bundle_id': key}, recovery=True)
         bundle = self._recovery_bundle(record, registered) if record is not None else registered
         if not preview['can_start']:
             return preview, None, bundle
         recovery = preview['readonly_recovery']
         snapshot = self._fingerprint(bundle, execution=not recovery)
-        root, runtime, _, _ = self._deployment(bundle, recovery=recovery)
-        permissions = self._registered_permissions(bundle, root, runtime, recovery_only=recovery)
-        preview['permissions_check'] = permissions
-        if permissions['status'] != 'passed':
-            blocked = [*preview.get('blocked_reasons', []), permissions['reason']]
-            preview.update(status='blocked', can_start=False, missing=blocked, blocked_reasons=blocked,
-                required_action=('fresh_same_scope_owner_preparation' if permissions['reason'] in {
-                    'delegation_expired_or_future', 'delegation_revoked'} else 'inspect_original_owner_permissions'))
         return preview, snapshot, bundle
 
     def catalog(self):
@@ -702,13 +638,11 @@ class ExecutionGateway:
             except DashboardExecutionError as error:
                 value.update(inspection_status="unavailable", inspection_error=error.code,
                     progress_label='原进度无法核实，请核原状态。')
-            if ((inspect_owner or (isinstance(preview, dict) and isinstance(preview.get('inspection'), dict)
-                    and isinstance(preview.get('permissions_check'), dict))) and value.get('launcher_state') != 'retired'
+            if ((inspect_owner or (isinstance(preview, dict) and isinstance(preview.get('inspection'), dict)))
+                and value.get('launcher_state') != 'retired'
                 and value['run_id'] not in self._processes and value['bundle_id'] in self.__registry):
                 try:
                     self._seal_preflight(value, self.__registry.bundle(value['bundle_id']),
-                        inspection=preview.get('inspection') if isinstance(preview, dict) else None,
-                        permissions=preview.get('permissions_check') if isinstance(preview, dict) else None,
                         process_evidence=stopped_evidence)
                     actions.append('seal')
                 except DashboardExecutionError:
@@ -721,9 +655,11 @@ class ExecutionGateway:
         command = [str(self.config.get("stockqa_python", sys.executable)), "-B", "-X", "utf8", str(root / "main_with_llm.py")]
         flags = {"company": "company", "entity_id": "entity-id", "provider": "provider", "questions": "config", "identity_snapshot": "identity-snapshot",
                  "manifest": "question-manifest", "c06_authority": "c06-authority", "owner_config": "quick-scan-owner-config",
-                 "admission_config": "refresh-admission-config", "confirmation_id": "refresh-confirmation-id"}
-        if not recovery:
-            flags['spend_authorization'] = 'spend-authorization'
+                 "admission_config": "refresh-admission-config"}
+        if bundle.get("native_work_selection"):
+            flags["native_work_selection"] = "native-work-selection"
+        else:
+            flags["confirmation_id"] = "refresh-confirmation-id"
         for field, flag in flags.items():
             command.extend(["--" + flag, str(bundle[field])])
         command.extend(["--require-search", "--output", str(output)])
@@ -786,7 +722,6 @@ class ExecutionGateway:
             if (preview.get('can_start') is not True
                 or type(preview.get('API_requests')) is not int or preview['API_requests']!=0
                 or type(preview.get('database_writes')) is not int or preview['database_writes']!=0
-                or preview.get('permissions_check',{}).get('status')!='passed'
                 or preview.get('bundle_fingerprint')!=current['bundle_fingerprint']
                 or any(row.get('status') in {'leased','uncertain'}
                     for row in self.inspection_work_items(preview.get('inspection',{})))):
