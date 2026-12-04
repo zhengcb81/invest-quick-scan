@@ -1,5 +1,7 @@
 # invest-quick-scan 当前实施计划
 
+S6 开发与发布验证入口见[本仓 P3-06 定向回归与发布批次](docs/plans/s6-p3-06-iqs/task_plan.md#2026-12-04-定向回归与发布批次)。
+
 ## 2026-11-23 当前交付：已付恢复与新收费职责已收口
 
 IQS源码 `b845b1fca198c71553433fb58a3d98bbdf89da66` 已提交并推送既有origin，远端同SHA核对。StockQA此前的 `ca7900d` 源码与 `a91a164` 模块PWF继续有效；本轮未改F4。
