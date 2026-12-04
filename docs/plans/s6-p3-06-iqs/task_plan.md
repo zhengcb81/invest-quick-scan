@@ -214,3 +214,11 @@
 - [x] 按官方 Windows 和 Ubuntu 失败日志定位测试夹具和套件登记，改用正常网关构造器与原生作业引用。真实产品源码保持原 C06 验收基线。
 - [x] 用已有离线执行入口复验日志故障三种分支、原引用、套件清单、后台进程、工作台职责和工具命令。106 项通过，隔离夹具恢复。
 - [ ] 核对测试修复提交的新一轮精确 SHA Windows、Ubuntu 及汇总 CI。
+
+## 2026-12-04 定向回归与发布批次
+
+[总控验证与发布规则](https://github.com/zhengcb81/company-wiki/blob/master/docs/plans/ecosystem-quality-audit-2026-11-27/priority-and-dispatch-20261202.md#模块提交与批次发布)约定各仓独立验收和总控的公开接口验收范围。以下是 IQS 的执行入口。
+
+- 普通改动先验证受影响模块的基本用例、原失败和直接受影响的公开消费者。首次以目标分支为基线，返工对照最近已验证候选，只补实际变化和失败组。基线、源码、公开接口、测试夹具或工具链变化时，重验对应范围。仅更新 PWF 的改动核对差异和链接。本地对已提交候选用 `python .github/scripts/ci_scope.py test --base <对照候选>`，必要时用重复的 `--target` 或 `python -m pytest -q <用例节点>` 指定精确回归。改选题、附着、封存和交付时，分别选 `tests/test_dashboard_prepare.py`、`tests/test_dashboard_execution.py` 或 `tests/test_dashboard_delivery.py` 的相关用例。核对原题范围、原工作 ID、接收方、重连、实际启动次数与费用行。StockQA 原工作协议变化时验对应公开组合；IQS 作业、分页或交付接口变化时验直接受影响的 Dashboard 消费。
+- 冻结候选统一做一次正式发布全量，沿用本仓的双平台覆盖。同一有效源码、测试、依赖、工具链、平台和相关对端输入的完整成功回执，可以覆盖其中的普通检查、源码树等价的并线和纯文档更新。无法匹配时按实际缺口补验。失败或取消的结果留作排查记录。正式入口是 [quality 手动工作流](../../../.github/workflows/quality.yml)，用 `scripts/ci_tests.py` 收集及分片执行 Ubuntu 和 Windows 离线用例，汇总同版清单与执行回执。记录实际候选、两平台结果、相关的 StockQA 与 Dashboard 冻结对端、运行链接和组合证据，核对普通、正式入口使用相同的 UTF-8 通信约定、依赖与隔离夹具。
+- 当前 PR 自动检查仍按目标分支差异选择；PR 描述里的 `S6-Tests:` 可补直接消费者节点。增量基线和普通检查与发布批次的自动归并待选择器接线。
