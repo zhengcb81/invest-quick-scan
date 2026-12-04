@@ -144,6 +144,7 @@ _RECOVERY_FIELDS = ('entity_id', 'company', 'provider', 'confirmation_id', 'ques
     'manifest', 'identity_snapshot', 'c06_authority', 'owner_config', 'admission_config',
     'inspection_request', 'shared_company_config', 'security_scope_id', 'runtime_dir',
     'native_work_selection', 'native_work_selection_sha256')
+_SCOPE_FIELDS = ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings')
 
 
 class ExecutionGateway:
@@ -303,7 +304,7 @@ class ExecutionGateway:
         entries = []
         for key, bundle in self.__registry.snapshot().items():
             _, _, _, missing = self._deployment(bundle)
-            grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
+            grouping = {name: bundle[name] for name in _SCOPE_FIELDS if name in bundle}
             entries.append({**grouping, "bundle_id": key, "entity_id": bundle.get("entity_id"), "company": bundle.get("company"),
                             "status": "needs_configuration" if missing else "configured_not_inspected", "missing": missing})
         return {"protocol": "iqs.dashboard_execution/1.0.0", "available": any(not entry['missing'] for entry in entries),
@@ -330,7 +331,7 @@ class ExecutionGateway:
     def bundle_registration(self, bundle_id):
         """Read immutable local inputs without spawning an owner inspection."""
         key, bundle, record = self._registration_context(bundle_id)
-        grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
+        grouping = {name: bundle[name] for name in _SCOPE_FIELDS if name in bundle}
         return {**grouping, "bundle_id": key, "entity_id": bundle.get("entity_id"),
                 "bundle_fingerprint": record['bundle_fingerprint'] if record is not None else self._fingerprint(bundle), "API_requests": 0}
 
@@ -376,15 +377,15 @@ class ExecutionGateway:
 
     def delivery_registration(self, bundle_id):
         """Identify the original output scope, independent of future sends."""
-        key, bundle = self._select({'bundle_id': bundle_id}, recovery=True)
+        key, bundle, _ = self._registration_context(bundle_id)
         scope = dashboard_delivery.describe_delivery_scope(bundle)
-        grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
+        grouping = {name: bundle[name] for name in _SCOPE_FIELDS if name in bundle}
         return {**grouping, 'bundle_id': key, 'entity_id': bundle['entity_id'],
                 'delivery_scope': scope, 'bundle_fingerprint': execution_json_digest(scope), 'API_requests': 0}
 
     def delivery_receivers(self, bundle_id):
         """Read exact original outbox destination facts; do not bind a receiver."""
-        _, bundle = self._select({'bundle_id': bundle_id}, recovery=True)
+        _, bundle, _ = self._registration_context(bundle_id)
         return dashboard_delivery.read_delivery_receivers(bundle=bundle, config=self.config, call=self._call)
 
     @staticmethod
@@ -481,7 +482,7 @@ class ExecutionGateway:
         original = record.get('recovery_inputs')
         if not isinstance(original, dict):
             return bundle
-        frozen = {key: original[key] for key in _RECOVERY_FIELDS if key in original}
+        frozen = {key: original[key] for key in (*_RECOVERY_FIELDS, *_SCOPE_FIELDS) if key in original}
         if original.get('confirmation_id') and not original.get('native_work_selection'):
             frozen.update(native_work_selection=None, native_work_selection_sha256=None)
         return {**bundle, **frozen}
@@ -494,7 +495,7 @@ class ExecutionGateway:
         else:
             bundle = self._recovery_bundle(_record, registered)
         fingerprint = _record.get('bundle_fingerprint') if isinstance(_record, dict) else None
-        grouping = {name: bundle[name] for name in ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings') if name in bundle}
+        grouping = {name: bundle[name] for name in _SCOPE_FIELDS if name in bundle}
         root, runtime, admission, missing = self._deployment(bundle, recovery=True, inspect_only=True)
         readonly = False
         if not missing:
@@ -792,6 +793,7 @@ class ExecutionGateway:
                           "result_path": str(folder / "result.json"), "log_path": str(folder / "process.log")}
                 record['recovery_inputs'] = {field: (str(runtime) if field == 'runtime_dir' else bundle.get(field))
                                              for field in _RECOVERY_FIELDS}
+                record['recovery_inputs'].update({field: bundle[field] for field in _SCOPE_FIELDS if field in bundle})
                 if recovery:
                     record['operation'] = 'seal'
                 path = self.state_root / (run_id + ".json")
@@ -1150,7 +1152,8 @@ class ExecutionGateway:
         return dashboard_delivery.acknowledge_delivery(bundle, receipt, config=self.config, call=self._call)
 
     def export_delivery(self, payload):
-        name, bundle = self._select(payload, recovery=True)
+        name, _ = self._select(payload, recovery=True)
+        _, bundle, _ = self._registration_context(name)
         return dashboard_delivery.export_deliveries(bundle_id=name, bundle=bundle, config=self.config,
             state_root=self.state_root, call=self._call,
             inspection_work_items=self.inspection_work_items)

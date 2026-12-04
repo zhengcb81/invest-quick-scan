@@ -8,6 +8,10 @@
 
 定向真实子进程复验使用隔离的 StockWiki 缓存和 StockQA 候选公开端口。保留 36 题的原题库，登记精确选中的一题，新 IQS 读取原生工作 ID，旧委托、确认、预演文件为零，公开查询前后账本字节一致。独立会员夹具使用 StockWiki 当前公开登记接口。定向结果见 C:/Temp/s6a/gr01-iqs-targeted.xml、C:/Temp/s6a/gr01-iqs-targeted-tail.xml 和 C:/Temp/s6a/gr01-iqs-real-subset.xml。
 
+独审发现 1.1 和 1.2 能力目录仍宣称交互确认，原交付在同实体重配置后也会误取新工作。两版能力及一次真实范围映射复现均为红灯。改为公开原生选择、无派发恢复能力和已冻结的原交付上下文。相关组 78 项、公开接口边界 34 项通过。定向收据为 C:/Temp/s6a/gr01-iqs-review-red.xml、C:/Temp/s6a/gr01-iqs-review-green.xml 和 C:/Temp/s6a/gr01-iqs-review-boundaries.xml。
+
+真实已付组合用例从原账本取两条工作，通过 IQS 公开原作业引用附着两次，启动次数为零。随后从既有停止引用调用 StockQA 封存，零 API 请求，102 笔物理尝试明细逐项相同。仅使用一次性账本和原文输入副本，未读取生产密钥。通过收据 C:/Temp/s6a/gr01-iqs-paid-composition.xml。复现入口是 `tests/test_dashboard_paid_recovery_composition.py`，显式传入历史材料目录 `IQS_SAVED_PUBLICATION_ROOT` 与对应发布源码目录 `IQS_DASHBOARD_TEST_STOCKQA_ROOT`。
+
 ## G07 完整设置回环、重启和并发验收
 
 以 436399b833117f608b6ba71b55c3a8680437cd87 为基线，原始探针的 2,185,812 字节、2,200 条完整设置经直接 owner 返回 200 并写出 2,353,692 字节，旧回环返回 413 且没有写入，原小请求返回 200。四个新增公开回归在旧版均失败。[旧版收据](C:/Temp/s6a/iq-g07-setup-red.xml)

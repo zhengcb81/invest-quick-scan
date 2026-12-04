@@ -72,6 +72,55 @@ def test_delivery_rejects_bad_scope_and_missing_confirmation_before_transport(re
     assert exc.value.code == 'delivery_work_mapping_missing'
 
 
+def test_delivery_keeps_the_frozen_same_entity_work_when_registry_is_remapped(registered_delivery, monkeypatch, tmp_path):
+    gateway, bundle, request, ledger, manifest = registered_delivery
+    from iqs_scan.questions import api as question_api
+
+    def with_selection(source, name):
+        path = tmp_path / (name + "-selection.json")
+        ids = [name + "-Q2", name + "-Q1"]
+        path.write_text(json.dumps({'question_ids': request['question_ids'], 'work_item_ids': ids}), encoding='utf8')
+        return {**source, 'native_work_selection': str(path),
+                'native_work_selection_sha256': hashlib.sha256(path.read_bytes()).hexdigest()}, ids
+
+    original, original_ids = with_selection(bundle, "original")
+    future_ledger = tmp_path / "future-ledger.sqlite"
+    future_ledger.write_bytes(b'future outbox')
+    future_admission = tmp_path / "future-admission.json"
+    future_admission.write_text(json.dumps({'work_store': str(future_ledger)}), encoding='utf8')
+    later, _ = with_selection({**bundle, 'admission_config': str(future_admission),
+                               'company_preparation_id': 'prepared-later'}, "later")
+    monkeypatch.setattr(gateway, '_records', lambda: [{
+        'bundle_id': 'original', 'entity_id': bundle['entity_id'], 'recovery_inputs': original,
+    }])
+    gateway.replace_registered_bundles({'original': later})
+
+    original_owner = Path(gateway.config['stockqa_root'])
+    original_owner.mkdir()
+    calls = []
+    def owner_call(command, root, cwd, *, input_value):
+        assert root == cwd == original_owner and command[-1] == str(ledger)
+        assert input_value['scope']['work_item_ids'] == original_ids
+        assert 'confirmation_id' not in input_value['scope']
+        calls.append(input_value['operation'])
+        return {'protocol': RESPONSE, 'operation': input_value['operation'], 'status': 'ok',
+                'result': {'items': [], 'work_items': [], 'consumers': []},
+                'API_requests': 0, 'network_calls': 0}
+
+    monkeypatch.setattr(gateway, '_call', owner_call)
+    monkeypatch.setattr(question_api, 'create_projection', lambda value, **kwargs: value)
+    gateway.config['iqs_release_root'] = str(tmp_path)
+    registered = gateway.delivery_registration('original')
+    assert registered['company_preparation_id'] == 'prepared-test'
+    assert registered['delivery_scope']['work_item_ids'] == original_ids
+    assert registered['delivery_scope']['work_store'] == str(ledger.resolve())
+    assert gateway.delivery_receivers('original')['API_requests'] == 0
+    assert gateway.export_delivery({'bundle_id': 'original', 'entity_id': bundle['entity_id']})['API_requests'] == 0
+    assert calls == ['receivers', 'export']
+    assert ledger.read_bytes() == b'original outbox' and future_ledger.read_bytes() == b'future outbox'
+    assert manifest.read_text() == '{}'
+
+
 def test_public_receiver_uses_original_scope_without_creating_runtime(registered_delivery):
     gateway, bundle, request, ledger, _ = registered_delivery
     request['scope_bindings'] = {'Q2': {'scope': 'security', 'scope_id': 'SEC_TEST'}}
