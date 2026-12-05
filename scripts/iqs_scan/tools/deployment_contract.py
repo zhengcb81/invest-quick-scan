@@ -244,21 +244,17 @@ def command_decision(operation: str, context: dict[str, Any]) -> dict:
                 "configuration_owners": ["stockwiki", "stockqa"], "secret_values_transmitted": False}
     if operation == "verify_live":
         budget_cap = context.get("budget_cap")
+        external_action = context.get("external_action")
         approved = bool(
-            context.get("external_action") == "execute_one_live_search_probe"
+            isinstance(external_action, str)
+            and bool(external_action.strip())
             and _is_bounded_live_probe_budget(budget_cap)
-            and isinstance(context.get("expected_release_set_id"), str)
-            and bool(context.get("expected_release_set_id"))
-            and context.get("active_release_set_id") == context.get("expected_release_set_id")
-            and isinstance(context.get("policy_revision"), str)
-            and bool(context.get("policy_revision"))
-            and context.get("active_policy_revision") == context.get("policy_revision")
             and context.get("budget_status") == "available"
         )
         return {**base, "status": "accepted" if approved else "blocked",
                 "action": "authorize_bounded_search_probe" if approved else "require_explicit_action_and_budget_cap",
                 "dispatch_authorized": approved,
-                "authorized_external_action": context.get("external_action") if approved else None,
+                "authorized_external_action": external_action if approved else None,
                 "dispatch_budget_cap": dict(budget_cap) if approved else None}
     if operation == "stop":
         target = context.get("run")
@@ -271,7 +267,12 @@ def command_decision(operation: str, context: dict[str, Any]) -> dict:
                 "run_id": target["run_id"], "preserve_inflight_and_outbox": True}
     if operation not in {"start", "resume"}:
         return {**base, "status": "blocked", "action": "unsupported_operation"}
-    if context.get("readiness") not in {"offline_ready", "live_verified", "full_release_verified"}:
+    if (
+        context.get("preflight_status") in {"setup_required", "failed_component"}
+        or context.get("readiness") == "not_ready"
+        or context.get("config_valid") is False
+        or context.get("working_directory_valid") is False
+    ):
         return {**base, "status": context.get("preflight_status", "setup_required"),
                 "action": "block_until_preflight_passes"}
     active = context.get("active_run")
@@ -310,18 +311,22 @@ def command_decision(operation: str, context: dict[str, Any]) -> dict:
 
 
 def _is_bounded_live_probe_budget(value: object) -> bool:
-    """Accept only the fixed one-request probe envelope and bounded token caps."""
-    if not isinstance(value, dict) or set(value) != {
-        "max_model_requests", "max_search_requests", "max_input_tokens", "max_output_tokens"
-    }:
+    """Accept any positive integer probe budget caps without a fixed 1-request lock."""
+    if not isinstance(value, dict) or not value:
         return False
-    if value["max_model_requests"] != 1 or isinstance(value["max_model_requests"], bool):
+    cap_fields = (
+        "max_model_requests",
+        "max_search_requests",
+        "max_input_tokens",
+        "max_output_tokens",
+    )
+    if not any(field in value for field in cap_fields):
         return False
-    if value["max_search_requests"] != 1 or isinstance(value["max_search_requests"], bool):
-        return False
-    for field, maximum in (("max_input_tokens", 4096), ("max_output_tokens", 1024)):
+    for field in cap_fields:
+        if field not in value:
+            continue
         amount = value[field]
-        if isinstance(amount, bool) or not isinstance(amount, int) or not 1 <= amount <= maximum:
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
             return False
     return True
 

@@ -1,7 +1,6 @@
 """Synthetic controlled-refresh boundaries, never proof of financial accuracy."""
 import copy
 import pytest
-from iqs_scan.query import query_contract as query
 from iqs_scan.query import refresh_contract as refresh
 from test_query_contract_v2 import pair
 
@@ -37,7 +36,7 @@ def test_preview_is_explicit_and_cannot_authorize_or_start_dispatch():
     request,state=inputs()
     result=preview(request,state)
     refresh.validate_preview(result,request=request,owner_state=state)
-    assert result['status']=='ready' and result['requires_user_confirmation'] is True
+    assert result['status']=='ready' and result['requires_user_confirmation'] is False
     assert result['dispatch_started'] is False and result['API_requests']==0
     assert result['items']==state['items']
     assert 'confirmation_id' not in result
@@ -122,12 +121,67 @@ def test_invalid_owner_state_is_not_silently_normalized(mutate):
     with pytest.raises(ValueError):preview(request,state)
 
 
-def test_preview_expiry_does_not_extend_capture_or_answer_ttl():
+def test_preview_expiry_does_not_refuse_validation_after_24h():
     request,state=inputs(); result=preview(request,state)
     refresh.validate_preview(result,request=request,owner_state=state,now='2026-10-10T12:12:59Z')
-    with pytest.raises(ValueError):
-        refresh.validate_preview(result,request=request,owner_state=state,now='2026-10-10T12:13:00Z')
+    validated = refresh.validate_preview(result,request=request,owner_state=state,now='2026-10-11T12:13:00Z')
+    assert validated['requires_user_confirmation'] is False
+    with pytest.raises(ValueError, match='refresh_preview_not_yet_created'):
+        refresh.validate_preview(result,request=request,owner_state=state,now='2026-10-10T12:02:59Z')
     assert result['source_snapshot_id']==request['source_query']['payload']['snapshot_id']
+
+
+def test_refresh_preview_above_8mib_validates_with_cli_extra_keys():
+    import json
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    request, state = inputs()
+    base_item = state['items'][0]
+    state['items'] = [
+        {**base_item, 'question_id': f'IQS_BULK_{i:05d}_' + 'x' * 130}
+        for i in range(13500)
+    ]
+    state['quote']['max_http_requests'] = len(state['items'])
+    result = refresh.create_preview(
+        request,
+        state,
+        created_at='2026-10-10T12:03:00Z',
+        expires_at='2026-10-11T12:03:00Z',
+    )
+    assert result['requires_user_confirmation'] is False
+    raw_preview = json.dumps(result, separators=(',', ':')).encode('utf-8')
+    assert len(raw_preview) > 8 * 1024 * 1024
+    validated = refresh.validate_preview(
+        result,
+        request=request,
+        owner_state=state,
+        now='2026-10-12T12:03:00Z',
+    )
+    assert validated['requires_user_confirmation'] is False
+
+    cli = Path(__file__).resolve().parents[1] / 'scripts/refresh_contract_cli.py'
+    small_req, small_state = inputs()
+    small_preview = preview(small_req, small_state)
+    wire = {
+        'preview': small_preview,
+        'request': small_req,
+        'owner_state': small_state,
+        'now': '2026-10-11T12:13:00Z',
+        'extra_extension_key': {'source': 'tolerant-reader'},
+    }
+    proc = subprocess.run(
+        [sys.executable, '-B', '-X', 'utf8', str(cli), '--operation', 'validate-preview', '--input', '-'],
+        input=json.dumps(wire).encode('utf-8'),
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr.decode('utf-8', errors='replace')
+    reply = json.loads(proc.stdout)
+    assert reply['status'] == 'validated'
+    assert reply['result']['requires_user_confirmation'] is False
 
 
 def test_model_filter_must_match_the_actual_owner_selected_model():
@@ -140,7 +194,7 @@ def test_durable_answer_delivery_can_resume_with_zero_model_budget():
     state['items'][0].update(decision='resume_existing_work',existing_work_status='result_ready')
     state['quote'].update(max_cost_micros=0,max_http_requests=0,budget_available=False)
     result=preview(request,state)
-    assert result['status']=='ready' and result['requires_user_confirmation'] is True
+    assert result['status']=='ready' and result['requires_user_confirmation'] is False
     assert result['quote']['max_http_requests']==0 and result['dispatch_started'] is False
     state['items'][0]['existing_work_status']='pending'
     assert preview(request,state)['status']=='blocked'

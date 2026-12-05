@@ -27,7 +27,7 @@ PUBLIC_API_EXPORTS = frozenset({
 _PROFILE_SCHEMA=read_bundled_schema("quick_scan/query-v2.schema.json")
 _PROFILE_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA,format_checker=FormatChecker())
 _SUBJECT_REF_VALIDATOR=Draft202012Validator(_PROFILE_SCHEMA['$defs']['SubjectRef'],format_checker=FormatChecker())
-MAX_INPUT_BYTES=8*1024*1024
+MAX_INPUT_BYTES=None
 # The legacy top-level shim imports this historical size. The reader does not enforce it.
 MAX_OBSERVATION_BYTES=512*1024
 _ANSWER_SCHEMA=read_bundled_schema("answer-content.schema.json")
@@ -54,7 +54,7 @@ def profile_query_schema():
 
 def _validate_shape(value,kind,*,validator):
     try:
-        if len(module_contract.canonical_bytes(value))>MAX_INPUT_BYTES:
+        if MAX_INPUT_BYTES is not None and len(module_contract.canonical_bytes(value))>MAX_INPUT_BYTES:
             raise ValueError('query_input_too_large')
         validator.validate(value)
     except (ValidationError,TypeError,ValueError,RecursionError) as exc:
@@ -66,8 +66,8 @@ def _validate_shape(value,kind,*,validator):
 def load_document(path):
     try:
         with Path(path).open('rb') as handle:
-            raw=handle.read(MAX_INPUT_BYTES+1)
-        if len(raw)>MAX_INPUT_BYTES:
+            raw=handle.read() if MAX_INPUT_BYTES is None else handle.read(MAX_INPUT_BYTES+1)
+        if MAX_INPUT_BYTES is not None and len(raw)>MAX_INPUT_BYTES:
             raise ValueError('query_input_too_large')
         value=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=module_contract.unique_json_object)
         if not isinstance(value,dict):

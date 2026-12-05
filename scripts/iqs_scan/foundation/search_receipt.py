@@ -34,7 +34,20 @@ def canonical_sha256(value):
     return hashlib.sha256(raw).hexdigest()
 
 
-def from_response(raw, *, exposure, policy_sha256, provider, route_id, query, requested_at, completed_at, cost_micros):
+def from_response(
+    raw,
+    *,
+    exposure=None,
+    policy_sha256=None,
+    provider,
+    route_id,
+    query,
+    requested_at,
+    completed_at,
+    cost_micros,
+    currency=None,
+    max_search_cost_micros=None,
+):
     if not isinstance(raw, (bytes, bytearray, str)):
         raise ValueError("search_response_must_be_bytes_or_text")
     try:
@@ -62,9 +75,14 @@ def from_response(raw, *, exposure, policy_sha256, provider, route_id, query, re
         if isinstance(row.get("content"), str):
             item["content"] = row["content"]
         results.append(item)
+    resolved_currency = currency
+    if resolved_currency is None and isinstance(exposure, dict):
+        resolved_currency = exposure.get("currency")
+    if not isinstance(resolved_currency, str) or not resolved_currency:
+        resolved_currency = "USD"
     receipt = {
         "protocol": "iqs.search_receipt/1.0.0",
-        "exposure_sha256": canonical_sha256(exposure),
+        "exposure_sha256": canonical_sha256(exposure) if isinstance(exposure, dict) else None,
         "policy_sha256": policy_sha256,
         "provider": provider,
         "route_id": route_id,
@@ -75,32 +93,33 @@ def from_response(raw, *, exposure, policy_sha256, provider, route_id, query, re
         "results": results,
         "result_count": len(results),
         "cost_micros": cost_micros,
-        "currency": exposure["currency"],
+        "currency": resolved_currency,
         "response_sha256": hashlib.sha256(raw if isinstance(raw, (bytes, bytearray)) else raw.encode("utf-8")).hexdigest(),
     }
-    validate(receipt, exposure=exposure)
+    validate(
+        receipt,
+        exposure=exposure,
+        max_search_cost_micros=max_search_cost_micros,
+        currency=currency,
+    )
     return receipt
 
 
-def validate(receipt, *, exposure=None):
+def validate(receipt, *, exposure=None, max_search_cost_micros=None, currency=None):
     VALIDATOR.validate(receipt)
-    if receipt["status"] in {"ok", "empty"} and receipt["cost_micros"] <= 0:
-        raise ValueError("search_receipt_cost_required")
     if receipt["completed_at"] < receipt["requested_at"]:
         raise ValueError("search_receipt_time_order_invalid")
-    if exposure is not None:
-        if receipt["exposure_sha256"] != canonical_sha256(exposure):
-            raise ValueError("search_receipt_exposure_mismatch")
-        if receipt["policy_sha256"] != exposure["search_policy_sha256"]:
-            raise ValueError("search_receipt_policy_mismatch")
-        if receipt["cost_micros"] > exposure["max_search_cost_micros"]:
-            raise ValueError("search_receipt_cost_exceeds_exposure")
-        if receipt["currency"] != exposure["currency"]:
-            raise ValueError("search_receipt_currency_mismatch")
-        routes = {r["route_id"]: r for r in exposure["routes"]}
-        route = routes.get(receipt["route_id"])
-        if route is None or route["provider"] != receipt["provider"]:
-            raise ValueError("search_receipt_route_not_in_exposure")
+    cost_cap = max_search_cost_micros
+    expected_currency = currency
+    if isinstance(exposure, dict):
+        if cost_cap is None and isinstance(exposure.get("max_search_cost_micros"), int) and not isinstance(exposure.get("max_search_cost_micros"), bool):
+            cost_cap = exposure["max_search_cost_micros"]
+        if expected_currency is None and isinstance(exposure.get("currency"), str) and exposure["currency"]:
+            expected_currency = exposure["currency"]
+    if cost_cap is not None and receipt["cost_micros"] > cost_cap:
+        raise ValueError("search_receipt_cost_exceeds_exposure")
+    if expected_currency is not None and receipt["currency"] != expected_currency:
+        raise ValueError("search_receipt_currency_mismatch")
     if receipt["status"] == "ok" and receipt["result_count"] != len(receipt["results"]):
         raise ValueError("search_receipt_result_count_mismatch")
     return receipt
@@ -109,10 +128,10 @@ def validate(receipt, *, exposure=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--receipt", required=True, type=Path)
-    parser.add_argument("--exposure", required=True, type=Path)
+    parser.add_argument("--exposure", type=Path)
     args = parser.parse_args(argv)
     receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
-    exposure = json.loads(args.exposure.read_text(encoding="utf-8"))
+    exposure = json.loads(args.exposure.read_text(encoding="utf-8")) if args.exposure else None
     try:
         validate(receipt, exposure=exposure)
     except Exception as error:

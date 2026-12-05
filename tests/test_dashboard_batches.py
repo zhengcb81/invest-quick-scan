@@ -438,9 +438,14 @@ def test_concurrency_is_small_deployment_setting_and_current_tasks_need_no_owner
         assert gateway.list()["batches"][0]["projection_is_dispatch_permission"] is False
     finally:
         gateway.close()
-    for invalid in (0, 5, True, "2"):
+    for invalid in (0, -1, True, "2"):
         with pytest.raises(DashboardBatchError):
             BatchGateway(execution, tmp_path / "invalid", max_concurrency=invalid)
+    high = BatchGateway(execution, tmp_path / "high", max_concurrency=8, autostart=False)
+    try:
+        assert high.max_concurrency == 8
+    finally:
+        high.close()
 
 
 def test_repeated_click_and_fresh_same_selection_attach_one_batch(setup):
@@ -1016,13 +1021,14 @@ def test_same_company_scope_children_never_parallelize_even_when_two_slots_exist
 
 
 @pytest.mark.parametrize("selected", [["a"], ["b"]])
-def test_preparation_requires_all_declared_scopes_not_only_entity33_or_security3(setup, selected):
+def test_preparation_allows_subset_scope_selection(setup, selected):
     gateway, execution = setup
     prepare_scope_pair(execution)
-    with pytest.raises(DashboardBatchError) as raised:
-        gateway.preview({"bundle_ids": selected})
-    assert raised.value.code == "batch_scope_group_incomplete"
-    assert execution.started == []
+    preview = gateway.preview({"bundle_ids": selected})
+    assert preview["company_count"] == preview["scope_count"] == 1
+    batch_id = gateway.start({"preview_id": preview["preview_id"]})["batch"]["batch_id"]
+    gateway._step(batch_id)
+    assert execution.started == selected
 
 
 def test_dynamic_expected_scope_bindings_can_explicitly_declare_entity_only_without_hardcoded_two(setup):
@@ -1352,18 +1358,60 @@ def test_local_scope_group_keeps_entity_then_security_and_inspects_only_scope_be
     assert execution.started == ["a", "b"] and execution.preview_calls[-1] == "b"
 
 
-def test_registration_only_preview_refuses_incomplete_scope_groups_and_changed_inputs(setup):
+def test_registration_only_preview_allows_subset_scope_and_refuses_changed_inputs(setup):
     gateway, execution = setup
     prepare_scope_pair(execution)
-    with pytest.raises(DashboardBatchError) as raised:
-        gateway.registration_preview({"bundle_ids": ["a"]})
-    assert raised.value.code == "batch_scope_group_incomplete"
+    subset_plan = gateway.registration_preview({"bundle_ids": ["a"]})
+    assert [entry["bundle_id"] for entry in subset_plan["entries"]] == ["a"]
     plan = gateway.registration_preview({"bundle_ids": ["a", "b"]})
     execution.bundles["a"]["version"] = "changed-after-local-preview"
     with pytest.raises(DashboardBatchError) as raised:
         gateway.start({"preview_id": plan["preview_id"]})
     assert raised.value.code == "batch_bundle_changed"
     assert gateway.list()["total"] == 0 and execution.preview_calls == [] and execution.started == []
+
+
+def test_g12_high_concurrency_subset_and_force_abandon_zombie_batch(tmp_path, monkeypatch):
+    from iqs_scan.workbench.dashboard_configuration import validate_config
+
+    normalized = validate_config({"batch": {"max_concurrency": 8}}, tmp_path)
+    assert normalized["batch"]["max_concurrency"] == 8
+
+    execution = FakeExecution()
+    prepare_scope_pair(execution)
+    gateway = BatchGateway(execution, tmp_path / "batch", max_concurrency=8, autostart=False)
+    try:
+        # Run entity-only subset at concurrency 8.
+        batch_id = start(gateway, ("a",))
+        gateway._step(batch_id)
+        assert execution.started == ["a"]
+
+        # Simulate dead worker PID from a previous crashed session (zombie batch still in running state).
+        record = gateway._record(batch_id)
+        record["owner_session"] = "dead-session-0000"
+        gateway._save(record)
+        next(iter(execution.runs.values())).update(process_state="needs_original_inspection", pid=99999)
+
+        # Live process is STILL protected even under force_abandon!
+        monkeypatch.setattr(execution, "process_stop_evidence", lambda _: "present")
+        with pytest.raises(DashboardBatchError) as live_err:
+            gateway.control(batch_id, "force_abandon")
+        assert live_err.value.code == "batch_abandon_process_unresolved"
+
+        # Once worker PID is dead ('absent'), force_abandon records orphan diagnostics and releases lock.
+        monkeypatch.setattr(execution, "process_stop_evidence", lambda _: "absent")
+        abandoned = gateway.control(batch_id, "force_abandon")
+        assert abandoned["status"] == "abandoned" and abandoned["forced"] is True
+        assert abandoned["batch"]["state"] == "abandoned"
+        assert abandoned["orphan_diagnostics"][0]["orphan_reason"] == "zombie_worker_dead"
+        assert gateway._record(batch_id)["abandonment_evidence"]["original_work_preserved"] is True
+
+        # Company lock is now released so a fresh batch for the same entity can start.
+        execution.bundles["c"]["entity_id"] = "ENT_a"
+        fresh_id = start(gateway, ("c",))
+        assert fresh_id != batch_id
+    finally:
+        gateway.close()
 
 
 def test_local_preview_resume_cannot_ignore_preexisting_unknown_native_execution(setup):

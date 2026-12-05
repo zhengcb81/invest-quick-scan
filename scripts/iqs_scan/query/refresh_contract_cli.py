@@ -35,31 +35,39 @@ def execute(args: Namespace) -> int:
         value=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=module_contract.unique_json_object)
         if not isinstance(value,dict):raise ValueError('refresh_object_required')
         if args.operation=='targets':
-            if set(value)-{'ordered_route_targets','provider','model'} or 'ordered_route_targets' not in value:
+            if 'ordered_route_targets' not in value:
                 raise ValueError('refresh_input_fields')
             result=contract.validate_route_targets(value['ordered_route_targets'],
                 provider=value.get('provider'),model=value.get('model'))
         elif args.operation=='policy':
-            if set(value)!={'policy'}:raise ValueError('refresh_input_fields')
+            if 'policy' not in value:raise ValueError('refresh_input_fields')
             result=contract.validate_policy(value['policy'])
         elif args.operation=='request':
-            if set(value)!={'request'}:raise ValueError('refresh_input_fields')
+            if 'request' not in value:raise ValueError('refresh_input_fields')
             contract.validate_request(value['request']);result=value['request']
         elif args.operation=='preview':
-            if set(value)!={'request','owner_state','created_at','expires_at'}:raise ValueError('refresh_input_fields')
-            result=contract.create_preview(**value)
+            fields=('request','owner_state','created_at','expires_at')
+            if not value.keys() >= set(fields):raise ValueError('refresh_input_fields')
+            result=contract.create_preview(**{key:value[key] for key in fields})
         elif args.operation == 'frozen-record':
-            if set(value) != {'request', 'preview', 'owner_state'}:
+            fields = ('request', 'preview', 'owner_state')
+            if not value.keys() >= set(fields):
                 raise ValueError('refresh_input_fields')
-            result = contract.validate_frozen_record(**value)
+            result = contract.validate_frozen_record(**{key: value[key] for key in fields})
         elif args.operation == 'inspect-preview':
             fields = ('preview', 'request', 'owner_state', 'now')
             if not value.keys() >= set(fields):
                 raise ValueError('refresh_input_fields')
             result = contract.inspect_preview(**{key: value[key] for key in fields})
         else:
-            if set(value)!={'preview','request','owner_state','now'}:raise ValueError('refresh_input_fields')
-            result=contract.validate_preview(**value)
+            required = ('preview', 'request', 'owner_state')
+            if not value.keys() >= set(required):raise ValueError('refresh_input_fields')
+            result=contract.validate_preview(
+                value['preview'],
+                request=value['request'],
+                owner_state=value['owner_state'],
+                now=value.get('now'),
+            )
         print(module_contract.canonical_bytes(dict(protocol=PROTOCOL,status='validated',
             operation=args.operation,input_sha256=contract.digest(value),result=result,
             API_requests=0,database_writes=0,permission_authenticated=False)).decode('utf-8'))

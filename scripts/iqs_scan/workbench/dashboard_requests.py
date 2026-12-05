@@ -178,7 +178,7 @@ class DashboardRequest:
                     filters = json.loads(query.get('filters', '{}'))
                     conditions = json.loads(query.get('conditions', '[]'))
                     combine = query.get('condition_combine', 'all')
-                    if not isinstance(filters, dict) or not isinstance(conditions, list) or len(conditions) > 100 or combine not in {'all', 'any'} or not 1 <= limit <= 100 or offset < 0:
+                    if not isinstance(filters, dict) or not isinstance(conditions, list) or combine not in {'all', 'any'} or limit < 1 or offset < 0:
                         raise ValueError('bounds')
                 except (ValueError, TypeError) as source_error:
                     raise ProductError('invalid_query', '分页或筛选条件无效。') from source_error
@@ -266,9 +266,11 @@ class DashboardRequest:
                     raise ProductError('invalid_query', '成员历史查询参数无效。')
                 try:
                     limit_raw = query.get('limit', '50')
-                    if (not limit_raw.isascii() or not limit_raw.isdecimal() or len(limit_raw) > 3):
+                    if (not limit_raw.isascii() or not limit_raw.isdecimal()):
                         raise ValueError('limit')
                     limit = int(limit_raw)
+                    if limit < 1:
+                        raise ValueError('limit')
                     def optional_version(name):
                         value = query.get(name)
                         if value is None:
@@ -320,7 +322,7 @@ class DashboardRequest:
                     limit, offset = int(query.get('limit', 20)), int(query.get('offset', 0))
                 except ValueError as source_error:
                     raise ProductError('invalid_query', '公司结果分页无效。') from source_error
-                if not 1 <= limit <= 50 or offset < 0:
+                if limit < 1 or offset < 0:
                     raise ProductError('invalid_query', '公司结果分页无效。')
                 return self.assessments.company_assessment_history(entity_id, limit, offset)
         elif method == 'PUT':
@@ -353,7 +355,7 @@ class DashboardRequest:
                 return self.ports.batches().registration_preview(body, execution=self.ports.gateway("execution"))
             if path == 'batches/start':
                 return self.ports.batches().start(body, execution=self.ports.gateway("execution"))
-            match = re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/(pause|resume|abandon)', path)
+            match = re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/(pause|resume|abandon|force_abandon)', path)
             if match:
                 if body: raise ProductError('invalid_body','批任务控制无需额外参数。')
                 return self.ports.batches().control(*match.groups())

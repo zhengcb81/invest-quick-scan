@@ -35,8 +35,8 @@ class BatchGateway:
 
     def __init__(self, execution, state_root, *, max_concurrency=1,
                  poll_interval=0.5, autostart=True, diagnostic_root=None):
-        if type(max_concurrency) is not int or not 1 <= max_concurrency <= 4:
-            raise DashboardBatchError("batch_concurrency_invalid", "公司并发必须为部署配置中的1至4整数")
+        if type(max_concurrency) is not int or max_concurrency < 1:
+            raise DashboardBatchError("batch_concurrency_invalid", "公司并发必须为大于等于1的整数")
         if isinstance(poll_interval, bool) or not isinstance(poll_interval, (int, float)) or not 0.01 <= poll_interval <= 30:
             raise DashboardBatchError("batch_poll_invalid", "轮询间隔无效")
         self.execution, self.state_root = execution, Path(state_root)
@@ -204,8 +204,9 @@ class BatchGateway:
             actual = [(item["scope"], item["scope_id"]) for item in metadata]
             if len(set(actual)) != len(actual):
                 raise DashboardBatchError("batch_duplicate_scope", "同一公司准备批不能重复选择scope", 409)
-            if set(actual) != {(item["scope"], item["scope_id"]) for item in expected}:
-                raise DashboardBatchError("batch_scope_group_incomplete", "必须选择同一公司准备批的全部scope，不能遗漏证券或实体题目", 409)
+            expected_pairs = {(item["scope"], item["scope_id"]) for item in expected}
+            if not set(actual) <= expected_pairs:
+                raise DashboardBatchError("batch_scope_group_mismatch", "所选scope不在同一公司准备批声明的scope范围内", 409)
             ordered.extend(sorted(rows, key=lambda row: (row.get("scope") != "entity", row.get("scope_id", ""))))
         return ordered
 
@@ -704,13 +705,13 @@ class BatchGateway:
             self._threads[batch_id] = thread
             thread.start()
 
-    def control(self, batch_id, action):
-        if action not in {"pause", "resume", "abandon"}:
-            raise DashboardBatchError("batch_control_unsupported", "只支持暂停、明确恢复或结束已停编排", 409)
+    def control(self, batch_id, action, *, force_abandon=False):
+        if action not in {"pause", "resume", "abandon", "force_abandon"}:
+            raise DashboardBatchError("batch_control_unsupported", "只支持暂停、明确恢复或结束编排", 409)
         with self._mutation():
             record = self._record(batch_id)
-            if action == 'abandon':
-                return self._abandon(record)
+            if action in {"abandon", "force_abandon"}:
+                return self._abandon(record, force_abandon=(force_abandon or action == "force_abandon"))
             if record['state'] == 'abandoned':
                 raise DashboardBatchError('batch_abandoned', '该编排已结束；原工作与结果保留，须重新准备同一范围。', 409)
             if action == "pause":
@@ -807,15 +808,70 @@ class BatchGateway:
             "owner_inspection_deferred_scope_count": len(registration_only),
             "notice": "已核冻结原输入；未启动scope仅恢复编排，费用和额度在实际派发前由原owner重验；失败或未知请求不会自动重发。"}
 
-    def _abandon(self, record):
+    def _abandon(self, record, *, force_abandon=False):
         """End only this sequencer after fresh original work/process checks.
 
         Keep every entry and original work/attempt/answer/fee untouched. This
         is never a cancellation of an HTTP or permission to retry unknown work.
         The caller holds the batch kernel lock; also fence product launches.
+        When ``force_abandon=True``, zombie batches whose worker PID/session is
+        dead can be released with explicit orphan diagnostics while preserving
+        all original work and anti-redispatch guarantees.
         """
         if record['state'] == 'abandoned':
             return {'status': 'already_abandoned', 'batch': self._public(record), 'API_requests': 0, 'process_started': False}
+        if force_abandon:
+            thread = self._threads.get(record['batch_id'])
+            if record['state'] == 'running' and record.get('owner_session') == self._session and thread and thread.is_alive():
+                raise DashboardBatchError('batch_abandon_pause_required', '当前会话协调线程仍在运行；先暂停再放弃。', 409)
+            with self.execution.process_control('batch-abandon'):
+                try:
+                    tasks = self._tasks(record['entries'], include_selected=True)
+                except Exception as exc:
+                    tasks = []
+                    tasks_error = getattr(exc, 'code', type(exc).__name__)
+                else:
+                    tasks_error = None
+                processes, orphan_diagnostics = [], []
+                for entry in record['entries']:
+                    matches = [task for task in tasks if task.get('bundle_id') == entry['bundle_id']]
+                    if entry.get('run_id'):
+                        matches = [task for task in matches if task.get('run_id') == entry['run_id']]
+                    if not matches:
+                        orphan_diagnostics.append({
+                            'bundle_id': entry['bundle_id'],
+                            'entity_id': entry['entity_id'],
+                            'run_id': entry.get('run_id'),
+                            'entry_state': entry.get('state'),
+                            'orphan_reason': tasks_error or 'run_reference_absent',
+                        })
+                        continue
+                    for task in matches:
+                        proof = self.execution.process_stop_evidence(task)
+                        if proof == 'present':
+                            raise DashboardBatchError('batch_abandon_process_unresolved', '原进程仍在运行，不能强制放弃编排。', 409)
+                        processes.append({'run_id': task.get('run_id'), 'evidence': proof})
+                        orphan_diagnostics.append({
+                            'bundle_id': entry['bundle_id'],
+                            'entity_id': entry['entity_id'],
+                            'run_id': task.get('run_id'),
+                            'entry_state': entry.get('state'),
+                            'process_evidence': proof,
+                            'orphan_reason': 'zombie_worker_dead',
+                        })
+                record.update(state='abandoned', abandoned_at=_now(), abandonment_evidence={
+                    'forced': True,
+                    'selection_sha256': record['selection_sha256'],
+                    'dead_owner_session': record.get('owner_session'),
+                    'processes': processes,
+                    'orphan_diagnostics': orphan_diagnostics,
+                    'original_work_preserved': True,
+                    'dispatch_authority': False,
+                })
+                self._save(record)
+            return {'status': 'abandoned', 'forced': True, 'batch': self._public(record),
+                    'orphan_diagnostics': orphan_diagnostics, 'API_requests': 0, 'process_started': False,
+                    'notice': '已记录僵尸孤儿诊断并释放公司批锁；原工作、结果、费用与历史完整保留。'}
         if record['state'] not in {'paused', 'draining', 'blocked', 'needs_original_inspection'}:
             raise DashboardBatchError('batch_abandon_pause_required', '先暂停原批次，不能结束活动编排。', 409)
 

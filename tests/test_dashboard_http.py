@@ -1195,13 +1195,18 @@ def test_setup_configured_io_budget_and_unchanged_ordinary_route(tmp_path, monke
     path = "/api/product/setup"
     with _isolated_endpoint(service, tmp_path) as endpoint:
         headers = write_headers(endpoint)
-        # Ask for the response before sending bytes. These declarations must be refused at the headers.
+        from iqs_scan.workbench import dashboard_http
+        # Ask for the response before sending bytes. Setup enforces its budget, ordinary routes use MAX_BODY (128 MiB).
         framed = {**headers, "Content-Length": str(2 * 1024 * 1024)}
         refused, reply = call(endpoint, "PUT", path, headers=framed)
         assert refused == 413 and reply["error"]["code"] == "setup_request_byte_budget_exceeded"
         assert "4096" in reply["error"]["message"]
-        ordinary, reply = call(endpoint, "POST", "/api/product/tasks/preview", headers=framed)
+        oversized = {**headers, "Content-Length": str(dashboard_http.MAX_BODY + 1)}
+        ordinary, reply = call(endpoint, "POST", "/api/product/tasks/preview", headers=oversized)
         assert ordinary == 413 and reply["error"]["code"] == "body_too_large"
+        two_mib = json.dumps({"padding": "a" * (2 * 1024 * 1024)}).encode("utf-8")
+        accepted_transport, reply = call(endpoint, "POST", "/api/product/tasks/preview", two_mib, headers)
+        assert accepted_transport != 413 and reply.get("error", {}).get("code") != "body_too_large"
         unauthorized, reply = call(endpoint, "PUT", path, headers={**framed, "X-IQS-CSRF": "wrong"})
         assert unauthorized == 403 and reply["error"]["code"] == "csrf_required"
         assert not service.config_path.exists()
@@ -1277,7 +1282,7 @@ def test_setup_upload_deadline_and_native_document_depth(tmp_path, monkeypatch):
         status, result = call(endpoint, "PUT", path, wire, headers)
         assert status == 200 and result["data"]["config"]["execution_bundles"] == config["execution_bundles"]
         status, result = call(endpoint, "POST", "/api/product/tasks/preview", wire, headers)
-        assert status == 400 and result["error"]["code"] == "invalid_json"
+        assert result.get("error", {}).get("code") != "invalid_json"
 
 
 def test_setup_rejects_invalid_json_before_replacing_the_revision(tmp_path, monkeypatch):

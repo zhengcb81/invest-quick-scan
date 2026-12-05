@@ -110,7 +110,7 @@ class BatchRecords:
             or path.stem != record["batch_id"] or record.get("state") not in BATCH_STATES
             or not isinstance(entries, list) or not entries or len(entries) > 5000
             or type(record.get("max_concurrency")) is not int
-            or not 1 <= record["max_concurrency"] <= 4
+            or record["max_concurrency"] < 1
             or any(not isinstance(entry, dict) or not self._valid_reference(entry) for entry in entries)):
             raise ValueError("batch_record_invalid")
         if [row["bundle_id"] for row in self.__order_entries(entries)] != [row["bundle_id"] for row in entries]:

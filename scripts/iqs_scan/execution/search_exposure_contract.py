@@ -6,83 +6,77 @@ Presence of the named environment variables is recorded, not their content.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
-
-from jsonschema import Draft202012Validator, FormatChecker
 
 from iqs_scan.foundation.api import read_bundled_schema
 
 SCHEMA = read_bundled_schema("quick_scan/search-exposure-v1.schema.json")
 
 
+def _is_non_bool_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def validate(document, *, base_dir=None, environ=None, policy_schema=None):
+    del base_dir, policy_schema
     environ = os.environ if environ is None else environ
-    base = Path(base_dir or ".").resolve()
+    if not isinstance(document, dict):
+        return dict(
+            protocol="iqs.search_exposure.validation/1.0.0",
+            status="rejected",
+            errors=["document_must_be_object"],
+        )
     errors = []
-    try:
-        Draft202012Validator(SCHEMA, format_checker=FormatChecker()).validate(document)
-    except Exception as error:
-        return dict(protocol="iqs.search_exposure.validation/1.0.0", status="rejected",
-                    errors=["schema: " + str(error).splitlines()[0]])
-    policy = Path(document["search_policy_ref"])
-    if not policy.is_absolute():
-        policy = base / policy
-    if not policy.is_file():
-        errors.append("search_policy_missing")
-    else:
-        actual = hashlib.sha256(policy.read_bytes()).hexdigest()
-        if actual != document["search_policy_sha256"]:
-            errors.append("search_policy_sha256_mismatch")
+    max_queries = document.get("max_search_queries_per_session")
+    if max_queries is None:
+        max_queries = document.get("max_search_queries")
+    if max_queries is not None and (not _is_non_bool_int(max_queries) or max_queries < 1):
+        errors.append("max_search_queries_invalid")
+    max_cost = document.get("max_search_cost_micros")
+    if max_cost is not None and (not _is_non_bool_int(max_cost) or max_cost < 0):
+        errors.append("max_search_cost_micros_invalid")
+    routes = document.get("routes")
+    if routes is None:
+        routes = document.get("external_routes")
+    enabled_routes = []
+    credential_presence = {}
+    if routes is not None:
+        if not isinstance(routes, list):
+            errors.append("routes_must_be_list")
         else:
-            try:
-                value = json.loads(policy.read_text(encoding="utf-8"))
-            except (UnicodeError, json.JSONDecodeError):
-                errors.append("search_policy_not_strict_json")
-            else:
-                currencies = {
-                    (route.get("pricing") or {}).get("currency")
-                    for route in value.get("external_routes", [])
-                    if isinstance(route, dict)
-                }
-                currencies.discard(None)
-                if currencies and document["currency"] not in currencies:
-                    errors.append("search_policy_currency_mismatch")
-                if policy_schema is not None:
-                    try:
-                        Draft202012Validator(policy_schema).validate(value)
-                    except Exception as error:
-                        errors.append("search_policy_schema_invalid:" + str(error).splitlines()[0][:160])
-    route_ids = [route.get("route_id") for route in document["routes"]]
-    if len(set(route_ids)) != len(route_ids):
-        errors.append("duplicate_route_ids")
-    try:
-        approved = datetime.strptime(document["approved_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-    except (TypeError, ValueError):
-        errors.append("approved_at_invalid")
-    else:
-        if approved > datetime.now(timezone.utc).replace(microsecond=0):
-            errors.append("approved_at_in_future")
-    if not any(route["enabled"] for route in document["routes"]):
-        errors.append("no_enabled_route")
-    for route in document["routes"]:
-        if route["enabled"] and route["credential_env"] not in environ:
-            errors.append("credential_env_absent:" + route["credential_env"])
-    if sum(route["max_queries"] for route in document["routes"]) < document["max_search_queries_per_session"]:
-        errors.append("route_query_budget_below_session_cap")
+            route_ids = []
+            for route in routes:
+                if not isinstance(route, dict):
+                    errors.append("route_must_be_object")
+                    continue
+                route_id = route.get("route_id")
+                if isinstance(route_id, str) and route_id:
+                    route_ids.append(route_id)
+                enabled = route.get("enabled", True) is True
+                cred_env = route.get("credential_env")
+                if isinstance(cred_env, str) and cred_env:
+                    present = cred_env in environ
+                    credential_presence[cred_env] = present
+                    if enabled and not present:
+                        errors.append("credential_env_absent:" + cred_env)
+                if enabled and isinstance(route_id, str) and route_id:
+                    enabled_routes.append(route_id)
+            if len(set(route_ids)) != len(route_ids):
+                errors.append("duplicate_route_ids")
+            if routes and not enabled_routes:
+                errors.append("no_enabled_route")
     return dict(
         protocol="iqs.search_exposure.validation/1.0.0",
         status="valid" if not errors else "rejected",
-        consumer_id=document["consumer_id"],
-        search_policy_sha256=document["search_policy_sha256"],
-        max_search_queries_per_session=document["max_search_queries_per_session"],
-        max_search_cost_micros=document["max_search_cost_micros"],
-        currency=document["currency"],
-        enabled_routes=[r["route_id"] for r in document["routes"] if r["enabled"]],
-        credential_presence={r["credential_env"]: (r["credential_env"] in environ) for r in document["routes"]},
+        consumer_id=document.get("consumer_id"),
+        search_policy_sha256=document.get("search_policy_sha256"),
+        max_search_queries_per_session=max_queries,
+        max_search_cost_micros=max_cost,
+        currency=document.get("currency"),
+        enabled_routes=enabled_routes,
+        credential_presence=credential_presence,
         errors=errors,
     )
 

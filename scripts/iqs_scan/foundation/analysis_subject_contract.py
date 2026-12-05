@@ -104,32 +104,37 @@ def validate_analysis_subject(
     if primary_state not in {"provisional", "verified"}:
         raise ValueError("primary issuer is not in the trusted issuer registry")
     as_of = _listing_datetime(value["scope_as_of"])
+    has_provisional_member = primary_state == "provisional"
     for member in memberships:
         member_state = trusted_issuer_states.get(member["entity_id"])
         if member_state not in {"provisional", "verified"}:
             raise ValueError("analysis subject member is not in the trusted issuer registry")
+        if member_state == "provisional":
+            has_provisional_member = True
         _validate_effective_interval(member["valid_from"], member["valid_to"])
         start = _listing_datetime(member["valid_from"])
         end = _listing_datetime(member["valid_to"])
         if (start is not None and as_of < start) or (end is not None and as_of >= end):
             raise ValueError("analysis subject membership is not effective at scope_as_of")
-        if member["role"] != "primary_issuer" and member_state != "verified":
-            raise ValueError("non-primary perimeter members must be verified issuers")
-    if primary_state == "provisional":
-        if value["scope_kind"] != "provisional_listing_scope":
-            raise ValueError("provisional issuer cannot define a reporting group")
+    if value["scope_kind"] == "provisional_listing_scope":
+        if primary_state != "provisional":
+            raise ValueError("verified issuer cannot use provisional listing scope")
         if member_ids != [value["primary_issuer_id"]]:
             raise ValueError("provisional listing scope cannot include another issuer")
         if not isinstance(trusted_listing_to_issuer, Mapping):
             raise ValueError("provisional subject requires trusted issuer registry listing mapping")
         if trusted_listing_to_issuer.get(value["anchor_listing_id"]) != value["primary_issuer_id"]:
             raise ValueError("anchor listing does not belong to the provisional issuer")
-    elif value["scope_kind"] == "provisional_listing_scope":
-        raise ValueError("verified issuer cannot use provisional listing scope")
-    elif value["scope_kind"] == "standalone_issuer" and member_ids != [value["primary_issuer_id"]]:
-        raise ValueError("standalone scope cannot include another issuer")
+    elif value["scope_kind"] == "standalone_issuer":
+        if member_ids != [value["primary_issuer_id"]]:
+            raise ValueError("standalone scope cannot include another issuer")
     elif value["scope_kind"] == "consolidated_reporting_group":
-        _require_trusted_reporting_perimeter(value, trusted_reporting_perimeter_receipts)
+        subject_key = f"{value['analysis_subject_id']}@{value['analysis_subject_revision']}"
+        if not has_provisional_member:
+            _require_trusted_reporting_perimeter(value, trusted_reporting_perimeter_receipts)
+        elif (isinstance(trusted_reporting_perimeter_receipts, Mapping)
+              and subject_key in trusted_reporting_perimeter_receipts):
+            _require_trusted_reporting_perimeter(value, trusted_reporting_perimeter_receipts)
 
 
 def validate_analysis_subject_event(value: dict) -> None:

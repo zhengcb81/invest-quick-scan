@@ -1,13 +1,11 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "iqs.search_receipt/1.0.0",
-  "title": "Verified search receipt bound to an owner search exposure",
+  "title": "Verified search receipt",
   "type": "object",
-  "additionalProperties": false,
+  "additionalProperties": true,
   "required": [
     "protocol",
-    "exposure_sha256",
-    "policy_sha256",
     "provider",
     "route_id",
     "query",
@@ -25,30 +23,38 @@
       "const": "iqs.search_receipt/1.0.0"
     },
     "exposure_sha256": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "policy_sha256": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "provider": {
-      "enum": [
-        "deepseek",
-        "brave",
-        "tavily",
-        "zai"
-      ]
+      "type": "string",
+      "minLength": 1
     },
     "route_id": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 120
+      "minLength": 1
     },
     "query": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 2000
+      "minLength": 1
     },
     "requested_at": {
       "type": "string",
@@ -67,10 +73,9 @@
     },
     "results": {
       "type": "array",
-      "maxItems": 20,
       "items": {
         "type": "object",
-        "additionalProperties": false,
+        "additionalProperties": true,
         "required": [
           "title",
           "url",
@@ -80,47 +85,39 @@
         "properties": {
           "title": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 500
+            "minLength": 1
           },
           "url": {
             "type": "string",
-            "pattern": "^https://"
+            "pattern": "^https?://"
           },
           "snippet": {
-            "type": "string",
-            "maxLength": 2000
+            "type": "string"
           },
           "summary": {
-            "type": "string",
-            "maxLength": 4000
+            "type": "string"
           },
           "content": {
-            "type": "string",
-            "maxLength": 20000
+            "type": "string"
           },
           "rerank_score": {
             "type": "number",
-            "minimum": 0,
-            "maximum": 3
+            "minimum": 0
           }
         }
       }
     },
     "result_count": {
       "type": "integer",
-      "minimum": 0,
-      "maximum": 20
+      "minimum": 0
     },
     "cost_micros": {
       "type": "integer",
       "minimum": 0
     },
     "currency": {
-      "enum": [
-        "USD",
-        "CNY"
-      ]
+      "type": "string",
+      "minLength": 1
     },
     "response_sha256": {
       "type": "string",
@@ -128,8 +125,7 @@
     },
     "error_reason": {
       "type": "string",
-      "minLength": 1,
-      "maxLength": 200
+      "minLength": 1
     }
   },
   "allOf": [

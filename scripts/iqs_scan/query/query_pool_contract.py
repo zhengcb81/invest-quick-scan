@@ -11,8 +11,8 @@ from iqs_scan.foundation.api import read_bundled_schema
 
 SCHEMA=read_bundled_schema("quick_scan/query-pool.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
-MAX_INDEX_BYTES=64*1024*1024
-MAX_REQUEST_BYTES=8*1024*1024
+MAX_INDEX_BYTES=None
+MAX_REQUEST_BYTES=None
 INDEX_KEYS={'protocol','universe_id','selection','owner_store_id','active_entity_count','rows','variants',
     'missing_entity_ids','missing_subject_refs','profile_batch_count','read_at','source_watermarks',
     'source_consistency','status','coverage','c06_envelope_validated','original_profile_envelopes_validated',
@@ -41,14 +41,21 @@ def validate_request(value):
         policy=payload['filters']['score_policy']
         if policy is not None:
             fields=set(payload['field_ids'])
-            def leaves(node,depth=0):
-                if depth>20:raise ValueError('pool_rule_depth_limit')
-                if 'condition' in node:return [node['condition']['field']]
-                if 'not' in node:return leaves(node['not'],depth+1)
-                return [f for part in node.get('all',node.get('any',[])) for f in leaves(part,depth+1)]
+            def leaves(root):
+                collected=[]
+                stack=[root]
+                while stack:
+                    node=stack.pop()
+                    if 'condition' in node:
+                        collected.append(node['condition']['field'])
+                    elif 'not' in node:
+                        stack.append(node['not'])
+                    else:
+                        stack.extend(reversed(node.get('all',node.get('any',[]))))
+                return collected
             selected=leaves(policy['root_rule'])+[g['field'] for g in policy.get('critical_gates',[])]
-            if len(selected)>200 or not set(selected)<=fields:raise ValueError('pool_rule_fields_unrequested')
-        if len(module_contract.canonical_bytes(value))>MAX_REQUEST_BYTES:raise ValueError('pool_request_too_large')
+            if not set(selected)<=fields:raise ValueError('pool_rule_fields_unrequested')
+        if MAX_REQUEST_BYTES is not None and len(module_contract.canonical_bytes(value))>MAX_REQUEST_BYTES:raise ValueError('pool_request_too_large')
     except (ValidationError,KeyError,TypeError,RecursionError) as exc:
         raise ValueError('pool_request_invalid') from exc
     return copy.deepcopy(value)
@@ -86,7 +93,7 @@ def validate_index(index,*,store_id):
             if (mark['status'] not in {'available','missing','read_error','schema_unavailable'}
                 or type(mark['sequence']) is not int or mark['sequence']<0
                 or profiles.parse_utc_timestamp(mark['read_at'])>read_at):raise ValueError('pool_source_watermarks_invalid')
-        if len(module_contract.canonical_bytes(index))>MAX_INDEX_BYTES:raise ValueError('pool_index_retention_limit')
+        if MAX_INDEX_BYTES is not None and len(module_contract.canonical_bytes(index))>MAX_INDEX_BYTES:raise ValueError('pool_index_retention_limit')
         profiles.index_subject_refs([row['subject_ref'] for row in index['rows']])
         seen=set();fields=[];found=set()
         for row in index['rows']:

@@ -161,6 +161,6 @@ def validate_config(value, root):
         result['prepare'][key] = str((Path(root)/path if not path.is_absolute() else path).resolve())
     batch = result['batch']
     if (not isinstance(batch, dict) or set(batch)-{'max_concurrency'}
-        or type(batch.get('max_concurrency', 1)) is not int or not 1 <= batch.get('max_concurrency', 1) <= 4):
-        raise ProductError('invalid_batch_config', '公司并发须为1至4；题目预算仍由原账本控制。')
+        or type(batch.get('max_concurrency', 1)) is not int or batch.get('max_concurrency', 1) < 1):
+        raise ProductError('invalid_batch_config', '公司并发须为大于等于1的整数；题目预算仍由原账本控制。')
     return result

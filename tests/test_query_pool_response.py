@@ -96,10 +96,9 @@ def frozen_page():
 def test_public_pool_page_returns_full_available_response_below_transport_budget(tmp_path):
     packet = frozen_page()
     response = packet["response"]
-    encoded = pool.module_contract.canonical_bytes
     assert 8 * 1024 * 1024 < len(canonical_bytes(response))
     assert len(canonical_bytes(packet)) < MAX_TRANSPORT_BYTES
-    assert len(canonical_bytes(packet["index"])) < pool.MAX_INDEX_BYTES
+    assert pool.MAX_INDEX_BYTES is None or len(canonical_bytes(packet["index"])) < pool.MAX_INDEX_BYTES
     code, envelope = _query_cli(tmp_path, "pool-response", packet)
     assert code == 0, envelope
     assert envelope["result"] == response

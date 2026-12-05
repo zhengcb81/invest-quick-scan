@@ -11,7 +11,7 @@ from iqs_scan.foundation.api import read_bundled_schema
 
 SCHEMA = read_bundled_schema("quick_scan/query-capabilities.schema.json")
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
-MAX_BYTES = 8 * 1024 * 1024
+MAX_BYTES = None
 WIRES = [dict(schema_version='2.0.0', operations=['get_profiles']),
     dict(schema_version='2.1.0', operations=['search', 'candidate_set']),
     dict(schema_version='2.2.0', operations=['search', 'candidate_set']),
@@ -78,7 +78,7 @@ def validate_request(request):
                 view='all_relevant', page_size=100, snapshot_id=None, cursor=None)
             scoped.validate_request(dict(message_type='request', schema_version='2.5.0', operation='search',
                 request_id=request['request_id'], consumer_id=request['consumer_id'], requested_at=request['requested_at'], payload=payload))
-        if len(canonical_bytes(request)) > MAX_BYTES:
+        if MAX_BYTES is not None and len(canonical_bytes(request)) > MAX_BYTES:
             raise ValueError('capabilities_request_too_large')
     except (ValidationError, KeyError, TypeError, RecursionError) as exc:
         raise ValueError('capabilities_request_invalid') from exc
@@ -210,7 +210,7 @@ def validate_response(*, response, request, source_context, index, scope_context
             or profiles.parse_utc_timestamp(response['response_at']) < profiles.parse_utc_timestamp(source_context['read_at'])
             or canonical_bytes(response['result']) != canonical_bytes(project_capabilities(request, source_context, index, scope_context))):
             raise ValueError('capabilities_response_owner_mismatch')
-        if len(canonical_bytes(response)) > MAX_BYTES:
+        if MAX_BYTES is not None and len(canonical_bytes(response)) > MAX_BYTES:
             raise ValueError('capabilities_response_too_large')
     except (ValidationError, KeyError, TypeError, RecursionError) as exc:
         raise ValueError('capabilities_response_invalid') from exc

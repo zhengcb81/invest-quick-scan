@@ -537,19 +537,61 @@ class RoutingTests(RoutingFixture):
                         if rule["module_id"] in {"distressed", "recovery", "dupont", "porter"}
                         for qid in rule["mandatory_question_ids"]}
         self.assertEqual(set(mandatory), required_ids)
-        with self.assertRaisesRegex(ValueError, "budget below mandatory"):
-            routing.enforce_route_budget(result, core + len(mandatory) - 1)
+        self.assertEqual(routing.enforce_route_budget(result, core + len(mandatory) - 1),
+                         core + len(mandatory) - 1)
+        self.assertEqual(routing.enforce_route_budget(result, 10), 10)
+        with self.assertRaisesRegex(ValueError, "positive integer"):
+            routing.enforce_route_budget(result, 0)
         self.assertEqual(routing.enforce_route_budget(result, core + len(mandatory)),
                          core + len(mandatory))
         for mid in ("recovery", "distressed"):
-            with self.subTest(mid=mid), self.assertRaisesRegex(ValueError, "cannot suppress"):
-                self.route(facts, user_policy={"manual_overrides": [{"module_id": mid, "decision": "rejected",
-                    "actor": "fixture-user", "reason": "Fixture veto", "valid_until": "2026-09-21T00:00:00Z"}]})
+            with self.subTest(mid=mid):
+                overridden = self.route(facts, user_policy={"manual_overrides": [{
+                    "module_id": mid, "decision": "rejected",
+                    "actor": "fixture-user", "reason": "Fixture false-positive override",
+                    "valid_until": "2026-09-21T00:00:00Z",
+                }]})
+                self.assertNotIn(mid, self.selected(overridden))
+                item = self.item(overridden, mid)
+                self.assertEqual(item["decision"], "rejected")
+                self.assertEqual(item["basis"], "manual")
+                self.assertTrue(item["manual_override"].get("override_suppressed_signal"))
+                routing.validate_route_snapshot(overridden, root=self.root)
         changed = copy.deepcopy(result)
         changed["dispatch_plan"]["mandatory_question_ids"] = []
         changed["dispatch_plan"]["minimum_questions"] = core
         with self.assertRaisesRegex(ValueError, "mandatory risk coverage"):
             routing.validate_route_snapshot(mc.seal_route_decision(changed), root=self.root)
+
+    def test_g14_override_distressed_recovery_and_budget_truncation(self):
+        facts = self.normal() + [self.fact("distressed", evidence_type="covenant_breach")]
+        override_distressed = self.route(facts, user_policy={"manual_overrides": [{
+            "module_id": "distressed", "decision": "rejected",
+            "actor": "analyst-1", "reason": "False positive covenant flag",
+            "valid_until": "2026-09-21T00:00:00Z",
+        }]})
+        self.assertNotIn("distressed", self.selected(override_distressed))
+        self.assertNotIn("recovery", self.selected(override_distressed))
+        self.assertTrue(
+            self.item(override_distressed, "distressed")["manual_override"]["override_suppressed_signal"]
+        )
+        with tempfile.TemporaryDirectory(prefix="iqs-g14-trunc-") as temp_root:
+            output = Path(temp_root) / "run-limit-10"
+            summary = qs.compose_from_route(
+                override_distressed, output, now_utc="2026-09-20T12:00:00Z",
+                expected_route_decision_id=override_distressed["decision_id"],
+                max_questions=10, root=self.root,
+            )
+            self.assertEqual(summary["question_count"], 10)
+            self.assertTrue(summary["budget_truncated_questions"])
+            manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["question_count"], 10)
+            self.assertEqual(
+                manifest["budget_truncated_questions"],
+                [item["question_id"] for item in manifest["deferred_questions"]],
+            )
+            with patch.object(qs, "ROOT", self.root):
+                qs.validate_manifest_metric_contract(manifest)
 
     def test_t4_three_material_industries_do_not_truncate_and_full_needs_scope(self):
         facts = self.normal() + [self.fact(m, materiality={"revenue_share": .3}, business_id=m)
@@ -873,22 +915,32 @@ class ArchivedRouterCompatibilityTests(unittest.TestCase):
         self.assertNotIn("web_search_calls", decision["execution"])
         mc.validate_route_decision(decision, release, package=package)
         routing.validate_route_snapshot(decision, root=ROOT)
+        # IQS-G14: historical router 2.0.0 reruns and executions succeed in compat mode;
+        # strict compat_mode=False retains the legacy refusal.
+        rerun = routing.resolve_route_decision(
+            {**decision["profile_context"], "identity_ref": decision["identity_ref"],
+             "verified_facts": []}, package_id=decision["module_package_id"],
+            root=ROOT, now_utc="2026-09-20T12:01:00Z")
+        self.assertEqual(rerun["router_version"], "2.0.0")
+        routing.validate_route_for_execution(
+            decision, root=ROOT, now_utc="2026-09-20T12:01:00Z",
+            expected_decision_id=decision["decision_id"])
         with self.assertRaisesRegex(ValueError, "historical|archived"):
             routing.resolve_route_decision(
                 {**decision["profile_context"], "identity_ref": decision["identity_ref"],
                  "verified_facts": []}, package_id=decision["module_package_id"],
-                root=ROOT, now_utc="2026-09-20T12:01:00Z")
+                root=ROOT, now_utc="2026-09-20T12:01:00Z", compat_mode=False)
         with self.assertRaisesRegex(ValueError, "historical|archived"):
             routing.validate_route_for_execution(
                 decision, root=ROOT, now_utc="2026-09-20T12:01:00Z",
-                expected_decision_id=decision["decision_id"])
+                expected_decision_id=decision["decision_id"], compat_mode=False)
         with tempfile.TemporaryDirectory(prefix="iqs-s06-history-") as temp_root:
             output = Path(temp_root) / "new-run"
-            with self.assertRaisesRegex(ValueError, "historical|archived"):
-                qs.compose_from_route(
-                    decision, output, now_utc="2026-09-20T12:01:00Z",
-                    expected_route_decision_id=decision["decision_id"])
-            self.assertFalse(output.exists())
+            exported = qs.compose_from_route(
+                decision, output, now_utc="2026-09-20T12:01:00Z",
+                expected_route_decision_id=decision["decision_id"])
+            self.assertEqual(exported["question_count"], 28)
+            self.assertTrue((output / "manifest.json").exists())
 
     def test_archived_router_20_manifest_remains_readable(self):
         decision = json.loads((ROOT / "tests/fixtures/s06_router_20_search_route.json")
@@ -943,16 +995,29 @@ class ArchivedRouterCompatibilityTests(unittest.TestCase):
             self.assertEqual(snapshot["router_version"], "2.1.0")
             self.assertNotIn("classification_confidence", snapshot)
             routing.validate_route_snapshot(snapshot, root=root)
+            # IQS-G14: compat mode allows rerunning and composing router 2.1.0;
+            # strict compat_mode=False retains historical refusal.
+            compat_rerun = routing.resolve_route_decision(
+                identity, package_id=package["package_id"],
+                root=root, now_utc="2026-09-20T12:00:00Z")
+            self.assertEqual(compat_rerun["decision_id"], snapshot["decision_id"])
+            routing.validate_route_for_execution(
+                snapshot, root=root, now_utc="2026-09-20T12:00:00Z",
+                expected_decision_id=snapshot["decision_id"])
             with self.assertRaisesRegex(ValueError, "historical router 2.1.0 package"):
-                routing.resolve_route_decision(identity, package_id=package["package_id"],
-                                               root=root, now_utc="2026-09-20T12:00:00Z")
+                routing.resolve_route_decision(
+                    identity, package_id=package["package_id"],
+                    root=root, now_utc="2026-09-20T12:00:00Z", compat_mode=False)
             with self.assertRaisesRegex(ValueError, "historical router 2.1.0 decision"):
-                routing.validate_route_for_execution(snapshot, root=root, now_utc="2026-09-20T12:00:00Z")
+                routing.validate_route_for_execution(
+                    snapshot, root=root, now_utc="2026-09-20T12:00:00Z",
+                    expected_decision_id=snapshot["decision_id"], compat_mode=False)
             with patch.object(qs, "ROOT", root):
-                with self.assertRaisesRegex(ValueError, "historical router 2.1.0 decision"):
-                    qs.compose_from_route(snapshot, root / "new-run", now_utc="2026-09-20T12:00:00Z",
-                                          expected_route_decision_id=snapshot["decision_id"])
-            self.assertFalse((root / "new-run").exists())
+                exported = qs.compose_from_route(
+                    snapshot, root / "new-run", now_utc="2026-09-20T12:00:00Z",
+                    expected_route_decision_id=snapshot["decision_id"])
+            self.assertGreater(exported["question_count"], 0)
+            self.assertTrue((root / "new-run/manifest.json").exists())
 
 
 if __name__ == "__main__":

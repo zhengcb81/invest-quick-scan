@@ -20,7 +20,7 @@ def validate_request(request):
     if request.get('message_type')!='request':raise ValueError('capabilities_request_required')
     # Exactly the legacy selectors and owner-only context checks, with a named envelope version.
     legacy=copy.deepcopy(request);legacy['schema_version']='1.1.0';base.validate_request(legacy)
-    if len(canonical_bytes(request))>base.MAX_BYTES:raise ValueError('capabilities_request_too_large')
+    if base.MAX_BYTES is not None and len(canonical_bytes(request))>base.MAX_BYTES:raise ValueError('capabilities_request_too_large')
     return copy.deepcopy(request)
 
 def _result(request,source_context,index,scope_context):
@@ -47,5 +47,5 @@ def validate_response(*,response,request,source_context,index,scope_context):
         or parse_utc_timestamp(response['response_at'])<parse_utc_timestamp(source_context['read_at'])
         or canonical_bytes(response['result'])!=canonical_bytes(_result(request,source_context,index,scope_context))):
         raise ValueError('capabilities_response_owner_mismatch')
-    if len(canonical_bytes(response))>base.MAX_BYTES:raise ValueError('capabilities_response_too_large')
+    if base.MAX_BYTES is not None and len(canonical_bytes(response))>base.MAX_BYTES:raise ValueError('capabilities_response_too_large')
     return copy.deepcopy(response)

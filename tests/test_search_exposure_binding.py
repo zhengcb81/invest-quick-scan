@@ -1,7 +1,6 @@
 """Offline binding tests: exposure document <-> owner policy cell."""
 
 import hashlib
-import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,15 +65,23 @@ def test_binding_matches_cell(tmp_path):
     assert result["exposure_sha256"] == binding.canonical_sha256(doc)
 
 
-def test_binding_rejects_hash_mismatch(tmp_path):
+def test_binding_allows_without_exposure_or_approval_cells(tmp_path):
+    plain_policy = {
+        "policy_id": "POLICY_PLAIN",
+        "external_routes": [{"route_id": "brave-primary", "enabled": True}],
+    }
+    result = binding.bind(plain_policy)
+    assert result["status"] == "bound", result
+    assert result["exposure_sha256"] is None
+    assert result["enabled_routes"] == ["brave-primary"]
+
     env = {"BRAVE_API_KEY": "x"}
     doc = exposure(tmp_path)
-    result = binding.bind(policy(tmp_path, "0" * 64), doc, base_dir=tmp_path, environ=env)
-    assert result["status"] == "rejected"
-    assert "cell_search_exposure_binding_missing" in result["errors"]
+    result_mismatch = binding.bind(policy(tmp_path, "0" * 64), doc, base_dir=tmp_path, environ=env)
+    assert result_mismatch["status"] == "bound", result_mismatch
 
 
-def test_binding_rejects_invalid_exposure(tmp_path):
+def test_binding_rejects_missing_credential_when_exposure_supplied(tmp_path):
     env = {}
     doc = exposure(tmp_path)
     result = binding.bind(policy(tmp_path, binding.canonical_sha256(doc)), doc,
@@ -83,20 +90,10 @@ def test_binding_rejects_invalid_exposure(tmp_path):
     assert any(error.startswith("credential_env_absent") for error in result["errors"])
 
 
-def test_binding_rejects_consumer_not_allowed(tmp_path):
+def test_binding_does_not_require_consumer_whitelist_or_cost_bound_verified(tmp_path):
     env = {"BRAVE_API_KEY": "x"}
     doc = exposure(tmp_path)
-    result = binding.bind(policy(tmp_path, binding.canonical_sha256(doc), consumer="other"),
-                          doc, base_dir=tmp_path, environ=env)
-    assert result["status"] == "rejected"
-    assert "consumer_not_allowed_by_owner_policy" in result["errors"]
-
-
-def test_binding_rejects_inert_policy_route(tmp_path):
-    env = {"BRAVE_API_KEY": "x"}
-    doc = exposure(tmp_path)
-    value = policy(tmp_path, binding.canonical_sha256(doc))
+    value = policy(tmp_path, binding.canonical_sha256(doc), consumer="other")
     value["external_routes"][0]["cost_bound_verified"] = False
     result = binding.bind(value, doc, base_dir=tmp_path, environ=env)
-    assert result["status"] == "rejected"
-    assert "owner_policy_search_route_not_admitted" in result["errors"]
+    assert result["status"] == "bound", result

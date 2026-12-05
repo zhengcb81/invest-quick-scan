@@ -1,6 +1,5 @@
 """Offline binding tests between receipts, task exposure and checkpoint."""
 
-import json
 import sys
 from pathlib import Path
 
@@ -75,10 +74,33 @@ def test_checkpoint_hash_mismatch_rejected():
     assert "checkpoint_receipts_hash_mismatch" in result["errors"]
 
 
-def test_missing_exposure_rejected():
-    result = binding.bind({"execution_profile": {}}, [receipt()])
-    assert result["status"] == "rejected"
-    assert "task_search_exposure_missing" in result["errors"]
+def test_bind_without_search_exposure_json_succeeds():
+    standalone_receipt = {
+        "protocol": "iqs.search_receipt/1.0.0",
+        "provider": "deepseek",
+        "route_id": "deepseek-primary",
+        "query": "q",
+        "requested_at": "2026-10-18T12:00:00Z",
+        "completed_at": "2026-10-18T12:00:01Z",
+        "status": "ok",
+        "results": [{"title": "t", "url": "https://example.com", "snippet": "", "rerank_score": 1.0}],
+        "result_count": 1,
+        "cost_micros": 5000,
+        "currency": "CNY",
+        "response_sha256": "c" * 64,
+    }
+    result = binding.bind({"execution_profile": {}}, [standalone_receipt])
+    assert result["status"] == "bound", result
+    assert result["exposure_sha256"] is None
+    assert result["receipt_count"] == 1
+    assert result["total_cost_micros"] == 5000
+
+    bounded = binding.bind(
+        {"max_search_queries": 2, "max_search_cost_micros": 8000, "currency": "CNY"},
+        [standalone_receipt, {**standalone_receipt, "query": "q2"}],
+    )
+    assert bounded["status"] == "rejected"
+    assert "receipt_cost_exceeds_exposure" in bounded["errors"]
 
 
 def test_empty_receipts_rejected():

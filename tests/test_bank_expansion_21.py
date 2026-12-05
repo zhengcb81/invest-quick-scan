@@ -209,8 +209,14 @@ class RequiredBasicCoverageTests(unittest.TestCase):
         chosen = self.chosen()
         basic = [q for q in chosen if q["comparison_role"] == "core"
                  or q.get("critical") or q["module_id"] in ("dupont", "porter")]
-        with self.assertRaisesRegex(ValueError, "budget below mandatory.*basic"):
-            qs._apply_question_budget(chosen, len(basic) - 1)
+        # IQS-G14: budget below basic coverage truncates deterministically by priority instead of crashing.
+        kept, deferred = qs._apply_question_budget(chosen, len(basic) - 1)
+        self.assertEqual(len(kept), len(basic) - 1)
+        self.assertEqual(len(kept) + len(deferred), len(chosen))
+        self.assertTrue(all(item["reason"] == "question_count_budget" for item in deferred))
+        kept10, deferred10 = qs._apply_question_budget(chosen, 10)
+        self.assertEqual(len(kept10), 10)
+        self.assertEqual(len(kept10) + len(deferred10), len(chosen))
 
     def test_explicit_legacy_budget_remains_readable(self):
         chosen = self.chosen()

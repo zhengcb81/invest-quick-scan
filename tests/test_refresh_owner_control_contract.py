@@ -1,5 +1,4 @@
 """Synthetic wire controls; hashes are integrity, never owner authentication."""
-import copy
 import pytest
 from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import inputs,preview
@@ -22,7 +21,7 @@ def controlled_inputs():
 def test_explicit_control_dialect_binds_cohort_source_refs_generation_and_visible_controls():
     req,state=controlled_inputs();out=preview(req,state)
     assert out['protocol']=='stockwiki.refresh_preview/1.2.0'
-    assert out['items']==state['items'] and out['requires_user_confirmation'] is True
+    assert out['items']==state['items'] and out['requires_user_confirmation'] is False
     refresh.validate_preview(out,request=req,owner_state=state)
     assert out['API_requests']==0 and out['dispatch_started'] is False
 

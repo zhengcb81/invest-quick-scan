@@ -11,15 +11,15 @@ from iqs_scan.foundation.api import independent_support
 
 SCHEMA=read_bundled_schema("quick_scan/query-research.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
-MAX_BYTES=16*1024*1024
-MAX_CLOSURE_DEPTH=256
-MAX_CLOSURE_NODES=1000
+MAX_BYTES=None
+MAX_CLOSURE_DEPTH=None
+MAX_CLOSURE_NODES=None
 PROFILE_FIELDS=('subject_refs','field_ids','information_cutoff','include_history','model_filter','snapshot_id')
 
 
 def _shape(value,kind):
     try:
-        if len(module_contract.canonical_bytes(value))>MAX_BYTES:raise ValueError('research_document_too_large')
+        if MAX_BYTES is not None and len(module_contract.canonical_bytes(value))>MAX_BYTES:raise ValueError('research_document_too_large')
         VALIDATOR.validate(value)
         if value['message_type']!=kind:raise ValueError('research_message_type')
     except (ValidationError,TypeError,ValueError,RecursionError) as error:
@@ -68,7 +68,8 @@ def _closure(candidate,graph):
     while stack:
         node,depth,exit_node=stack.pop()
         if exit_node:active.remove(node);visited.add(node);continue
-        if depth>MAX_CLOSURE_DEPTH or len(visited)+len(active)>=MAX_CLOSURE_NODES:
+        if ((MAX_CLOSURE_DEPTH is not None and depth>MAX_CLOSURE_DEPTH)
+            or (MAX_CLOSURE_NODES is not None and len(visited)+len(active)>=MAX_CLOSURE_NODES)):
             return sorted(upstream),'limit_exceeded'
         if node in active:return sorted(upstream),'cycle'
         if node in visited:continue

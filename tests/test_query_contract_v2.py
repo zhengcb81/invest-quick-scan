@@ -642,3 +642,70 @@ def test_public_research_keeps_all_verified_profile_leads_and_replays(tmp_path):
     assert code == 0, replay
     assert replay["result"] == reissued
     assert replay["API_requests"] == replay["database_writes"] == 0
+
+
+def test_g07_residual_display_caps_removed():
+    from iqs_scan.execution import owner_job_cli
+    from iqs_scan.query import (
+        query_capabilities_contract as caps,
+        query_facts_contract as facts,
+        query_pool_contract as pool,
+        query_research_contract as research,
+        query_review_lead_contract as leads,
+    )
+    from iqs_scan.workbench import dashboard_http, dashboard_prepare
+
+    assert qc.MAX_INPUT_BYTES is None
+    assert facts.MAX_BYTES is None and facts.FACTS_MAX is None
+    assert research.MAX_BYTES is None
+    assert pool.MAX_INDEX_BYTES is None and pool.MAX_REQUEST_BYTES is None
+    assert leads.MAX_BYTES is None
+    assert caps.MAX_BYTES is None
+    assert owner_job_cli.MAX_BODY_BYTES is None
+    assert dashboard_prepare.MAX_BYTES is None
+    assert dashboard_http.MAX_BODY >= 128 * 1024 * 1024
+
+    # Lineage closure > 256 depth and > 1000 nodes completes without limit_exceeded.
+    graph = {f"obs_{i}": ([f"obs_{i + 1}"] if i < 1199 else []) for i in range(1200)}
+    upstream, status = research._closure("obs_0", graph)
+    assert status == "complete"
+    assert len(upstream) == 1199
+
+    # Pool score policy nested deeper than 20 levels passes without pool_rule_depth_limit.
+    node = {"condition": {"field": "IQS_01", "op": ">=", "value": 5}}
+    for _ in range(25):
+        node = {"all": [node]}
+    pool_req = {
+        "message_type": "request",
+        "schema_version": "2.1.0",
+        "request_id": "REQ_POOL_DEEP",
+        "consumer_id": "invest-quick-scan",
+        "operation": "search",
+        "requested_at": "2026-10-09T21:00:00Z",
+        "payload": {
+            "universe_id": "UNIV_1",
+            "field_ids": ["IQS_01"],
+            "information_cutoff": "2026-10-09",
+            "model_filter": None,
+            "filters": {
+                "text": "",
+                "markets": [],
+                "industries": [],
+                "stages": [],
+                "company_types": [],
+                "score_policy": {
+                    "policy_id": "POL_DEEP",
+                    "version": "1.0.0",
+                    "name": "Deep Rule",
+                    "root_rule": node,
+                    "critical_gates": [],
+                },
+            },
+            "view": "all_relevant",
+            "page_size": 50,
+            "snapshot_id": None,
+            "cursor": None,
+        },
+    }
+    validated = pool.validate_request(pool_req)
+    assert validated["request_id"] == "REQ_POOL_DEEP"

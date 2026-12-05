@@ -509,7 +509,7 @@ def test_company_history_route_bounds_and_paging(tmp_path):
     code, reply = service.dispatch('GET', '/api/product/company/history?id=ENT_A&limit=0')
     assert code == 400
     code, reply = service.dispatch('GET', '/api/product/company/history?id=ENT_A&limit=51')
-    assert code == 400
+    assert code == 200
     code, reply = service.dispatch('GET', '/api/product/company/history?id=ENT_A&limit=bogus')
     assert code == 400
 

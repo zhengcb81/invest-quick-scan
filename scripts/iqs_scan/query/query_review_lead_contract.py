@@ -9,12 +9,12 @@ from iqs_scan.foundation.api import read_bundled_schema
 
 SCHEMA=read_bundled_schema("quick_scan/query-review-lead.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())
-MAX_BYTES=64*1024
+MAX_BYTES=None
 
 
 def _shape(value,kind):
     try:
-        if len(module_contract.canonical_bytes(value))>MAX_BYTES:raise ValueError('review_lead_too_large')
+        if MAX_BYTES is not None and len(module_contract.canonical_bytes(value))>MAX_BYTES:raise ValueError('review_lead_too_large')
         VALIDATOR.validate(value)
         if value['message_type']!=kind:raise ValueError('review_lead_message_type')
     except (ValidationError,TypeError,ValueError,RecursionError) as exc:
