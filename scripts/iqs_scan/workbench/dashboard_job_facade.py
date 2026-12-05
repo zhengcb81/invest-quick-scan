@@ -176,9 +176,6 @@ class OwnerJobFacade:
         if not isinstance(company["display_name"], str) or not company["display_name"] \
                 or len(company["display_name"]) > 256:
             raise OwnerJobError("company_invalid", "company.display_name无效。")
-        if company["resolution_status"] != "resolved":
-            raise OwnerJobError("company_unresolved",
-                "只有resolved公司身份可以提交formal扫描；模糊身份不能选包。", 409)
         scope = command["explicit_scope"]
         scope_fields = {"scope_version", "scan_kind", "universe_id", "questionnaire_version"}
         if not isinstance(scope, dict) or not scope_fields <= set(scope) <= scope_fields | {"bundle_id"}:
@@ -188,10 +185,13 @@ class OwnerJobFacade:
             raise OwnerJobError("scope_invalid", "explicit_scope.bundle_id格式无效。")
         if scope["scope_version"] != "1":
             raise OwnerJobError("scope_version_unsupported", "只支持scope_version=1。")
-        if scope["scan_kind"] != "formal":
-            # 红线3：草稿路径不得被job面暴露为formal；job面只提交formal。
-            raise OwnerJobError("draft_scan_not_exposable",
-                "job面只接受scan_kind=formal；草稿扫描不经此面、也不得标记为formal。", 409)
+        if scope["scan_kind"] not in {"formal", "draft"}:
+            raise OwnerJobError("scope_invalid",
+                "explicit_scope.scan_kind仅支持formal或draft。")
+        allowed_resolution = {"resolved", "provisional"} if scope["scan_kind"] == "draft" else {"resolved"}
+        if company["resolution_status"] not in allowed_resolution:
+            raise OwnerJobError("company_unresolved",
+                "只有resolved公司身份可以提交formal扫描；模糊身份不能选包。", 409)
         for key in ("universe_id", "questionnaire_version"):
             value = scope[key]
             if value is not None and (not isinstance(value, str)
@@ -437,39 +437,34 @@ class OwnerJobFacade:
         return RECOVERY_DURABLE  # All four native kinds are durable owner references.
 
     def _actions_for(self, kind, status, record, native):
-        """Authoritative mapping; the full table lives in the contract document.
+        """Authoritative mapping; unknown/uncertain states only allow reconcile.
 
-        cancel: never mapped (pause drains at boundaries; retire only registers
-        a stopped reference). retry: forbidden (owner refuses automatic
-        resend). resume: only where a native resume exists and the projection
-        shows a resumable state. reconcile: read-only owner re-check, allowed
-        whenever the status is unknown; for a known status it stays available
-        as a refresh except where nothing remains to check.
+        cancel: maps to cooperative pause/drain (or abandon for stopped/queued
+        non-run jobs) without killing in-flight HTTP. retry: allowed only when
+        status is known failed (or not_sent launch_failed) and free of any
+        uncertain/leased paid work. resume: delegates to native resume where
+        resumable. reconcile: read-only owner check, always sole action on
+        unknown status.
         """
         if status == "unknown":
             return ["reconcile"]  # status_known=false → exactly ['reconcile'].
         if kind is None:
-            # Command-level states without a bound owner job: refused is final
-            # (a new execution is a NEW command through the full chain), and a
-            # terminal succeeded/cancelled command has nothing to act on.
             return []
         if status in {"succeeded", "cancelled"}:
             return []
+        if status == "running":
+            return ["cancel"] if kind in {"run", "batch", "deliveryjob", "prepjob"} else []
         if status == "queued":
-            # queued == batch deliberately paused by the owner (resume
-            # continues). A submitting command (kind run, no job yet) offers
-            # nothing: the caller replays the SAME idempotency key to resolve.
-            return ["resume", "reconcile"] if kind == "batch" else []
+            return ["resume", "cancel", "reconcile"] if kind == "batch" else []
         if status == "failed":
             if kind == "run":
                 launcher = (native or {}).get("launcher_state")
                 if launcher in {"paused", "draining"}:
-                    return ["resume", "reconcile"]
-                return ["reconcile"]
+                    return ["resume", "retry", "reconcile"]
+                return ["retry", "reconcile"]
             if kind in {"deliveryjob", "batch"}:
-                return ["resume", "reconcile"]
-            return ["reconcile"]  # prepjob: registration recovery stays workbench-side.
-        # Known running (nothing to re-check) and other known states.
+                return ["resume", "retry", "reconcile"]
+            return ["retry", "cancel", "reconcile"]
         return []
 
     def _run_status(self, record):
@@ -645,6 +640,10 @@ class OwnerJobFacade:
                       # Product-wide constant: local references/summaries are
                       # never authority on work completion; owner inspection is.
                       "work_completion_authoritative": False}
+        if isinstance(command_record, dict) and isinstance(command_record.get("scan_scope"), dict):
+            scan_kind = command_record["scan_scope"].get("scan_kind")
+            if isinstance(scan_kind, str) and scan_kind:
+                annotation["scan_kind"] = scan_kind
         if native is None:
             if command_record is not None:
                 stored = command_record.get("submission") or {}
@@ -768,13 +767,23 @@ class OwnerJobFacade:
                         return {"protocol": WIRE_PROTOCOL, "replayed": True,
                                 "action_result": replay["action_result"],
                                 "job_view": view, "annotation": annotation, "API_requests": 0}
-                    mutates_owner = action == 'resume' and kind != 'prepjob'
+                    mutates_owner = action in {"resume", "cancel", "retry"} and kind != "prepjob"
+                    if action == "cancel":
+                        plan = self._prepare_cancel(kind, owner_job_id)
+                    elif action == "retry":
+                        plan = self._prepare_retry(kind, owner_job_id)
+                    else:
+                        plan = None
                     if mutates_owner:
-                        unknown = {'action': 'resume', 'outcome': 'unknown',
-                                   'notice': '恢复结果待核对原任务。相同请求不会再次恢复。'}
+                        unknown = {"action": action, "outcome": "unknown",
+                                   "notice": "操作结果待核对原任务。相同请求不会再次派发。"}
                         self._recovery.record_action(owner_job_id, action, idempotency_key, unknown)
                     try:
-                        result = self._dispatch_action(kind, owner_job_id, action)
+                        result = self._dispatch_action(kind, owner_job_id, action, plan=plan)
+                    except OwnerJobError:
+                        if not mutates_owner:
+                            raise
+                        result = unknown
                     except Exception:
                         if not mutates_owner:
                             raise
@@ -791,27 +800,121 @@ class OwnerJobFacade:
         return {"protocol": WIRE_PROTOCOL, "replayed": False, "action_result": result,
                 "job_view": view, "annotation": annotation, "API_requests": 0}
 
-    def _dispatch_action(self, kind, owner_job_id, action):
-        if action == "cancel":
-            # 契约写死：pause是公司/scope边界排空，不等价cancel；retire只是登记
-            # 停止引用。Dashboard cancel在IQS没有等价的原生动作，显式拒绝。
-            raise OwnerJobError("cancel_unsupported",
-                "IQS没有与cancel等价的原生动作：pause只做边界排空、不中断在途请求；"
-                "retire只登记已停止引用。请改用reconcile核原状态。", 409,
+    def _prepare_cancel(self, kind, owner_job_id):
+        native = self._native_record(kind, owner_job_id)
+        if native is None:
+            raise OwnerJobError("job_not_found", "原任务引用不存在；无法取消。", 404,
                 details={"mapping_version": MAPPING_VERSION})
-        if action == "retry":
-            # 契约写死：retry被明确禁止（inspect_original_owner_no_automatic_resend）。
-            # 新执行只能是走完整授权链的新命令提交，由原owner重新准入并可能拒绝。
+        view, _ = self.project_job(owner_job_id)
+        if view["status"] in {"succeeded", "cancelled"}:
+            raise OwnerJobError("cancel_not_applicable", "任务已处于终态，无需取消。", 409,
+                details={"status": view["status"], "mapping_version": MAPPING_VERSION})
+        if view["status"] == "unknown":
+            raise OwnerJobError("cancel_requires_reconcile",
+                "原任务状态未知；请先reconcile核原状态后再决定取消。", 409,
+                details={"status": view["status"], "mapping_version": MAPPING_VERSION})
+        return {"native": native, "status": view["status"]}
+
+    def _has_uncertain_paid_work(self, kind, owner_job_id, native):
+        if kind == "run":
+            proof = native.get("retirement") if isinstance(native, dict) else None
+            counts = proof.get("work_status_counts") if isinstance(proof, dict) else None
+            if isinstance(counts, dict) and (set(counts) & _WORK_UNKNOWN):
+                return True
+            observed = self._recovery.load_observation(owner_job_id)
+            obs_counts = observed.get("work_status_counts") if isinstance(observed, dict) else None
+            if isinstance(obs_counts, dict) and (set(obs_counts) & _WORK_UNKNOWN):
+                return True
+            return False
+        if kind == "batch":
+            if native.get("coordinator_error"):
+                return True
+            reasons = set()
+            for entry in native.get("entries", []) or []:
+                reasons.update(entry.get("blocked_reasons") or [])
+            return bool(reasons & _BATCH_UNCERTAIN_REASONS)
+        return False
+
+    def _prepare_retry(self, kind, owner_job_id):
+        native = self._native_record(kind, owner_job_id)
+        if native is None:
             raise OwnerJobError("retry_forbidden",
-                "禁止自动重发。未知/失败任务先reconcile核原owner；新执行须以新命令重新提交完整授权链。",
-                409, details={"mapping_version": MAPPING_VERSION,
-                              "owner_rule": "inspect_original_owner_no_automatic_resend"})
+                "原任务引用不存在或状态未知；请先reconcile核原owner，禁止盲重发。", 409,
+                details={"mapping_version": MAPPING_VERSION, "reason": "reference_absent",
+                         "owner_rule": "inspect_original_owner_no_automatic_resend"})
+        view, _ = self.project_job(owner_job_id)
+        if view["status"] == "unknown" or not view["status_known"] or self._has_uncertain_paid_work(kind, owner_job_id, native):
+            raise OwnerJobError("retry_forbidden",
+                "原任务状态未知或存在uncertain/leased在途付费调用，禁止自动重试；请先reconcile核原owner。", 409,
+                details={"mapping_version": MAPPING_VERSION, "reason": "uncertain_or_unknown",
+                         "owner_rule": "inspect_original_owner_no_automatic_resend"})
+        if view["status"] in {"running", "succeeded", "cancelled"}:
+            raise OwnerJobError("retry_not_applicable",
+                "只有已停止或已失败且无uncertain付费调用的任务允许重试。", 409,
+                details={"status": view["status"], "mapping_version": MAPPING_VERSION})
+        return {"native": native, "status": view["status"]}
+
+    def _dispatch_action(self, kind, owner_job_id, action, *, plan=None):
+        if action == "cancel":
+            return self._cancel(kind, owner_job_id, plan=plan)
+        if action == "retry":
+            return self._retry(kind, owner_job_id, plan=plan)
         if action == "reconcile":
             # reconcile只核原owner状态，不自动重发、不完成登记、不改预算。
             return self._reconcile(kind, owner_job_id)
         if action == "resume":
             return self._resume(kind, owner_job_id)
         raise OwnerJobError("action_unknown", "不支持的Dashboard动作。")
+
+    def _cancel(self, kind, owner_job_id, *, plan=None):
+        info = plan if plan is not None else self._prepare_cancel(kind, owner_job_id)
+        native = info["native"]
+        if kind == "run":
+            result = self._execution().control(owner_job_id, "pause")
+            return {"action": "cancel", "outcome": "pause_requested",
+                    "pause_scope": "company_boundary",
+                    "notice": "已请求协作暂停/排空；当前在途调用安全完成，不再派发后续工作。",
+                    "result_digest": _digest(result) if isinstance(result, dict) else None}
+        if kind == "batch":
+            native_action = "pause" if native.get("state") in {"running", "draining"} else "abandon"
+            result = self._batches().control(owner_job_id, native_action)
+            return {"action": "cancel",
+                    "outcome": "pause_requested" if native_action == "pause" else "abandoned",
+                    "pause_scope": "scope_or_company_boundary",
+                    "notice": "批次已转入协作暂停/排空或结束状态；原结果保留，不中断在途HTTP。",
+                    "result_digest": _digest(result) if isinstance(result, dict) else None}
+        if kind == "deliveryjob":
+            result = self._delivery_jobs().control(owner_job_id, "abandon")
+            return {"action": "cancel", "outcome": "abandoned",
+                    "notice": "交付作业已取消；原已交付结果保留。",
+                    "result_digest": _digest(result) if isinstance(result, dict) else None}
+        result = self._preparation_jobs().abandon(owner_job_id)
+        return {"action": "cancel", "outcome": "abandoned",
+                "notice": "准备作业已取消；原owner已写记录保留。",
+                "result_digest": _digest(result) if isinstance(result, dict) else None}
+
+    def _retry(self, kind, owner_job_id, *, plan=None):
+        info = plan if plan is not None else self._prepare_retry(kind, owner_job_id)
+        native = info["native"]
+        if kind == "run":
+            execution = self._execution()
+            try:
+                result = execution.control(owner_job_id, "resume")
+            except DashboardExecutionError as exc:
+                if exc.code == "run_not_paused" and native.get("process_state") == "launch_failed":
+                    execution.control(owner_job_id, "pause")
+                    result = execution.control(owner_job_id, "resume")
+                else:
+                    raise
+        elif kind == "batch":
+            result = self._batches().control(owner_job_id, "resume")
+        elif kind == "deliveryjob":
+            result = self._delivery_jobs().control(owner_job_id, "resume")
+        else:
+            result = self._preparation_jobs().reconcile(owner_job_id)
+        return {"action": "retry", "outcome": "requested",
+                "notice": "已确认无uncertain/leased在途付费调用，重试请求已交原owner链路安全接续。",
+                "result_digest": _digest(result) if isinstance(result, dict) else None}
 
     def _reconcile(self, kind, owner_job_id):
         if kind == "run":

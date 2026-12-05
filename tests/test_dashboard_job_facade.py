@@ -90,6 +90,9 @@ class FakeExecution:
         if action == "inspect":
             return {"run": self.runs[run_id], "preview": {"inspection_sha256": "a" * 64,
                 "inspection": {"work_items": self.inspect_items(run_id)}}}
+        if action == "pause":
+            self.runs[run_id]["launcher_state"] = "draining"
+            return {"run": self.runs[run_id], "state": "draining", "process_started": False}
         if action == "resume":
             self.runs[run_id]["process_state"] = "running"
             self.runs[run_id]["launcher_state"] = "running"
@@ -181,7 +184,12 @@ class FakeBatches:
 
     def control(self, batch_id, action):
         self.control_calls.append((batch_id, action))
-        self.batches[batch_id]["state"] = "running"
+        if action == "pause":
+            self.batches[batch_id]["state"] = "paused"
+        elif action == "abandon":
+            self.batches[batch_id]["state"] = "abandoned"
+        else:
+            self.batches[batch_id]["state"] = "running"
         return {"batch": dict(self.batches[batch_id])}
 
 
@@ -408,14 +416,28 @@ def test_owner_refusal_records_durable_refusal_and_unavailable_recovery(tmp_path
     assert replay["attached"] is True and replay["command"]["state"] == "refused"
 
 
-def test_draft_scope_is_never_exposable(tmp_path, gates):
+def test_draft_scope_and_custom_limits_ref_are_executable_and_marked_draft(tmp_path, gates):
     facade = make_facade(tmp_path, gates)
+    submitted = submit(
+        facade,
+        command_id="cmd-draft",
+        idempotency_key="idem-draft",
+        scope={"scan_kind": "draft"},
+        limits_ref="custom-draft-limits",
+    )
+    assert submitted["command"]["scan_scope"]["scan_kind"] == "draft"
+    assert submitted["command"]["limits_ref"] == "custom-draft-limits"
+    assert len(gates["execution"].start_calls) == 1
+    run_id = submitted["job_view"]["owner_job_id"]
+    _, annotation = facade.project_job(run_id, command_id="cmd-draft", command_record=submitted["command"])
+    assert annotation["scan_kind"] == "draft"
+
     with pytest.raises(OwnerJobError) as caught:
-        submit(facade, scope={"scan_kind": "draft"})
-    assert caught.value.code == "draft_scan_not_exposable"
-    assert gates["execution"].start_calls == []
-    # 红线1 counterexample: the façade must not import, shell out to or wrap
-    # the draft CLI in any way (docstring mentions are documentation only).
+        submit(facade, command_id="cmd-bad-kind", idempotency_key="idem-bad-kind",
+               scope={"scan_kind": "unsupported"})
+    assert caught.value.code == "scope_invalid"
+
+    # The façade delegates through the owner gateway and never imports thin_scan.
     import ast
     module = sys.modules["iqs_scan.workbench.dashboard_job_facade"]
     source = Path(module.__file__).read_text(encoding="utf-8")
@@ -512,7 +534,7 @@ def test_run_failed_after_inspection_resumable(tmp_path, gates):
     assert result["action_result"]["outcome"] == "inspected"
     view = result["job_view"]
     assert view["status"] == "failed" and view["status_known"] is True
-    assert view["allowed_actions"] == ["resume", "reconcile"]
+    assert view["allowed_actions"] == ["resume", "retry", "reconcile"]
     view, _ = facade.project_job(run_id)
     assert view["status"] == "failed"  # cached observation persists across reads
 
@@ -552,7 +574,7 @@ def test_prepjob_delivery_batch_projections(tmp_path, gates):
     view, _ = facade.project_job("deliveryjob_" + "a" * 32)
     assert (view["status"], view["cost_state"]) == ("succeeded", "not_applicable")
     view, _ = facade.project_job("deliveryjob_" + "b" * 32)
-    assert (view["status"], view["allowed_actions"]) == ("failed", ["resume", "reconcile"])
+    assert (view["status"], view["allowed_actions"]) == ("failed", ["resume", "retry", "reconcile"])
     view, annotation = facade.project_job("deliveryjob_" + "c" * 32)
     # a dead-session delivery is unknown until the native get() marks it; the
     # fake has no restart detection, so it stays running-known in this fake.
@@ -560,7 +582,7 @@ def test_prepjob_delivery_batch_projections(tmp_path, gates):
     view, _ = facade.project_job("batch-" + "a" * 32)
     assert (view["status"], view["cost_state"]) == ("succeeded", "unknown")
     view, _ = facade.project_job("batch-" + "b" * 32)
-    assert (view["status"], view["allowed_actions"]) == ("queued", ["resume", "reconcile"])
+    assert (view["status"], view["allowed_actions"]) == ("queued", ["resume", "cancel", "reconcile"])
     view, _ = facade.project_job("batch-" + "c" * 32)
     assert (view["status"], view["status_known"], view["allowed_actions"]) == ("unknown", False, ["reconcile"])
 
@@ -586,18 +608,53 @@ def test_unknown_status_allows_only_reconcile(tmp_path, gates):
     assert actions["mapping_version"] == "iqs.owner_job_actions/1.0.0"
 
 
-def test_cancel_and_retry_are_always_refused_with_authoritative_reason(tmp_path, gates):
+def test_cancel_and_retry_transition_safe_jobs_while_blocking_uncertain(tmp_path, gates):
     facade = make_facade(tmp_path, gates)
     submit(facade)
     run_id = next(iter(gates["execution"].runs))
-    for action, code in (("cancel", "cancel_unsupported"), ("retry", "retry_forbidden")):
-        with pytest.raises(OwnerJobError) as caught:
-            facade.act(run_id, {"action": action, "idempotency_key": f"k-{action}"})
-        assert caught.value.code == code
-        assert caught.value.details["mapping_version"] == "iqs.owner_job_actions/1.0.0"
-    assert gates["execution"].control_calls == []  # nothing reached the owner
-    # ...and they never appear in any allowed_actions either.
-    assert facade.get_status(run_id)["job_view"]["allowed_actions"] == []
+    assert facade.get_status(run_id)["job_view"]["allowed_actions"] == ["cancel"]
+
+    # Running run cannot be retried directly, but can be cooperatively cancelled (paused/draining).
+    with pytest.raises(OwnerJobError) as caught:
+        facade.act(run_id, {"action": "retry", "idempotency_key": "k-retry-running"})
+    assert caught.value.code == "retry_not_applicable"
+    cancelled = facade.act(run_id, {"action": "cancel", "idempotency_key": "k-cancel-run"})
+    assert cancelled["action_result"]["outcome"] == "pause_requested"
+    assert gates["execution"].control_calls == [(run_id, "pause")]
+
+    # Running batch cancel transitions state via pause; queued (paused) batch cancel abandons.
+    batch_id = "batch-" + "9" * 32
+    gates["batches"].batches[batch_id] = {
+        "batch_id": batch_id, "state": "running", "created_at": "2026-11-07T00:00:00Z"}
+    cancelled_batch = facade.act(batch_id, {"action": "cancel", "idempotency_key": "k-cancel-batch-1"})
+    assert cancelled_batch["action_result"]["outcome"] == "pause_requested"
+    assert cancelled_batch["job_view"]["status"] == "queued"
+    abandoned_batch = facade.act(batch_id, {"action": "cancel", "idempotency_key": "k-cancel-batch-2"})
+    assert abandoned_batch["action_result"]["outcome"] == "abandoned"
+    assert abandoned_batch["job_view"]["status"] == "cancelled"
+
+    # Confirmed not_sent launch_failed run retries cleanly via native resume.
+    failed_run = "run-" + "7" * 32
+    gates["execution"].launch(failed_run, {"process_state": "launch_failed", "launcher_state": "paused"})
+    assert "retry" in facade.get_status(failed_run)["job_view"]["allowed_actions"]
+    retried = facade.act(failed_run, {"action": "retry", "idempotency_key": "k-retry-failed"})
+    assert retried["action_result"]["outcome"] == "requested"
+    assert retried["job_view"]["status"] == "running"
+
+    # IRON GUARDRAIL: uncertain/leased paid work MUST stay blocked on retry!
+    uncertain_run = "run-" + "8" * 32
+    gates["execution"].launch(uncertain_run, {"process_state": "process_exited", "launcher_state": "paused"})
+    gates["execution"].inspect_items = lambda _id: [
+        {"question_id": "q1", "status": "uncertain"},
+        {"question_id": "q2", "status": "pending"},
+    ]
+    reconciled = facade.act(uncertain_run, {"action": "reconcile", "idempotency_key": "k-rec-uncertain"})
+    assert reconciled["job_view"]["status"] == "unknown"
+    assert reconciled["job_view"]["allowed_actions"] == ["reconcile"]
+    with pytest.raises(OwnerJobError) as blocked:
+        facade.act(uncertain_run, {"action": "retry", "idempotency_key": "k-retry-uncertain"})
+    assert blocked.value.code == "retry_forbidden"
+    assert (uncertain_run, "resume") not in gates["execution"].control_calls
 
 
 def test_reconcile_run_inspects_readonly_and_never_resends(tmp_path, gates):

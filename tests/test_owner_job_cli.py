@@ -208,14 +208,17 @@ def test_submit_get_status_act_list_over_http(product):
     assert Execution.controls == [(run_id, 'inspect')]
 
 
-def test_submit_draft_scope_refused_over_http(product):
+def test_submit_draft_scope_accepted_over_http(product):
     draft = {**COMMAND, 'command_id': 'dash-draft', 'idempotency_key': 'dash-draft-1',
+             'limits_ref': 'custom-draft-limits',
              'explicit_scope': {'scope_version': '1', 'scan_kind': 'draft',
                                 'universe_id': None, 'questionnaire_version': None}}
     status, reply = call(product, 'POST', '/api/product/jobs/submit',
                          json.dumps({'command_request': draft}), write_headers(product))
-    assert status == 409 and reply['error']['code'] == 'draft_scan_not_exposable'
-    assert Execution.started == []
+    assert status == 200 and reply['ok'] is True
+    assert reply['data']['command']['scan_scope']['scan_kind'] == 'draft'
+    assert reply['data']['command']['limits_ref'] == 'custom-draft-limits'
+    assert len(Execution.started) == 1
 
 
 def test_invalid_job_ids_rejected_at_boundary(product):
@@ -280,7 +283,7 @@ def test_cli_submit_status_act_list_end_to_end(product):
     done = run_cli(port, '--operation', 'allowed-actions', '--owner-job-id', run_id)
     assert done.returncode == 0
     actions = json.loads(done.stdout)['data']
-    assert actions['allowed_actions'] == []  # known-running: no cancel/retry, no pending need
+    assert actions['allowed_actions'] == ['cancel']
     assert actions['mapping_version'] == 'iqs.owner_job_actions/1.0.0'
 
     done = run_cli(port, '--operation', 'act', '--owner-job-id', run_id,
