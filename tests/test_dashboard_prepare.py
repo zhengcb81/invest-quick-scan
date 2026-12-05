@@ -198,33 +198,24 @@ def test_explicit_subset_preserves_full_bank_and_registers_only_selected_native_
     invalid={'entity_id':ENTITY,'as_of':'2026-10-25','question_ids':['NOT_IN_BANK']}
     with pytest.raises(DashboardPrepareError) as error:gateway.bank_preview(invalid)
     assert error.value.code=='question_subset_invalid'
-    try:result=gateway.apply({k:preview[k] for k in ('preview_id','preview_token')})
-    except DashboardPrepareError as error:
-        diagnostic=r'''
-import sys,traceback,subprocess,json
-sys.path.insert(0,sys.argv[1])
-from stockwiki.quick_scan_refresh_owner_cli import main
-def trace(frame,event,arg):
- if event=='exception' and frame.f_code.co_filename.endswith('quick_scan_refresh_owner_cli.py'):
-  print('NATIVE_DIAGNOSTIC',repr(arg[1]),file=sys.stderr)
- return trace
-original=subprocess.run
-def run(*args,**kwargs):
- result=original(*args,**kwargs)
- if result.returncode:print('CHILD_DIAGNOSTIC',result.stdout,result.stderr,file=sys.stderr)
- return result
-subprocess.run=run;sys.settrace(trace)
-raise SystemExit(main(['--root',sys.argv[2],'--iqs-code-root',sys.argv[3],'--iqs-release-root',sys.argv[3],'--request',sys.argv[4]]))
-'''
-        request=Path(gateway.options['state_root'])/'candidates'/preview['preview_id']/'scope-1-entity/refresh.json'
-        done=subprocess.run([sys.executable,'-B','-X','utf8','-c',diagnostic,str(WIKI),str(base/'owner'),str(ROOT),str(request)],
-            cwd=base,env=_env(),capture_output=True,timeout=90)
-        pytest.fail(f'Original subset prepare refused {error.code}: {error.details}; {done.stderr.decode("utf8","replace")}')
+    result = gateway.apply({k: preview[k] for k in ('preview_id', 'preview_token')})
     assert result['status']=='prepared' and result['question_count_total']==1 and result['full_bank_question_count']==36
     assert len(result['execution_bundles'])==1
     scope=result['execution_bundles'][0]
     assert scope['question_count']==1 and len(scope['admission']['registration']['items'])==1
-    assert scope['admission']['registration']['items'][0]['question_id']=='IQS_01'
+    original = scope['admission']['registration']['items'][0]
+    assert original['question_id']=='IQS_01'
+    from iqs_scan.workbench.dashboard_execution import ExecutionGateway
+    executor = ExecutionGateway({"stockqa_root": str(QA), "stockqa_python": sys.executable,
+        "state_root": str(base / "execution"), "bundles": {scope["bundle_id"]: scope["execution_bundle"]}})
+    before = (base / "work.sqlite").read_bytes()
+    view = executor.preview({"bundle_id": scope["bundle_id"]}, read_only=True)
+    assert view["API_requests"] == view["database_writes"] == 0
+    rows = executor.inspection_work_items(view["inspection"])
+    assert [(row["question_id"], row["work_item_id"]) for row in rows] == [("IQS_01", original["work_item_id"])]
+    candidate = Path(scope["execution_bundle"]["native_work_selection"]).parent
+    assert {path.name for path in candidate.iterdir()}.isdisjoint({"grant.json", "confirmation.json", "owner-preview.json"})
+    assert (base / "work.sqlite").read_bytes() == before
 
 
 def tree(root):
@@ -252,7 +243,7 @@ from stockwiki.identity_receipts import IdentityReceiptStore
 from stockwiki.market_registry import MarketRegistryStore
 from stockwiki.quick_scan_analysis import AnalysisSubjectStore,perimeter_sha256
 from stockwiki.quick_scan_subject_dispatch import SubjectBoundObservationStore
-from stockwiki.quick_scan_universe import add_member
+from stockwiki.quick_scan_membership_request import apply_membership_request
 from stockwiki.quick_scan_refresh_principal import current_principal
 base=Path(sys.argv[2]);paths=WorkspacePaths.from_root(base/'owner')
 identity=QuickScanStore(paths);identity.migrate();receipts=IdentityReceiptStore(paths);receipts.migrate()
@@ -279,7 +270,9 @@ result=import_entity(identity,receipts,{'entity':entity,'source_bindings':bindin
 assert result['receipt_recorded'],result
 (base/'issuer-receipt.json').write_text(json.dumps(partial),encoding='utf-8')
 MarketRegistryStore(paths).import_official_csv(_fixture_csv(),source_url='https://example.invalid/mic-fixture',fetched_at='2026-09-29T00:00:00Z')
-identity.create_universe('TEST','Synthetic engineering universe');add_member(identity,'TEST',entity['entity_id'],added_reason='Synthetic test only')
+identity.create_universe('TEST','Synthetic engineering universe')
+apply_membership_request(identity, {'action': 'add', 'universe_id': 'TEST', 'entity_id': entity['entity_id'],
+    'idempotency_key': 'dashboard-prepare-original-fixture', 'reason': 'Synthetic test only'})
 subjects=AnalysisSubjectStore(paths);subjects.migrate()
 subject={'analysis_subject_schema_version':'1.0.0','analysis_subject_id':'ASJ_33333333-3333-4333-8333-333333333333',
 'analysis_subject_revision':1,'display_name':'Synthetic legal issuer only','primary_issuer_id':entity['entity_id'],
@@ -308,7 +301,9 @@ SubjectBoundObservationStore(paths,contract=None).migrate()
             (base / name).mkdir()
         _new(base / "budget.json", policy)
         _new(base / "spend.json", {"status": "synthetic-no-paid-dispatch"})
-        _new(base / "runtime/llm_apis.json", {"fixture": "No credentials; execution is not invoked"})
+        _new(base / "runtime/llm_apis.json", {"providers": {
+            "mimo": {"enabled": True, "base_url": "https://api.xiaomimimo.com/v1", "model": "mimo-v2.6-pro"}
+        }})
         qa_setup = r'''
 import sys,json
 from pathlib import Path
@@ -663,7 +658,8 @@ with contextlib.redirect_stdout(sys.stderr):
  results=[]
  for b in bundles:
   paths={k:b[v] for k,v in {'manifest.json':'manifest','identity.json':'identity_snapshot','authority.json':'c06_authority','owner-config.json':'owner_config','questions.json':'questions'}.items()}
-  session=prepare_execution(b['admission_config'],b['confirmation_id'],input_paths=paths)
+  selection=json.loads(Path(b['native_work_selection']).read_bytes())
+  session=prepare_execution(b['admission_config'],input_paths=paths,selection=selection)
   results.append({'scope':b['scope'],'count':len(session.entries),'all_original_pending':all(w['status']=='pending' for w in session.work.values()),'API_requests':0})
 print(json.dumps(results))
 '''
@@ -983,16 +979,16 @@ def test_native_failure_diagnostics_and_timeout_bounds_do_not_expose_transport_c
         raise subprocess.TimeoutExpired("SECRET_SENTINEL", kwargs["timeout"])
     monkeypatch.setattr(subprocess, "run", timeout)
     with pytest.raises(DashboardPrepareError) as error:
-        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--confirmation-id", "synthetic"])
+        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--native-work-selection", "synthetic"])
     assert error.value.code == "native_preparation_timeout_unknown"
     assert error.value.details["exception_type"] == "TimeoutExpired"
-    assert error.value.details["native_selectors"] == ["--confirmation-id"]
+    assert error.value.details["native_selectors"] == ["--native-work-selection"]
     assert error.value.details["timeout_seconds"] == 300 and error.value.details["automatic_retry_allowed"] is False
     assert "SECRET_SENTINEL" not in str(error.value.details)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=2,
         stdout=b'{"error_code":"original_guard_rejected","untrusted":"SECRET_SENTINEL"}'))
     with pytest.raises(DashboardPrepareError) as error:
-        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--confirmation-id", "synthetic"])
+        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--native-work-selection", "synthetic"])
     assert error.value.code == "original_guard_rejected" and error.value.details["native_returncode"] == 2
     assert error.value.details["native_error_code"] == "original_guard_rejected"
     assert "SECRET_SENTINEL" not in str(error.value.details)

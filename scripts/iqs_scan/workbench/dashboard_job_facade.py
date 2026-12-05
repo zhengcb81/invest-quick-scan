@@ -1,9 +1,9 @@
-"""OWNERPKG-INVEST-QUICK-SCAN-01: public owner job façade over the existing gates.
+"""OWNERPKG-INVEST-QUICK-SCAN-01: public owner job façade over original work.
 
 Dashboard submits a frozen ``CommandRequest`` (run_scan); this module binds it
 to the ALREADY-registered execution bundle and dispatches through the existing
-``ExecutionGateway.start`` chain — spend_authorization, admission, preview and
-per-launch owner checks stay exactly where they were. This module adds no
+``ExecutionGateway.start`` chain. StockQA uses its own configured budget at
+actual dispatch. This module adds no
 second execution path, no budget logic and no scan engine: it keeps a durable
 command ledger, projects the four native job kinds (run-*/prepjob_*/deliveryjob_*/
 batch-*) into the Dashboard ``JobView`` shape, owns command-level idempotency
@@ -46,13 +46,6 @@ DASHBOARD_ACTIONS = ("cancel", "resume", "retry", "reconcile")
 RECOVERY_DURABLE = "durable_owner_job"
 RECOVERY_SHORT_REQUEST = "short_request_only"
 RECOVERY_UNAVAILABLE = "unavailable"
-
-# G-m8-COMMON-03: limits_ref may only name a DEPLOYED owner configuration key.
-# The registry is exact — an unknown key is refused, never guessed.
-LIMITS_REF_REGISTRY = {
-    None: "bundle.spend_authorization",
-    "iqs.bundle.spend_authorization": "bundle.spend_authorization",
-}
 
 _IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/+-]{0,255}")
 OWNER_JOB_ID_PATTERN = r"run-[a-f0-9]{32}|prepjob_[a-f0-9]{32}|deliveryjob_[a-f0-9]{32}|batch-[a-f0-9]{32}"
@@ -165,10 +158,8 @@ class OwnerJobFacade:
                                 r"(Z|[+-]\d{2}:\d{2})?)?", as_of) is None):
             raise OwnerJobError("as_of_invalid", "as_of必须是日期、时间戳或null。")
         limits_ref = command["limits_ref"]
-        if limits_ref is not None and limits_ref not in LIMITS_REF_REGISTRY:
-            raise OwnerJobError("limits_ref_unknown",
-                "limits_ref没有对应的已部署owner配置键；不猜测授权或金额。",
-                details={"accepted": sorted(k for k in LIMITS_REF_REGISTRY if k)})
+        if limits_ref is not None and not isinstance(limits_ref, str):
+            raise OwnerJobError("limits_ref_invalid", "limits_ref 须为原调用标注或 null。")
         company = command["company"]
         company_fields = {"entity_id", "listing_id", "analysis_subject_id",
                           "resolution_status", "display_name"}
@@ -308,7 +299,7 @@ class OwnerJobFacade:
                         "owner_job_id": None, "owner_kind": None, "entity_id": entity_id,
                         "company": command["company"], "scan_scope": scope,
                         "as_of": command["as_of"], "limits_ref": command["limits_ref"],
-                        "limits_target": LIMITS_REF_REGISTRY[command["limits_ref"]],
+                        "limits_target": "stockqa.configured_budget",
                         "return_to": return_to, "state": "submitting",
                         "created_at": _now(), "updated_at": _now(),
                         "submission": None, "error": None}

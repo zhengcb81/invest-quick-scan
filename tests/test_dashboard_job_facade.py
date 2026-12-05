@@ -447,14 +447,15 @@ def test_scope_and_identity_gates(tmp_path, gates, body_kwargs, code):
     assert gates["execution"].start_calls == []
 
 
-def test_limits_ref_must_name_a_deployed_key(tmp_path, gates):
+def test_limits_ref_is_a_compatibility_annotation_not_a_new_budget_gate(tmp_path, gates):
     facade = make_facade(tmp_path, gates)
     with pytest.raises(OwnerJobError) as caught:
-        submit(facade, limits_ref="made-up-budget")
-    assert caught.value.code == "limits_ref_unknown"
+        submit(facade, limits_ref={})
+    assert caught.value.code == "limits_ref_invalid"
     ok = submit(facade, command_id="cmd-2", idempotency_key="idem-2",
-                limits_ref="iqs.bundle.spend_authorization")
-    assert ok["command"]["limits_target"] == "bundle.spend_authorization"
+                limits_ref="custom-profile")
+    assert ok["command"]["limits_ref"] == "custom-profile"
+    assert ok["command"]["limits_target"] == "stockqa.configured_budget"
 
 
 def test_return_to_whitelist_binding(tmp_path, gates):

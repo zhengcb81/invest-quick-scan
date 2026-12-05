@@ -97,6 +97,25 @@ def test_capabilities_1_2_keeps_vendor_wire_and_adds_facts_wire():
         LEGACY_OPERATIONS + ['query_facts', 'export_facts'])
 
 
+@pytest.mark.parametrize("version,build", [("1.1.0", build_11), ("1.2.0", build_12)])
+def test_native_capabilities_advertise_registered_work_and_recovery_without_legacy_approval(version, build):
+    request = capabilities_request(schema_version=version)
+    request["payload"]["required_native_purposes"] = ["qa_admission", "qa_execution", "qa_paid_recovery"]
+    result = build(request=request, context=owner_context())["result"]
+    interfaces = {row["purpose"]: row for row in result["native_interfaces"]}
+    assert result["capability_requirements"]["status"] == "satisfied"
+    assert interfaces["refresh_preview"]["entry_point"] == "stockwiki.quick_scan_prepare_cli"
+    for purpose in ("qa_admission", "qa_execution", "qa_paid_recovery"):
+        assert "--native-work-selection" in interfaces[purpose]["selectors"]
+    assert "--recover-checkpoints" in interfaces["qa_paid_recovery"]["selectors"]
+    assert "native_confirmation" not in interfaces
+    selectors = {selector for entry in interfaces.values() for selector in entry["selectors"]}
+    assert selectors.isdisjoint({"--confirm", "--confirmation-id", "--refresh-confirmation-id", "--spend-authorization"})
+    request["payload"]["required_native_purposes"].append("native_confirmation")
+    old = build(request=request, context=owner_context())["result"]["capability_requirements"]
+    assert old["status"] == "missing" and old["missing_native_purposes"] == ["native_confirmation"]
+
+
 def test_owner_does_not_advertise_consumer_only_facts_wire():
     request = capabilities_request(operations=['query_facts', 'export_facts'],
                                    versions=['2.7.0', '2.8.0'])

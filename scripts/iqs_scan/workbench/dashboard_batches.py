@@ -115,10 +115,9 @@ class BatchGateway:
         record["cursor"] = next((index for index, row in enumerate(record["entries"]) if row["state"] != "owner_ready"), len(record["entries"]))
         self.__records.write(record)
 
-    def _inspect(self, bundle_id, expected=None, *, work_only=False, execution=None):
+    def _inspect(self, bundle_id, expected=None, *, execution=None):
         gateway = self.execution if execution is None else execution
-        result = gateway.preview({"bundle_id": bundle_id}, **(
-            {"check_permissions": False} if work_only else {}))
+        result = gateway.preview({"bundle_id": bundle_id})
         if (not isinstance(result, dict) or type(result.get("can_start")) is not bool
             or result.get("API_requests") != 0
             or re.fullmatch(r"[a-f0-9]{64}", str(result.get("bundle_fingerprint", ""))) is None
@@ -600,7 +599,7 @@ class BatchGateway:
                         if self._uncertain(entry):
                             break
                         continue
-                    fresh = self._inspect(entry["bundle_id"], entry, work_only=True)
+                    fresh = self._inspect(entry["bundle_id"], entry)
                     entry["last_inspection"] = self._inspection_summary(fresh)
                     if self._ready(fresh):
                         entry.update(state="owner_ready", blocked_reasons=[])

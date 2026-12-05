@@ -1,4 +1,5 @@
 """Product execution boundary tests; every child is a temporary fake owner CLI."""
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -161,27 +162,45 @@ print(json.dumps({'protocol':'stockqa.delivery_scope_response/1.0.0','operation'
     return config, runtime, bundle
 
 
-def test_batch_work_classification_does_not_repeat_dispatch_permissions(deployment, monkeypatch):
-    config, _, bundle = deployment
+def test_native_work_start_attach_and_seal_use_one_original_scope_without_approvals(deployment, monkeypatch):
+    config, runtime, bundle = deployment
+    locator = {"question_ids": ["Q1"], "work_item_ids": ["original-work"]}
+    bundle["native_work_selection"] = put(runtime / "selection.json", locator)
+    bundle["native_work_selection_sha256"] = hashlib.sha256((runtime / "selection.json").read_bytes()).hexdigest()
+    bundle.pop("confirmation_id")
+    Path(bundle.pop("spend_authorization")).unlink()
+    source = Path(config["stockqa_root"])
+    (source / 'src/utils/quick_scan_registered_permissions_cli.py').unlink()
+    (source / "src/utils/quick_scan_refresh_inspect_cli.py").unlink()
     gateway = ExecutionGateway(config)
-    calls = []
-    original = gateway._registered_permissions
-    def permissions(*args, **kwargs):
-        calls.append('permissions')
-        return original(*args, **kwargs)
-    monkeypatch.setattr(gateway, '_registered_permissions', permissions)
-    classified = gateway.preview({'bundle_id': 'test'}, check_permissions=False)
+    read = gateway._call
+    def inspect_original(command, root, cwd, *, input_value):
+        assert 'src.utils.quick_scan_delivery_scope_cli' in command
+        assert input_value["scope"]["work_item_ids"] == locator["work_item_ids"]
+        assert "confirmation_id" not in input_value["scope"]
+        return read(command, root, cwd, input_value=input_value)
+    monkeypatch.setattr(gateway, "_call", inspect_original)
+    classified = gateway.preview({'bundle_id': 'test'})
     assert classified['can_start'] is True
     assert classified['permissions_check']['status'] == 'not_checked'
-    assert classified['API_requests'] == 0 and calls == []
-    # Actual launch validation remains authoritative and rejects revoked rights.
-    path = Path(bundle['admission_config'])
-    value = json.loads(path.read_text())
-    value['permission_error'] = 'delegation_revoked'
-    path.write_text(json.dumps(value))
-    with pytest.raises(DashboardExecutionError):
-        gateway.start({'bundle_id': 'test'})
-    assert calls == ['permissions']
+    assert classified['API_requests'] == 0 and not (runtime / "calls.txt").exists()
+    started = gateway.start({'bundle_id': 'test'})
+    run_id = started["run"]["run_id"]
+    wait_done(gateway, run_id)
+    argv = json.loads(Path(started["run"]["result_path"]).read_text())["argv"]
+    assert argv[argv.index("--native-work-selection") + 1] == bundle["native_work_selection"]
+    assert "--refresh-confirmation-id" not in argv and "--spend-authorization" not in argv
+    restarted = ExecutionGateway(config)
+    attached = restarted.start({'bundle_id': 'test'})
+    assert attached['status'] == 'attached' and attached['run']['run_id'] == run_id
+    assert (runtime / "calls.txt").read_text().splitlines() == ["1"]
+    work_rows(bundle, [{'question_id': 'Q1', 'work_item_id': 'original-work', 'status': 'result_ready'}])
+    sealed = restarted.control(run_id, "seal")
+    wait_done(restarted, run_id)
+    argv = json.loads(Path(sealed["run"]["result_path"]).read_text())["argv"]
+    assert sealed["paid_dispatch_started"] is False and sealed["API_requests"] == 0
+    assert argv[argv.index("--native-work-selection") + 1] == bundle["native_work_selection"]
+    assert "--recover-checkpoints" in argv and "--refresh-confirmation-id" not in argv
 
 
 def wait_done(gateway, run_id):
@@ -293,22 +312,16 @@ def test_read_only_inspection_needs_no_new_dispatch_permission_or_model_config(d
     admission = json.loads(Path(bundle['admission_config']).read_text())
     admission['permission_error'] = 'delegation_revoked'
     put(Path(bundle['admission_config']), admission)
-    original = gateway._registered_permissions
-    calls = []
-    def permission_read(*args, **kwargs):
-        calls.append('permission')
-        return original(*args, **kwargs)
-    monkeypatch.setattr(gateway, '_registered_permissions', permission_read)
     forbid_model_launch(monkeypatch)
     view = gateway.preview({'bundle_id': 'test'}, read_only=True)
     assert view['status'] == 'inspected' and view['inspection']['work_items'][0]['status'] == 'pending'
     assert view['permissions_check']['status'] == 'not_checked' and view['can_start'] is False
-    assert view['preview_id'] is None and calls == []
-    assert gateway.preview({'bundle_id': 'test'})['can_start'] is False and calls == ['permission']
+    assert view['preview_id'] is None
+    assert gateway.preview({'bundle_id': 'test'})['can_start'] is True
     Path(bundle['spend_authorization']).unlink()
     (runtime/'llm_apis.json').unlink()
     assert gateway.preview({'bundle_id': 'test'}, read_only=True)['status'] == 'inspected'
-    assert calls == ['permission'] and not (runtime/'calls.txt').exists()
+    assert not (runtime/'calls.txt').exists()
 
 
 def test_shared_company_config_is_bound_and_forwarded_only_for_execution(deployment):
@@ -344,8 +357,6 @@ def test_read_only_work_inspection_does_not_require_new_scan_inputs(deployment, 
     put(Path(bundle['inspection_request']), {'entity_id': request_entity, 'question_ids': ['IQS_11'],
         'work_items': [{'question_id': 'IQS_11', 'status': 'delivered'}]})
     gateway = ExecutionGateway(config)
-    monkeypatch.setattr(gateway, '_registered_permissions',
-        lambda *args: pytest.fail('viewing work must not request new dispatch permission'))
     forbid_model_launch(monkeypatch)
     view = gateway.preview({'bundle_id': 'test'}, read_only=True)
     if request_entity == 'ENT_TEST':
@@ -384,19 +395,15 @@ def test_start_uses_latest_allowed_work_instead_of_requiring_old_snapshot_equali
     assert (runtime / 'calls.txt').read_text().splitlines() == ['1']
 
 
-@pytest.mark.parametrize('current_block', ['budget', 'unknown_work', 'permission'])
+@pytest.mark.parametrize('current_block', ['no_work', 'unknown_work'])
 def test_optional_preview_cannot_bypass_current_native_refusal(deployment, monkeypatch, current_block):
     config, runtime, bundle = deployment
     gateway = ExecutionGateway(config)
-    if current_block == 'budget':
+    if current_block == 'no_work':
         put(Path(bundle['inspection_request']), {'entity_id': 'ENT_TEST', 'available': False, 'question_ids':['Q1']})
     elif current_block == 'unknown_work':
         put(Path(bundle['inspection_request']), {'entity_id': 'ENT_TEST', 'question_ids':['Q1'],
             'work_items': [{'status': 'uncertain', 'work_item_id': 'unknown-response'}]})
-    else:
-        admission = json.loads(Path(bundle['admission_config']).read_text())
-        admission['permission_error'] = 'delegation_revoked'
-        put(Path(bundle['admission_config']), admission)
     forbid_model_launch(monkeypatch)
     with pytest.raises(DashboardExecutionError) as caught:
         gateway.start({'bundle_id': 'test'})
@@ -455,7 +462,7 @@ def test_original_prewrite_refusal_has_positive_proof_and_never_creates_run(depl
     assert gateway.prelaunch_refusal(generic,registration) is None
 
 
-@pytest.mark.parametrize('fault',[None,'prior_ref','unknown_work','permission','changed_scope','bad_time','generic_reason','new_intent','boolean_counter'])
+@pytest.mark.parametrize('fault',[None,'prior_ref','unknown_work','changed_scope','bad_time','generic_reason','new_intent','boolean_counter'])
 def test_explicit_legacy_prelaunch_uses_original_namespace_scope_and_current_native_guard(deployment,monkeypatch,fault):
     config,runtime,bundle=deployment
     gateway=ExecutionGateway(config);registration=gateway.bundle_registration('test')
@@ -465,7 +472,6 @@ def test_explicit_legacy_prelaunch_uses_original_namespace_scope_and_current_nat
         'permissions_check':{'status':'passed'},'inspection':{'work_items':[]}}
     if fault=='prior_ref':monkeypatch.setattr(gateway,'_records',lambda:[{'bundle_id':'test'}])
     if fault=='unknown_work':preview['inspection']['work_items']=[{'status':'leased'}]
-    if fault=='permission':preview['permissions_check']['status']='rejected'
     if fault=='changed_scope':entry['scope_id']='unrelated-scope'
     if fault=='bad_time':entry['launch_requested_at']='not-a-time'
     if fault=='generic_reason':entry['blocked_reasons']=['launch_reference_unknown']
@@ -653,7 +659,7 @@ def test_progress_cache_keeps_its_original_time_and_never_launches_new_inspectio
     gateway.control(run_id,'inspect')
     observed=gateway._owner_snapshots[run_id]['observed_at']
     def forbidden(*args,**kwargs):raise AssertionError('Cached progress cannot issue a new owner process')
-    monkeypatch.setattr(gateway,'_inspect_work',forbidden)
+    monkeypatch.setattr(gateway,'_read_work_scope',forbidden)
     with monkeypatch.context() as display:
         def no_preflight(*args,**kwargs):raise AssertionError('Display polling cannot recheck execution')
         for method in ('_fingerprint','_seal_preflight','_retirement_work_summary'):
@@ -730,7 +736,7 @@ def test_retire_stopped_reference_with_expired_grant_preserves_owner_and_is_term
     gateway, run_id, path = retirement_pending_run(deployment)
     monkeypatch.setattr(gateway_module, '_probe_process', lambda _: 'absent')
     ledger = Path(data['work_store']); before = ledger.read_bytes()
-    assert gateway.preview({'bundle_id':'test'})['can_start'] is False
+    assert gateway.preview({'bundle_id':'test'})['can_start'] is True
     assert len(gateway.active_references()['tasks']) == 1
     raw = path.read_bytes()
     assert 'retire' in gateway.tasks()['tasks'][0]['allowed_actions']
@@ -867,7 +873,7 @@ def test_retire_cached_task_projection_does_not_spawn_another_inspector(deployme
     monkeypatch.setattr(gateway_module,'_probe_process',lambda _:'absent')
     gateway.control(run_id,'inspect')
     def no_inspect(*args,**kwargs):raise AssertionError('cached projection must not spawn another owner process')
-    monkeypatch.setattr(gateway,'_inspect_work',no_inspect)
+    monkeypatch.setattr(gateway,'_read_work_scope',no_inspect)
     assert 'retire' in gateway.tasks(inspect_owner=False)['tasks'][0]['allowed_actions']
 
 
@@ -970,24 +976,14 @@ def test_orphaned_missing_pid_stays_unknown_even_when_original_pending_work_is_r
     assert path.read_bytes() == before and not (runtime / 'calls.txt').exists()
 
 
-@pytest.mark.parametrize('change', ['bundle', 'uncertain', 'leased', 'budget'])
+@pytest.mark.parametrize('change', ['uncertain', 'leased'])
 def test_orphaned_absent_pid_does_not_override_changed_bundle_or_original_owner(deployment, monkeypatch, change):
     config, runtime, bundle = deployment
     gateway, run_id, path = orphaned_pending_run(deployment)
     monkeypatch.setattr(gateway_module, '_probe_process', lambda pid: 'absent')
-    inspector = Path(config['stockqa_root']) / 'src/utils/quick_scan_refresh_inspect_cli.py'
-    if change == 'bundle':
-        Path(bundle['questions']).write_text('{"changed":true}')
-        admission = Path(bundle['admission_config'])
-        put(admission, {**json.loads(admission.read_text()),
-                        'permission_error':'refresh_admission_execution_input_changed'})
-    elif change == 'budget':
-        inspector.write_text(inspector.read_text().replace('request.get("available", True)', 'False'))
-    else:
-        inspector.write_text(inspector.read_text().replace('"status":"pending"', f'"status":"{change}"'))
-        work_rows(bundle, [{'question_id': 'Q1', 'status': change}])
+    work_rows(bundle, [{'question_id': 'Q1', 'status': change}])
     before = path.read_bytes()
-    assert ('resume' in gateway.tasks()['tasks'][0]['allowed_actions']) is (change in {'bundle','budget'})
+    assert 'resume' not in gateway.tasks()['tasks'][0]['allowed_actions']
     with pytest.raises(DashboardExecutionError) as raised:
         gateway.control(run_id, 'resume')
     assert raised.value.code == 'resume_blocked'
@@ -1076,140 +1072,21 @@ def test_preview_calls_only_original_inspector_and_keeps_ledger_bytes(deployment
     assert not Path(config["state_root"]).exists()
 
 
-@pytest.mark.parametrize('reason,action', [
-    ('delegation_expired_or_future','fresh_same_scope_owner_preparation'),
-    ('delegation_revoked','fresh_same_scope_owner_preparation'),
-    ('refresh_consent_native_rejected','inspect_original_owner_permissions'),
-    ('refresh_execution_registered_action_required','inspect_original_owner_permissions'),
-    ('refresh_admission_ledger_busy','inspect_original_owner_permissions'),
-    ('refresh_admission_idempotency_conflict','inspect_original_owner_permissions'),
-    ('refresh_admission_explicit_setup_required','inspect_original_owner_permissions'),
-    ('refresh_admission_ledger_invalid','inspect_original_owner_permissions')])
-def test_original_permissions_refusal_blocks_budget_ready_preview_without_dispatch(deployment, reason, action):
+
+
+@pytest.mark.parametrize('work_status', ['result_ready', 'delivered'])
+def test_readonly_recovery_preserves_original_binding_without_new_send_permission(deployment, work_status):
     config, runtime, bundle = deployment
-    admission = Path(bundle['admission_config'])
-    data = json.loads(admission.read_text())
-    data['permission_error'] = reason
-    put(admission, data)
-    ledger = Path(data['work_store'])
-    before = ledger.read_bytes()
+    work_rows(bundle, [{'question_id': 'Q1', 'work_item_id': 'original-work', 'status': work_status}])
+    data = json.loads(Path(bundle['admission_config']).read_text())
+    data['current_permission_error'] = 'delegation_revoked'
+    put(Path(bundle['admission_config']), data)
     gateway = ExecutionGateway(config)
-    preview = gateway.preview({'bundle_id':'test'})
-    assert preview['can_start'] is False and preview['status'] == 'blocked'
-    assert reason in preview['blocked_reasons']
-    assert preview['permissions_check']['status'] == 'blocked'
-    assert preview['required_action'] == action
-    assert preview['API_requests'] == 0 and preview['database_writes'] == 0
-    assert ledger.read_bytes() == before and not (runtime/'calls.txt').exists()
-    with pytest.raises(DashboardExecutionError):
-        gateway.start({'bundle_id':'test','preview_id':preview['preview_id']})
-    assert not (runtime/'calls.txt').exists()
-
-
-def test_permissions_are_rechecked_after_valid_preview_before_original_start(deployment):
-    config, runtime, bundle = deployment
-    gateway = ExecutionGateway(config)
-    preview = gateway.preview({'bundle_id':'test'})
-    assert preview['permissions_check']['status'] == 'passed'
-    native = Path(config['stockqa_root'])/'src/utils/quick_scan_refresh_admission.py'
-    original = native.read_text(encoding='utf-8')
-    native.write_text(original.replace('if data.get("permission_error"):', 'if True:')
-        .replace('error.reason=data["permission_error"]', 'error.reason="delegation_expired_or_future"'), encoding='utf-8')
-    with pytest.raises(DashboardExecutionError) as raised:
-        gateway.start({'bundle_id':'test','preview_id':preview['preview_id']})
-    assert raised.value.code == 'execution_not_ready'
-    assert not (runtime/'calls.txt').exists()
-
-
-def test_permissions_are_rechecked_on_same_run_resume_without_relaunch(deployment):
-    config, runtime, bundle = deployment
-    gateway = ExecutionGateway(config)
-    run_id = start(gateway)['run']['run_id']
-    wait_done(gateway,run_id)
-    gateway.control(run_id,'pause')
-    native = Path(config['stockqa_root'])/'src/utils/quick_scan_refresh_admission.py'
-    original = native.read_text(encoding='utf-8')
-    native.write_text(original.replace('if data.get("permission_error"):', 'if True:')
-        .replace('error.reason=data["permission_error"]', 'error.reason="delegation_expired_or_future"'), encoding='utf-8')
-    before = (runtime/'calls.txt').read_bytes()
-    with pytest.raises(DashboardExecutionError):
-        gateway.control(run_id,'resume')
-    assert (runtime/'calls.txt').read_bytes() == before
-
-
-@pytest.mark.parametrize('shape', ['wrong_id', 'not_authenticated', 'missing', 'true_counter'])
-def test_permissions_helper_contract_is_fail_closed(deployment,monkeypatch,shape):
-    config, runtime, bundle = deployment
-    gateway = ExecutionGateway(config)
-    actual = gateway._call
-    def response(command,*args,**kwargs):
-        if 'src.utils.quick_scan_registered_permissions_cli' not in command:
-            return actual(command,*args,**kwargs)
-        value={'protocol':'stockqa.registered_permissions_response/1.0.0', 'status':'passed',
-            'confirmation_id':bundle['confirmation_id'],'API_requests':0,
-            'network_calls':0,'mode':'current_permissions','received_response_scope_verified':False,
-            'permission_authenticated':True}
-        if shape=='wrong_id': value['confirmation_id']='rc2_'+'b'*64
-        elif shape=='not_authenticated': value['permission_authenticated']=False
-        elif shape=='true_counter': value['API_requests']=False
-        else: value.pop('permission_authenticated')
-        return value
-    monkeypatch.setattr(gateway,'_call',response)
-    preview=gateway.preview({'bundle_id':'test'})
-    assert preview['can_start'] is False
-    assert 'owner_permissions_contract_invalid' in preview['blocked_reasons']
-    assert not (runtime/'calls.txt').exists()
-
-
-def test_permissions_helper_unavailable_blocks_without_inventing_authority(deployment):
-    config, runtime, _ = deployment
-    (Path(config['stockqa_root'])/'src/utils/quick_scan_refresh_admission.py').unlink()
-    preview = ExecutionGateway(config).preview({'bundle_id':'test'})
-    assert preview['can_start'] is False
-    assert 'owner_confirmation_permissions_rejected' in preview['blocked_reasons']
-    assert preview['required_action'] == 'inspect_original_owner_permissions'
-    assert not (runtime/'calls.txt').exists()
-
-
-def test_permissions_transport_timeout_is_not_a_model_retry_or_new_preparation(deployment,monkeypatch):
-    config, runtime, _ = deployment
-    actual = gateway_module.subprocess.run
-    def timeout(command,*args,**kwargs):
-        if 'src.utils.quick_scan_registered_permissions_cli' in command:
-            raise gateway_module.subprocess.TimeoutExpired(command,130)
-        return actual(command,*args,**kwargs)
-    monkeypatch.setattr(gateway_module.subprocess,'run',timeout)
-    preview = ExecutionGateway(config).preview({'bundle_id':'test'})
-    assert preview['can_start'] is False
-    assert preview['blocked_reasons'] == ['owner_transport_unavailable']
-    assert preview['required_action'] == 'inspect_original_owner_permissions'
-    assert not (runtime/'calls.txt').exists()
-
-
-@pytest.mark.parametrize('work_status',['result_ready','delivered'])
-@pytest.mark.parametrize('refusal', ['current_permission_error', 'permission_error'])
-def test_readonly_recovery_preserves_original_binding_without_new_send_permission(
-    deployment, work_status, refusal
-):
-    config, runtime, bundle = deployment
-    put(Path(bundle['inspection_request']), {'entity_id':'ENT_TEST','available':False,'question_ids':['IQS_05'],
-        'work_items':[{'question_id':'IQS_05','status':work_status}]})
-    data=json.loads(Path(bundle['admission_config']).read_text())
-    reason = ('delegation_expired_or_future' if refusal == 'current_permission_error'
-              else 'refresh_admission_execution_input_changed')
-    data[refusal] = reason
-    put(Path(bundle['admission_config']),data)
-    gateway = ExecutionGateway(config)
-    preview=gateway.preview({'bundle_id':'test'})
-    assert preview['readonly_recovery'] is True
-    assert preview['can_start'] is (refusal == 'current_permission_error')
-    assert preview['blocked_reasons'] == ([] if refusal == 'current_permission_error' else [reason])
-    if refusal == 'current_permission_error':
-        assert preview['permissions_check']['inspection_mode'] == 'paid_response_recovery'
-    else:
-        with pytest.raises(DashboardExecutionError):
-            gateway.start({'bundle_id':'test'})
-    assert not (runtime/'calls.txt').exists()
+    preview = gateway.preview({'bundle_id': 'test'})
+    assert preview['readonly_recovery'] is True and preview['can_start'] is True
+    assert preview['inspection']['work_items'][0]['work_item_id'] == 'original-work'
+    assert preview['blocked_reasons'] == []
+    assert not (runtime / 'calls.txt').exists()
 
 
 @pytest.mark.parametrize("payload", [{"bundle_id": "test", "command": "anything"}, {"bundle_id": "../test"}, {"bundle_id": "test", "entity_id": "ENT_OTHER"}])
@@ -1341,30 +1218,14 @@ def test_known_failed_process_pauses_without_resend_and_resume_requires_original
     assert 'resume' in gateway.tasks()['tasks'][0]['allowed_actions']
     assert (runtime / 'calls.txt').read_text().splitlines() == ['1'], 'Offering recovery must not dispatch'
 
-    inspector = Path(config['stockqa_root']) / 'src/utils/quick_scan_refresh_inspect_cli.py'
-    original = inspector.read_text(encoding='utf8')
-    for blocked_source in (
-        original.replace('request.get("available", True)', 'False'),
-        original.replace('request.get("work_items", [])', '[{"status":"uncertain"}]'),
-    ):
-        inspector.write_text(blocked_source, encoding='utf8')
-        status = 'uncertain' if '[{"status":"uncertain"}]' in blocked_source else 'pending'
-        work_rows(bundle, [{'question_id': 'Q1', 'status': status}])
-        before = state_path.read_bytes()
-        # This read-only button offers a fresh check; it is not a spending permit.
-        assert ('resume' in gateway.tasks()['tasks'][0]['allowed_actions']) is (status == 'pending')
-        with pytest.raises(DashboardExecutionError) as raised:
-            gateway.control(run_id, 'resume')
-        assert raised.value.code == 'resume_blocked'
-        assert state_path.read_bytes() == before
-        assert (runtime / 'calls.txt').read_text().splitlines() == ['1']
-
-    inspector.write_text(original, encoding='utf8')
-    work_rows(bundle, [{'question_id': 'Q1', 'status': 'pending'}])
-    assert gateway.control(run_id, 'resume')['process_started'] is True
-    wait_done(gateway, run_id)
-    assert (runtime / 'calls.txt').read_text().splitlines() == ['1', '1']
-    assert gateway.tasks()['tasks'][0]['launch_attempt'] == 2
+    work_rows(bundle, [{'question_id': 'Q1', 'status': 'uncertain'}])
+    before = state_path.read_bytes()
+    assert 'resume' not in gateway.tasks()['tasks'][0]['allowed_actions']
+    with pytest.raises(DashboardExecutionError) as raised:
+        gateway.control(run_id, 'resume')
+    assert raised.value.code == 'resume_blocked'
+    assert state_path.read_bytes() == before
+    assert (runtime / 'calls.txt').read_text().splitlines() == ['1']
 
 
 @pytest.mark.parametrize('exit_code,persisted_launcher,wait_unknown,expected_launcher', [
@@ -1408,12 +1269,12 @@ def test_finish_merges_known_failure_with_original_drain_without_authorizing_unk
 def test_start_refuses_input_change_during_current_owner_read_without_requiring_old_preview(deployment,monkeypatch):
     config, runtime, bundle = deployment
     gateway = ExecutionGateway(config)
-    original = gateway._registered_permissions
+    original = gateway._read_work_scope
     def changed_inputs(*args, **kwargs):
         result = original(*args, **kwargs)
         Path(bundle['questions']).write_text('changed during this current native check')
         return result
-    monkeypatch.setattr(gateway,'_registered_permissions',changed_inputs)
+    monkeypatch.setattr(gateway,'_read_work_scope',changed_inputs)
     forbid_model_launch(monkeypatch)
     with pytest.raises(DashboardExecutionError) as raised:
         gateway.start({"bundle_id": "test"})
@@ -1450,7 +1311,7 @@ def test_settings_rejects_secret_fields_before_child(deployment):
 def test_bad_original_inspection_is_an_error_not_fabricated_empty_success(deployment):
     config, _, _ = deployment
     source = Path(config["stockqa_root"])
-    (source / "src/utils/quick_scan_refresh_inspect_cli.py").write_text('print("not-json")')
+    (source / "src/utils/quick_scan_delivery_scope_cli.py").write_text('print("not-json")')
     with pytest.raises(DashboardExecutionError) as raised:
         ExecutionGateway(config).preview({"bundle_id": "test"})
     assert raised.value.code == "owner_transport_unavailable"
@@ -1466,9 +1327,7 @@ def test_native_keyed_work_items_and_g2b_envelope_do_not_require_fixture_flat_sh
     gateway=ExecutionGateway(config)
     native={'protocol':'stockqa.refresh_inspection/1.0.0','reservation_created':False,'API_requests':0,
         'quote':{'budget_available':False},'work_items':{'IQS_05':{'work_item_id':'WORK_original','status':'result_ready'}}}
-    actual = gateway._call
-    monkeypatch.setattr(gateway,'_call',lambda command,*args,**kwargs:
-        native if 'src.utils.quick_scan_refresh_inspect_cli' in command else actual(command,*args,**kwargs))
+    monkeypatch.setattr(gateway, '_read_work_scope', lambda *args: native)
     preview=gateway.preview({'bundle_id':'test'})
     assert preview['readonly_recovery'] is True and preview['inspection'] is native
     assert preview['inspection']['work_items']=={'IQS_05':{'work_item_id':'WORK_original','status':'result_ready'}}
@@ -1768,47 +1627,45 @@ def test_successful_partial_paid_recovery_keeps_original_scan_resumable(deployme
     assert 'resume' in task['allowed_actions'] and not (deployment[1]/'calls.txt').exists()
 
 
-@pytest.mark.parametrize('status',['uncertain','inflight','pending','unknown'])
-def test_seal_never_dispatches_for_active_or_unknown_original_work(deployment,monkeypatch,status):
-    gateway,run_id,path=sealable_reference(deployment,statuses=(status,))
-    admission = json.loads(Path(deployment[2]['admission_config']).read_text())
-    admission['permission_error'] = 'paid_recovery_original_response_required'
-    put(Path(deployment[2]['admission_config']), admission)
-    monkeypatch.setattr(gateway_module.subprocess,'Popen',
-        (lambda original:lambda command,*a,**kw:pytest.fail('recovery must not launch') if str(Path(deployment[0]['stockqa_root'])/'main_with_llm.py') in command else original(command,*a,**kw))(gateway_module.subprocess.Popen))
-    before=path.read_bytes()
-    assert 'seal' not in gateway.tasks(run_ids=[run_id])['tasks'][0]['allowed_actions']
-    with pytest.raises(DashboardExecutionError) as caught:gateway.control(run_id,'seal')
-    assert caught.value.code=='seal_permissions_blocked'
-    assert path.read_bytes()==before
+@pytest.mark.parametrize('status', ['uncertain', 'inflight', 'pending', 'unknown'])
+def test_stopped_reference_only_offers_paid_read_when_owner_work_is_not_sendable(deployment, status):
+    gateway, run_id, _ = sealable_reference(deployment, statuses=(status,))
+    _, runtime, _ = deployment
+    assert 'seal' in gateway.tasks(run_ids=[run_id])['tasks'][0]['allowed_actions']
+    result = gateway.control(run_id, 'seal')
+    wait_done(gateway, run_id)
+    argv = json.loads(Path(result['run']['result_path']).read_text())['argv']
+    assert '--seal-deliveries' in argv and '--recover-checkpoints' in argv
+    assert '--spend-authorization' not in argv and result['paid_dispatch_started'] is False
+    assert (runtime / 'calls.txt').read_text().splitlines() == ['1']
 
 
-@pytest.mark.parametrize('fault',['unknown_process','active_process','changed_input','permission'])
-def test_seal_rechecks_stopped_process_registered_permission_and_exact_input(deployment,monkeypatch,fault):
-    gateway,run_id,path=sealable_reference(deployment)
-    record=json.loads(path.read_text())
-    if fault=='unknown_process':
-        record['process_state']='needs_original_inspection'
-        put(path,record)
-        monkeypatch.setattr(gateway_module,'_probe_process',lambda pid:'unknown')
-    elif fault=='active_process':gateway._processes[run_id]=object()
-    elif fault=='changed_input':
-        Path(deployment[2]['manifest']).write_text('{"changed":true}')
-        # The native registered-input validator owns this refusal, not a hash
-        # over unrelated future-send UI settings.
-        native = Path(deployment[2]['admission_config'])
-        put(native, {**json.loads(native.read_text()), 'permission_error': 'refresh_admission_execution_input_changed'})
+@pytest.mark.parametrize('fault', ['unknown_process', 'active_process', 'changed_selection'])
+def test_seal_checks_original_process_and_frozen_selection(deployment, monkeypatch, fault):
+    gateway, run_id, path = sealable_reference(deployment)
+    record = json.loads(path.read_text())
+    if fault == 'unknown_process':
+        record['process_state'] = 'needs_original_inspection'
+        put(path, record)
+        monkeypatch.setattr(gateway_module, '_probe_process', lambda pid: 'unknown')
+    elif fault == 'active_process':
+        gateway._processes[run_id] = object()
     else:
-        config=json.loads(Path(deployment[2]['admission_config']).read_text())
-        config['permission_error']='delegation_revoked'
-        put(Path(deployment[2]['admission_config']),config)
-        record['bundle_fingerprint']=gateway._fingerprint(deployment[2])
-        put(path,record)
-    before=path.read_bytes()
-    with pytest.raises(DashboardExecutionError) as caught:gateway.control(run_id,'seal')
-    assert caught.value.code=={'unknown_process':'original_process_unknown','active_process':'company_still_draining',
-        'changed_input':'seal_permissions_blocked','permission':'seal_permissions_blocked'}[fault]
-    assert path.read_bytes()==before
+        bundle = deployment[2]
+        locator = path.parent / 'native-selection.json'
+        put(locator, {'question_ids': ['Q1'], 'work_item_ids': ['WORK_original']})
+        record['recovery_inputs'] = {
+            **bundle, 'native_work_selection': str(locator),
+            'native_work_selection_sha256': hashlib.sha256(locator.read_bytes()).hexdigest(),
+        }
+        put(path, record)
+        put(locator, {'question_ids': ['Q1'], 'work_item_ids': ['WORK_later']})
+    before = path.read_bytes()
+    with pytest.raises(DashboardExecutionError) as caught:
+        gateway.control(run_id, 'seal')
+    assert caught.value.code == {'unknown_process': 'original_process_unknown',
+        'active_process': 'company_still_draining', 'changed_selection': 'seal_inputs_unavailable'}[fault]
+    assert path.read_bytes() == before
 
 
 def test_restarted_gateway_attaches_existing_seal_without_reusing_old_pause_as_stop_proof(deployment,monkeypatch):
@@ -1827,25 +1684,6 @@ def test_restarted_gateway_attaches_existing_seal_without_reusing_old_pause_as_s
     assert path.read_bytes()==before
 
 
-def test_paid_response_permission_helper_uses_recovery_not_send_mode(deployment, monkeypatch):
-    config, runtime, bundle = deployment
-    gateway = ExecutionGateway(config)
-    calls = []
-    def original_owner(command, root, cwd, *, input_value):
-        assert root == cwd == Path(config['stockqa_root'])
-        calls.append((command, input_value))
-        return {'protocol': 'stockqa.registered_permissions_response/1.0.0',
-                'status': 'passed', 'confirmation_id': bundle['confirmation_id'],
-                'permission_authenticated': True, 'API_requests': 0, 'network_calls': 0,
-                'mode':'paid_response_recovery','received_response_scope_verified': True}
-    monkeypatch.setattr(gateway, '_call', original_owner)
-    result = gateway._registered_permissions(bundle, Path(config['stockqa_root']), runtime, recovery_only=True)
-    assert result['status'] == 'passed'
-    assert calls == [([sys.executable, '-B', '-X', 'utf8', '-m',
-                       'src.utils.quick_scan_registered_permissions_cli', '--config', bundle['admission_config']],
-                      {'protocol':'stockqa.registered_permissions_request/1.0.0',
-                       'confirmation_id':bundle['confirmation_id'],'mode':'paid_response_recovery'})]
-    assert not (runtime/'calls.txt').exists()
 
 
 def test_normal_seal_accepts_only_native_verified_original_leased_response_scope(deployment):
@@ -1857,13 +1695,14 @@ def test_normal_seal_accepts_only_native_verified_original_leased_response_scope
     assert '--spend-authorization' not in command and '--shared-company-config' not in command
 
 
-def test_unverified_leased_scope_cannot_enter_paid_capture_recovery(deployment, monkeypatch):
+def test_readonly_seal_requires_an_original_work_locator(deployment):
     gateway, _, path = sealable_reference(deployment, statuses=('leased',))
     bundle = deployment[2]
-    monkeypatch.setattr(gateway, '_registered_permissions', lambda *a, **kw: {
-        'status': 'passed', 'received_response_scope_verified': False})
-    with pytest.raises(DashboardExecutionError, match='原登记范围'):
+    del bundle['confirmation_id']
+    with pytest.raises(DashboardExecutionError) as caught:
         gateway._seal_preflight(json.loads(path.read_text()), bundle)
+    assert caught.value.code == 'seal_inputs_unavailable'
+    assert caught.value.details['missing'] == ['original_work_locator']
 
 
 @pytest.mark.parametrize("route", ["settings", "prepare", "prepare-stdout", "registered-launch"])
@@ -1963,11 +1802,15 @@ def test_paid_only_normal_entry_uses_original_recovery_without_new_send_inputs(
             owner_config=put(runtime/'future-owner.json', {'subject_key':'ASJ_OTHER@1'}),
             identity_snapshot=put(runtime/'future-identity.json', {'entity_id':'ENT_OTHER'}))
     monkeypatch.setenv('MODEL_API_KEY', 'synthetic-secret-never-used')
-    monkeypatch.setattr(gateway, '_inspect_work', lambda *a, **kw: pytest.fail('paid work cannot request a new budget quote'))
+    original_read = gateway._call
+    def read_without_budget_quote(command, *args, **kwargs):
+        assert "src.utils.quick_scan_delivery_scope_cli" in command
+        return original_read(command, *args, **kwargs)
+    monkeypatch.setattr(gateway, '_call', read_without_budget_quote)
     if action == 'preview':
         result = gateway.preview({'bundle_id':'test'})
         assert result['can_start'] is True and result['readonly_recovery'] is True
-        assert result['permissions_check']['inspection_mode'] == 'paid_response_recovery'
+        assert result['permissions_check']['status'] == 'not_checked'
         assert not (runtime/'calls.txt').exists()
     elif action == 'existing_start':
         from iqs_scan.workbench.dashboard_job_facade import OwnerJobFacade
@@ -2006,8 +1849,8 @@ def test_paid_only_normal_entry_uses_original_recovery_without_new_send_inputs(
     assert ledger.read_bytes() == before
 
 
-def test_mixed_pending_normal_resume_keeps_current_send_admission(deployment):
-    config, runtime, bundle = deployment
+def test_mixed_pending_resume_keeps_new_send_at_original_owner_without_legacy_gate(deployment):
+    _, runtime, bundle = deployment
     gateway, run_id, record_path = native_progress_run(deployment, {
         'Q1': {'status':'result_ready'}, 'Q2': {'status':'pending'}})
     record = json.loads(record_path.read_text())
@@ -2018,13 +1861,12 @@ def test_mixed_pending_normal_resume_keeps_current_send_admission(deployment):
     put(admission_path, admission)
     record['bundle_fingerprint'] = gateway._fingerprint(bundle)
     put(record_path, record)
-    before = record_path.read_bytes()
-    with pytest.raises(DashboardExecutionError) as error:
-        gateway.control(run_id, 'resume')
-    assert error.value.code == 'resume_blocked'
-    assert error.value.details['readonly_recovery'] is False
-    assert 'delegation_revoked' in error.value.details['blocked_reasons']
-    assert record_path.read_bytes() == before and not (runtime/'calls.txt').exists()
+    result = gateway.control(run_id, 'resume')
+    wait_done(gateway, run_id)
+    assert result['run']['run_id'] == run_id and result['process_started'] is True
+    argv = json.loads(Path(result['run']['result_path']).read_text())['argv']
+    assert '--recover-checkpoints' not in argv and '--spend-authorization' not in argv
+    assert (runtime / 'calls.txt').read_text().splitlines() == ['1']
 
 
 @pytest.mark.parametrize('fault', ['original_binding', 'entity', 'security_scope', 'original_pending'])
@@ -2089,7 +1931,7 @@ def test_normal_paid_preview_uses_existing_original_registration_context(deploym
     assert preview['readonly_recovery'] is True and preview['can_start'] is True
     assert preview['bundle_fingerprint'] == record['bundle_fingerprint']
     assert preview['bundle_fingerprint'] == gateway.bundle_registration('test')['bundle_fingerprint']
-    assert preview['permissions_check']['inspection_mode'] == 'paid_response_recovery'
+    assert preview['permissions_check']['status'] == 'not_checked'
     assert [row['status'] for row in preview['inspection']['work_items']] == ['result_ready','delivered']
     assert (record_path.read_bytes(), original_ledger.read_bytes(), future_ledger.read_bytes()) == before
     assert not (runtime/'calls.txt').exists()
