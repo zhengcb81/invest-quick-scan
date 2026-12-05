@@ -562,9 +562,11 @@ class ModuleRegistryTests(unittest.TestCase):
                         or q.get("module_id") in ("common", *qs.library.ALWAYS_APPLICABLE_DIAGNOSTICS)
                         for q in chosen)
         self.assertGreater(len(chosen), mandatory)
-        with self.assertRaisesRegex(ValueError, "below mandatory"):
-            self.manifest("too-small", profile, max_questions=mandatory - 1)
-        self.assertFalse((self.root / "outputs/too-small").exists())
+        # IQS-G14: budgets below mandatory truncate by priority and defer excess instead of aborting.
+        truncated = self.manifest("too-small", profile, max_questions=mandatory - 1)
+        self.assertEqual(truncated["question_count"], mandatory - 1)
+        self.assertEqual(len(truncated["deferred_questions"]), len(chosen) - (mandatory - 1))
+        self.assertTrue(all(item["reason"] == "question_count_budget" for item in truncated["deferred_questions"]))
         manifest = self.manifest("bounded", profile, max_questions=mandatory)
         self.assertEqual(manifest["question_count"], mandatory)
         self.assertTrue(manifest["deferred_questions"])
