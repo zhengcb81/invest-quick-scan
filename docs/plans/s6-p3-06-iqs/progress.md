@@ -254,3 +254,7 @@ ef939da67d4ea549608847eb164ccce7c21f7b62 的本机 85 项、独立 4 项和正�
 ## PR #17 修复精确测试接线
 
 在官方 `d4eb4059f896f3d1df68da97901a4e8ba5ef29f4` 日志中核对 Windows 0、1、2 合计五个失败，Ubuntu 完整运行也出现同样的五个失败。两个根因在本地 RED 已复现。官方离线入口受影响快速组 98 项通过，原工具命令组 8 项通过，均零失败及跳过，隔离测试根恢复。C06 使用的 IQS 运行源码保留同一字节。[官方原运行](https://github.com/zhengcb81/invest-quick-scan/actions/runs/46741981090) · [本地 RED](C:/Temp/s6a/iq-rf-ci-proof/red.xml) · [快速组收据](C:/Temp/s6a/iq-rf-ci-proof/affected-receipt.json) · [工具命令收据](C:/Temp/s6a/iq-rf-ci-proof/entrypoint-receipt.json)
+
+## 2026-12-04 验证规则同步
+
+记录本仓定向入口、原作业与交付公开回归、双平台发布和回执复用规则。当前自动选择方式沿用已发布工作流。GR-01 IQS 最终候选仍留在已推送的独立分支，正式切换顺序沿用总控。 [本仓规则](task_plan.md#2026-12-04-定向回归与发布批次) · [GR-01 候选](https://github.com/zhengcb81/invest-quick-scan/commit/1b498486d909b8c97857770df7dcc699794bf2c8)

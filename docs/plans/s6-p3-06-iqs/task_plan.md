@@ -222,3 +222,11 @@
 - [x] 按官方 Windows 和 Ubuntu 失败日志定位测试夹具和套件登记，改用正常网关构造器与原生作业引用。真实产品源码保持原 C06 验收基线。
 - [x] 用已有离线执行入口复验日志故障三种分支、原引用、套件清单、后台进程、工作台职责和工具命令。106 项通过，隔离夹具恢复。
 - [ ] 核对测试修复提交的新一轮精确 SHA Windows、Ubuntu 及汇总 CI。
+
+## 2026-12-05 · 本仓验证与发布入口（SSOT 精简版）
+
+> **全局规则单一事实源（SSOT）**：整仓一卡（1 仓 1 PR）、分级独审（纯 `REMOVE` 免独审 / 单仓 `RELAX` 最多 1 轮 P0/P1 独审）、免切旧版录 RED、废弃审批一刀切（死守落盘历史数据）、PR 即回执（免四件套与事后文档 PR）、开发快检 + 合并前 1 次双平台全量及 4 条底线，统一遵循 [S6 总控执行规则（SSOT）](https://github.com/zhengcb81/company-wiki/blob/master/docs/plans/ecosystem-quality-audit-2026-11-27/priority-and-dispatch-20261202.md#模块提交与批次发布)。本仓只维护下方特有入口，不再复制粘贴总规。
+
+- **开发快检与定向**：`python .github/scripts/ci_scope.py test --base <最近已验基线>`（或 `--target` / PR `S6-Tests:`）；选题/执行/交付跑 `tests/test_dashboard_prepare.py`、`tests/test_dashboard_execution.py`、`tests/test_dashboard_delivery.py`。
+- **核心公开入口与接缝**：核对原题范围、原工作 ID、已付重连、启动次数与费用行；协议变动测 StockQA / Dashboard 直接消费。
+- **合并前双平台全量（1 次）**：[`quality.yml`](../../../.github/workflows/quality.yml) 手动触发（`scripts/ci_tests.py` Ubuntu + Windows 离线分片与覆盖汇总；同输入成功回执跨事件复用）。
