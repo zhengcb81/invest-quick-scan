@@ -10,10 +10,23 @@ from urllib.parse import urlsplit
 
 from ..foundation.api import operation_scope
 
-MAX_BODY = 1024 * 1024
+MAX_BODY = 128 * 1024 * 1024
 _BODY_TIMEOUT = 10
 # A setup PUT carries the configuration plus a fixed SHA-256 revision and JSON keys.
 _SETUP_ENVELOPE_BYTES = len(json.dumps({"config": None, "revision_sha256": "0" * 64})) - len("null")
+
+
+def _max_body_bytes():
+    value = os.environ.get("IQS_DASHBOARD_MAX_BODY_BYTES")
+    if value is None:
+        return MAX_BODY
+    try:
+        limit = int(value)
+        if limit < 1:
+            raise ValueError("expected a positive byte limit")
+        return limit
+    except ValueError:
+        return MAX_BODY
 
 
 class _SetupUploadTimeout(TimeoutError):
@@ -130,7 +143,7 @@ def product_handler(base_handler, service):
                 length = int(lengths[0])
             except ValueError:
                 return
-            if not 0 <= length <= MAX_BODY:
+            if not 0 <= length <= _max_body_bytes():
                 return
             if self._setup_write():
                 budget = service.setup_file_byte_budget
@@ -207,8 +220,8 @@ def product_handler(base_handler, service):
                                    f'设置字节预算为 {budget}，含版本封装最多 {budget + _SETUP_ENVELOPE_BYTES} 字节，本次为 {length}。',
                                    drain=False)
                         return
-                elif length > MAX_BODY:
-                    self._deny(413, 'body_too_large', '请求内容必须在1MiB以内。')
+                elif length > _max_body_bytes():
+                    self._deny(413, 'body_too_large', f'请求内容不能超过{_max_body_bytes()}字节。')
                     return
             except ValueError as error:
                 self._deny(400, 'invalid_content_length', '请求长度无效。', error=error)
@@ -226,12 +239,13 @@ def product_handler(base_handler, service):
                 body = json.loads(raw.decode('utf-8'), parse_constant=_json_constant, object_pairs_hook=_unique_object)
                 if not isinstance(body, dict):
                     raise ValueError('object required')
-                # Complete settings are validated against their native configuration schema.
+                # Protect Python serializers from stack-overflowing payloads (>512 levels)
+                # without rejecting normal deeply nested documents (no 64-level cap).
                 pending = [] if setup else [(body, 0)]
                 while pending:
                     value, depth = pending.pop()
-                    if depth > 64:
-                        raise ValueError('JSON depth limit')
+                    if depth > 512:
+                        raise ValueError('JSON recursion safety limit')
                     if isinstance(value, dict):
                         pending.extend((item, depth + 1) for item in value.values())
                     elif isinstance(value, list):

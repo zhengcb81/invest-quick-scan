@@ -38,11 +38,11 @@ DIRECTION_CONVENTION_VERSION='stockwiki.facts_direction_convention/1.0.0'
 CAPABILITIES_PROTOCOL='iqs.facts_contract_capabilities/1.0.0'
 CAPABILITIES_FEATURES=('full_response_validation_v1',
     'paged_response_projection_v1','export_response_validation_v1')
-MAX_BYTES=16*1024*1024
+MAX_BYTES=None
 MAX_OBSERVATION_BYTES=512*1024
 PAGE_SIZE_DEFAULT=50
 PAGE_SIZE_MAX=100
-FACTS_MAX=5000
+FACTS_MAX=None
 CONFIDENCE_RANK={'low':1,'medium':2,'high':3}
 # Declared (relation, role) -> direction, frozen by the owner wire. Anything
 # outside the table resolves to `unresolved` and can never enter a strict
@@ -82,7 +82,7 @@ def capabilities():
 
 def _shape(value,kind):
     try:
-        if len(module_contract.canonical_bytes(value))>MAX_BYTES:
+        if MAX_BYTES is not None and len(module_contract.canonical_bytes(value))>MAX_BYTES:
             _fail('facts_document_too_large')
         validator=VALIDATOR_28 if isinstance(value,dict) and value.get('schema_version')=='2.8.0' else VALIDATOR
         validator.validate(value)
@@ -152,7 +152,7 @@ def validate_request(request):
     if (payload['information_cutoff'] is not None
         and payload['information_cutoff']>request['requested_at'][:10]):
         _fail('facts_future_information_cutoff')
-    if len(module_contract.canonical_bytes(request))>MAX_BYTES:
+    if MAX_BYTES is not None and len(module_contract.canonical_bytes(request))>MAX_BYTES:
         _fail('facts_request_too_large')
     return copy.deepcopy(request)
 
@@ -474,7 +474,7 @@ def project_fact_rows(profile_result,payload):
     # filtered-out row as an unconflicted current fact.
     _mark_assertions(rows)
     kept=[row for row in rows if _matches_filters(row,payload) is not None]
-    if len(kept)>FACTS_MAX:
+    if FACTS_MAX is not None and len(kept)>FACTS_MAX:
         _fail('facts_result_limit_exceeded')
     for row in kept:
         row['quality_outcome'],row['quality_explanations']=_quality_outcome(

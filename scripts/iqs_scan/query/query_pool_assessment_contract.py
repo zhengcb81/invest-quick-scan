@@ -96,7 +96,7 @@ def validate_index(index,*,store_id,assessment_context):
         raise ValueError('pool_independent_assessment_mismatch')
     if (index['content_sha256']!=digest({k:v for k,v in index.items() if k not in {'content_sha256','snapshot_id'}})
         or index['snapshot_id']!='pool1_'+index['content_sha256']):raise ValueError('pool_qualified_index_integrity_mismatch')
-    if len(canonical_bytes(index))>raw.MAX_INDEX_BYTES:raise ValueError('pool_index_retention_limit')
+    if raw.MAX_INDEX_BYTES is not None and len(canonical_bytes(index))>raw.MAX_INDEX_BYTES:raise ValueError('pool_index_retention_limit')
     legacy={k:copy.deepcopy(index[k]) for k in raw.INDEX_KEYS}
     legacy['protocol']='stockwiki.c06_pool_index/1.1.0'
     legacy['content_sha256']=digest({k:v for k,v in legacy.items() if k not in {'content_sha256','snapshot_id'}})

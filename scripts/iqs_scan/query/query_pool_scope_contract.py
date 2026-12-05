@@ -130,7 +130,7 @@ def _scope_context(index, context, store_id):
         or index['scope_inventory_sha256'] != context['inventory_sha256']):
         raise ValueError('pool_independent_scope_inventory_required')
     profiles.parse_utc_timestamp(context['read_at'])
-    if len(canonical_bytes(context)) > raw.MAX_INDEX_BYTES or len(context['scope_rows']) > 60000:
+    if raw.MAX_INDEX_BYTES is not None and len(canonical_bytes(context)) > raw.MAX_INDEX_BYTES:
         raise ValueError('pool_scope_inventory_capacity_limit')
     for key, value in context['scope_rows'].items():
         if not re.fullmatch('[a-f0-9]{64}', key) or not re.fullmatch('[a-f0-9]{64}', value):
@@ -160,7 +160,7 @@ def validate_raw_index(index, *, store_id, scope_context, qualified=False):
         if (index['content_sha256'] != digest({key: value for key, value in index.items() if key not in {'content_sha256', 'snapshot_id'}})
             or index['snapshot_id'] != 'pool1_' + index['content_sha256']):
             raise ValueError('pool_scoped_index_integrity_mismatch')
-        if len(canonical_bytes(index)) > raw.MAX_INDEX_BYTES:
+        if raw.MAX_INDEX_BYTES is not None and len(canonical_bytes(index)) > raw.MAX_INDEX_BYTES:
             raise ValueError('pool_index_retention_limit')
         # Reuse original SubjectRef, original variant, time/model, immutable
         # score, unavailable-source and membership invariants unchanged.

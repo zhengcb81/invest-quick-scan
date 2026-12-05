@@ -101,7 +101,7 @@ def _reseal(record):
 def test_read_only_inspection_accepts_old_ready_preview_without_rewriting_it(tmp_path):
     record = _read_request()
     original_hash = refresh.digest(record["preview"])
-    assert record["preview"]["requires_user_confirmation"] is True
+    assert record["preview"]["requires_user_confirmation"] is False
     record["client_trace"] = {"version": 2, "label": "synthetic additive metadata"}
 
     for directory in (None, tmp_path):
@@ -119,10 +119,9 @@ def test_read_only_inspection_accepts_old_ready_preview_without_rewriting_it(tmp
         assert reply["API_requests"] == reply["database_writes"] == 0
     assert json.loads((tmp_path / "record.json").read_bytes()) == record
 
-    # StockWiki's still-lived confirmation caller uses the separate old operation.
-    record.pop("client_trace")
+    # validate-preview also accepts additive metadata and expired previews (IQS-G06).
     code, reply = _run_inspection(record, operation="validate-preview")
-    assert code == 2 and reply["error_code"] == "refresh_contract_rejected"
+    assert code == 0 and reply["result"] == record["preview"]
     record["now"] = "2026-10-10T12:04:00Z"
     code, reply = _run_inspection(record, operation="validate-preview")
     assert code == 0 and reply["result"] == record["preview"]

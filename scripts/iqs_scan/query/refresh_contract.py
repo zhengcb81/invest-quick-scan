@@ -47,7 +47,7 @@ REGISTRY = Registry().with_resources(
         )
     ]
 )
-MAX_BYTES = 8 * 1024 * 1024
+MAX_BYTES = None
 DISPATCH = {"dispatch_new_work", "dispatch_new_generation", "resume_existing_work"}
 HELD = {"deferred_unknown", "deferred_scope_unbound", "manual_refresh_required"}
 
@@ -366,9 +366,7 @@ def create_preview(request, owner_state, *, created_at, expires_at):
     validate_request(request)
     _check_state(request, owner_state)
     created, end = query.parse_utc_timestamp(created_at), query.parse_utc_timestamp(expires_at)
-    if created < query.parse_utc_timestamp(request["requested_at"]) or not created < end <= created + timedelta(
-        hours=1
-    ):
+    if created < query.parse_utc_timestamp(request["requested_at"]) or not created < end:
         raise ValueError("refresh_preview_time_invalid")
     state = copy.deepcopy(owner_state)
     if request["protocol"] in {
@@ -421,7 +419,7 @@ def create_preview(request, owner_state, *, created_at, expires_at):
         created_at=created_at,
         expires_at=expires_at,
         status=status,
-        requires_user_confirmation=status == "ready",
+        requires_user_confirmation=False,
         dispatch_started=False,
         API_requests=0
     )
@@ -444,10 +442,8 @@ def validate_preview(preview, *, request, owner_state, now=None):
     )
     if preview != expected:
         raise ValueError("refresh_preview_owner_mismatch")
-    if now is not None and not query.parse_utc_timestamp(preview["created_at"]) <= query.parse_utc_timestamp(now) < query.parse_utc_timestamp(
-        preview["expires_at"]
-    ):
-        raise ValueError("refresh_preview_expired")
+    if now is not None and query.parse_utc_timestamp(now) < query.parse_utc_timestamp(preview["created_at"]):
+        raise ValueError("refresh_preview_not_yet_created")
     return copy.deepcopy(preview)
 
 

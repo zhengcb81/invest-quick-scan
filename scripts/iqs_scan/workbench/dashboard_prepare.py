@@ -32,7 +32,7 @@ from ._background_process import run_background
 ROOT = REPO_ROOT
 DEFAULT_PACKAGE = "pkg_0151a1e3b23fe462476b1d7329211d8887a79c161eb765a1e64c7dcda1b60d9a"
 PROTOCOL = "iqs.dashboard-preparation/1.0.0"
-MAX_BYTES = 16 * 1024 * 1024
+MAX_BYTES = None
 _OWNER_COMMAND = "stockwiki.quick_scan_prepare_cli"
 _OWNER_REQUEST = "stockwiki.quick_scan_prepare_request/1.0.0"
 _OWNER_REPLY = "stockwiki.quick_scan_prepare_reply/1.0.0"
@@ -62,7 +62,7 @@ def _snapshot_sha(value):
 
 def _read(path):
     raw = Path(path).read_bytes()
-    if len(raw) > MAX_BYTES:
+    if MAX_BYTES is not None and len(raw) > MAX_BYTES:
         raise DashboardPrepareError("input_too_large", "Preparation input exceeds its limit")
     def pairs(items):
         result = {}
@@ -198,7 +198,7 @@ def _read_continuation_bank(config, binding, *, admission_config=None, ledger=No
         'protocol': 'stockqa.continuation_bank_request/1.0.0', 'binding': binding,
     }), capture_output=True, env=_env(), cwd=config['stockqa_root'],
         timeout=_timeouts(config)[1])
-    if done.returncode or len(done.stdout) > MAX_BYTES:
+    if done.returncode or (MAX_BYTES is not None and len(done.stdout) > MAX_BYTES):
         raise ValueError('invalid_original_binding_read')
     result = decode_owner_json(done.stdout)
     if (not isinstance(result, dict) or result.get('protocol') != 'iqs.original_work_bank_bindings/1.0.0'
@@ -455,7 +455,7 @@ class PrepareGateway:
         except OSError as error:
             raise DashboardPrepareError("owner_process_unavailable", "Original preparation process could not be started", 503,
                 {"operation": operation, "exception_type": type(error).__name__}) from error
-        if len(completed.stdout) > MAX_BYTES:
+        if MAX_BYTES is not None and len(completed.stdout) > MAX_BYTES:
             raise DashboardPrepareError("owner_response_invalid", "Original owner response exceeds its limit", 502)
         try:
             response = decode_owner_json(completed.stdout.decode("utf-8"))
@@ -887,7 +887,7 @@ def _native_command(config, kind, module, arguments, input_value, owner_operatio
         details["failure_diagnostic"] = record_operation_failure(
             None, "prepare.owner", code=refusal, directory=config.get("state_root"), refusal=True)
         raise DashboardPrepareError(refusal, "Original native command refused preparation", 409, details)
-    if len(done.stdout) > MAX_BYTES:
+    if MAX_BYTES is not None and len(done.stdout) > MAX_BYTES:
         raise DashboardPrepareError("native_response_invalid", "Original native response exceeds its limit", 502)
     try:
         result = decode_owner_json(done.stdout.decode("utf-8"))
@@ -1185,8 +1185,8 @@ def worker_main():
 def _worker_reply(recoverable):
     config = None
     try:
-        raw = sys.stdin.buffer.read(MAX_BYTES + 1)
-        if len(raw) > MAX_BYTES:
+        raw = sys.stdin.buffer.read() if MAX_BYTES is None else sys.stdin.buffer.read(MAX_BYTES + 1)
+        if MAX_BYTES is not None and len(raw) > MAX_BYTES:
             raise DashboardPrepareError("request_too_large", "Preparation request exceeds its limit")
         request = decode_owner_json(raw.decode("utf-8"))
         config = request["config"]

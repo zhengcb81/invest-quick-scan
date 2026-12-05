@@ -30,7 +30,7 @@ import urllib.parse
 WIRE_PROTOCOL = "iqs-job/1"
 OPERATIONS = ("submit", "get-status", "allowed-actions", "act", "list-jobs", "get-command")
 _WRITE_OPERATIONS = {"submit", "act"}
-MAX_BODY_BYTES = 1024 * 1024
+MAX_BODY_BYTES = None
 
 
 def _envelope(data=None, error=None):
@@ -41,12 +41,12 @@ def _envelope(data=None, error=None):
 def _read_request(explicit_path):
     if explicit_path:
         with open(explicit_path, "rb") as stream:
-            raw = stream.read(MAX_BODY_BYTES + 1)
+            raw = stream.read() if MAX_BODY_BYTES is None else stream.read(MAX_BODY_BYTES + 1)
     else:
-        raw = sys.stdin.buffer.read(MAX_BODY_BYTES + 1)
+        raw = sys.stdin.buffer.read() if MAX_BODY_BYTES is None else sys.stdin.buffer.read(MAX_BODY_BYTES + 1)
     if not raw.strip():
         raise ValueError("empty request")
-    if len(raw) > MAX_BODY_BYTES:
+    if MAX_BODY_BYTES is not None and len(raw) > MAX_BODY_BYTES:
         raise ValueError("request_too_large")
     def pairs(items):
         result = {}
