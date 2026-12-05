@@ -1,6 +1,5 @@
 """Offline binding tests between receipts, task exposure and checkpoint."""
 
-import json
 import sys
 from pathlib import Path
 

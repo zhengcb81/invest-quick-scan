@@ -1,5 +1,4 @@
 """Synthetic wire controls; hashes are integrity, never owner authentication."""
-import copy
 import pytest
 from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import inputs,preview

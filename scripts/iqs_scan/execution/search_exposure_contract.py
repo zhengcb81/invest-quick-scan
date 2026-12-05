@@ -6,13 +6,9 @@ Presence of the named environment variables is recorded, not their content.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
-
-from jsonschema import Draft202012Validator, FormatChecker
 
 from iqs_scan.foundation.api import read_bundled_schema
 
