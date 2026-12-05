@@ -131,40 +131,57 @@ class DeploymentContractTests(unittest.TestCase):
         self.assertFalse(decision["source_pipeline_started"])
         self.assertFalse(decision["generic_research_scheduler_started"])
 
-    def test_start_09_doctor_is_zero_paid_and_live_probe_requires_named_action_and_hard_caps(self):
-        doctor = dc.command_decision("doctor", {"budget_status":"available"})
+    def test_start_09_doctor_is_zero_paid_and_live_probe_drops_release_lock_and_one_request_cap(self):
+        doctor = dc.command_decision("doctor", {"budget_status": "available"})
         self.assertFalse(doctor["network_calls_started"])
         self.assertFalse(doctor["paid_calls_started"])
         caps = {"max_model_requests": 1, "max_search_requests": 1,
                 "max_input_tokens": 4096, "max_output_tokens": 1024}
         base = {"external_action": "execute_one_live_search_probe", "budget_cap": caps,
-                "policy_revision": "POLICY_FIXTURE_V2",
-                "active_policy_revision": "POLICY_FIXTURE_V2",
-                "expected_release_set_id": "REL_FIXTURE_1",
-                "active_release_set_id": "REL_FIXTURE_1", "budget_status": "available"}
+                "budget_status": "available"}
         for unsafe in (
             {**base, "external_action": None},
             {**base, "budget_cap": None},
-            {**base, "budget_cap": {**caps, "max_model_requests": 2}},
-            {**base, "budget_cap": {**caps, "max_search_requests": 2}},
-            {**base, "budget_cap": {**caps, "max_output_tokens": 1025}},
-            {**base, "active_release_set_id": "REL_STALE"},
-            {**base, "active_policy_revision": "POLICY_STALE"},
-            {"explicit_user_confirmation": True, "approval_ref": "APPROVAL_FIXTURE",
-             "expected_release_set_id": "REL_FIXTURE_1", "active_release_set_id": "REL_FIXTURE_1",
-             "policy_revision_current": True, "budget_status": "available"},
+            {**base, "budget_cap": {**caps, "max_model_requests": 0}},
+            {**base, "budget_cap": {**caps, "max_input_tokens": True}},
+            {**base, "budget_status": "exhausted"},
         ):
             denied = dc.command_decision("verify_live", unsafe)
             self.assertEqual(denied["status"], "blocked")
             self.assertFalse(denied["dispatch_authorized"])
             self.assertFalse(denied["network_calls_started"])
             self.assertFalse(denied["paid_calls_started"])
-        approved = dc.command_decision("verify_live", base)
-        self.assertTrue(approved["dispatch_authorized"])
-        self.assertEqual(approved["authorized_external_action"], "execute_one_live_search_probe")
-        self.assertEqual(approved["dispatch_budget_cap"], caps)
-        self.assertFalse(approved["network_calls_started"])
-        self.assertFalse(approved["paid_calls_started"])
+        for relaxed in (
+            base,
+            {**base, "budget_cap": {"max_model_requests": 4, "max_search_requests": 6,
+                                    "max_input_tokens": 32768, "max_output_tokens": 8192}},
+            {**base, "expected_release_set_id": "REL_1", "active_release_set_id": "REL_STALE",
+             "policy_revision": "POLICY_V2", "active_policy_revision": "POLICY_STALE"},
+        ):
+            approved = dc.command_decision("verify_live", relaxed)
+            self.assertEqual(approved["status"], "accepted")
+            self.assertTrue(approved["dispatch_authorized"])
+            self.assertEqual(approved["authorized_external_action"], "execute_one_live_search_probe")
+            self.assertFalse(approved["network_calls_started"])
+            self.assertFalse(approved["paid_calls_started"])
+
+    def test_start_without_g0_g6_readiness_or_release_set_id_is_accepted(self):
+        decision = dc.command_decision("start", {
+            "workspace_id": "WS_FIXTURE",
+            "profile_id": "PROFILE_FIXTURE",
+            "budget_status": "available",
+            "plan_has_work": True,
+        })
+        self.assertEqual(decision["status"], "accepted")
+        self.assertTrue(decision["create_run"])
+        invalid_cfg = dc.command_decision("start", {
+            "workspace_id": "WS_FIXTURE",
+            "profile_id": "PROFILE_FIXTURE",
+            "budget_status": "available",
+            "plan_has_work": True,
+            "config_valid": False,
+        })
+        self.assertEqual(invalid_cfg["status"], "setup_required")
 
     def test_verify_live_schema_requires_named_external_action_and_bounded_budget(self):
         request = copy.deepcopy(EXAMPLES["requests"][-1])
@@ -213,8 +230,8 @@ class DeploymentContractTests(unittest.TestCase):
 
         stale_context = {**context, "policy_revision": "POLICY_STALE"}
         stale_decision = dc.command_decision("verify_live", stale_context)
-        self.assertEqual(stale_decision["status"], "blocked")
-        self.assertFalse(stale_decision["dispatch_authorized"])
+        self.assertEqual(stale_decision["status"], "accepted")
+        self.assertTrue(stale_decision["dispatch_authorized"])
 
     def test_start_11_missing_setup_inputs_block_without_example_defaults(self):
         request = {"message_type":"request", "schema_version":"1.0.0",

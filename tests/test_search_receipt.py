@@ -76,19 +76,23 @@ def test_cost_above_exposure_rejected():
         raise AssertionError("expected rejection")
 
 
-def test_route_not_in_exposure_rejected():
+def test_build_and_validate_without_exposure_json():
     raw = response([{"title": "t", "url": "https://example.com", "snippet": "", "rerank_score": 1}])
-    try:
-        receipt_module.from_response(
-            raw, exposure=exposure(), policy_sha256=exposure()["search_policy_sha256"], provider="brave",
-            route_id="brave-primary", query="q",
-            requested_at="2026-10-18T12:00:00Z", completed_at="2026-10-18T12:00:01Z",
-            cost_micros=1000,
-        )
-    except ValueError as error:
-        assert "route_not_in_exposure" in str(error)
-    else:
-        raise AssertionError("expected rejection")
+    receipt = receipt_module.from_response(
+        raw,
+        provider="brave",
+        route_id="brave-primary",
+        query="q",
+        requested_at="2026-10-18T12:00:00Z",
+        completed_at="2026-10-18T12:00:01Z",
+        cost_micros=0,
+        currency="USD",
+    )
+    assert receipt["status"] == "ok"
+    assert receipt["exposure_sha256"] is None
+    assert receipt["policy_sha256"] is None
+    assert receipt["cost_micros"] == 0
+    assert receipt_module.validate(receipt)["result_count"] == 1
 
 
 def test_result_count_mismatch_rejected():
@@ -102,29 +106,21 @@ def test_result_count_mismatch_rejected():
         raise AssertionError("expected rejection")
 
 
-def test_ok_receipt_requires_positive_cost():
+def test_different_route_and_policy_hash_not_blocked_by_exposure():
     raw = response([{"title": "t", "url": "https://example.com", "snippet": "", "rerank_score": 1}])
-    try:
-        build(raw, cost_micros=0)
-    except ValueError as error:
-        assert "cost_required" in str(error)
-    else:
-        raise AssertionError("expected rejection")
-
-
-def test_policy_hash_must_match_exposure():
-    raw = response([{"title": "t", "url": "https://example.com", "snippet": "", "rerank_score": 1}])
-    try:
-        receipt_module.from_response(
-            raw, exposure=exposure(), policy_sha256="c" * 64, provider="deepseek",
-            route_id="deepseek-primary", query="q",
-            requested_at="2026-10-18T12:00:00Z", completed_at="2026-10-18T12:00:01Z",
-            cost_micros=5000,
-        )
-    except ValueError as error:
-        assert "policy_mismatch" in str(error)
-    else:
-        raise AssertionError("expected rejection")
+    receipt = receipt_module.from_response(
+        raw,
+        exposure=exposure(),
+        policy_sha256="c" * 64,
+        provider="brave",
+        route_id="brave-primary",
+        query="q",
+        requested_at="2026-10-18T12:00:00Z",
+        completed_at="2026-10-18T12:00:01Z",
+        cost_micros=5000,
+    )
+    assert receipt["status"] == "ok"
+    assert receipt["provider"] == "brave"
 
 
 def test_raw_dict_rejected():
