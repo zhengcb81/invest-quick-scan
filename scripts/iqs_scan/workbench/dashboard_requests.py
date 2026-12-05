@@ -355,7 +355,7 @@ class DashboardRequest:
                 return self.ports.batches().registration_preview(body, execution=self.ports.gateway("execution"))
             if path == 'batches/start':
                 return self.ports.batches().start(body, execution=self.ports.gateway("execution"))
-            match = re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/(pause|resume|abandon)', path)
+            match = re.fullmatch(r'batches/([A-Za-z0-9_.-]{1,128})/(pause|resume|abandon|force_abandon)', path)
             if match:
                 if body: raise ProductError('invalid_body','批任务控制无需额外参数。')
                 return self.ports.batches().control(*match.groups())

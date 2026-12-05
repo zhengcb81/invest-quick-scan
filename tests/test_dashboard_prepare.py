@@ -1401,3 +1401,115 @@ def test_readonly_cache_preview_preserves_native_dates_and_binds_selected_scope(
     ref['entity_id'] = 'ENT_FOREIGN'
     with pytest.raises(DashboardPrepareError, match='different question or scope'):
         prepare._cache_preview(config,payload)
+
+
+def test_g13_delisted_entity_unregistered_profile_and_cache_update_reconcile(tmp_path, monkeypatch):
+    import shutil
+    from iqs_scan.workbench import dashboard_prepare as prepare
+
+    iqs_copy = tmp_path / 'iqs'
+    shutil.copytree(ROOT / 'questions', iqs_copy / 'questions')
+    shutil.copytree(ROOT / 'schemas', iqs_copy / 'schemas')
+    config = {
+        'iqs_root': str(iqs_copy),
+        'stockwiki_root': str(tmp_path),
+        'stockqa_root': str(tmp_path),
+        'workspace_root': str(tmp_path),
+        'prepare': {
+            'state_root': str(iqs_copy / 'prepare-state'),
+            'admission_config': str(tmp_path / 'admission.json'),
+            'runtime_dir': str(tmp_path / 'runtime'),
+            'producer': {'component_version': '1.0.0', 'build_id': 'test'},
+        },
+    }
+    (tmp_path / 'main_with_llm.py').write_text('# stub\n', encoding='utf-8')
+    (tmp_path / 'admission.json').write_text('{}', encoding='utf-8')
+    (tmp_path / 'runtime').mkdir()
+    (tmp_path / 'runtime' / 'llm_apis.json').write_text('{}', encoding='utf-8')
+
+    gateway = PrepareGateway(config)
+    monkeypatch.setattr(prepare, '_owner_prepare', lambda *args, **kwargs: {
+        'path': str(tmp_path / 'config/quick_scan_refresh.json'),
+        'sha256': None,
+        'policy': None,
+    })
+
+    binding = {
+        'entity_id': ENTITY,
+        'subject_key': 'ASJ_PRIVATE@1',
+        'perimeter_sha256': 'a' * 64,
+        'identity_revision': 1,
+        'route_identity_ref': 'stockwiki.identity-export-g2b:' + 'b' * 64,
+        'subject': {'scope_kind': 'standalone_issuer'},
+    }
+    delisted_native = {
+        'identity': {
+            'payload': {
+                'entity_id': ENTITY,
+                'canonical_name': 'Private Delisted Corp',
+                'identity_state': 'verified',
+                'identity_revision': 1,
+                'listings': [],
+            }
+        },
+        'subjects': [],
+        'binding': binding,
+        'anchor': None,
+        'subject_gap': None,
+        'bootstrap': None,
+        'owner_snapshot_as_of': '2026-10-25T00:00:00Z',
+        'scope_as_of': None,
+        'selected_listing': None,
+        'listing_binding': None,
+    }
+
+    worker_calls = []
+
+    def fake_worker(operation, payload):
+        worker_calls.append(operation)
+        if operation == 'snapshot':
+            snap = copy.deepcopy(delisted_native)
+            snap['owner_snapshot_as_of'] = payload['owner_snapshot_as_of']
+            if worker_calls.count('snapshot') > 1:
+                # Simulate a single-question cache update between preview and apply.
+                snap['observation_sequence'] = 42
+                snap['cached_observations'] = [{'question_id': 'IQS_01', 'observation_id': 'obs_' + '1' * 64}]
+            return snap
+        if operation == 'cache_preview':
+            return None
+        if operation == 'bank_reuse':
+            return None
+        if operation == 'apply':
+            return {'status': 'prepared', 'API_requests': 0}
+        raise AssertionError(f'unexpected operation: {operation}')
+
+    monkeypatch.setattr(gateway, '_worker', fake_worker)
+
+    # Preview succeeds for a delisted/private company with no active listing and unregistered profile_id.
+    preview = gateway.bank_preview({
+        'entity_id': ENTITY,
+        'as_of': '2026-10-25',
+        'profile_id': 'unregistered_custom_profile',
+    })
+    warning_codes = {w['code'] for w in preview['warnings']}
+    assert 'routing_profile_fallback_common' in warning_codes
+    assert 'no_active_listing_entity_scope_only' in warning_codes
+    assert preview['selected_security'] is None
+    assert preview['execution_question_count'] > 0
+    # Security-scoped questions are explicitly marked not_applicable and excluded from execution.
+    na_ids = {item['question_id'] for item in preview['not_applicable_questions']}
+    assert not (na_ids & set(preview['execution_question_ids']))
+
+    # Apply succeeds cleanly even after a single-question cache update (no preview_stale!).
+    # Mark preview as can_prepare=True (bypassing external stockwiki owner policy fixture) to exercise apply().
+    preview_file = Path(config['prepare']['state_root']) / 'candidates' / preview['preview_id'] / 'preview.json'
+    saved = json.loads(preview_file.read_text(encoding='utf-8'))
+    saved['gaps'] = []
+    saved['blocked_reasons'] = []
+    saved['can_prepare'] = True
+    saved['can_apply'] = True
+    saved['preview_token'] = _sha({k: v for k, v in saved.items() if k != 'preview_token'})
+    preview_file.write_text(json.dumps(saved), encoding='utf-8')
+
+    applied = gateway.apply({'preview_id': saved['preview_id'], 'preview_token': saved['preview_token']})
+    assert applied['status'] == 'prepared'

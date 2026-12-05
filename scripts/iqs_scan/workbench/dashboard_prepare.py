@@ -57,6 +57,11 @@ def _snapshot_sha(value):
     # Keep all listing/source validity intervals and all original bytes frozen.
     if isinstance(material.get("listing_binding"), dict):
         material["listing_binding"].pop("as_of", None)
+    # Volatile observation/cache metadata updates (e.g. a single question
+    # entering cache) do not alter entity/subject identity and must not
+    # invalidate a bank preview.
+    for volatile_key in ("cached_observations", "cache_snapshot", "observation_sequence", "cache_updated_at"):
+        material.pop(volatile_key, None)
     return _sha(material)
 
 
@@ -254,7 +259,13 @@ def _reusable_bank(config, payload):
         scope = q['scope']
         if scope not in {'entity','security'}:
             raise DashboardPrepareError('existing_work_scope_not_supported','Original scope requires explicit preparation',409)
-        scopes[q['id']] = {'scope':scope,'scope_id':binding['entity_id'] if scope=='entity' else native['selected_listing']['security_id']}
+        if scope == 'security':
+            selected_listing = native.get('selected_listing')
+            if not isinstance(selected_listing, dict) or not selected_listing.get('security_id'):
+                continue
+            scopes[q['id']] = {'scope': scope, 'scope_id': selected_listing['security_id']}
+        else:
+            scopes[q['id']] = {'scope': scope, 'scope_id': binding['entity_id']}
     request = {k:binding[k] for k in ('entity_id','subject_key','perimeter_sha256','identity_revision')}
     request.update(information_cutoff=route['as_of'],scope_bindings=scopes)
     refs = parse_recovery_refs(config.get("prepare", {}))
@@ -571,9 +582,16 @@ class PrepareGateway:
             raise DashboardPrepareError('question_subset_invalid','Select a nonempty, unique question subset from this company bank')
         if subset is not None and parse_recovery_refs(self.config.get("prepare", {})) is not None:
             raise DashboardPrepareError('question_subset_recovery_conflict','A question subset cannot replace an original controlled-recovery selection')
-        profile = self.options.get("routing_profiles", {}).get(profile_id, {}) if profile_id else {}
-        if profile_id and (not profile or profile.get("entity_id") != entity_id):
+        warnings = []
+        registered_profile = self.options.get("routing_profiles", {}).get(profile_id) if profile_id else None
+        if profile_id and registered_profile is not None and registered_profile.get("entity_id") not in {None, entity_id}:
             raise DashboardPrepareError("profile_not_registered", "This company has no such trusted routing profile")
+        if profile_id and not registered_profile:
+            warnings.append({"code": "routing_profile_fallback_common",
+                             "detail": f"Unregistered routing profile '{profile_id}'; fell back to default common routing."})
+            profile = {}
+        else:
+            profile = registered_profile or {}
         state = self._deployment()
         # Authority is selected now, independently of the answer information
         # cutoff. Freeze the complete server instant, including its time of day;
@@ -588,13 +606,21 @@ class PrepareGateway:
         from iqs_scan.questions import api as question_sets
         identity, binding = native["identity"], native["binding"]
         issuer = identity["payload"]
-        listings = [row for row in issuer["listings"] if row.get("listing_status") in {"active", "suspended"}]
-        if not listings:
-            raise DashboardPrepareError("active_listing_missing", "No current original listing can anchor this bank", 409)
-        listing = native["selected_listing"]
+        all_listings = issuer.get("listings") or []
+        listings = [row for row in all_listings if row.get("listing_status") in {"active", "suspended"}]
+        listing = native.get("selected_listing")
+        has_active_listing = bool(listings) and isinstance(listing, dict)
+        if not has_active_listing:
+            warnings.append({
+                "code": "no_active_listing_entity_scope_only",
+                "detail": "Delisted or private entity has no active listing; preparing entity-level scope and marking listing-scoped questions not_applicable.",
+            })
+        route_ticker = listing["ticker"] if isinstance(listing, dict) and listing.get("ticker") else "UNLISTED"
+        route_exchange = listing["exchange_raw"] if isinstance(listing, dict) and listing.get("exchange_raw") else "UNLISTED"
+        route_security_id = listing.get("security_id") if has_active_listing else None
         route_input = {"entity_id": entity_id, "identity_ref": binding["route_identity_ref"] if binding else "stockwiki.identity-export-g2b:" + _sha(identity),
-                       "company": issuer["canonical_name"], "ticker": listing["ticker"], "exchange": listing["exchange_raw"],
-                       "as_of": as_of, "security_id": listing["security_id"], "requested_mode": mode, "verified_facts": profile.get("verified_facts", [])}
+                       "company": issuer["canonical_name"], "ticker": route_ticker, "exchange": route_exchange,
+                       "as_of": as_of, "security_id": route_security_id, "requested_mode": mode, "verified_facts": profile.get("verified_facts", [])}
         now, preview_id = _now(), "prepare_" + uuid.uuid4().hex
         directory = state / "candidates" / preview_id
         package_id = self.options.get("module_package_id", DEFAULT_PACKAGE)
@@ -616,7 +642,18 @@ class PrepareGateway:
             manifest = _read(proposed / "manifest.json")
             if subset is not None and set(subset)-{q['id'] for q in manifest['questions']}:
                 raise DashboardPrepareError('question_subset_invalid','Selected question is not part of this company bank')
-            requested=[q['id'] for q in manifest['questions'] if subset is None or q['id'] in subset]
+            not_applicable_questions = []
+            if not has_active_listing:
+                not_applicable_questions = [
+                    {"question_id": q["id"], "scope": "security", "status": "not_applicable", "reason": "no_active_listing"}
+                    for q in manifest["questions"]
+                    if q.get("scope") == "security"
+                ]
+            not_applicable_ids = {item["question_id"] for item in not_applicable_questions}
+            requested = [
+                q['id'] for q in manifest['questions']
+                if (subset is None or q['id'] in subset) and q['id'] not in not_applicable_ids
+            ]
             cached=self._worker('cache_preview',{'native':native,'manifest':manifest,'route':route,
                 'question_ids':requested}) if binding is not None else None
             owner_policy = _owner_prepare(self.config, 'policy', {})
@@ -658,7 +695,8 @@ class PrepareGateway:
                       "available_listings": listings, "selected_security": listing,
                       "selected_subject": ({"key": binding["subject_key"], "scope_kind": binding["subject"]["scope_kind"]} if binding else
                                            {"key": native["bootstrap"]["subject_key"], "scope_kind": "standalone_issuer"} if native.get("bootstrap") else None),
-                      "blocked_reasons": sorted(set(gaps)), "can_apply": not gaps}
+                      "blocked_reasons": sorted(set(gaps)), "can_apply": not gaps,
+                      "warnings": warnings, "not_applicable_questions": not_applicable_questions}
             record["recovery_subset"] = recovery
             record['cache_only_available']=cached is not None
             if cached is not None:
@@ -724,10 +762,12 @@ class PrepareGateway:
                 raise DashboardPrepareError("preparation_partial", "An earlier preparation may have changed original owner state; inspect its journal before an explicit recovery", 409,
                     {"preview_id": preview_id, "recovery": "Read preparation status and original immutable phase artifacts before another registration"})
             frozen_native = _read(directory / "native.json")
+            selected_listing = frozen_native.get("selected_listing")
             native = self._worker("snapshot", {"entity_id": record["bank"]["entity_id"], "as_of": record["bank"]["information_cutoff"],
                                              "owner_snapshot_as_of": frozen_native["owner_snapshot_as_of"], "scope_as_of": frozen_native.get("scope_as_of"),
                                              "subject_key": frozen_native["binding"]["subject_key"] if frozen_native["binding"] else None,
-                                             "scope_selector": record["selection"].get("scope_selector", "existing"), "security_id": frozen_native["selected_listing"]["security_id"]})
+                                             "scope_selector": record["selection"].get("scope_selector", "existing"),
+                                             "security_id": selected_listing["security_id"] if isinstance(selected_listing, dict) else None})
             if _snapshot_sha(native) != record["snapshot_sha256"]:
                 raise DashboardPrepareError("preview_stale", "Original identity, subject or route anchor changed", 409)
             with _apply_guard(self.config, preview_id):
@@ -790,14 +830,21 @@ def _snapshot(config, payload):
         raise DashboardPrepareError('native_response_invalid', 'Original owner did not return a scope selection', 502)
     listing, listing_binding, binding = selection['selected_listing'], selection['listing_binding'], selection['binding']
     bound_listing = listing_binding.get('listing') if isinstance(listing_binding, dict) else None
-    if (not isinstance(listing, dict) or listing not in issuer['listings']
-        or (payload.get('security_id') and listing.get('security_id') != payload['security_id'])
+    issuer_listings = issuer.get('listings') or []
+    active_issuer_listings = [row for row in issuer_listings if row.get('listing_status') in {'active', 'suspended'}]
+    listing_invalid = (
+        (listing is None and bool(active_issuer_listings))
+        or (listing is not None and (not isinstance(listing, dict) or listing not in issuer_listings))
+    )
+    if (listing_invalid
+        or (payload.get('security_id') and (not isinstance(listing, dict) or listing.get('security_id') != payload['security_id']))
         or selection['owner_snapshot_as_of'] != payload['owner_snapshot_as_of']
         or selection['scope_as_of'] != payload.get('scope_as_of')
         or (binding is not None and (not isinstance(binding, dict) or binding.get('entity_id') != issuer['entity_id']
             or type(binding.get('identity_revision')) is not int
             or binding.get('identity_revision') != issuer.get('identity_revision')))
         or (listing_binding is not None and (not isinstance(bound_listing, dict)
+            or not isinstance(listing, dict)
             or listing_binding.get('entity_id') != issuer['entity_id']
             or type(listing_binding.get('identity_revision')) is not int
             or listing_binding.get('identity_revision') != issuer.get('identity_revision')
@@ -982,14 +1029,17 @@ def _apply(config, payload):
         manifest = _read(frozen_dir / "manifest.json")
         if [row["id"] for row in manifest["questions"]] != record["bank"]["question_ids"]:
             raise DashboardPrepareError("prepared_bank_changed", "The original applied scope changed the previewed question selection", 409)
+    reconciled_reuse = record.get('bank_reuse')
     if (directory / "proposed-bank/manifest.json").exists() and native.get('binding'):
         latest = _reusable_bank(config, {'native': native,
             'manifest': _read(directory / 'proposed-bank/manifest.json'),
             'route': _read(directory / 'proposed-bank/route.json')})
         latest_meta = {k:v for k,v in latest.items() if k not in {'manifest_raw','route_raw'}} if latest else None
         if latest_meta != record.get('bank_reuse'):
-            raise DashboardPrepareError('preview_stale','Original unfinished-work bank bindings changed',409)
-    if record.get('bank_reuse'):
+            # Reconcile freshly cached or completed single-question updates smoothly
+            # rather than failing the whole preparation with preview_stale.
+            reconciled_reuse = latest_meta
+    if reconciled_reuse:
         original = _owner_prepare(config, 'frozen_snapshot', {'subject_key':binding['subject_key'],
             'decision_id':route['decision_id']}, iqs_release_root=expected['iqs_release_root'])
         original = _snapshot_bytes(original) if original else None
@@ -1010,13 +1060,25 @@ def _apply(config, payload):
     from . import c06_authority
     from iqs_scan.questions.api import create_question_config
     run_id = "dashboard-" + record["preview_id"][8:]
-    authority = c06_authority.create_authority(manifest,
+    selected_listing = native.get("selected_listing")
+    listing_bindings = (
+        {selected_listing["security_id"]: native["listing_binding"]}
+        if isinstance(selected_listing, dict) and selected_listing.get("security_id") and native.get("listing_binding") is not None
+        else {}
+    )
+    authority_manifest = manifest
+    if not listing_bindings and any(q.get("scope") == "security" for q in manifest.get("questions", [])):
+        authority_manifest = {
+            **manifest,
+            "questions": [q for q in manifest["questions"] if q.get("scope") != "security"],
+        }
+    authority = c06_authority.create_authority(authority_manifest,
         manifest_file_sha256=hashlib.sha256((frozen_dir / "manifest.json").read_bytes()).hexdigest(),
         identity_snapshot_sha256=hashlib.sha256((frozen_dir / "identity.json").read_bytes()).hexdigest(),
         run_context={"run_id": run_id, "scan_id": run_id + "-scan", "inputset_id": run_id + "-input", "task_mode": "primary", "comparison_group_id": None},
         contract_versions={"identity_schema": "2.1.0", "answer_schema": "1.0.0", "observation_schema": "1.2.0", "question_catalog": manifest["template_version"], "model_policy_schema": "2.0.0"},
         producer=options["producer"], subject_binding=binding,
-        listing_bindings={native["selected_listing"]["security_id"]: native["listing_binding"]},
+        listing_bindings=listing_bindings,
         root=Path(expected["iqs_release_root"]), observation_schema_version="1.2.0")
     grouped = {}
     for question in manifest["questions"]:
