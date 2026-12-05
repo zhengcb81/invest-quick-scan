@@ -979,16 +979,16 @@ def test_native_failure_diagnostics_and_timeout_bounds_do_not_expose_transport_c
         raise subprocess.TimeoutExpired("SECRET_SENTINEL", kwargs["timeout"])
     monkeypatch.setattr(subprocess, "run", timeout)
     with pytest.raises(DashboardPrepareError) as error:
-        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--confirmation-id", "synthetic"])
+        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--native-work-selection", "synthetic"])
     assert error.value.code == "native_preparation_timeout_unknown"
     assert error.value.details["exception_type"] == "TimeoutExpired"
-    assert error.value.details["native_selectors"] == ["--confirmation-id"]
+    assert error.value.details["native_selectors"] == ["--native-work-selection"]
     assert error.value.details["timeout_seconds"] == 300 and error.value.details["automatic_retry_allowed"] is False
     assert "SECRET_SENTINEL" not in str(error.value.details)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: SimpleNamespace(returncode=2,
         stdout=b'{"error_code":"original_guard_rejected","untrusted":"SECRET_SENTINEL"}'))
     with pytest.raises(DashboardPrepareError) as error:
-        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--confirmation-id", "synthetic"])
+        _native_cli(config, "qa", "src.utils.quick_scan_refresh_admission_cli", ["--native-work-selection", "synthetic"])
     assert error.value.code == "original_guard_rejected" and error.value.details["native_returncode"] == 2
     assert error.value.details["native_error_code"] == "original_guard_rejected"
     assert "SECRET_SENTINEL" not in str(error.value.details)
