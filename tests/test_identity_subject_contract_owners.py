@@ -238,11 +238,14 @@ expect_value_error(
     "source binding differs",
 )
 
-# Historical v1 read path stays available without identity assurance.
+# Historical v1 read path stays available and tolerates v2.1 entity fields (IQS-G15).
 identity.validate_legacy_entity_read(legacy_entity_v1())
+identity.validate_legacy_entity_read(provisional_entity_v21())
+bad_v21_owner = provisional_entity_v21()
+bad_v21_owner["securities"][0]["entity_id"] = "ENT_88888888-8888-4888-8888-888888888888"
 expect_value_error(
-    lambda: identity.validate_legacy_entity_read(provisional_entity_v21()),
-    "legacy read path",
+    lambda: identity.validate_legacy_entity_read(bad_v21_owner),
+    "belongs to another entity",
 )
 
 # Sourced group relationship: legal row accepted, self relation refused.

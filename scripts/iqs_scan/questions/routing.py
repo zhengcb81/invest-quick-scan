@@ -333,14 +333,14 @@ def _completed_search_urls(receipt):
 def resolve_route_decision(route_input, *, package_id, route_response=None, execution_receipt=None,
                            user_policy=None, previous_decision=None,
                            expected_previous_decision_id=None,
-                           now_utc, root=ROOT):
+                           now_utc, root=ROOT, compat_mode=True):
     identity = _identity(route_input)
     now = _utc(now_utc)
     if now.date() < date.fromisoformat(identity["as_of"]):
         raise ValueError("decision cannot precede information cutoff")
     package, modules, release, _ = registry.load_package(package_id, root=Path(root))
     policy = registry.load_routing_policy(package_id, root=Path(root))
-    if not _current_router_compatible(release["router_version"]):
+    if not compat_mode and not _current_router_compatible(release["router_version"]):
         raise ValueError(f"historical router {release['router_version']} package is read only")
     rules = {r["module_id"]: r for r in policy["rules"]}
     requested_mode = route_input.get("requested_mode", "quick")
@@ -571,9 +571,15 @@ def resolve_route_decision(route_input, *, package_id, route_response=None, exec
                 and rules[mid]["predicate"] == "default_diagnostic"
                 and override["decision"] != "selected"):
             raise ValueError("manual override cannot remove basic diagnostics; return explicit not_applicable instead")
-        if mid == "distressed" and decisions[mid]["decision"] == "selected" and override["decision"] == "rejected":
-            raise ValueError("manual override cannot suppress evidenced distress coverage")
-        decision(mid, override["decision"], "manual", "high", "user_override", override["reason"], override={k: override[k] for k in ("actor", "reason", "valid_until")})
+        suppressed_signal = (
+            mid == "distressed"
+            and decisions[mid]["decision"] == "selected"
+            and override["decision"] == "rejected"
+        )
+        override_record = {k: override[k] for k in ("actor", "reason", "valid_until")}
+        if suppressed_signal:
+            override_record["override_suppressed_signal"] = True
+        decision(mid, override["decision"], "manual", "high", "user_override", override["reason"], override=override_record)
     gaps = [f"unbound_search_source:{mid}" for mid in sorted(unbound_sources)]
     if unbound_sources:
         gaps.append("unbound_search_source")
@@ -622,15 +628,16 @@ def resolve_route_decision(route_input, *, package_id, route_response=None, exec
         triggers.append("cyclical")
     if triggers:
         if decisions["recovery"]["basis"] == "manual" and decisions["recovery"]["decision"] == "rejected":
-            raise ValueError("manual override cannot suppress triggered recovery coverage")
-        sources = {mc.module_digest(s): s for mid in triggers for s in decisions[mid]["sources"]}
-        # Manual-only triggers retain their original user authorization and TTL.
-        if sources:
-            decision("recovery", "selected", "deterministic", "high", "recovery_trigger", "Recovery review triggered by " + ",".join(triggers), sorted(sources.values(), key=mc.canonical_bytes))
+            decisions["recovery"]["manual_override"]["override_suppressed_signal"] = True
         else:
-            trigger = decisions[triggers[0]]
-            decision("recovery", "selected", "manual", "high", "recovery_trigger", trigger["rationale"], override=trigger["manual_override"])
-        selected.add("recovery")
+            sources = {mc.module_digest(s): s for mid in triggers for s in decisions[mid]["sources"]}
+            # Manual-only triggers retain their original user authorization and TTL.
+            if sources:
+                decision("recovery", "selected", "deterministic", "high", "recovery_trigger", "Recovery review triggered by " + ",".join(triggers), sorted(sources.values(), key=mc.canonical_bytes))
+            else:
+                trigger = decisions[triggers[0]]
+                decision("recovery", "selected", "manual", "high", "recovery_trigger", trigger["rationale"], override=trigger["manual_override"])
+            selected.add("recovery")
     module_selection = resolve_module_dependency_closure(
         selected, modules, {mid: item["decision"] for mid, item in decisions.items()})
     module_selection_issues = module_selection["issues"]
@@ -795,11 +802,19 @@ def validate_route_snapshot(decision, *, root=ROOT):
             or profile["recovery_review"] != ("recovery" in selected)
             or ("cyclical" not in selected and profile["cycle_position"] != "unknown")):
         raise ValueError("frozen profile contradicts selected modules")
+    by_id = {item["module_id"]: item for item in decision["module_decisions"]}
+    recovery_item = by_id.get("recovery", {})
+    recovery_manually_suppressed = (
+        recovery_item.get("basis") == "manual"
+        and recovery_item.get("decision") == "rejected"
+        and isinstance(recovery_item.get("manual_override"), dict)
+        and recovery_item["manual_override"].get("override_suppressed_signal") is True
+    )
     if ((selected & {"distressed", "turnaround", "declining"}
          or ("cyclical" in selected and profile["cycle_position"] in RECOVERY_POSITIONS))
-            and "recovery" not in selected):
+            and "recovery" not in selected
+            and not recovery_manually_suppressed):
         raise ValueError("route removed mandatory triggered recovery review")
-    by_id = {item["module_id"]: item for item in decision["module_decisions"]}
     if tuple(map(int, policy["router_version"].split("."))) >= (2, 5, 0):
         for mid, rule in rules.items():
             if rule["predicate"] == "default_diagnostic" and by_id[mid]["decision"] != "selected":
@@ -926,7 +941,7 @@ def validate_recorded_route_execution(decision, *, now_utc, expected_decision_id
     return decision
 
 
-def validate_route_for_execution(decision, *, now_utc, expected_decision_id=None, root=ROOT):
+def validate_route_for_execution(decision, *, now_utc, expected_decision_id=None, root=ROOT, compat_mode=True):
     """Authorize new execution only against a caller-held decision ID.
 
     The route hash detects accidental changes, but is self-computable and does
@@ -936,7 +951,7 @@ def validate_route_for_execution(decision, *, now_utc, expected_decision_id=None
     validate_recorded_route_execution(
         decision, now_utc=now_utc,
         expected_decision_id=expected_decision_id, root=root)
-    if not _current_router_compatible(decision["router_version"]):
+    if not compat_mode and not _current_router_compatible(decision["router_version"]):
         raise ValueError(f"historical router {decision['router_version']} decision cannot be executed")
     if expected_decision_id is None:
         raise ValueError("current route execution requires independently stored decision identity")
@@ -944,8 +959,8 @@ def validate_route_for_execution(decision, *, now_utc, expected_decision_id=None
 
 
 def enforce_route_budget(decision, maximum):
-    if type(maximum) is not int or maximum < decision["dispatch_plan"]["minimum_questions"]:
-        raise ValueError("budget below mandatory core and routed risk questions")
+    if type(maximum) is not int or maximum < 1:
+        raise ValueError("max_questions must be a positive integer")
     return maximum
 
 

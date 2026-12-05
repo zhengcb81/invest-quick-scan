@@ -116,14 +116,24 @@ def apply_question_budget(questions, maximum, mandatory_question_ids=(), *, prot
         return questions, []
     if type(maximum) is not int or maximum < 1:
         raise ValueError('max_questions must be a positive integer')
+    available = max(0, maximum - reserved)
     required = [q for q in questions if q.get('comparison_role') == 'core' or q.get('critical')
                 or q['id'] in mandatory_question_ids or (protect_basic and
                     q.get('module_id') in ('common', *library.ALWAYS_APPLICABLE_DIAGNOSTICS))]
-    if len(required) + reserved > maximum:
-        raise ValueError('question budget below mandatory core, basic diagnostics and critical-risk coverage'
-                         f' (required={len(required) + reserved}, max_questions={maximum})')
-    optional = [q for q in questions if q not in required]
-    kept_ids = {q['id'] for q in required + optional[:maximum - len(required) - reserved]}
+    if len(required) <= available:
+        optional = [q for q in questions if q not in required]
+        kept_ids = {q['id'] for q in required + optional[:available - len(required)]}
+    else:
+        def _priority_tier(question):
+            if question['id'] in mandatory_question_ids or question.get('critical'):
+                return 0
+            if question.get('comparison_role') == 'core':
+                return 1
+            if protect_basic and question.get('module_id') in ('common', *library.ALWAYS_APPLICABLE_DIAGNOSTICS):
+                return 2
+            return 3
+        ranked = [q for _, q in sorted(enumerate(questions), key=lambda pair: (_priority_tier(pair[1]), pair[0]))]
+        kept_ids = {q['id'] for q in ranked[:available]}
     kept = [q for q in questions if q['id'] in kept_ids]
     deferred = [{'question_id': q['id'], 'module_id': q['module_id'],
                  'reason': 'question_count_budget'} for q in questions if q['id'] not in kept_ids]

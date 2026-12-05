@@ -185,6 +185,9 @@
                   "valid_until": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "override_suppressed_signal": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -389,6 +392,9 @@
                   "valid_until": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "override_suppressed_signal": {
+                    "type": "boolean"
                   }
                 },
                 "required": [

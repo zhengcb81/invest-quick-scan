@@ -361,8 +361,12 @@ class IdentityContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "new writes require identity schema 2.1.0"):
             self.validate_entity(legacy)
         new_entity = self._provisional_entity()
-        with self.assertRaisesRegex(ValueError, "legacy read path"):
-            cv.validate_legacy_entity_read(new_entity)
+        # IQS-G15: legacy read path tolerates v2/v2.1 entity fields without upgrading write eligibility.
+        cv.validate_legacy_entity_read(new_entity)
+        bad_v2 = deepcopy(new_entity)
+        bad_v2["securities"][0]["entity_id"] = "ENT_OTHER"
+        with self.assertRaisesRegex(ValueError, "belongs to another entity"):
+            cv.validate_legacy_entity_read(bad_v2)
 
     def test_v2_provisional_scope_receipt_must_match_exact_security_and_source(self):
         entity = self._provisional_entity()
@@ -905,10 +909,22 @@ class IdentityContractTests(unittest.TestCase):
                 self.validate_entity(entity, trusted_identity_receipts={receipt["receipt_id"]: receipt},
                                    trusted_source_bindings=bindings)
 
-        invalid_market = self._provisional_entity_v21()
-        invalid_market["listings"][0]["market"] = "ZZ"
-        with self.assertRaisesRegex(ValueError, "absent from trusted market registry"):
-            self.validate_entity(invalid_market)
+        # IQS-G15: unknown market or missing MIC registry falls back gracefully as unverified.
+        unknown_market = self._provisional_entity_v21()
+        unknown_market["listings"][0]["market"] = "ZZ"
+        unknown_receipt = self._scope_receipt_v21(unknown_market)
+        unknown_bindings = self._bindings_for_v21(unknown_market)
+        self.validate_entity(
+            unknown_market,
+            trusted_identity_receipts={unknown_receipt["receipt_id"]: unknown_receipt},
+            trusted_source_bindings=unknown_bindings,
+        )
+        cv.validate_entity(
+            unknown_market,
+            trusted_identity_receipts={unknown_receipt["receipt_id"]: unknown_receipt},
+            trusted_source_bindings=unknown_bindings,
+            trusted_market_registry=None,
+        )
 
         wrong_market_mic = self._provisional_entity_v21()
         wrong_market_mic["listings"][0].update({"market": "JP", "exchange_mic": "XNAS"})
@@ -1049,6 +1065,44 @@ class IdentityContractTests(unittest.TestCase):
                 wrong_scope, trusted_issuer_states={entity["entity_id"]: "provisional"},
                 trusted_listing_to_issuer={entity["listings"][0]["listing_id"]: entity["entity_id"]},
             )
+
+    def test_g15_provisional_adr_without_mic_provisional_consolidation_and_v2_legacy_read(self):
+        # 1) Provisional ADR carrying adr_ratio without MIC or market registry passes.
+        provisional_adr = self._provisional_entity_v21()
+        provisional_adr["securities"][0].update({
+            "security_type": "adr",
+            "adr_ratio": 8.0,
+            "ordinary_security_ref": None,
+        })
+        provisional_adr["listings"][0].update({"market": "BR", "exchange_mic": None})
+        adr_receipt = self._scope_receipt_v21(provisional_adr)
+        adr_bindings = self._bindings_for_v21(provisional_adr)
+        cv.validate_entity(
+            provisional_adr,
+            trusted_identity_receipts={adr_receipt["receipt_id"]: adr_receipt},
+            trusted_source_bindings=adr_bindings,
+            trusted_market_registry=None,
+        )
+        # 2) Legacy reader tolerates v2.1 entity and v1 entity with v2 metadata fields.
+        cv.validate_legacy_entity_read(provisional_adr)
+        # 3) Consolidated reporting group with provisional subsidiary (and/or provisional primary) passes.
+        sub_id = "ENT_88888888-8888-4888-8888-888888888888"
+        group = self._analysis_subject_v10()
+        group["memberships"].append({
+            "entity_id": sub_id,
+            "role": "consolidated_subsidiary",
+            "valid_from": None,
+            "valid_to": None,
+            "evidence_ref": "https://example.org/provisional-subsidiary",
+        })
+        cv.validate_analysis_subject(
+            group,
+            trusted_issuer_states={group["primary_issuer_id"]: "verified", sub_id: "provisional"},
+        )
+        cv.validate_analysis_subject(
+            group,
+            trusted_issuer_states={group["primary_issuer_id"]: "provisional", sub_id: "provisional"},
+        )
 
     def test_analysis_subject_event_advances_one_revision_and_requires_evidence(self):
         before = self._analysis_subject_v10()

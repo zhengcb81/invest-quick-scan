@@ -1515,9 +1515,17 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
     def test_s06_t3_budget_preserves_basic_and_all_risk_questions(self):
         decision = self.route(self.normal() + [self.fact('distressed', evidence_type='covenant_breach')])
         self.assertEqual(self.compose_route(decision, 'complete')['question_count'], 46)
-        with self.assertRaisesRegex(ValueError, 'budget below mandatory'):
-            self.compose_route(decision, 'invalid24', max_questions=24)
-        self.assertFalse((self.root / 'outputs/invalid24').exists())
+        # IQS-G14: --limit smaller than routed count truncates deterministically by priority.
+        trunc_out = self.root / 'outputs/truncated10'
+        trunc_summary = qs.compose_from_route(
+            decision, trunc_out, now_utc=self.now,
+            expected_route_decision_id=decision['decision_id'], max_questions=10,
+        )
+        trunc_manifest = qs.read_json(trunc_out / 'manifest.json')
+        self.assertEqual(trunc_summary['question_count'], 10)
+        self.assertEqual(trunc_manifest['question_count'], 10)
+        self.assertEqual(len(trunc_manifest['budget_truncated_questions']), 36)
+        self.assertEqual(len(qs.validate_manifest_metric_contract(trunc_manifest)), 10)
         minimum = decision['dispatch_plan']['minimum_questions']
         manifest = self.compose_route(decision, 'budget-floor', max_questions=minimum)
         required = set(decision['dispatch_plan']['mandatory_question_ids'])

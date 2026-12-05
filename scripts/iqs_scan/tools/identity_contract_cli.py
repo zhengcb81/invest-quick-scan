@@ -148,15 +148,15 @@ def _validate_semantics(request: dict[str, Any], wire_profile: str) -> None:
             payload,
             trusted_identity_receipts=trusted["identity_receipts"],
             trusted_source_bindings=trusted["source_bindings"],
-            trusted_market_registry=trusted["market_registry"],
+            trusted_market_registry=trusted.get("market_registry"),
             wire_profile=wire_profile,
         )
         return
     cv.validate_analysis_subject(
         payload,
         trusted_issuer_states=trusted["issuer_states"],
-        trusted_listing_to_issuer=trusted["listing_to_issuer"],
-        trusted_reporting_perimeter_receipts=trusted["reporting_perimeter_receipts"],
+        trusted_listing_to_issuer=trusted.get("listing_to_issuer"),
+        trusted_reporting_perimeter_receipts=trusted.get("reporting_perimeter_receipts"),
     )
 
 

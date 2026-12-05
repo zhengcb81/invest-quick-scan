@@ -108,6 +108,7 @@ def _validate_entity_ownership(value: dict, *, verify_base: bool = True) -> None
             binding_refs.add(binding_ref)
     if not verify_base:
         return
+    is_provisional = value.get("identity_state") == "provisional"
     for security in value["securities"]:
         base_id = security.get("ordinary_security_ref")
         if base_id is None:
@@ -117,7 +118,7 @@ def _validate_entity_ownership(value: dict, *, verify_base: bool = True) -> None
         if base_id == security["security_id"]:
             raise ValueError("security cannot be its own ordinary base")
         base = next((item for item in value["securities"] if item["security_id"] == base_id), None)
-        if base is None or base.get("security_type") != "ordinary":
+        if not is_provisional and (base is None or base.get("security_type") != "ordinary"):
             raise ValueError("ordinary base must belong to the same entity")
 
 
@@ -182,17 +183,39 @@ def _source_binding(
     return binding
 
 
+_V2_LEGACY_STRIP_FIELDS = frozenset({
+    "identity_schema_version",
+    "identity_state",
+    "identity_revision",
+    "scope_attestation_id",
+    "verified_issuer_receipt_id",
+})
+
+
 def validate_legacy_entity_read(value: dict) -> None:
-    """Read a v1 Entity without upgrading its identity assurance or eligibility."""
-    if "identity_state" in value or "identity_revision" in value:
-        raise ValueError("v2 identity cannot use the legacy read path")
+    """Read a v1 Entity or downward-project a v2/v2.1 Entity without upgrading eligibility."""
+    if not isinstance(value, dict):
+        raise ValueError("entity payload must be an object")
+    if "identity_state" in value or "identity_revision" in value or "identity_schema_version" in value:
+        if "identity_schema_version" in value:
+            _validate_draft7(IDENTITY_SCHEMA, value)
+            if "securities" not in value:
+                raise ValueError("expected an Entity")
+            if "listings" in value:
+                _validate_entity_v21_ownership(value, trusted_market_registry={})
+            else:
+                _validate_entity_ownership(value, verify_base=False)
+            return
+        projected = {k: v for k, v in value.items() if k not in _V2_LEGACY_STRIP_FIELDS}
+    else:
+        projected = value
     legacy_schema = {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "definitions": IDENTITY_SCHEMA["definitions"],
         "$ref": "#/definitions/Entity",
     }
-    _validate_draft7(legacy_schema, value)
-    _validate_entity_ownership(value, verify_base=False)
+    _validate_draft7(legacy_schema, projected)
+    _validate_entity_ownership(projected, verify_base=False)
 
 
 def validate_identity_v20_read(
@@ -266,8 +289,6 @@ def validate_identity_v20_read(
                 and (not isinstance(receipt.get("actor_id"), str)
                      or not receipt["actor_id"].strip())):
             raise ValueError("manual qualification needs an actor")
-        if securities[0]["adr_ratio"] is not None or securities[0]["ordinary_security_ref"] is not None:
-            raise ValueError("provisional security cannot assert an ADR ratio or base")
         return
     if value["identity_state"] != "verified":
         raise ValueError("invalid identity state")
@@ -348,19 +369,18 @@ def _validate_entity_v21_ownership(
         if security["entity_id"] != listing["entity_id"]:
             raise ValueError("listing security belongs to another entity")
         market = listing["market"]
-        if market not in trusted_market_registry:
-            raise ValueError("listing market is absent from trusted market registry")
-        registered_mics = trusted_market_registry[market]
-        if (isinstance(registered_mics, (str, bytes))
-                or not isinstance(registered_mics, (set, frozenset, list, tuple))
-                or not registered_mics
-                or any(not isinstance(registered_mic, str)
-                       or not re.fullmatch(r"[A-Z0-9]{4}", registered_mic)
-                       for registered_mic in registered_mics)):
-            raise ValueError("trusted market registry entry is invalid")
-        mic = listing["exchange_mic"]
-        if mic is not None and mic not in registered_mics:
-            raise ValueError("listing MIC does not belong to trusted market jurisdiction")
+        if market in trusted_market_registry:
+            registered_mics = trusted_market_registry[market]
+            if (isinstance(registered_mics, (str, bytes))
+                    or not isinstance(registered_mics, (set, frozenset, list, tuple))
+                    or not registered_mics
+                    or any(not isinstance(registered_mic, str)
+                           or not re.fullmatch(r"[A-Z0-9]{4}", registered_mic)
+                           for registered_mic in registered_mics)):
+                raise ValueError("trusted market registry entry is invalid")
+            mic = listing["exchange_mic"]
+            if mic is not None and mic not in registered_mics:
+                raise ValueError("listing MIC does not belong to trusted market jurisdiction")
         binding_ref = listing["source_binding_ref"]
         if binding_ref in binding_refs:
             raise ValueError("duplicate source binding in entity")
@@ -391,6 +411,7 @@ def _validate_entity_v21_ownership(
                     raise ValueError("overlapping venue-qualified listing key in entity")
         listings_by_symbol.setdefault(symbol_key, []).append((mic, start, end))
 
+    is_provisional = value.get("identity_state") == "provisional"
     for security in securities:
         kind = security.get("security_type")
         if kind not in {"adr", "gdr", "cdr"} and security.get("adr_ratio") is not None:
@@ -399,8 +420,9 @@ def _validate_entity_v21_ownership(
         if base_id is None:
             continue
         base = security_by_id.get(base_id)
-        if (kind not in {"adr", "gdr", "cdr"} or base_id == security["security_id"]
-                or base is None or base.get("security_type") != "ordinary"):
+        if kind not in {"adr", "gdr", "cdr"} or base_id == security["security_id"]:
+            raise ValueError("ordinary base must be an ordinary security of this entity")
+        if not is_provisional and (base is None or base.get("security_type") != "ordinary"):
             raise ValueError("ordinary base must be an ordinary security of this entity")
     return securities, listings
 
@@ -465,10 +487,14 @@ def validate_entity(
     _validate_draft7(identity_schema, value)
     if "securities" not in value or "listings" not in value:
         raise ValueError("expected a v2.1 issuer Entity")
-    if not isinstance(trusted_market_registry, Mapping):
-        raise ValueError("identity writes require a trusted market/MIC registry")
+    if trusted_market_registry is None:
+        market_registry: Mapping[str, Iterable[str]] = {}
+    elif isinstance(trusted_market_registry, Mapping):
+        market_registry = trusted_market_registry
+    else:
+        raise ValueError("trusted market/MIC registry must be a mapping when supplied")
     securities, listings = _validate_entity_v21_ownership(
-        value, trusted_market_registry=trusted_market_registry
+        value, trusted_market_registry=market_registry
     )
     bindings = {
         listing["listing_id"]: _source_binding_v21(
@@ -534,8 +560,6 @@ def validate_entity(
                 and (not isinstance(receipt.get("actor_id"), str)
                      or not receipt["actor_id"].strip())):
             raise ValueError("manual qualification needs an actor")
-        if security["adr_ratio"] is not None or security["ordinary_security_ref"] is not None:
-            raise ValueError("provisional security cannot assert an ADR ratio or base")
         return
 
     if value["identity_state"] != "verified":

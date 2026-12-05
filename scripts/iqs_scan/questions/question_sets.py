@@ -246,9 +246,10 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
             expected_decision_id=expected_route_decision_id)
     chosen, selected, replacements = _published_selection(
         profile, mode, modules, release, route_decision, contexts, package, root=source_root)
+    historical_route = route_v2 and module_contract.parse_version(release['router_version']) < (2, 5, 0)
     required_diagnostics = {q['id'] for module_id in library.ALWAYS_APPLICABLE_DIAGNOSTICS
                             for q in modules[module_id]['questions']}
-    if not required_diagnostics <= {q['id'] for q in chosen}:
+    if not historical_route and not required_diagnostics <= {q['id'] for q in chosen}:
         raise ValueError('new scan requires all basic diagnostics; refresh the frozen route with router 2.5 '
                          'and retain non-meaningful questions as explicit not_applicable')
     mandatory = (route_decision['dispatch_plan']['mandatory_question_ids'] if route_v2 else ())
@@ -303,7 +304,7 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         source_hashes[reference] = module_contract.module_digest(package['format_resources'][reference])
     manifest = {
         'schema_version': '3.1',
-        'selection_policy': 'basic-required-v1',
+        'selection_policy': None if historical_route else 'basic-required-v1',
         'template_version': release['catalog_version'],
         'renderer_version': release['renderer_version'],
         'mode': mode,
@@ -331,7 +332,8 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         resource = module_registry.FACT_BANK_RESOURCE
         source_hashes[resource] = module_contract.module_digest(package['format_resources'][resource])
     if max_questions is not None:
-        manifest['budget_policy'] = 'basic-required-v1'
+        manifest['budget_policy'] = None if historical_route else 'basic-required-v1'
+        manifest['budget_truncated_questions'] = [item['question_id'] for item in deferred]
     if route_decision is not None:
         manifest['route_decision'] = route_decision
         manifest['route_decision_id'] = route_decision['decision_id']
@@ -357,6 +359,7 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         'question_count': len(manifest_questions),
         'modules': selected,
         'deferred_question_ids': [item['question_id'] for item in deferred],
+        'budget_truncated_questions': [item['question_id'] for item in deferred],
         'module_package_id': package['package_id'],
         'output_dir': str(output_dir.resolve()),
     }
