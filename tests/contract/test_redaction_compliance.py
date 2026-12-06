@@ -122,6 +122,9 @@ def test_redaction_resists_quadratic_redos_chains():
         ("unclosed_cookie_4k", 'Cookie: session="' + "a" * 4000),
         ("bearer_alpha_4k", "Bearer " + "a" * 4000),
         ("basic_alpha_4k", "Basic " + "a" * 4000),
+        ("cookie_spaces_4k", "Cookie:" + " " * 4000 + "x"),
+        ("set_cookie_spaces_4k", "Set-Cookie:" + " " * 4000 + "x"),
+        ("cookie_spaces_fold_miss_4k", "Cookie:" + " " * 4000 + "\\n!"),
     )
     for label, payload in payloads:
         started = time.perf_counter()

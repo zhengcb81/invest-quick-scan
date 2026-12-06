@@ -94,7 +94,7 @@ _COOKIE_HEADER_START = re.compile(rf"(?i){_COOKIE_FIELD}")
 _BARE_FOLD_START = re.compile(r"(?i)\b(?:bearer|basic)[ \t]*\r?\n?$")
 _RENDERED_AUTH_FOLD = re.compile(
     rf"(?i)(?:(?P<hdr>{_AUTH_FIELD})(?:{_AUTH_SCHEME}(?:[ \t]+[^\s\\\"']+)?[ \t]*)?"
-    rf"|(?P<chdr>{_COOKIE_FIELD})(?:[^\\\r\n\"']*)?"
+    rf"|(?P<chdr>{_COOKIE_FIELD})(?:[^\s\\\"'][^\\\r\n\"']*)?"
     r"|(?P<bare>\b(?:bearer|basic))[ \t]*)"
     r"(?:(?:\\+r\\+n|\\+[rn])(?:[ \t]|\\+t)+[^\s\\\"'][^\\\r\n\"']*)+"
 )
