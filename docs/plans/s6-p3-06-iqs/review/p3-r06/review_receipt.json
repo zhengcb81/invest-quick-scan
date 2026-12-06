@@ -2,10 +2,10 @@
   "schema_version": "anti-trick-review-receipt/1",
   "card_id": "P3-R06",
   "repo": "invest-quick-scan",
-  "commit_sha": "b5174e6986cf947342c5df43df9ce33376ac32ae",
+  "commit_sha": "bb821fd7fd98539918f3f08f927b5ce01bb1e56f",
   "verdict": "ACCEPTED",
   "blocking_findings": [],
-  "adversarial_probe_run": "3-round independent read-only adversarial audit ACCEPTED on ad0a8640 + 9-file CI remediation commit b5174e6986cf947342c5df43df9ce33376ac32ae (fixing all 57 dual-platform CI failures across 13 suites while preserving every review fix): verify-manifest v2.0.0 valid=true; scan --strict --no-slack --zero-rule AT-11/13/14 exit=0 (0 cycles, 0 slack, AT-06=5 pre-existing verbatim at 299bc08, AT-11/13/14=0); ci-contract valid=true; ruff check scripts tests exit=0; mypy scripts exit=0 (292 files, Win+Linux); redaction 32/32 + 4/4 + Cookie/prose/bearer26/idempotence + linear ReDoS (bearer_8k=3.41ms, cookie_8k=4.05ms, hyphen_8k=12.41ms); repo_coverage_findings=0; 17-suite regression pytest 468 passed / 0 failed (Windows) & 458 passed / 0 failed (WSL Linux ext4).",
+  "adversarial_probe_run": "3-round independent read-only adversarial audit ACCEPTED on ad0a8640 + CI remediation commits b5174e69 & bb821fd7fd98539918f3f08f927b5ce01bb1e56f (restoring structural envelope assertions verbatim in test_runtime_feedback_boundaries.py; 35/35 passed): verify-manifest v2.0.0 valid=true; scan --strict --no-slack --zero-rule AT-11/13/14 exit=0 (0 cycles, 0 slack, AT-06=5 pre-existing verbatim at 299bc08, AT-11/13/14=0); ci-contract valid=true; ruff check scripts tests exit=0; mypy scripts exit=0 (292 files, Win+Linux); redaction 32/32 + 4/4 + Cookie/prose/bearer26/idempotence + linear ReDoS (bearer_8k=3.41ms, cookie_8k=4.05ms, hyphen_8k=12.41ms); repo_coverage_findings=0; 17-suite regression pytest 468 passed / 0 failed (Windows) & 458 passed / 0 failed (WSL Linux ext4).",
   "file_sha256": {
     "tools/anti_trick_gate_spec/spec_manifest.json": "97a3f0ffdef28c00dbe31bf72bd962e4eda151197dd83c2aa25fa476bdfbbbd6",
     "scripts/iqs_scan/foundation/cli_bootstrap.py": "15a85efbaecfacc111fe7286cca0ca5ba985903c2dd4667f2a65aab7f1bbd741",
