@@ -5,11 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from contextlib import contextmanager
 from pathlib import Path
 import re
+import threading
 import time
 import uuid
 from collections.abc import Callable
+from typing import Protocol
 
 
 from .dashboard_job_catalog import read_job_catalog
@@ -87,12 +90,19 @@ def write_batch_file(path, value):
         pending.unlink(missing_ok=True)
 
 
+class BatchRecordsTransaction(Protocol):
+    """One closed-on-exit write scope for durable batch records."""
+
+    def write(self, record: dict) -> None: ...
+
+
 class BatchRecords:
     """Persist and validate one original batch or explicitly enumerate all batches."""
 
     def __init__(self, root: Path, order_entries: Callable[[list[dict]], list[dict]]):
         self.__root = root
         self.__order_entries = order_entries
+        self.__active = threading.local()
 
     @staticmethod
     def has_records(root):
@@ -140,6 +150,25 @@ class BatchRecords:
         return [self.__load(path) for path in sorted(self.__root.glob("batch-*.json"))]
 
     def write(self, record: dict) -> None:
+        """Write through an open transaction; refuse an unguarded write."""
+        transaction = getattr(self.__active, "binding", None)
+        if transaction is None:
+            raise RuntimeError("batch_records_write_outside_transaction")
+        transaction.write(record)
+
+    @contextmanager
+    def transaction(self):
+        """Open the only writable scope; it is closed when the block exits."""
+        binding = _BatchRecordsTransaction(self)
+        previous = getattr(self.__active, "binding", None)
+        self.__active.binding = binding
+        try:
+            yield binding
+        finally:
+            self.__active.binding = previous
+            binding.close()
+
+    def _persist(self, record: dict) -> None:
         write_batch_file(self.path(record["batch_id"]), record)
 
     @staticmethod
@@ -150,3 +179,19 @@ class BatchRecords:
             and re.fullmatch(r"[a-f0-9]{64}", str(entry.get("bundle_fingerprint", ""))) is not None
             and entry.get("state") in {"selected", "launching", "running", "attached", "owner_ready", "blocked", "failed"}
             and (entry.get("run_id") is None or re.fullmatch(r"run-[a-f0-9]{32}", str(entry["run_id"])) is not None))
+
+
+class _BatchRecordsTransaction:
+    """One closed-on-exit write scope; a late write touches no byte."""
+
+    def __init__(self, records: BatchRecords):
+        self.__records = records
+        self.__closed = False
+
+    def close(self) -> None:
+        self.__closed = True
+
+    def write(self, record: dict) -> None:
+        if self.__closed:
+            raise RuntimeError("batch_records_transaction_closed")
+        self.__records._persist(record)

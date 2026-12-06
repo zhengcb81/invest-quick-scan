@@ -214,7 +214,7 @@ def test_same_session_orphan_is_reconcilable_without_reapplying(setup):
     jobs.state_root.mkdir()
     job_id='prepjob_'+'1'*32
     preparer.result={'execution_bundles':[]}
-    jobs._write(jobs._path(job_id),{'protocol':'iqs.preparation_job/1.0.0','job_id':job_id,
+    jobs._persist(jobs._path(job_id),{'protocol':'iqs.preparation_job/1.0.0','job_id':job_id,
         **SELECTION,'state':'preparing','session':jobs.session})
     assert jobs.get(job_id)['state']=='needs_original_inspection'
     assert 'reconcile' in jobs.get(job_id)['allowed_actions']
