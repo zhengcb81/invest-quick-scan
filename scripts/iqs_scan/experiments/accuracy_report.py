@@ -1,7 +1,6 @@
 """Offline, reproducible arithmetic over diagnostic final answers, not web truth."""
 import argparse
 from collections import defaultdict
-from decimal import Decimal
 from pathlib import Path
 from . import accuracy_pilot as p
 from . import accuracy_assessment as a

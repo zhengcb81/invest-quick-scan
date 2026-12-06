@@ -30,10 +30,8 @@ li{{margin:.2rem 0}}
 def render(export_dir, observation_path=None):
     export = Path(export_dir)
     run = json.loads((export / "research-run.json").read_text(encoding="utf-8"))
-    observation = {}
     if observation_path and Path(observation_path).is_file():
-        observation = json.loads(Path(observation_path).read_text(encoding="utf-8"))
-    runtime = observation.get("runtime_summary") or {}
+        json.loads(Path(observation_path).read_text(encoding="utf-8"))
     cards = []
     statuses = {}
     for slot in run.get("slots", []):

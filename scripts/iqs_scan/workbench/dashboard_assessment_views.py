@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import logging
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from . import dashboard_company_projection as projection
@@ -14,6 +15,8 @@ from .dashboard_iqs_link import (
     safe_absolute_company_return,
     safe_entity_id,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 def pin_company_result_route(iqs_link, snapshot):
     """Attach one validated owner snapshot's exact identity and scope to results."""
@@ -81,6 +84,7 @@ class AssessmentViews:
         try:
             verdict = self._return_bridge().verify(entity_id, return_to)
         except Exception as error:
+            _LOGGER.debug("Return bridge verification failed for %s", entity_id, exc_info=True)
             self._record_failure(error, "owner.return.verify")
             return False
         return verdict.get('confirmed') is True
@@ -142,6 +146,7 @@ class AssessmentViews:
             try:
                 confirmed = bool(prefetch['mapping'].result())
             except Exception:
+                _LOGGER.debug("Prefetched return mapping failed for %s", entity_id, exc_info=True)
                 confirmed = False
         # B03: a company-scoped return that names a DIFFERENT company than the
         # link being composed is cross-scope injection; collapse it to the plain
@@ -172,6 +177,7 @@ class AssessmentViews:
                 else:
                     history = self._read_owner_history(entity_id)
             except Exception as exc:
+                _LOGGER.debug("Owner history read failed for %s", entity_id, exc_info=True)
                 self._record_failure(exc, 'company.history')
                 # An unreadable owner is NOT "no observations"; the state stays
                 # `unreadable` so the count is never mistaken for a real zero.

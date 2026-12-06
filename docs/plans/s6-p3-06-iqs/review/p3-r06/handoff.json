@@ -1,0 +1,25 @@
+{
+  "card": "P3-R06",
+  "repo": "invest-quick-scan",
+  "branch": "codex/p3-r06-iqs-20261205",
+  "base_sha": "299bc08f49c68a3897645d0818999de32d226427",
+  "source_sha": "bb821fd7fd98539918f3f08f927b5ce01bb1e56f",
+  "spec_version": "2.0.0",
+  "spec_manifest_sha256": "97a3f0ffdef28c00dbe31bf72bd962e4eda151197dd83c2aa25fa476bdfbbbd6",
+  "metrics": {
+    "scanned_files": 292,
+    "internal_import_edges": 671,
+    "cycle_node_count": 0,
+    "cycle_edge_count": 0,
+    "baseline_slack": 0,
+    "at06_count": 5,
+    "at11_count": 0,
+    "at13_count": 0,
+    "at14_count": 0,
+    "mypy_files": 292,
+    "redaction_vectors": "32/32 + 4/4 benign + Cookie/prose/idempotence + linear ReDoS <31ms",
+    "rollover_scenarios": "R01-R05 (real CLI rc=0/2) + Win32 0 visible console windows"
+  },
+  "review_verdict": "ACCEPTED",
+  "review_receipt": "docs/plans/s6-p3-06-iqs/review/p3-r06/review_receipt.json"
+}

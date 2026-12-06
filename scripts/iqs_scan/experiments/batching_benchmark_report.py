@@ -97,7 +97,7 @@ def summarize(run,routes=None):
             retried_items=follow['requested'] if follow else 0,successful_repair_items=len(new_ids),
             final_valid_rows=len(first_ids|new_ids),total_wall_s=round(parent['wall_s']+(follow['wall_s'] if follow else 0),3),
             remaining_invalid=len(set(parent['question_ids'])-(first_ids|new_ids))))
-    events=[json.loads(l) for l in (run/'attempts.jsonl').read_text(encoding='utf-8').splitlines()]
+    events=[json.loads(line) for line in (run/'attempts.jsonl').read_text(encoding='utf-8').splitlines()]
     reserve={e['attempt_id']:e for e in events if e['event']=='reserved'}
     finished={e['attempt_id']:e for e in events if e['event']=='finished'}
     ledger=b.Ledger(run)

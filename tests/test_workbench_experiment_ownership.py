@@ -8,7 +8,9 @@ import sys
 
 import pytest
 
-from test_owner_job_cli import call, product
+from test_owner_job_cli import call, product as _product_fixture
+
+product = _product_fixture
 
 
 ROOT = Path(__file__).resolve().parents[1]

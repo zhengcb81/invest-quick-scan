@@ -12,7 +12,6 @@ from iqs_scan import REPO_ROOT
 import hashlib
 import json
 from datetime import datetime, timedelta
-from pathlib import Path
 from typing import Any
 
 from jsonschema import Draft202012Validator

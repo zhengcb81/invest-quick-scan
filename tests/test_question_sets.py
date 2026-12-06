@@ -16,9 +16,9 @@ from unittest import mock
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
 from iqs_scan.questions import question_sets as qs
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def core_constructs(modules=None):

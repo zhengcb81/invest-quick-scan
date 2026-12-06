@@ -1,13 +1,12 @@
 """Offline boundary regressions. Each fixture owns its root; no key or HTTP."""
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from iqs_scan.experiments import accuracy_followup as f
+
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class FollowupTests(unittest.TestCase):

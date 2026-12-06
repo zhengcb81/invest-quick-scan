@@ -78,7 +78,7 @@ def legacy_policy(ttl_hours: int) -> dict[str, Any]:
 
 def candidate_policy(clock_rules: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
     """Candidate per-clock policy. Defaults are honest nulls (undecided)."""
-    rules = {
+    rules: dict[str, dict[str, Any]] = {
         "fact_valid_clock": {
             "max_age_hours": 24,
             "on_missing": "refresh",

@@ -1,7 +1,6 @@
 """Pure named review intake validation; claims are never verified identity."""
 
 import copy
-from pathlib import Path
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
 from . import query_contract as core
 from iqs_scan.foundation import api as module_contract

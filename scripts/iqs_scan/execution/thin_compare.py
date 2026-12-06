@@ -7,6 +7,9 @@ import json
 import shutil
 from pathlib import Path
 
+from iqs_scan.questions import api as question_sets
+from .thin_scan import default_basic_questions
+
 NAMES = {
     "thin-scan-catl-2026-10-18": "宁德时代",
     "thin-scan-000026-2026-10-18": "飞亚达",
@@ -43,8 +46,6 @@ def main() -> int:
         shutil.copyfile(answers_path, target / "answers.json")
         if (directory / "index.html").is_file():
             shutil.copyfile(directory / "index.html", target / "index.html")
-    from .thin_scan import default_basic_questions
-    from iqs_scan.questions import api as question_sets
     basic = default_basic_questions()
     _, modules = question_sets.load_active_bank()
     aggregate_ids = {q['id'] for q in basic if q.get('aggregation') != 'diagnostic'}
@@ -58,7 +59,7 @@ def main() -> int:
     for q in basic:
         if q["dimension"] not in dimension_order:
             dimension_order.append(q["dimension"])
-    questions = {}
+    questions: dict[str, str] = {}
     for company in companies:
         for answer in company["doc"]["answers"]:
             questions.setdefault(answer["question_id"], answer["question"])

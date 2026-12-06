@@ -4,13 +4,12 @@ Covers scenarios: ID-01, ID-02, ID-03, ID-04, UNI-04.
 import json
 from copy import deepcopy
 from pathlib import Path
-import sys
 import unittest
 from jsonschema import validate, ValidationError
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import contract_validation as cv
+
+ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schemas/quick_scan/identity.schema.json"
 
 

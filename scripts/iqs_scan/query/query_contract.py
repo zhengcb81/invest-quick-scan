@@ -10,7 +10,7 @@ from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from iqs_scan.foundation import api as module_contract
-from iqs_scan.foundation.api import read_bundled_schema
+from iqs_scan.foundation.api import read_bundled_schema, validate_profile_descriptor
 from iqs_scan.answers import api as standard_answers
 from referencing import Registry, Resource
 
@@ -260,7 +260,6 @@ def validate_original_semantics(obs,*,row,owner_ref,request,watermark,subject_re
             raise ValueError('query_unbound_history_in_current_profile')
         binding=row['subject_binding']
         if obs.get('schema_version')=='1.2.0':
-            from iqs_scan.foundation.api import validate_profile_descriptor
             if binding.get('protocol')!='stockwiki.observation_subject_binding/1.1.0':
                 raise ValueError('query_vendor_subject_binding_required')
             validate_profile_descriptor(binding.get('execution_profile'))

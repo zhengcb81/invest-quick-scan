@@ -1,9 +1,12 @@
 """Apply an import using the exact receiver and original execution owners."""
 
 from functools import partial
+import logging
 
 from ..foundation.api import record_operation_failure
 from .dashboard_configuration import ProductError
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def record_partial_failure(error, stage, directory):
@@ -32,6 +35,7 @@ def apply_import(owner, bundle, body, *, execution, workspace, record_failure, a
             try:
                 result['ack_reconciliation']=execution.acknowledge_delivery(bundle,result['receipt'])
             except Exception as exc:
+                _LOGGER.debug("Delivery ack reconciliation failed", exc_info=True)
                 result['ack_reconciliation']={'status':'pending','error_code':getattr(exc,'code','ack_reconciliation_failed'),
                     'failure_diagnostic': record_failure(exc, 'delivery.ack.apply'),
                     'notice':'StockWiki已产生回执；原StockQA未确认，重试会复用原回执。'}
@@ -77,8 +81,10 @@ def deliver_scope(bundle_id, *, execution, receiver, workspace, diagnostic_root)
                     if set(mapping.values()) <= done:
                         outcomes.append({"package_id": package_id, "status": "already_present", "ack_reconciliation": result})
                 except Exception as error:
+                    _LOGGER.debug("Delivery ack lookup failed for package %s", package_id, exc_info=True)
                     log_failure(error, "delivery.ack.lookup")
         except Exception as error:
+            _LOGGER.debug("Delivery receivers lookup failed for %s", bundle_id, exc_info=True)
             log_failure(error, "delivery.receivers.lookup")
 
     result = {"status": "delivered", "items": outcomes, "referenced_question_ids": referenced,
@@ -105,6 +111,7 @@ def deliver_scope(bundle_id, *, execution, receiver, workspace, diagnostic_root)
                              "package_id": imported.get("receipt", {}).get("package_id"),
                              "ack_reconciliation": imported.get("ack_reconciliation")})
         except Exception as error:
+            _LOGGER.debug("Delivery import failed for bundle %s", name, exc_info=True)
             outcomes.append({"bundle_id": name, "status": "pending",
                              "error_code": getattr(error, "code", "delivery_interrupted"),
                              "failure_diagnostic": log_failure(error, "delivery.import")})

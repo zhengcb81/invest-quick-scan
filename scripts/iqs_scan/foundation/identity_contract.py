@@ -142,6 +142,8 @@ def _identity_receipt(
             or any(status != "active" for status in active_fields)):
         raise ValueError("identity receipt does not bind this active revision")
     recorded_at = receipt.get("recorded_at")
+    if not isinstance(recorded_at, str):
+        raise ValueError("identity receipt needs a UTC recorded_at")
     try:
         parsed_at = datetime.fromisoformat(recorded_at.replace("Z", "+00:00"))
     except (AttributeError, ValueError) as exc:

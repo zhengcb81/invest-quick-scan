@@ -39,8 +39,8 @@ def main() -> int:
             {
                 "entity_id": r["entity_id"],
                 "name": r["name"],
-                "tickers": [l.get("ticker") for l in r.get("listings") or []],
-                "markets": [l.get("market") for l in r.get("listings") or []],
+                "tickers": [listing.get("ticker") for listing in r.get("listings") or []],
+                "markets": [listing.get("market") for listing in r.get("listings") or []],
                 "subject_ready": r["entity_id"] in subjects,
                 "reason": "没有 owner 路由（route/policy/admission 未建立）",
             }

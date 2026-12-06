@@ -2,10 +2,13 @@
 
 from dataclasses import dataclass
 import json
+import logging
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+_logger = logging.getLogger(__name__)
 
 
 class ReceiptLookupUnavailable(RuntimeError):
@@ -36,6 +39,8 @@ class StockQAReceiptLookup:
                     timeout=self.timeout_seconds,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )
+                if child.stderr:
+                    _logger.debug("StockQA receipt lookup stderr: %s", child.stderr.strip()[:200])
                 response = json.loads(child.stdout)
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 raise ReceiptLookupUnavailable("StockQA receipt command could not be read") from error

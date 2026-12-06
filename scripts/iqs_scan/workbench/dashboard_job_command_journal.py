@@ -142,7 +142,7 @@ class _FileCommandSubmission:
             raise OwnerJobError("idempotency_index_dangling",
                 "幂等索引指向的命令记录缺失；提交被拒绝，请核对owner-jobs目录。", 409,
                 details={"command_id": index["command_id"], "index_error": error.code}) from error
-        if record.get("idempotency_key") != self.__idempotency_key:
+        if record is None or record.get("idempotency_key") != self.__idempotency_key:
             raise OwnerJobError("idempotency_index_corrupt", "幂等索引与原命令不匹配。", 409)
         return record
 

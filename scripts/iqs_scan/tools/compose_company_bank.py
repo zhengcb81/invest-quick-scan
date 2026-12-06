@@ -9,7 +9,6 @@ from iqs_scan import REPO_ROOT
 
 import argparse
 import json
-import sys
 from pathlib import Path
 
 ROOT = REPO_ROOT

@@ -10,13 +10,12 @@ import copy
 from datetime import date, datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
 
 from ._schema_resources import read_schema_json
-from .canonical_json import canonical_bytes, digest, unique_json_object
+from .canonical_json import canonical_bytes as canonical_bytes, digest, unique_json_object
 
 API_PROTOCOL = "iqs.shared-contracts-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
@@ -70,7 +69,10 @@ _unique_object = unique_json_object
 
 
 def _version(value: str) -> tuple[int, int, int]:
-    return tuple(int(part) for part in value.split("."))
+    parts = [int(part) for part in value.split(".")]
+    if len(parts) != 3:
+        raise ValueError(f"invalid semantic version: {value!r}")
+    return (parts[0], parts[1], parts[2])
 
 
 def parse_version(value: str) -> tuple[int, int, int]:

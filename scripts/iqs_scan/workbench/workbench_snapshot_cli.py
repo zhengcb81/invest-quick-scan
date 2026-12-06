@@ -5,14 +5,19 @@ import json
 from pathlib import Path
 import sys
 
-from ..foundation.api import RuntimeArgumentParser, record_operation_failure, redact_diagnostic_text
+from ..foundation.api import (
+    RuntimeArgumentParser,
+    record_operation_failure,
+    redact_diagnostic_text,
+    run_cli_entrypoint,
+)
 
 from .dashboard_configuration import ProductError
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .workbench_snapshot import build_workbench_snapshot, write_workbench_snapshot
 
 
-def main(argv=None, *, default_data_root: Path | None = None) -> int:
+def _main(argv=None, *, default_data_root: Path | None = None) -> int:
     parser = RuntimeArgumentParser(description=__doc__)
     parser.add_argument(
         "--data-root", type=Path, default=default_data_root, required=default_data_root is None,
@@ -45,3 +50,10 @@ def main(argv=None, *, default_data_root: Path | None = None) -> int:
                       "availability": snapshot["availability"], "model_calls": 0,
                       "network_calls": 0}, ensure_ascii=False))
     return 0
+
+
+def main(argv=None, *, default_data_root: Path | None = None) -> int:
+    return run_cli_entrypoint(
+        lambda: _main(argv, default_data_root=default_data_root),
+        stage="iqs.snapshot",
+    )

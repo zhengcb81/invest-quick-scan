@@ -6,8 +6,10 @@ import sys
 
 import pytest
 
-from test_dashboard_delivery import delivery, TARGET, SOURCE
+from test_dashboard_delivery import delivery as _delivery_fixture, TARGET, SOURCE
 from iqs_scan.workbench.dashboard_owner import _env
+
+delivery = _delivery_fixture
 
 
 def _delivery_rows(bundle):

@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from . import facts_registry
 from .report_links import local_report_link
 
 ROOT = REPO_ROOT
@@ -150,7 +151,6 @@ def main(argv=None):
                 + '只做结构/单位/期间/引用一致性；不是金融准确性或投资结论</span></div>')
     verdicts_dir = ROOT/"docs/implementation/reviews/financial-verdicts"
     reviewed = len(list(verdicts_dir.glob("*.json"))) if verdicts_dir.is_dir() else 0
-    from . import facts_registry
     packs = facts_registry.discover(ROOT/"docs/implementation/reviews")
     facts_index = ROOT/"docs/implementation/reviews/facts-packs-index.html"
     facts_card = ""

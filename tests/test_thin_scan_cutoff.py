@@ -126,7 +126,6 @@ def test_late_sources_alone_produce_the_cutoff_summary(monkeypatch):
              "date": "2026-10-25", "site": "x"}], None))
 
         out = tmp / "out"
-        result = thin_scan.main.__wrapped__ if hasattr(thin_scan.main, "__wrapped__") else None
         # main() parses argv; drive it through the CLI instead.
         proc = subprocess.run(
             [sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/thin_scan.py"),

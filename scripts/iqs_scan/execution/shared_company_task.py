@@ -7,6 +7,8 @@ through StockQA's versioned public API; it never reconstructs owner state.
 
 from __future__ import annotations
 
+from . import shared_company_ports
+
 COMPANY_SCAN_TASK_PORT_PROTOCOL = "stockqa.company_scan_task_port/1.0.0"
 
 
@@ -15,9 +17,7 @@ class NativeTaskRejected(ValueError):
 
 
 def _current_owner_api_protocols():
-    from .shared_company_ports import current_owner_api_protocols
-
-    return current_owner_api_protocols()
+    return shared_company_ports.current_owner_api_protocols()
 
 
 def _create_owner_task(operation, lifecycle, **kwargs):

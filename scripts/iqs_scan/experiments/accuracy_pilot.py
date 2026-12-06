@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import math
 import os
 import random
@@ -19,6 +20,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from . import batching_benchmark as b
 
+_LOGGER = logging.getLogger(__name__)
 REFERENCE = b.ROOT/'docs/implementation/experiments/accuracy-reference-2026-10-07.json'
 SOURCES = ['scripts/iqs_scan/experiments/accuracy_pilot.py','scripts/iqs_scan/experiments/batching_benchmark.py',
     'scripts/iqs_scan/__init__.py',
@@ -271,6 +273,7 @@ def request(run,module,delegate,ledger,slug,route,variant,qs,arm,warm=False):
         except (ValueError,TypeError) as exc:
             result.update(state='invalid_answer',parse_error=type(exc).__name__+':'+str(exc)[:100],final_content_sha256=hashlib.sha256(content.encode()).hexdigest())
     except Exception as exc:
+        _LOGGER.debug("Accuracy pilot arm execution failed", exc_info=True)
         result['exception_type']=type(exc).__name__
     result.update(receipt=observer.receipt,wall_s=round(time.monotonic()-start,3))
     b.write_json(run/'results'/(arm+'.json'),result)

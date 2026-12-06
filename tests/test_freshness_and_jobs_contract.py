@@ -6,14 +6,13 @@ import unittest
 
 from jsonschema import Draft7Validator, FormatChecker, ValidationError
 
-ROOT = Path(__file__).resolve().parents[1]
-import sys
-sys.path.insert(0, str(ROOT / "scripts"))
 # Canonical package entry (P3-06A): the same objects the retired top-level
 # shims forwarded to, so these rules keep passing when the controller exits
 # the 145 compat shims.
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.foundation import work_contract as wc
+
+ROOT = Path(__file__).resolve().parents[1]
 
 SCHEMA = json.loads((ROOT / "schemas/quick_scan/work.schema.json").read_text(encoding="utf-8"))
 

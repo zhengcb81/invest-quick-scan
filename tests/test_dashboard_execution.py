@@ -8,9 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT/'scripts'))
 from iqs_scan.workbench import dashboard_execution as gateway_module
+
+ROOT = Path(__file__).resolve().parents[1]
 ExecutionGateway = gateway_module.ExecutionGateway
 DashboardExecutionError = gateway_module.DashboardExecutionError
 

@@ -27,10 +27,29 @@ import os
 from pathlib import Path
 import sys
 from time import monotonic_ns
+from typing import Any, Callable
 
 from .. import REPO_ROOT
 from ..foundation.api import (RuntimeArgumentParser, operation_scope, operation_state_root,
                               record_operation_checkpoint, record_operation_failure)
+
+append_feedback: Callable[..., Any] | None
+diagnose_feedback: Callable[..., Any] | None
+feedback_path: Callable[..., Any] | None
+try:
+    from ..foundation.api import (
+        FEEDBACK_ATTEMPT_ENV,
+        append_feedback,
+        diagnose_feedback,
+        feedback_path,
+    )
+    _FEEDBACK_AVAILABLE = True
+except ImportError:
+    FEEDBACK_ATTEMPT_ENV = ""
+    append_feedback = None
+    diagnose_feedback = None
+    feedback_path = None
+    _FEEDBACK_AVAILABLE = False
 
 REQUIRED_FILES = ("answers.json", "run-log.json", "index.html")
 RUNS_ROOT_ENV = "IQS_FEEDBACK_RUNS_ROOT"
@@ -181,14 +200,7 @@ def inspect_run(run_dir: Path) -> CheckRead:
 def _observe(run_dir: Path, checked: CheckRead, previous: Path | None) -> None:
     if not checked.source_sha256 or not os.environ.get("RESEARCH_FEEDBACK_OUT", "").strip():
         return
-    try:
-        from ..foundation.api import (
-            FEEDBACK_ATTEMPT_ENV,
-            append_feedback,
-            diagnose_feedback,
-            feedback_path,
-        )
-    except ImportError:
+    if not _FEEDBACK_AVAILABLE or feedback_path is None or append_feedback is None or diagnose_feedback is None:
         # The native read also supports a Python installation with no IQS extras.
         with suppress(OSError, ValueError):
             print("feedback observation skipped (ImportError)", file=sys.stderr)

@@ -3,12 +3,9 @@
 import hashlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys_path = str(ROOT / "scripts")
-import sys
-
-sys.path.insert(0, sys_path)
 from iqs_scan.execution import search_exposure_binding as binding
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def exposure(tmp_path, **overrides):

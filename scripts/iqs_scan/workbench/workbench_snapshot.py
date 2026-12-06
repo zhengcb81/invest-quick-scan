@@ -9,14 +9,17 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
-import sys
 import tempfile
 from typing import Any
 
 from iqs_scan.foundation.api import read_json
 from iqs_scan.questions.api import ALWAYS_APPLICABLE_DIAGNOSTICS, load_library
+from .dashboard_owner import OwnerGateway
+
+_LOGGER = logging.getLogger(__name__)
 
 
 PROTOCOL = "iqs.workbench-snapshot/1.0.0"
@@ -137,10 +140,14 @@ def _artifact_anchors(root: Path, reference: str, expected_sha256: str | None,
 
 def _lock_diff(left: dict[str, Any], right: dict[str, Any], root: Path,
                source_paths: set[Path]) -> dict[str, Any]:
-    left_modules = {item.get("module_id"): item for item in left.get("modules", [])
-                    if isinstance(item, dict) and isinstance(item.get("module_id"), str)}
-    right_modules = {item.get("module_id"): item for item in right.get("modules", [])
-                     if isinstance(item, dict) and isinstance(item.get("module_id"), str)}
+    left_modules: dict[str, dict[str, Any]] = {
+        mid: item for item in left.get("modules", [])
+        if isinstance(item, dict) and isinstance((mid := item.get("module_id")), str)
+    }
+    right_modules: dict[str, dict[str, Any]] = {
+        mid: item for item in right.get("modules", [])
+        if isinstance(item, dict) and isinstance((mid := item.get("module_id")), str)
+    }
     question_diffs: list[dict[str, Any]] = []
     comparable = True
     for module_id in sorted(set(left_modules) | set(right_modules)):
@@ -150,25 +157,31 @@ def _lock_diff(left: dict[str, Any], right: dict[str, Any], root: Path,
             question_diffs.append({"category": "incomparable", "module_id": module_id,
                                    "field": "module", "synthetic": False})
             continue
-        left_semantics = {item.get("question_id"): item for item in left_module.get("question_semantics", [])
-                          if isinstance(item, dict) and isinstance(item.get("question_id"), str)}
-        right_semantics = {item.get("question_id"): item for item in right_module.get("question_semantics", [])
-                           if isinstance(item, dict) and isinstance(item.get("question_id"), str)}
-        left_anchors = _artifact_anchors(root, left_module.get("artifact_ref"),
-                                         left_module.get("artifact_sha256"), source_paths)
-        right_anchors = _artifact_anchors(root, right_module.get("artifact_ref"),
-                                          right_module.get("artifact_sha256"), source_paths)
+        left_semantics: dict[str, dict[str, Any]] = {
+            qid: item for item in left_module.get("question_semantics", [])
+            if isinstance(item, dict) and isinstance((qid := item.get("question_id")), str)
+        }
+        right_semantics: dict[str, dict[str, Any]] = {
+            qid: item for item in right_module.get("question_semantics", [])
+            if isinstance(item, dict) and isinstance((qid := item.get("question_id")), str)
+        }
+        left_ref = left_module.get("artifact_ref")
+        left_anchors = _artifact_anchors(root, left_ref, left_module.get("artifact_sha256"), source_paths) if isinstance(left_ref, str) else None
+        right_ref = right_module.get("artifact_ref")
+        right_anchors = _artifact_anchors(root, right_ref, right_module.get("artifact_sha256"), source_paths) if isinstance(right_ref, str) else None
         for question_id in sorted(set(left_semantics) | set(right_semantics)):
             before, after = left_semantics.get(question_id), right_semantics.get(question_id)
-            if before is None:
+            if before is None and after is not None:
                 question_diffs.append({"category": "question_added", "question_id": question_id,
                                        "module_id": module_id, "after": after.get("definition_sha256"),
                                        "synthetic": False})
                 continue
-            if after is None:
+            if after is None and before is not None:
                 question_diffs.append({"category": "question_removed", "question_id": question_id,
                                        "module_id": module_id, "after": before.get("definition_sha256"),
                                        "synthetic": False})
+                continue
+            if before is None or after is None:
                 continue
             if before.get("definition_sha256") != after.get("definition_sha256"):
                 question_diffs.append({"category": "semantics_changed", "question_id": question_id,
@@ -350,6 +363,7 @@ def build_workbench_snapshot(data_root: Path, config: dict[str, Any], *, owner: 
         payload["bank"] = _load_bank(root, source_paths)
         availability["bank"] = "available"
     except Exception as error:  # section-local failure must not hide product APIs
+        _LOGGER.debug("Workbench snapshot bank load failed", exc_info=True)
         warnings.append(_unavailable("bank", getattr(error, "code", "bank_unavailable"),
                                      "题库或评分配置暂不可用；公司结果和扫描服务仍可使用。"))
 
@@ -357,15 +371,16 @@ def build_workbench_snapshot(data_root: Path, config: dict[str, Any], *, owner: 
         payload["versions"] = _load_versions(root, source_paths)
         availability["versions"] = "available"
     except Exception as error:
+        _LOGGER.debug("Workbench snapshot versions load failed", exc_info=True)
         warnings.append(_unavailable("versions", getattr(error, "code", "versions_unavailable"),
                                      "题库版本历史暂不可用；其他展示和产品服务仍可使用。"))
 
     workspace_root = config.get("workspace_root") if isinstance(config, dict) else None
     if owner is None and isinstance(workspace_root, str) and workspace_root.strip():
         try:
-            from .dashboard_owner import OwnerGateway
             owner = OwnerGateway(config)
         except Exception:
+            _LOGGER.debug("Workbench snapshot OwnerGateway init failed", exc_info=True)
             owner = None
     universe_id = config.get("universe_id", "default") if isinstance(config, dict) else "default"
     if owner is not None:
@@ -373,6 +388,7 @@ def build_workbench_snapshot(data_root: Path, config: dict[str, Any], *, owner: 
             payload["roster"] = _load_roster(owner, universe_id)
             availability["roster"] = "available"
         except Exception as error:
+            _LOGGER.debug("Workbench snapshot roster load failed", exc_info=True)
             warnings.append(_unavailable("roster", getattr(error, "code", "owner_roster_unavailable"),
                                          "正式公司名单暂不可用；没有把缺少的公司当成空名单。"))
     else:

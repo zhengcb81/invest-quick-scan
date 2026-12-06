@@ -3,20 +3,19 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-import sys
 import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
 from jsonschema import ValidationError
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import module_contract as mc
 from iqs_scan.questions import module_registry as registry
 from iqs_scan.questions import question_selection as selection
 from iqs_scan.questions import question_sets as qs
 from iqs_scan.questions import routing
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def partial_route_body():

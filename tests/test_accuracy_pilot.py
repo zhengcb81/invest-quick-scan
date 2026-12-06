@@ -1,14 +1,12 @@
 """Narrow but meaningful diagnostic contracts, no real keys or HTTP."""
-import importlib.util
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from iqs_scan.experiments import accuracy_pilot as p
+
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class AccuracyPilotTests(unittest.TestCase):

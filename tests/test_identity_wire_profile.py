@@ -15,11 +15,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT / "tests"))
 from iqs_scan.foundation import contract_validation as cv
 from test_identity_contract_cli import _entity_request
+
+ROOT = Path(__file__).resolve().parents[1]
 
 CLI = ROOT / "scripts/identity_contract_cli.py"
 PROFILE = "stockwiki-g2b/1.0.0"

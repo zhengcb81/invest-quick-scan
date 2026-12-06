@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import copy
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -20,6 +21,8 @@ from ..foundation.api import (
 )
 from .dashboard_job_catalog import read_job_catalog
 from .dashboard_locks import control_lock, ControlBusyError
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class DeliveryJobError(ValueError):
@@ -207,6 +210,7 @@ class DeliveryJobs:
                             current=self._registration(entry['bundle_id'], execution=execution)
                             verified=verified and self._same_scope(entry,current,profile)
                         except Exception:
+                            _LOGGER.debug("Delivery history registration check failed for %s", entry.get('bundle_id'), exc_info=True)
                             verified=False
                 if not same_target or not verified:
                     if not verified:
@@ -347,6 +351,7 @@ class DeliveryJobs:
                 try:
                     self._check_receiver(record, execution=attempt.execution)
                 except Exception as error:
+                    _LOGGER.debug("Delivery receiver check failed for %s", job_id, exc_info=True)
                     code = getattr(error, "code", "delivery_receiver_unavailable")
                     record["failure_diagnostic"] = self._attempt_failure(
                         error, job_id, attempt_id, "delivery.receiver", code=code,
@@ -377,6 +382,7 @@ class DeliveryJobs:
                         entry.update(state='delivered' if outcome['status']=='delivered' else 'pending',
                             outcome=summary,observed_at=_now())
                     except Exception as exc:
+                        _LOGGER.debug("Delivery scope failed for %s (%s)", job_id, entry.get("bundle_id"), exc_info=True)
                         code = getattr(exc, "code", "delivery_interrupted")
                         diagnostic = self._attempt_failure(
                             exc, job_id, attempt_id, "delivery.scope", code=code, substep=entry["bundle_id"],
@@ -386,6 +392,7 @@ class DeliveryJobs:
                 record.update(state='completed' if all(row['state']=='delivered' for row in record['entries']) else 'partial',finished_at=_now())
                 self._write(path,record)
         except Exception as error:
+            _LOGGER.debug("Delivery worker run failed for %s", job_id, exc_info=True)
             self._attempt_failure(
                 error, job_id, attempt_id, "delivery.worker",
                 code=getattr(error, "code", "delivery_worker_unconfirmed"),

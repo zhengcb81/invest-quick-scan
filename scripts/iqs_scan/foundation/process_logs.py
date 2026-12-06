@@ -4,7 +4,6 @@ from __future__ import annotations
 import codecs
 import io
 import json
-from pathlib import Path
 import re
 import uuid
 
@@ -57,22 +56,49 @@ def decoded_output_lines(stream):
 
 _NAMED_CREDENTIAL = re.compile(
     r"""(?ix)
-    (?P<label>(?<!\w)["']?(?:[a-z0-9]+[-_])*
+    (?P<label>(?<![A-Za-z0-9_-])["']?(?:[a-z0-9]+[-_])*
         (?:api[-_]?key|access[-_]?key|private[-_]?key|password|passwd|pwd|key|secret|
-           token|authorization|credential)["']?[ \t]*[:=][ \t]*)
+           token|authorization|credential|(?:set[-_])?cookie)["']?[ \t]*[:=][ \t]*)
     (?P<value>\[REDACTED\]|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|
-               (?:basic|bearer)[ \t]+[^\s&,;}\]]+|[^\s&,;}\]"']+)
+               (?:basic|bearer|token|digest|apikey)[ \t]+(?:\[REDACTED\]|[^\s&,;}\]"']+)|
+               [^\s&,;}\]"']+)
     """
 )
-_AUTH_VALUE = re.compile(r"(?i)(?:\b(?:sk-|tvly-|gh[pousr]_|AIza)[a-z0-9_.-]{6,}|\b(?:basic|bearer)[ \t]+[a-z0-9_./+=-]{6,})")
-_URL_USERINFO = re.compile(r"(?i)(https?://)[^/\s@]+@")
+_COOKIE_HEADER = re.compile(
+    r"(?i)(?:"
+    r'(?<=")(?P<hdr1>\b(?:set-)?cookie[ \t]*:[ \t]*)(?:\\.|[^"\\\r\n])+'
+    r"|(?<=')(?P<hdr2>\b(?:set-)?cookie[ \t]*:[ \t]*)(?:\\.|[^'\\\r\n])+"
+    r"|(?P<hdr3>\b(?:set-)?cookie[ \t]*:[ \t]*)"
+    r'(?:\\.|(?<=[=:\t ])"(?:\\.|[^"\\\r\n])*"?|(?<=[=:\t ])\'(?:\\.|[^\'\\\r\n])*\'?|[^"\'\\\r\n])+'
+    r")"
+)
+_AUTH_VALUE = re.compile(
+    r"(?:"
+    r"(?i:\b(?:sk-|tvly-|gh[pousr]_|AIza)[a-z0-9_.-]{6,})"
+    r"|(?i:\bbearer)[ \t]+(?!\[REDACTED\])(?:"
+    r"(?=[A-Za-z0-9_./+=-]*(?:[0-9_./+=-]|[a-z][A-Z]))"
+    r"(?=[A-Za-z0-9_./+=-]*[A-Za-z]|[A-Za-z0-9_./+=-]{8,})"
+    r"[A-Za-z0-9_./+=-]{6,}"
+    r"|[A-Za-z0-9_./+=-]{16,}"
+    r")"
+    r"|\b[Bb][Aa][Ss][Ii][Cc][ \t]+(?!\[REDACTED\])"
+    r"(?=[A-Za-z0-9+/]*(?:[0-9+/=]|[a-z][A-Z]))"
+    r"(?:[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9+/]{6,}={1,2})"
+    r"(?![A-Za-z0-9_./+=-])"
+    r")"
+)
+_URL_USERINFO = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{1,19}://)[^/\s@\"'<>]+@")
 _AUTH_FIELD = r"\b(?:proxy[-_])?authorization[ \t]*:[ \t]*"
-_AUTH_SCHEME = r"(?:bearer|basic)"
-_AUTH_HEADER = re.compile(rf"(?i){_AUTH_FIELD}{_AUTH_SCHEME}(?=[ \t\r\n]|$)")
+_COOKIE_FIELD = r"\b(?:set-)?cookie[ \t]*:[ \t]*"
+_AUTH_SCHEME = r"(?:bearer|basic|token|digest)"
+_AUTH_HEADER = re.compile(rf"(?i){_AUTH_FIELD}(?:{_AUTH_SCHEME}(?=[ \t\r\n]|$))?")
+_COOKIE_HEADER_START = re.compile(rf"(?i){_COOKIE_FIELD}")
+_BARE_FOLD_START = re.compile(r"(?i)\b(?:bearer|basic)[ \t]*\r?\n?$")
 _RENDERED_AUTH_FOLD = re.compile(
-    rf"(?i)({_AUTH_FIELD}){_AUTH_SCHEME}"
-    r"(?:[ \t]+[^\s\\\"']+)?[ \t]*"
-    r"(?:(?:\\r\\n|\\[rn])(?:[ \t]|\\t)+[^\s\\\"'][^\\\r\n\"']*)+"
+    rf"(?i)(?:(?P<hdr>{_AUTH_FIELD})(?:{_AUTH_SCHEME}(?:[ \t]+[^\s\\\"']+)?[ \t]*)?"
+    rf"|(?P<chdr>{_COOKIE_FIELD})(?:[^\s\\\"'][^\\\r\n\"']*)?"
+    r"|(?P<bare>\b(?:bearer|basic))[ \t]*)"
+    r"(?:(?:\\+r\\+n|\\+[rn])(?:[ \t]|\\+t)+[^\s\\\"'][^\\\r\n\"']*)+"
 )
 _PRIVATE_START = re.compile(r"-----BEGIN [^-\n]*PRIVATE KEY-----")
 _PRIVATE_END = re.compile(r"-----END [^-\n]*PRIVATE KEY-----")
@@ -84,6 +110,18 @@ def _hide_field(match):
     return match["label"] + quote + "[REDACTED]" + quote
 
 
+def _hide_cookie_header(match):
+    hdr = match.group("hdr1") or match.group("hdr2") or match.group("hdr3")
+    return hdr + "[REDACTED]"
+
+
+def _hide_rendered_fold(match):
+    hdr = match.group("hdr") or match.group("chdr")
+    if hdr is not None:
+        return hdr + "[REDACTED]"
+    return match.group("bare") + " [REDACTED]"
+
+
 def redacted_output_lines(stream, secrets):
     """Filter credentials before either live display or durable output sees them."""
     inside_key = False
@@ -93,7 +131,11 @@ def redacted_output_lines(stream, secrets):
             tail = line[len(line.rstrip("\r\n")):]
             line = "[REDACTED]" + tail
         else:
-            authorization = bool(_AUTH_HEADER.search(line))
+            authorization = bool(
+                _AUTH_HEADER.search(line)
+                or _COOKIE_HEADER_START.search(line)
+                or _BARE_FOLD_START.search(line)
+            )
         start = _PRIVATE_START.search(line)
         if start or inside_key:
             end = _PRIVATE_END.search(line)
@@ -103,10 +145,13 @@ def redacted_output_lines(stream, secrets):
             line = before + "[REDACTED]" + after
         for secret in secrets:
             line = line.replace(secret, "[REDACTED]")
-        line = _RENDERED_AUTH_FOLD.sub(r"\1[REDACTED]", line)
+        line = _RENDERED_AUTH_FOLD.sub(_hide_rendered_fold, line)
+        line = _COOKIE_HEADER.sub(_hide_cookie_header, line)
         line = _NAMED_CREDENTIAL.sub(_hide_field, line)
         line = _AUTH_VALUE.sub("[REDACTED]", line)
-        yield _URL_USERINFO.sub(r"\1[REDACTED]@", line)
+        if "://" in line and "@" in line:
+            line = _URL_USERINFO.sub(r"\1[REDACTED]@", line)
+        yield line
 
 
 def redact_diagnostic_text(text):

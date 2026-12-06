@@ -87,21 +87,24 @@ def test_optional_log_failure_never_stops_stdout_drain_or_process_wait(tmp_path,
     assert not gateway._processes
 
 
-def test_error_projection_keeps_cause_location_not_messages_or_locals():
+def test_error_projection_keeps_redacted_summary_and_cause_location_without_secrets_or_locals():
     from iqs_scan.foundation.api import exception_diagnostic
 
-    local_secret = SECRET
+    local_only_marker = "LOCAL_FRAME_SECRET_ONLY_NEVER_LOG"
     try:
         try:
-            raise sqlite3.OperationalError(local_secret)
+            raise sqlite3.OperationalError(SECRET)
         except sqlite3.Error:
             raise RuntimeError(SECRET)
     except RuntimeError as error:
         diagnostic = exception_diagnostic(error)
     encoded = json.dumps(diagnostic)
     assert "OperationalError" in encoded and "RuntimeError" in encoded
-    assert "test_error_projection_keeps_cause_location_not_messages_or_locals" in encoded
-    assert SECRET not in encoded and "private.invalid" not in encoded
+    assert "test_error_projection_keeps_redacted_summary_and_cause_location_without_secrets_or_locals" in encoded
+    assert SECRET not in encoded
+    assert "sk-local-only-secret" not in encoded and "never-log" not in encoded
+    assert local_only_marker not in encoded
+    assert diagnostic.get("summary") and diagnostic.get("traceback_tail")
 
 
 def test_owner_wrapper_retains_safe_diagnostic_and_native_cause(tmp_path, monkeypatch):

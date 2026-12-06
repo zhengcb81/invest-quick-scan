@@ -6,6 +6,7 @@ from copy import deepcopy
 from functools import partial
 import hashlib
 import json
+import logging
 from pathlib import Path
 import re
 import secrets
@@ -21,6 +22,8 @@ from .dashboard_membership_request import (
     apply_keyed_membership, preview_keyed_membership,
     membership_history as read_membership_history, membership_request_read as read_membership_request,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def setup_view(config, revision, path):
@@ -76,6 +79,7 @@ class DashboardRequest:
         try:
             return self.ports.gateway(kind).status()
         except Exception as exc:
+            _LOGGER.debug("Component status read failed for %s", kind, exc_info=True)
             return {"available": False, "blocked_reasons": [getattr(exc, "code", "owner_unavailable")],
                     "failure_diagnostic": self._record_partial_failure(exc, "status." + kind),
                     "message": "组件状态暂不可用。"}

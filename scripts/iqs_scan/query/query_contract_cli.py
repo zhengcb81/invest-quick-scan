@@ -2,18 +2,35 @@
 from argparse import Namespace
 import json
 from pathlib import Path
+import types
 
 from iqs_scan.foundation import api as module_contract
 
-from . import query_contract as contract
+from . import (
+    query_capabilities_contract,
+    query_capabilities_vendor_contract,
+    query_contract as contract,
+    query_facts_contract as facts,
+    query_pool_assessment_contract,
+    query_pool_contract,
+    query_pool_scope_contract,
+    query_research_contract as research,
+    query_review_lead_contract as leads,
+    query_vendor_contract,
+    subject_dispatch_contract as subjects,
+)
 from ._contract_arguments import parse_query_args
+from .query_field_assessment import assess_originals, assess_pool_inputs, assess_vendor_originals
 
 PROTOCOL='iqs.query_validation/1.0.0'
 MAX_BYTES=80*1024*1024
 
 
 def main(argv=None):
-    return execute(parse_query_args(argv))
+    return module_contract.run_cli_entrypoint(
+        lambda: execute(parse_query_args(argv)),
+        stage="iqs.query",
+    )
 
 
 def _read_fields(document, *fields):
@@ -36,9 +53,11 @@ def execute(args: Namespace) -> int:
         if not isinstance(value,dict):raise ValueError('query_object_required')
         input_sha256 = module_contract.module_digest(value)
         if args.operation.startswith('capabilities-'):
-            from . import query_capabilities_contract as capabilities
-            if _request_version(value)=='1.2.0':
-                from . import query_capabilities_vendor_contract as capabilities
+            capabilities = (
+                query_capabilities_vendor_contract
+                if _request_version(value) == '1.2.0'
+                else query_capabilities_contract
+            )
             if args.operation=='capabilities-request':
                 value = _read_fields(value, 'request')
                 result=capabilities.validate_request(value['request'])
@@ -49,7 +68,6 @@ def execute(args: Namespace) -> int:
                 value = _read_fields(value, 'response', 'request', 'source_context', 'index', 'scope_context')
                 result=capabilities.validate_response(**value)
         elif args.operation.startswith('facts-'):
-            from . import query_facts_contract as facts
             if args.operation=='facts-capabilities':
                 result=facts.capabilities()
             elif args.operation in {'facts-request','facts-query-hash'}:
@@ -67,7 +85,6 @@ def execute(args: Namespace) -> int:
                 value = _read_fields(value, 'response', 'request', 'owner')
                 result=facts.validate_response(**value)
         elif args.operation.startswith('research-'):
-            from . import query_research_contract as research
             if args.operation in {'research-request','research-query-hash'}:
                 value = _read_fields(value, 'request')
                 result=(research.validate_request(value['request']) if args.operation=='research-request'
@@ -79,7 +96,6 @@ def execute(args: Namespace) -> int:
                 value = _read_fields(value, 'response', 'request', 'owner')
                 result=research.validate_response(**value)
         elif args.operation in {'review-lead-request','review-lead-response'}:
-            from . import query_review_lead_contract as leads
             if args.operation=='review-lead-request':
                 value = _read_fields(value, 'request')
                 result=leads.validate_request(value['request'])
@@ -89,47 +105,44 @@ def execute(args: Namespace) -> int:
         elif args.operation=='pool-field-assessment':
             value = _read_fields(value, 'inputs', 'store_id', 'at_utc', 'trusted_check_level_receipts',
                                  'field_policy')
-            from .query_field_assessment import assess_pool_inputs
             result=assess_pool_inputs(**value)
         elif args.operation.startswith('scoped-pool-'):
-            from . import query_pool_scope_contract as scoped
             if args.operation=='scoped-pool-index':
                 value = _read_fields(value, 'index', 'store_id', 'assessment_context', 'scope_context')
-                scoped.validate_index(**value)
+                query_pool_scope_contract.validate_index(**value)
                 result={'index_sha256':value['index']['content_sha256'],'validated':True}
             else:
                 value = _read_fields(value, 'response', 'request', 'index', 'selected_rows', 'store_id',
                                      'assessment_context', 'scope_context')
-                result=scoped.validate_response(**value)
+                result=query_pool_scope_contract.validate_response(**value)
         elif args.operation.startswith('qualified-pool-'):
-            from . import query_pool_assessment_contract as qualified
             if args.operation=='qualified-pool-index':
                 value = _read_fields(value, 'index', 'store_id', 'assessment_context')
-                qualified.validate_index(**value)
+                query_pool_assessment_contract.validate_index(**value)
                 result={'index_sha256':value['index']['content_sha256'],'validated':True}
             else:
                 value = _read_fields(value, 'response', 'request', 'index', 'selected_rows', 'store_id',
                                      'assessment_context')
-                result=qualified.validate_response(**value)
+                result=query_pool_assessment_contract.validate_response(**value)
         elif args.operation=='field-assessment':
             selector=value.get('query_schema_version')
             if 'query_schema_version' not in value:
-                from .query_field_assessment import assess_originals as selected_assessment
+                selected_assessment = assess_originals
             elif selector=='2.6.0':
-                from .query_field_assessment import assess_vendor_originals as selected_assessment
+                selected_assessment = assess_vendor_originals
             else:raise ValueError('query_contract_input_fields')
             inputs = _read_fields(value, 'rows', 'store_id', 'at_utc',
                                   'trusted_check_level_receipts', 'field_policy')
             result=selected_assessment(**inputs)
         elif args.operation.startswith('pool-'):
-            from . import query_pool_contract as pool
+            pool: types.ModuleType = query_pool_contract
             if args.operation in {'pool-request','pool-query-hash'}:
                 value = _read_fields(value, 'request')
                 request_version = _request_version(value)
                 if request_version=='2.2.0':
-                    from . import query_pool_assessment_contract as pool
+                    pool = query_pool_assessment_contract
                 elif request_version=='2.5.0':
-                    from . import query_pool_scope_contract as pool
+                    pool = query_pool_scope_contract
                 validated=pool.validate_request(value['request'])
                 result=validated if args.operation=='pool-request' else pool.query_sha256(validated)
             elif args.operation=='pool-index':
@@ -141,17 +154,16 @@ def execute(args: Namespace) -> int:
                 result=pool.validate_response(**value)
         elif args.operation in ('request','query-hash'):
             value = _read_fields(value, 'request')
-            selected=contract
-            if _request_version(value)=='2.6.0':
-                from . import query_vendor_contract as selected
+            selected = query_vendor_contract if _request_version(value) == '2.6.0' else contract
             selected.validate_request(value['request'])
             result=(value['request'] if args.operation=='request' else selected.query_sha256(value['request']))
         elif args.operation=='originals':
-            selected=contract
             if value.get('query_schema_version')=='2.6.0':
-                from . import query_vendor_contract as selected
+                selected = query_vendor_contract
             elif 'query_schema_version' in value:
                 raise ValueError('query_contract_input_fields')
+            else:
+                selected = contract
             rows = value['rows']
             if not isinstance(rows,list):raise ValueError('query_contract_input_fields')
             result=[]
@@ -161,7 +173,6 @@ def execute(args: Namespace) -> int:
                     'variant_key':contract.observation_variant_key(original)})
         elif args.operation=='bindings':
             if set(value)!={'items'} or not isinstance(value['items'],list):raise ValueError('query_contract_input_fields')
-            from . import subject_dispatch_contract as subjects
             result=[]
             for item in value['items']:
                 if set(item)!={'receipt','observation','payload_sha256','observation_sequence',
@@ -173,9 +184,7 @@ def execute(args: Namespace) -> int:
                     'receipt':receipt,'binding_input_sha256':module_contract.module_digest(binding_input),'binding':binding})
         else:
             value = _read_fields(value, 'response', 'request', 'owner')
-            selected=contract
-            if _request_version(value)=='2.6.0':
-                from . import query_vendor_contract as selected
+            selected = query_vendor_contract if _request_version(value) == '2.6.0' else contract
             response=(selected.seal_response(value['response'],request=value['request'])
                 if args.operation=='seal' else value['response'])
             selected.validate_response(response,expected_request=value['request'],expected_owner=value['owner'])
@@ -186,7 +195,10 @@ def execute(args: Namespace) -> int:
         encoded=module_contract.canonical_bytes(output)
         if len(encoded)>MAX_BYTES:raise ValueError('query_output_too_large')
         print(encoded.decode('utf-8'));return 0
-    except (ValueError,TypeError,KeyError,OSError,UnicodeError,RecursionError):
-        print(json.dumps({'protocol':PROTOCOL,'operation':args.operation,'status':'rejected',
-            'error_code':'query_contract_rejected','API_requests':0,'database_writes':0,'identity_attested':False}))
+    except (ValueError, TypeError, KeyError, OSError, UnicodeError, RecursionError) as error:
+        module_contract.record_operation_failure(
+            error, "query.contract", code="query_contract_rejected", refusal=True
+        )
+        print(json.dumps({'protocol': PROTOCOL, 'operation': args.operation, 'status': 'rejected',
+            'error_code': 'query_contract_rejected', 'API_requests': 0, 'database_writes': 0, 'identity_attested': False}))
         return 2

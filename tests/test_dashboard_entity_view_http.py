@@ -1,6 +1,8 @@
 """New view negotiates explicitly; original endpoint and read-only behavior preserved."""
 from copy import deepcopy
-from test_dashboard_http import product,call,Owner
+from test_dashboard_http import product as _product_fixture, call, Owner
+
+product = _product_fixture
 
 
 def test_entity_view_http_does_not_change_original_entity(product,monkeypatch):

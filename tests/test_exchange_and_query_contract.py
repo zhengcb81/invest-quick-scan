@@ -2,17 +2,16 @@
 import copy
 import json
 from pathlib import Path
-import sys
 import unittest
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import exchange_contract as ec
 import standard_answers as sa
 from iqs_scan.foundation import contract_validation as cv
+
+ROOT = Path(__file__).resolve().parents[1]
 
 EXCHANGE = json.loads((ROOT / "schemas/quick_scan/exchange.schema.json").read_text(encoding="utf-8"))
 QUERY = json.loads((ROOT / "schemas/quick_scan/query.schema.json").read_text(encoding="utf-8"))

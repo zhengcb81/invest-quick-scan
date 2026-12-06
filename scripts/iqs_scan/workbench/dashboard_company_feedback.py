@@ -15,15 +15,17 @@ body, a credential, a physical path or a paid attempt.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ..foundation.api import (
     FEEDBACK_ATTEMPT_ENV as ENV_ATTEMPT_ID,
-    FEEDBACK_OUT_ENV as ENV_OUT,
+    FEEDBACK_OUT_ENV,
     FEEDBACK_RUN_ENV as ENV_RUN_ID,
     FEEDBACK_SCHEMA as SCHEMA_VERSION,
     append_feedback,
@@ -31,6 +33,9 @@ from ..foundation.api import (
     feedback_path,
 )
 
+ENV_OUT = FEEDBACK_OUT_ENV
+
+_LOGGER = logging.getLogger(__name__)
 OWNER = "invest-quick-scan"
 OWNER_STOCKWIKI = "stockwiki"
 DEFAULT_RUN_ID = "iqs-local"
@@ -61,17 +66,17 @@ def _sanitize(value: Any, default: str) -> str:
     return text[:120] or default
 
 
-def context_from_env(environ: dict[str, str] | None = None,
+def context_from_env(environ: Mapping[str, str] | None = None,
                      version: str | None = None) -> Context | None:
     """Read the observation context; ``None`` means observation is switched off."""
-    environ = os.environ if environ is None else environ
-    path = feedback_path(environ)
+    env: Mapping[str, str] = os.environ if environ is None else environ
+    path = feedback_path(env)
     if path is None:
         return None
     return Context(
         out_path=path,
-        run_id=_sanitize(environ.get(ENV_RUN_ID), DEFAULT_RUN_ID),
-        attempt_id=_sanitize(environ.get(ENV_ATTEMPT_ID), DEFAULT_ATTEMPT_ID),
+        run_id=_sanitize(env.get(ENV_RUN_ID), DEFAULT_RUN_ID),
+        attempt_id=_sanitize(env.get(ENV_ATTEMPT_ID), DEFAULT_ATTEMPT_ID),
         version=_sanitize_reference(version),
     )
 
@@ -272,8 +277,9 @@ def observe(envelope: dict[str, Any], *, read: str, receipts: Any = None,
         rows = observations(envelope, read=read, receipts=receipts,
                             run_id=context.run_id, attempt_id=context.attempt_id,
                             version=context.version)
-    except Exception as error:  # noqa: BLE001 - the observation plane is isolated
+    except Exception as error:
         # Whatever goes wrong here is a tracking fault, never a business one.
+        _LOGGER.debug("Dashboard company feedback observation failed", exc_info=True)
         diagnose(error)
         return False
     return emit(context, rows)

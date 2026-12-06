@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import copy
+from datetime import datetime, timezone
 from ..foundation.api import record_operation_failure
 import json
 import os
@@ -11,7 +12,9 @@ import re
 import subprocess
 import sys
 
+from .dashboard_company_projection import ProjectionError, read_company_assessment
 from .dashboard_json import decode_owner_json
+from .dashboard_temporal import build_entity_view
 from ._background_process import run_background
 
 PROTOCOL = "iqs.dashboard.owner/1.0.0"
@@ -112,7 +115,6 @@ class OwnerGateway:
             raise DashboardOwnerError("invalid_payload", "Expected a JSON object")
         config = self._deployment()
         if operation in {"company_result", "company_history"}:
-            from .dashboard_company_projection import ProjectionError, read_company_assessment
             try:
                 return read_company_assessment(config, operation, payload, environment=self._child_environment())
             except ProjectionError as error:
@@ -398,9 +400,6 @@ def _require_entity_records(reply, entity_id):
 
 
 def _temporal_view(reply, entity_id):
-    from datetime import datetime, timezone
-
-    from .dashboard_temporal import build_entity_view
     if (set(reply) != {"entity_id", "detail", "observations"} or reply["entity_id"] != entity_id
         or not isinstance(reply["detail"], dict) or not isinstance(reply["observations"], dict)
         or any(not isinstance(row, dict) or row.get("entity_id") != entity_id
@@ -429,7 +428,7 @@ def worker_main():
         response, code = {"protocol": PROTOCOL, "error": error.as_dict()}, 2
     except (ValueError, KeyError, TypeError, RecursionError) as source_error:
         record_operation_failure(source_error, "owner.worker.request", code="invalid_payload", refusal=True)
-        error = DashboardOwnerError("invalid_payload", "Expected a legacy dashboard request")
-        response, code = {"protocol": PROTOCOL, "error": error.as_dict()}, 2
+        payload_error = DashboardOwnerError("invalid_payload", "Expected a legacy dashboard request")
+        response, code = {"protocol": PROTOCOL, "error": payload_error.as_dict()}, 2
     print(json.dumps(response, ensure_ascii=False, allow_nan=False))
     return code

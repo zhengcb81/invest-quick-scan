@@ -13,10 +13,10 @@ import argparse
 import hashlib
 import importlib
 import json
+import logging
 import math
 import os
 import random
-import re
 import subprocess
 import sys
 import threading
@@ -31,6 +31,7 @@ from types import SimpleNamespace, ModuleType
 from urllib.parse import urlsplit
 from iqs_scan.providers import api as model_config
 
+_LOGGER = logging.getLogger(__name__)
 ROOT = REPO_ROOT
 STOCKQA = ROOT.parent / 'StockQAbyLLM'
 FROZEN_COMMIT = '6a9ff13864ebb160d5c4ab3cf2f42155d9f4aa99'
@@ -345,7 +346,8 @@ def read_key(name):
 def git_bytes(path):
     r = subprocess.run(['git','--no-optional-locks','-C',str(STOCKQA),'show',FROZEN_COMMIT+':'+path], capture_output=True)
     if r.returncode:
-        raise RuntimeError('frozen_source_unavailable:' + path)
+        detail = r.stderr.decode('utf-8', errors='replace').strip()[:200]
+        raise RuntimeError('frozen_source_unavailable:' + path + (f': {detail}' if detail else ''))
     return r.stdout
 
 
@@ -579,6 +581,7 @@ def call_chunk(module, delegate, ledger, run, company, questions, evidence, rout
                 except (ValueError,TypeError) as err:
                     result['item_inspection_error']=str(err)[:100]
     except Exception as exc:
+        _LOGGER.debug("Batching benchmark chunk failed", exc_info=True)
         result.update(state='failed',exception_type=type(exc).__name__,answers=[])
     result.update(receipt=observer.receipt,wall_s=round(time.monotonic()-start,3))
     write_json(run/'results'/(chunk+'.json'),result)
@@ -652,6 +655,7 @@ def search(run, module, ledger):
                     ledger.finish(aid,dict(state='completed',http_status=resp.status_code,latency_s=round(time.monotonic()-t,3),
                                           credits=1 if provider=='tavily' else None,result_count=len(rows)))
                 except Exception as exc:
+                    _LOGGER.debug("Batching benchmark search failed", exc_info=True)
                     ledger.finish(aid,dict(state='search_failed_or_unknown',exception_type=type(exc).__name__,
                                           http_status=getattr(getattr(exc,'response',None),'status_code',None),latency_s=round(time.monotonic()-t,3)))
             kept,rejection=filter_evidence(items,company,CUTOFF)
@@ -758,6 +762,7 @@ def targeted_search(run, module, ledger, company_slug='cncb_h', topics=None, dom
                 items.extend(clean)
                 ledger.finish(aid,dict(state='completed',http_status=resp.status_code,latency_s=round(time.monotonic()-start,3),credits=2 if provider=='tavily' else None,result_count=len(rows),retained=len(clean)))
             except Exception as exc:
+                _LOGGER.debug("Batching benchmark topic search failed", exc_info=True)
                 ledger.finish(aid,dict(state='search_failed_or_unknown',exception_type=type(exc).__name__,http_status=getattr(getattr(exc,'response',None),'status_code',None)))
         # Preserve different topic windows from the same URL. IDs identify the
         # exact clipped fragment, so citations never point to a discarded window.

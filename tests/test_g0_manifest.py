@@ -4,14 +4,13 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-import sys
 
 import pytest
 
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.acceptance import g0_candidate_manifest as manifest
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_reviewed_candidate_bytes_remain_immutable_after_g0():

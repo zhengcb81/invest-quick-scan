@@ -345,7 +345,6 @@ def test_interface_pinned_to_an_older_commit_resolves(repo, tmp_path):
 
 def test_pin_with_wrong_hash_is_still_reported(repo, tmp_path):
     """The pin path must not become a blanket pass."""
-    first = repo / "src" / "code.py"
     pinned = _git(repo, "rev-parse", "HEAD")
 
     handoff = _handoff(repo)

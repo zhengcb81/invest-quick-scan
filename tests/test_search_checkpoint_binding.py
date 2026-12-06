@@ -1,13 +1,12 @@
 """Offline binding tests between receipts, task exposure and checkpoint."""
 
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.execution import search_checkpoint_binding as binding
 
 from iqs_scan.foundation import search_receipt as receipts
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def exposure():

@@ -8,12 +8,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
 from ._schema_resources import read_schema_json
 
+_LOGGER = logging.getLogger(__name__)
 API_PROTOCOL = "iqs.search-receipt-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "utc_now", "canonical_sha256",
@@ -135,6 +137,7 @@ def main(argv=None):
     try:
         validate(receipt, exposure=exposure)
     except Exception as error:
+        _LOGGER.debug("Search receipt CLI validation rejected", exc_info=True)
         print(json.dumps({"protocol": "iqs.search_receipt.validation/1.0.0", "status": "rejected",
                           "errors": [str(error).splitlines()[0]]}, ensure_ascii=False))
         return 2

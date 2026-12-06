@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime, timezone
-import json
+import logging
 import os
 from pathlib import Path
 import time
 
 from .company_agent_research_pilot import canonical, sha, write, AnswerSink, safe_validation_error
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def make_context(questions, board):
@@ -99,6 +101,7 @@ def execute_case(*,case,questions,board,answer_schema,metrics,identity,limits,
                 cutoff=board['cutoff'],context_ref=context,answer_schema=answer_schema,metric_registry=metrics)
             return sink.submit(expanded['answers'],requested)
         except Exception as error:
+            _LOGGER.debug("Contrast answer submit rejected", exc_info=True)
             diagnostic=safe_validation_error(error)
             if getattr(error,'code',None):diagnostic['code']=error.code
             return {'status':'rejected','error_type':type(error).__name__,
@@ -127,6 +130,7 @@ def execute_case(*,case,questions,board,answer_schema,metrics,identity,limits,
                 if before_step:before_step()
                 step=session.step(tool_results=pending,continuation_context=canonical(dynamic)) if pending else session.step(user_context=canonical(dynamic))
             except Exception as error:
+                _LOGGER.debug("Contrast session step failed", exc_info=True)
                 receipt=getattr(error,'attempt_receipt',None)
                 if receipt:receipts.append(receipt)
                 journal({'event':'request_failed','sequence':steps,'exception_type':type(error).__name__,'native_receipt':receipt,
@@ -145,7 +149,9 @@ def execute_case(*,case,questions,board,answer_schema,metrics,identity,limits,
                 journal({'event':'tool_result','sequence':steps,'tool_call_id':call['id'],'tool':call['name'],'result':result})
             if not calls and step['content'].strip():
                 try: result=submit(_strict_text(step['content']),requested)
-                except Exception as error:result={'status':'rejected','error_type':type(error).__name__,'content_sha256':sha(step['content'])}
+                except Exception as error:
+                    _LOGGER.debug("Contrast final content validation failed", exc_info=True)
+                    result={'status':'rejected','error_type':type(error).__name__,'content_sha256':sha(step['content'])}
                 feedback.append(result);journal({'event':'final_content_validation','sequence':steps,'result':result})
             for revision in sink.revisions[old_count:]:
                 revision.update(scanned_at=step['receipt'].get('completed_at'),actual_model=step['receipt'].get('actual_model'),
@@ -158,6 +164,7 @@ def execute_case(*,case,questions,board,answer_schema,metrics,identity,limits,
                 terminal='unknown_usage_or_transport_inspection';break
         else:terminal='request_cap'
     except Exception as error:
+        _LOGGER.debug("Contrast controller stopped", exc_info=True)
         journal({'event':'controller_stopped','exception_type':type(error).__name__,'reason_code':getattr(error,'code',None)})
         terminal='controller_admission_denied'
     finally:

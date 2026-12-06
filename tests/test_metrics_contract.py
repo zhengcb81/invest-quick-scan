@@ -3,15 +3,13 @@ Covers scenarios: SC-08, SC-09, SC-10, SC-11, SC-15, DUR-01, DUR-02, DUR-03.
 """
 import json
 from pathlib import Path
-import sys
 import unittest
-import jsonschema
-from jsonschema import validate, ValidationError
+from jsonschema import validate
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.questions import question_sets as qs
+
+ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schemas/quick_scan/metric.schema.json"
 CATALOG_PATH = ROOT / "questions/catalog.json"
 

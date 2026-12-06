@@ -1,14 +1,13 @@
 """Offline invariants for the paid pilot; never reads keys or sends HTTP."""
 import json
-import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
 from iqs_scan.experiments import batching_benchmark as b
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def answer(qid='Q1', **updates):
@@ -154,7 +153,7 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_corrupt_or_duplicate_persisted_ledger_fails_closed(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
-            run=Path(tmp);ledger=b.Ledger(run);aid=ledger.reserve('model',.1,{})
+            run=Path(tmp);ledger=b.Ledger(run);ledger.reserve('model',.1,{})
             original=ledger.path.read_text(encoding='utf-8')
             ledger.path.write_text(original+original,encoding='utf-8')
             with self.assertRaisesRegex(ValueError,'duplicate'):b.Ledger(run)

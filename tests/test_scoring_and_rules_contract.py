@@ -3,14 +3,12 @@ Covers scenarios: SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-16, SC-09, RULE-0
 """
 import json
 from pathlib import Path
-import sys
 import unittest
-import jsonschema
 from jsonschema import validate, ValidationError
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import contract_validation as cv
+
+ROOT = Path(__file__).resolve().parents[1]
 SCORE_SCHEMA_PATH = ROOT / "schemas/quick_scan/score.schema.json"
 RULE_SCHEMA_PATH = ROOT / "schemas/quick_scan/rule.schema.json"
 

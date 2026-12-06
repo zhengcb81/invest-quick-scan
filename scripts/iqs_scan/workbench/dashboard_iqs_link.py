@@ -342,7 +342,7 @@ def capability(
         status = "incompatible"
     else:
         status = "partial"
-    routes = (
+    routes: dict[str, str | None] = (
         {
             "results": f"{origin}/#/results",
             "history": f"{origin}/#/history",

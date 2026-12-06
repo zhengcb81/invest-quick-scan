@@ -11,10 +11,13 @@ from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
+import logging
 import os
 from pathlib import Path
 import sys
 import time
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def canonical(value):
@@ -101,6 +104,7 @@ class AnswerSink:
                     if not original or citation["url"]!=original["official_url"] or citation["published_at"]!=original["publication_date"]:
                         raise ValueError("citation_not_bound_to_public_source")
         except Exception as exc:
+            _LOGGER.debug("Research pilot answer submit rejected", exc_info=True)
             result={"status":"rejected","error_type":type(exc).__name__,"answer_sha256":sha(answers)}
             if self.diagnostic_feedback:result["validation_feedback"]=safe_validation_error(exc)
             return result
@@ -144,6 +148,7 @@ def run_session(*,session,strategy_id,repeat,questions,projection,board,sink_fac
                 if before_step is not None:before_step()
                 step=session.step(tool_results=pending,continuation_context=context) if pending else session.step(user_context=context)
             except Exception as exc:
+                _LOGGER.debug("Research pilot session step failed", exc_info=True)
                 receipt=getattr(exc,"attempt_receipt",None)
                 journal({"event":"request_failed","sequence":http,"exception_type":type(exc).__name__,"native_receipt":receipt})
                 if driver_variant!="legacy1":
@@ -185,7 +190,9 @@ def run_session(*,session,strategy_id,repeat,questions,projection,board,sink_fac
                     parsed=parse_answers_payload(step["content"])
                     if set(parsed["declared_question_ids"])!={a["question_id"] for a in parsed["answers"]}:raise ValueError("declared question IDs mismatch")
                     result=sink.submit(parsed["answers"],requested)
-                except Exception as exc:result={"status":"rejected","error_type":type(exc).__name__,"content_sha256":sha(step["content"])}
+                except Exception as exc:
+                    _LOGGER.debug("Research pilot final content rejected", exc_info=True)
+                    result={"status":"rejected","error_type":type(exc).__name__,"content_sha256":sha(step["content"])}
                 last_feedback.append(result);journal({"event":"final_content_validation","sequence":http,"result":result})
             if driver_variant!="legacy1":
                 receipt=step["receipt"]

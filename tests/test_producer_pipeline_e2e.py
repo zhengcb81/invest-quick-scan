@@ -13,14 +13,13 @@ import sys
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-sys.path.insert(0, str(ROOT / "tests"))
-
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.foundation import exchange_contract as ec
 import standard_answers as sa
 from live_e2e_sandbox import LiveE2ESandbox
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 
 def _fixture_answer(question):

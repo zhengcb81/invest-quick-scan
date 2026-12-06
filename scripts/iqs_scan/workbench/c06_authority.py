@@ -16,6 +16,8 @@ import tempfile
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
+from iqs_scan.foundation.api import observation_schema_for as schema_for
+from iqs_scan.query.api import attach_subject_context
 from iqs_scan.questions import api as module_registry
 from iqs_scan.questions import api as question_manifest
 from iqs_scan.answers import api as answers
@@ -87,7 +89,6 @@ def create_authority(manifest, *, manifest_file_sha256, identity_snapshot_sha256
     _text(producer['build_id'], 'build_id', 160)
 
     resources = package['format_resources']
-    from iqs_scan.foundation.api import observation_schema_for as schema_for
     observation_schema = schema_for(observation_schema_version, resources)
     # Validate metadata against the SAME archived observation schema, minus the
     # fields only an actual answer/HTTP execution can supply.
@@ -125,7 +126,6 @@ def create_authority(manifest, *, manifest_file_sha256, identity_snapshot_sha256
         'questions': questions,
     }
     if subject_binding is not None:
-        from iqs_scan.query.api import attach_subject_context
         context=attach_subject_context(context,manifest,subject_binding,listing_bindings=listing_bindings)
     kinds = {question.get('response_kind', 'score') for question in manifest['questions']}
     return {

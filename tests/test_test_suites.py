@@ -4,11 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-import subprocess
-import sys
+
+from iqs_scan.tools import run_tests as runner
 
 ROOT = Path(__file__).resolve().parents[1]
-from iqs_scan.tools import run_tests as runner
 
 
 def fixture_manifest(tmp_path):

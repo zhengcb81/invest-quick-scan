@@ -16,8 +16,6 @@ AC-05 (routing/scoring derive): ``minimum_questions`` and ``expected_core``
 follow the bank size.
 """
 import copy
-import contextlib
-import io
 import json
 from pathlib import Path
 import shutil

@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, ValidationError
 
-from ..foundation.api import read_bundled_schema
+from ..foundation.api import read_bundled_schema, record_operation_failure, redact_diagnostic_text
 
 
 def validate_policy(policy):
@@ -62,4 +62,5 @@ def main():
         location = '/'.join(str(part) for part in exc.absolute_path) or '(root)'
         p.exit(2, f'Error: invalid configuration at {location}; rule={exc.validator}. Input values omitted.\n')
     except Exception as exc:
-        p.exit(2, f'Error: {exc}\n')
+        record_operation_failure(exc, "model_policy.validate", code="model_policy_invalid", refusal=True)
+        p.exit(2, f'Error: {redact_diagnostic_text(str(exc))}\n')

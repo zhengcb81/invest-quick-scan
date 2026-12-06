@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 PACK_SCHEMA = "pipeline-review-pack/1.0.0"
 DECISIONS_SCHEMA = "pipeline-review-decisions/1.0.0"
@@ -117,7 +118,7 @@ def apply_decisions(pack_path: Path, decisions_path: Path, ledger_dir: Path,
     with target.open("w", encoding="utf-8", newline="\n") as handle:
         for record in existing:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
-    result = {
+    result: dict[str, Any] = {
         "status": "partial" if incomplete else "ok",
         "ledger": str(target),
         "rows_total": len(records),

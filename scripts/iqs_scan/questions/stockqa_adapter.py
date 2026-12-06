@@ -247,13 +247,13 @@ def adapt_quick_scan_result(result: dict, identity: dict) -> dict:
         if receipt.get("source_urls") != source_urls or not set(source_urls) <= completed_urls:
             raise ValueError("StockQA route answer cites a URL outside its external search binding")
     else:
-        completed_urls = {
+        completed_urls = frozenset(
             url
             for call in web_search_calls
             if isinstance(call, dict) and call.get("status") == "completed"
             and call.get("action_type") == "search" and isinstance(call.get("source_urls"), list)
             for url in call["source_urls"] if isinstance(url, str)
-        }
+        )
     if source_urls and not set(source_urls) <= completed_urls:
         raise ValueError("StockQA route answer cites a URL outside its completed search receipt")
 

@@ -13,7 +13,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
 from iqs_scan.questions.api import (
     FACT_BANK_RESOURCE, fact_questions, load_library, load_package,
@@ -23,7 +23,13 @@ from iqs_scan.questions.api import (
 from iqs_scan.questions.api import standard_prompt
 from iqs_scan.questions.api import question_fingerprint
 from iqs_scan.foundation import api as module_contract
-from iqs_scan.foundation.api import metric_coordinate, read_json, validate_metric_coordinates, write_json
+from iqs_scan.foundation.api import (
+    metric_coordinate,
+    observation_schema_for as schema_for,
+    read_json,
+    validate_metric_coordinates,
+    write_json,
+)
 
 ROOT = REPO_ROOT
 ANSWER_VALIDATION_API_PROTOCOL = "iqs.standard-answer-validation/1.0.0"
@@ -360,7 +366,6 @@ def validate_observation(record, *, require_published=False, expected_observatio
                 visible_answer_schema(resources["schemas/answer-content.schema.json"])
             ),
         )
-        from iqs_scan.foundation.api import observation_schema_for as schema_for
         observation_schema = schema_for(record['schema_version'], resources)
         Draft202012Validator(observation_schema,
                              registry=registry, format_checker=FormatChecker()).validate(record)
@@ -702,4 +707,5 @@ def main():
             write_json(args.output, result)
         print(json.dumps({'command': args.command, 'ok': True, 'network_used': False}, ensure_ascii=False))
     except Exception as exc:
-        parser.exit(2, f'Error: {exc}\n')
+        module_contract.record_operation_failure(exc, "standard_answers.cli", code="standard_answers_failed", refusal=True)
+        parser.exit(2, f'Error: {module_contract.redact_diagnostic_text(str(exc))}\n')

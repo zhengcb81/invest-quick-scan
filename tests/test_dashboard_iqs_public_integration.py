@@ -15,12 +15,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "scripts"
-DASHBOARD = Path(os.environ.get("IQS_DASHBOARD_ROOT", ROOT.parent / "investment-dashboard")).resolve()
-sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(ROOT / "tests"))
-
 from iqs_scan.workbench.dashboard_http import product_handler
 from iqs_scan.workbench.dashboard_service import DashboardService
 from test_dashboard_company_result import (
@@ -30,6 +24,10 @@ from iqs_scan.workbench.dashboard_company_projection import read_company_assessm
 from test_dashboard_entity_iqs_link import ENTITY_PAYLOAD
 from test_owner_job_cli import COMMAND as IQS_COMMAND
 from test_owner_job_cli import Execution as FakeExecution
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
+DASHBOARD = Path(os.environ.get("IQS_DASHBOARD_ROOT", ROOT.parent / "investment-dashboard")).resolve()
 
 OVERLAP_COMMAND = {**IQS_COMMAND, "command_id": "run-" + "f" * 32,
                    "idempotency_key": "dash-idem-overlap"}

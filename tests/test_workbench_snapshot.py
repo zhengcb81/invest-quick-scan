@@ -7,9 +7,6 @@ import sys
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
-
 from iqs_scan.workbench.dashboard_configuration import validate_config
 from iqs_scan.workbench.workbench_snapshot import (
     _lock_diff,
@@ -19,6 +16,9 @@ from iqs_scan.workbench.workbench_snapshot import (
     unavailable_workbench_snapshot,
     write_workbench_snapshot,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 
 class FakeOwner:

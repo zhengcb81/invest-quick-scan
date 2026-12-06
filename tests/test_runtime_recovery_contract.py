@@ -47,9 +47,9 @@ class _Preparer:
             print("prepare", file=stream)
         _wait_for((self.state / "fixture-fail").exists)
         try:
-            raise ValueError("fixture-raw-private-inner")
+            raise ValueError("token=fixture-raw-private-inner")
         except ValueError as cause:
-            raise PermissionError(13, "fixture-raw-private-outer") from cause
+            raise PermissionError(13, "Authorization: Bearer fixture-raw-private-outer") from cause
 
     def preparation(self, preview):
         assert preview == PREVIEW
@@ -199,9 +199,9 @@ def test_plan_cli_keeps_business_exit_and_original_runtime_trace(tmp_path, scena
         )
         writer_env = {**env, "PYTHONPATH": os.pathsep.join((str(clock), env["PYTHONPATH"]))}
     if missing_plan:
-        plan_args = ("--plan-dir", tmp_path / "fixture-raw-private-plan", "validate")
+        plan_args = ("--plan-dir", tmp_path / "plan-missing-dir", "validate")
     elif scenario == "invalid_arguments":
-        plan_args = ("fixture-raw-private-option",)
+        plan_args = ("Authorization: Bearer fixture-raw-private-option",)
     else:
         plan_args = ("--plan-dir", REPO / "docs" / "implementation", "validate")
     result = _cli("implementation_plan.py", plan_args, writer_env)
@@ -346,7 +346,7 @@ def test_preparation_same_owner_worker_retains_native_job_attempt(tmp_path, monk
     assert not set(own_worker).difference(remote).intersection(os.environ)
     env = {**os.environ, **own_worker, "PYTHONUTF8": "1"}
     request = {"operation": "apply", "config": {"state_root": str(state), "prepare": {}},
-               "payload": {"directory": str(tmp_path / "fixture-raw-private-candidate")}}
+               "payload": {"directory": str(tmp_path / "token=fixture-raw-private-candidate")}}
     command = [sys.executable, "-B", str(REPO / "scripts" / "dashboard_prepare.py"), "--worker"]
     result = subprocess.run(command, input=json.dumps(request), env=env, cwd=REPO, capture_output=True,
                             text=True, timeout=25)

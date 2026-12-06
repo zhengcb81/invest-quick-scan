@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import operator
-from typing import Iterable, Mapping
+from typing import Any, Iterable, Mapping
 
 from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema import ValidationError as JsonSchemaValidationError
@@ -24,33 +24,34 @@ from referencing import Registry, Resource
 
 from ._contract_shared import _validate_draft7
 from ._schema_resources import _matches_identity_reference, read_schema_json
+from .exchange_contract import validate_package_integrity
 from .analysis_subject_contract import (
-    analysis_subject_perimeter_sha256,
-    analysis_subject_perimeter_snapshot,
-    validate_analysis_subject,
-    validate_analysis_subject_event,
-    validate_analysis_subject_transition,
+    analysis_subject_perimeter_sha256 as analysis_subject_perimeter_sha256,
+    analysis_subject_perimeter_snapshot as analysis_subject_perimeter_snapshot,
+    validate_analysis_subject as validate_analysis_subject,
+    validate_analysis_subject_event as validate_analysis_subject_event,
+    validate_analysis_subject_transition as validate_analysis_subject_transition,
 )
 from .identity_contract import (
-    IDENTITY_SCHEMA,
-    IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA,
-    IDENTITY_WIRE_PROFILE_SCHEMA,
-    SOURCE_BINDING_SCHEMA,
-    SOURCE_BINDING_V21_SCHEMA,
-    STOCKWIKI_G2B_COMPACT_WIRE_PROFILE,
-    STOCKWIKI_G2B_WIRE_PROFILE,
-    STOCKWIKI_G2B_WIRE_PROFILES,
-    identity_cli_request_schema,
-    identity_schema_for_wire_profile,
-    validate_entity,
-    validate_entity_relationship,
-    validate_identifier_claim_v21,
-    validate_identity_event,
-    validate_identity_transition,
-    validate_identity_v20_read,
-    validate_legacy_entity_read,
-    validate_name_alias_claim_v21,
-    validate_universe_manifest,
+    IDENTITY_SCHEMA as IDENTITY_SCHEMA,
+    IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA as IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA,
+    IDENTITY_WIRE_PROFILE_SCHEMA as IDENTITY_WIRE_PROFILE_SCHEMA,
+    SOURCE_BINDING_SCHEMA as SOURCE_BINDING_SCHEMA,
+    SOURCE_BINDING_V21_SCHEMA as SOURCE_BINDING_V21_SCHEMA,
+    STOCKWIKI_G2B_COMPACT_WIRE_PROFILE as STOCKWIKI_G2B_COMPACT_WIRE_PROFILE,
+    STOCKWIKI_G2B_WIRE_PROFILE as STOCKWIKI_G2B_WIRE_PROFILE,
+    STOCKWIKI_G2B_WIRE_PROFILES as STOCKWIKI_G2B_WIRE_PROFILES,
+    identity_cli_request_schema as identity_cli_request_schema,
+    identity_schema_for_wire_profile as identity_schema_for_wire_profile,
+    validate_entity as validate_entity,
+    validate_entity_relationship as validate_entity_relationship,
+    validate_identifier_claim_v21 as validate_identifier_claim_v21,
+    validate_identity_event as validate_identity_event,
+    validate_identity_transition as validate_identity_transition,
+    validate_identity_v20_read as validate_identity_v20_read,
+    validate_legacy_entity_read as validate_legacy_entity_read,
+    validate_name_alias_claim_v21 as validate_name_alias_claim_v21,
+    validate_universe_manifest as validate_universe_manifest,
 )
 
 API_PROTOCOL = "iqs.content-contract-api/1.0.0"
@@ -97,7 +98,7 @@ def validate_parsed_answer(
     if level == "unverified_model_output":
         return
     trusted = trusted_check_level_receipts or {}
-    record = trusted.get(receipt) if isinstance(trusted, Mapping) else None
+    record = trusted.get(receipt) if isinstance(trusted, Mapping) and isinstance(receipt, str) else None
     if not isinstance(record, dict):
         raise ValueError("check level is not backed by a trusted receipt record")
     required = {
@@ -160,7 +161,7 @@ def _validate_work_item_common(value: dict, *, scope_owner_entity_id: str | None
             raise ValueError("scope belongs to another entity")
 
 
-def _owner_context_v2(context: Mapping[str, object] | None) -> Mapping[str, object]:
+def _owner_context_v2(context: Mapping[str, object] | None) -> Mapping[str, Any]:
     """Check the shape of an owner-supplied identity projection, not its provenance."""
     if not isinstance(context, Mapping):
         raise ValueError("v2 work requires trusted identity owner context")
@@ -475,8 +476,6 @@ def validate_exchange_package(value: dict) -> None:
     _validate_202012(EXCHANGE_SCHEMA, value)
     if value.get("extensions"):
         raise ValueError("unregistered exchange extensions are forbidden")
-    from .exchange_contract import validate_package_integrity
-
     validate_package_integrity(value)
 
 
@@ -499,9 +498,9 @@ def reconcile_answer_score(
 ) -> int:
     if expected_question_id != actual_question_id:
         raise ValueError("question_id mismatch")
-    for value in (outer_score, inner_score):
-        if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 10:
-            raise ValueError("score must be an integer from 1 to 10")
+    if (isinstance(outer_score, bool) or not isinstance(outer_score, int) or not 1 <= outer_score <= 10
+            or isinstance(inner_score, bool) or not isinstance(inner_score, int) or not 1 <= inner_score <= 10):
+        raise ValueError("score must be an integer from 1 to 10")
     if outer_score != inner_score:
         raise ValueError("outer and inner score mismatch")
     return inner_score

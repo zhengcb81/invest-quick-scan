@@ -11,6 +11,9 @@ import copy
 import json
 from pathlib import Path
 
+from iqs_scan.questions import api as questions_api
+from . import standard_answers
+
 API_PROTOCOL = "iqs.answer-validation-api/1.1.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "AnswerSemanticsRejected",
@@ -35,9 +38,6 @@ def original_answer_resources(context, root):
     up matching existing resources, without requiring new fields or rewriting
     the task. An unrelated new registry entry cannot change old semantics.
     """
-    from iqs_scan.questions import api as module_registry
-    from . import standard_answers
-
     names = {"answer_schema_sha256": "schemas/answer-content.schema.json",
              "metric_registry_sha256": "questions/metric-registry.json"}
     if not isinstance(context, dict):
@@ -52,7 +52,7 @@ def original_answer_resources(context, root):
     if ids:
         if len(ids) != 1:
             raise AnswerSemanticsRejected("original_answer_resource_package_mismatch")
-        package, _, _, _ = module_registry.load_package(next(iter(ids)), root=root)
+        package, _, _, _ = questions_api.load_package(next(iter(ids)), root=root)
         resources = package["format_resources"]
         return copy.deepcopy(resources)
 
@@ -70,7 +70,7 @@ def original_answer_resources(context, root):
         pass
     for path in sorted((root / "questions/releases/packages").glob("pkg_*.json")):
         try:
-            package, _, _, _ = module_registry.load_package(path.stem, root=root)
+            package, _, _, _ = questions_api.load_package(path.stem, root=root)
         except (OSError, ValueError, KeyError, TypeError):
             continue  # An unrelated broken package must not hide the original.
         if matches(package["format_resources"]):
@@ -105,10 +105,6 @@ def project_original_semantic_resources(context, *, release_root):
     persisted; callers receive only the two detached JSON resources used by the
     answer validator, their content digests, and the bound observation context.
     """
-    from . import standard_answers
-
-    from pathlib import Path
-
     if not isinstance(context, dict):
         raise AnswerSemanticsRejected("original_answer_context_required")
     try:
@@ -135,8 +131,6 @@ def project_original_semantic_resources(context, *, release_root):
 
 
 def _resources_from_projection(context, projection):
-    from . import standard_answers
-
     expected_fields = {
         "protocol", "context_sha256", "module_package_id", "resource_digests",
         "format_resources",
@@ -174,8 +168,7 @@ def frozen_answer_semantics(task, context, *, release_root=None, semantic_resour
     already received answer. Actual question, unit and evidence semantics are
     still validated below, without changing the original body or hash record.
     """
-    from . import standard_answers
-    from iqs_scan.questions import api as question_prompts
+    question_prompts = questions_api
 
     if semantic_resources is not None:
         if release_root is not None:

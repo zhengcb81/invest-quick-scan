@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 from pathlib import Path
 
 from iqs_scan.foundation import api as receipts
 
+_LOGGER = logging.getLogger(__name__)
 PROTOCOL = "iqs.search_checkpoint_binding/1.0.0"
 
 
@@ -78,6 +80,7 @@ def bind(profile, receipt_rows, *, checkpoint=None):
                 currency=expected_currency,
             )
         except Exception as error:
+            _LOGGER.debug("Search receipt validation failed", exc_info=True)
             errors.append("receipt_invalid:" + str(error).splitlines()[0])
             continue
         total_cost += row["cost_micros"]

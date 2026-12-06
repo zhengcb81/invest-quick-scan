@@ -2,7 +2,6 @@
 
 import copy
 import re
-from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from . import query_contract as profiles
 from . import query_pool_scope_contract as scoped

@@ -118,7 +118,7 @@ def compare(manifest_path: Path, snapshot_path: Path) -> tuple[int, dict]:
                 "reason": (cell.get("basis") or {}).get("reason"),
             })
 
-    categories = {}
+    categories: dict[str, int] = {}
     for item in disagreements:
         categories[item["category"]] = categories.get(item["category"], 0) + 1
 

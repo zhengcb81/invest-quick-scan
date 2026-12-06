@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pytest
 
-from iqs_scan.query import query_contract as qc
 from iqs_scan.query import query_facts_contract as fc
 
 

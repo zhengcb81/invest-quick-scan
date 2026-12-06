@@ -12,11 +12,14 @@ from urllib.parse import unquote, urlsplit
 
 from ..foundation.api import (
     RuntimeArgumentParser, operation_scope, record_operation_checkpoint, record_operation_failure,
-    redact_diagnostic_text,
+    redact_diagnostic_text, run_cli_entrypoint,
 )
 from ._background_process import run_background
 from .dashboard_configuration import ProductError
 from .dashboard_configuration_file import DashboardConfigurationFile
+from .dashboard_http import product_handler
+from .dashboard_service import DashboardService
+from .workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
 
 ROOT = REPO_ROOT
 GENERATED = {"bank", "versions", "roster", "answers", "manifest"}
@@ -130,7 +133,7 @@ def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
     return StaticUIHandler
 
 
-def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iqs-question-bank-ui-lab"):
+def _main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iqs-question-bank-ui-lab"):
     parser = RuntimeArgumentParser(description="本机公司快扫工作台；浏览不调用模型，启动不运行测试。")
     parser.add_argument("--ui-root", type=Path, default=default_ui_root, required=default_ui_root is None,
                         help="UI源码仓，只读取 src/app 静态文件")
@@ -168,9 +171,6 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
             command.append("--plan")
         return run_background(command, check=False).returncode
 
-    from .dashboard_http import product_handler
-    from .dashboard_service import DashboardService
-    from .workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
     config_path = args.dashboard_config.resolve() if args.dashboard_config else data_root / "config" / "dashboard.local.json"
     try:
         config = DashboardConfigurationFile(config_path).load(data_root)
@@ -180,11 +180,12 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
     state_root = Path(config["state_root"]).resolve()
     snapshot_path = state_root / "workbench" / "snapshot.json"
     if args.plan:
-        print(json.dumps({"ui_static_root": str(static_root), "data_root": str(data_root),
+        sys.stdout.write(json.dumps({"ui_static_root": str(static_root), "data_root": str(data_root),
                           "snapshot_path": str(snapshot_path), "refresh": False,
                           "no_refresh_requested": args.no_refresh, "tests": False,
                           "model_calls": False, "owner_reads": False, "writes": False,
-                          "listener": False}, ensure_ascii=False))
+                          "listener": False}, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
         return 0
 
     try:
@@ -202,7 +203,7 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
     except ValueError as error:
         record_operation_failure(error, "dashboard.config", code="invalid_setup_upload_timeout",
                                  directory=state_root, refusal=True)
-        parser.exit(2, str(error) + "\n")
+        parser.exit(2, redact_diagnostic_text(str(error)) + "\n")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     except OSError as error:
@@ -213,9 +214,10 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
     url = f"http://127.0.0.1:{server.server_address[1]}/"
     service.bind_runtime_origin(url)
     record_operation_checkpoint("dashboard.startup", "completed", directory=state_root)
-    print(json.dumps({"status": "ready", "url": url, "port": server.server_address[1],
+    sys.stdout.write(json.dumps({"status": "ready", "url": url, "port": server.server_address[1],
                       "snapshot": str(snapshot_path), "model_calls": 0, "network_calls": 0,
-                      "refreshed": not args.no_refresh}, ensure_ascii=False), flush=True)
+                      "refreshed": not args.no_refresh}, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
     try:
         server.serve_forever(poll_interval=0.2)
     except KeyboardInterrupt:
@@ -225,6 +227,16 @@ def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iq
     return 0
 
 
+def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iqs-question-bank-ui-lab") -> int:
+    return run_cli_entrypoint(
+        lambda: _main(argv, default_data_root=default_data_root, default_ui_root=default_ui_root),
+        stage="iqs.workbench",
+    )
+
+
 def installed_main(argv=None) -> int:
     """Use the installed service, with explicit UI and business data roots."""
-    return main(argv, default_data_root=None, default_ui_root=None)
+    return run_cli_entrypoint(
+        lambda: _main(argv, default_data_root=None, default_ui_root=None),
+        stage="iqs.workbench",
+    )

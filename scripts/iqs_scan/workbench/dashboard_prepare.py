@@ -15,19 +15,45 @@ from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 import threading
+from typing import Any
 import uuid
 
 from ..foundation import api as contract_api
 from ..foundation.api import child_feedback_environment, operation_scope, own_child_operation_scope
 from .dashboard_json import decode_owner_json, owner_refusal
+from .dashboard_locks import control_lock, ControlBusyError
 from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
 from ._background_process import run_background
+
+_LOGGER = logging.getLogger(__name__)
+validate_route_targets: Any = None
+questions_api: Any = None
+create_question_config: Any = None
+c06_authority: Any = None
+_OPTIONAL_SCHEMA_ERROR: Exception | None = None
+try:
+    from iqs_scan.query.api import validate_route_targets
+    from iqs_scan.questions import api as questions_api
+    from iqs_scan.questions.api import create_question_config
+    from . import c06_authority
+except ImportError as _schema_error:
+    _LOGGER.debug("Optional schema preparation modules unavailable at import time", exc_info=True)
+    _OPTIONAL_SCHEMA_ERROR = _schema_error
+
+
+def _require_schema_dep(value: Any, name: str) -> Any:
+    if value is None:
+        if _OPTIONAL_SCHEMA_ERROR is not None:
+            raise _OPTIONAL_SCHEMA_ERROR
+        raise ModuleNotFoundError(f"Optional dependency {name} is unavailable")
+    return value
 
 ROOT = REPO_ROOT
 DEFAULT_PACKAGE = "pkg_0151a1e3b23fe462476b1d7329211d8887a79c161eb765a1e64c7dcda1b60d9a"
@@ -111,9 +137,9 @@ def _ordered_route_targets(policy):
     if policy.get("protocol") != "stockwiki.refresh_owner_policy/1.6.0":
         return None
     try:
-        from iqs_scan.query.api import validate_route_targets
-        targets = validate_route_targets(policy.get("ordered_route_targets"),
-                                         provider=policy["provider"], model=policy["model"])
+        route_validator = _require_schema_dep(validate_route_targets, "iqs_scan.query.api.validate_route_targets")
+        targets = route_validator(policy.get("ordered_route_targets"),
+                                  provider=policy["provider"], model=policy["model"])
         if any(targets[0][key] != policy["qa"][key]
                for key in ("route_id", "provider_config_ref")):
             raise ValueError("refresh_ordered_primary_mismatch")
@@ -420,7 +446,6 @@ def _apply_guard(config, preview_id):
     Kernel release on process death permits unrelated company preparation.
     Candidate apply-started markers still prevent blind retry of partial work.
     """
-    from .dashboard_locks import control_lock, ControlBusyError
     try:
         with control_lock(_control_path(config)):
             yield
@@ -473,8 +498,8 @@ class PrepareGateway:
         except (UnicodeError, ValueError, RecursionError) as error:
             raise DashboardPrepareError("owner_response_invalid", "Original owner did not return its preparation envelope", 502) from error
         if not response.get("ok"):
-            error = response.get("error", {})
-            raise DashboardPrepareError(error.get("code", "owner_preparation_rejected"), error.get("message", "Original owner refused preparation"), error.get("status", 409), error.get("details"))
+            err_payload = response.get("error", {})
+            raise DashboardPrepareError(err_payload.get("code", "owner_preparation_rejected"), err_payload.get("message", "Original owner refused preparation"), err_payload.get("status", 409), err_payload.get("details"))
         if completed.returncode:
             raise DashboardPrepareError("owner_preparation_failed", "Original owner preparation process failed", 502)
         return response["data"]
@@ -601,9 +626,7 @@ class PrepareGateway:
             "owner_snapshot_as_of": owner_snapshot_as_of,
             "scope_as_of": owner_snapshot_as_of if scope_selector == "issuer_only" else None,
             "subject_key": payload.get("subject_key"), "scope_selector": scope_selector, "security_id": payload.get("security_id")})
-        from iqs_scan.questions import api as module_registry
-        from iqs_scan.questions import api as routing
-        from iqs_scan.questions import api as question_sets
+        module_registry = routing = question_sets = _require_schema_dep(questions_api, "iqs_scan.questions.api")
         identity, binding = native["identity"], native["binding"]
         issuer = identity["payload"]
         all_listings = issuer.get("listings") or []
@@ -889,8 +912,6 @@ def _route_command(config, action, subject_key, arguments, *, release_root):
 
 @operation_scope()
 def _native_cli(config, kind, module, arguments, *, input_value=None, owner_operation=None, timeout_override=None):
-    from ..foundation.api import record_operation_failure
-
     try:
         return _native_command(config, kind, module, arguments, input_value, owner_operation, timeout_override)
     except DashboardPrepareError as error:
@@ -914,7 +935,6 @@ def _native_command(config, kind, module, arguments, input_value, owner_operatio
                               input=_bytes(input_value) if input_value is not None else None,
                               capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired as error:
-        from ..foundation.api import record_operation_failure
         diagnostic = record_operation_failure(error, "prepare.owner", code="native_preparation_timeout_unknown",
                                               directory=config.get("state_root"))
         raise DashboardPrepareError("native_preparation_timeout_unknown",
@@ -922,7 +942,6 @@ def _native_command(config, kind, module, arguments, input_value, owner_operatio
             {**details, "exception_type": "TimeoutExpired", "outcome_unknown": True,
              "automatic_retry_allowed": False, "failure_diagnostic": diagnostic}) from error
     except OSError as error:
-        from ..foundation.api import record_operation_failure
         diagnostic = record_operation_failure(error, "prepare.owner", code="native_transport_unavailable",
                                               directory=config.get("state_root"))
         raise DashboardPrepareError("native_transport_unavailable", "Original native process could not be started", 503,
@@ -930,7 +949,6 @@ def _native_command(config, kind, module, arguments, input_value, owner_operatio
     details["native_returncode"] = done.returncode
     refusal = owner_refusal(done.stderr) if done.returncode and not done.stdout.strip() else None
     if refusal:
-        from ..foundation.api import record_operation_failure
         details["failure_diagnostic"] = record_operation_failure(
             None, "prepare.owner", code=refusal, directory=config.get("state_root"), refusal=True)
         raise DashboardPrepareError(refusal, "Original native command refused preparation", 409, details)
@@ -1009,8 +1027,7 @@ def _apply(config, payload):
         _new(directory / "bootstrap.json", bootstrap)
         # A draft subject was never a trust root. After ORIGINAL owner apply,
         # freeze a new final route/bank linked to the untouched initial preview.
-        from iqs_scan.questions import api as routing
-        from iqs_scan.questions import api as question_sets
+        routing = question_sets = _require_schema_dep(questions_api, "iqs_scan.questions.api")
         final_input = {key: route["profile_context"][key] for key in ("entity_id", "company", "ticker", "exchange", "as_of", "security_id")}
         final_input.update(identity_ref=binding["route_identity_ref"], requested_mode=record["bank"]["mode"])
         selected_profile = options.get("routing_profiles", {}).get(record["selection"].get("profile_id"), {})
@@ -1057,8 +1074,6 @@ def _apply(config, payload):
         release_root=expected['iqs_release_root'])
     # Identified transport, metadata and exact original identity bytes are
     # generated from the frozen release, never manually assembled answers.
-    from . import c06_authority
-    from iqs_scan.questions.api import create_question_config
     run_id = "dashboard-" + record["preview_id"][8:]
     selected_listing = native.get("selected_listing")
     listing_bindings = (
@@ -1072,7 +1087,7 @@ def _apply(config, payload):
             **manifest,
             "questions": [q for q in manifest["questions"] if q.get("scope") != "security"],
         }
-    authority = c06_authority.create_authority(authority_manifest,
+    authority = _require_schema_dep(c06_authority, "iqs_scan.workbench.c06_authority").create_authority(authority_manifest,
         manifest_file_sha256=hashlib.sha256((frozen_dir / "manifest.json").read_bytes()).hexdigest(),
         identity_snapshot_sha256=hashlib.sha256((frozen_dir / "identity.json").read_bytes()).hexdigest(),
         run_context={"run_id": run_id, "scan_id": run_id + "-scan", "inputset_id": run_id + "-input", "task_mode": "primary", "comparison_group_id": None},
@@ -1092,7 +1107,7 @@ def _apply(config, payload):
         input_value=[group['ref'] for group in grouped.values()])['locations']
     if not isinstance(locations, list) or len(locations) != len(grouped):
         raise DashboardPrepareError('native_response_invalid', 'Original admission did not return every input location', 502)
-    question_config = create_question_config(manifest, root=Path(expected['iqs_release_root']))
+    question_config = _require_schema_dep(create_question_config, "iqs_scan.questions.api.create_question_config")(manifest, root=Path(expected['iqs_release_root']))
     for index, (group, target) in enumerate(zip(grouped.values(), locations, strict=True), 1):
         subject_ref = group["ref"]
         owner_config = {"protocol": "stockqa.owner_refresh_config/1.0.0", **expected, "subject_key": binding["subject_key"],

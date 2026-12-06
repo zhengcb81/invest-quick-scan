@@ -6,7 +6,6 @@ neither audit receipts nor field TTL/policy. No financial truth certification.
 
 import copy
 import re
-from pathlib import Path
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
 from . import query_pool_contract as raw
 from . import query_contract as profiles

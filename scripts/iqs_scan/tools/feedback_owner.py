@@ -6,14 +6,24 @@ from contextlib import closing
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 import sqlite3
 import sys
 
 from . import scan_result_check as check
-from ..foundation.api import (RuntimeArgumentParser, read_operation_failure, read_process_log,
-                              read_run_trace, read_runs_failure)
+from ..foundation.api import (
+    RuntimeArgumentParser,
+    operation_state_root,
+    read_operation_failure,
+    read_process_log,
+    read_run_trace,
+    read_runs_failure,
+    record_operation_failure,
+    run_cli_entrypoint,
+)
 
 OWNER = check.OWNER
+_SAFE_ERROR_CODE = re.compile(r"^[a-z][a-z0-9_]{0,79}$")
 ISSUE = "F2-IQS-0001"
 NEW_USAGE = {"new_model_calls": 0, "new_searches": 0, "new_cost_micros": 0}
 ACTIONS = ("triage", "repair", "replay", "report", "reconcile")
@@ -351,7 +361,12 @@ def _lookup(db, key, command):
     return {}
 
 
-def main(argv=None):
+def _safe_stdout_code(error: Exception, fallback: str) -> str:
+    raw = str(error)
+    return raw if _SAFE_ERROR_CODE.fullmatch(raw) else fallback
+
+
+def _run_feedback_owner(argv=None):
     parser = RuntimeArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path)
     parser.add_argument("--runs-root", type=Path)
@@ -375,6 +390,11 @@ def main(argv=None):
     trace.add_argument("attempt_id")
     trace.add_argument("--state-root", type=Path, required=True)
     args = parser.parse_args(argv)
+    diag_dir = (
+        args.state_root
+        if getattr(args, "state_root", None) is not None
+        else operation_state_root(getattr(args, "runs_root", None))
+    )
     exit_code = 0
     try:
         if args.command == "get-process-log":
@@ -403,7 +423,9 @@ def main(argv=None):
             else:
                 reply = _submit(args.db, args.runs_root, request, args.command, payload)
     except Unavailable as error:
-        reply = {"code": str(error), "state": "unknown"}
+        code = _safe_stdout_code(error, "action_unavailable")
+        record_operation_failure(error, "feedback.owner", directory=diag_dir, code=code, refusal=True)
+        reply = {"code": code, "state": "unknown"}
         exit_code = 2
     except (
         OSError,
@@ -413,8 +435,15 @@ def main(argv=None):
         AttributeError,
         sqlite3.Error,
     ) as error:
-        code = str(error) if type(error) is ValueError else type(error).__name__
+        code = _safe_stdout_code(error, "invalid_request") if type(error) is ValueError else type(error).__name__
+        diag_code = code if _SAFE_ERROR_CODE.fullmatch(code) else "feedback_owner_failed"
+        record_operation_failure(error, "feedback.owner", directory=diag_dir, code=diag_code, refusal=True)
         reply = {"code": code}
         exit_code = 2
-    print(_encode(reply))
+    sys.stdout.write(_encode(reply) + "\n")
+    sys.stdout.flush()
     return exit_code
+
+
+def main(argv=None):
+    return run_cli_entrypoint(lambda: _run_feedback_owner(argv), stage="iqs.feedback_owner")

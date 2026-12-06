@@ -1,7 +1,7 @@
 """Export selected question contracts from verified archives, without answers."""
 import re
 
-from iqs_scan.foundation.api import module_digest
+from iqs_scan.foundation.api import module_digest, profile_descriptor
 from . import module_registry
 from . import question_manifest
 
@@ -243,5 +243,4 @@ def create_execution_profile(manifest,*,root,observation_schema_version):
     if observation_schema_version!='1.2.0':raise ValueError('subject_dispatch_execution_profile_unavailable')
     create_projection(manifest,root=root)
     package,_,_,_=module_registry.load_package(manifest['module_package_id'],root=root)
-    from iqs_scan.foundation.api import profile_descriptor
     return profile_descriptor(package['format_resources'])

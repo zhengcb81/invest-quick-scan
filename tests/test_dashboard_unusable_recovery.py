@@ -2,7 +2,6 @@
 
 import copy
 from contextlib import closing
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,13 +10,16 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from iqs_scan.workbench import dashboard_prepare as p
+from iqs_scan.workbench.dashboard_service import validate_config, ProductError
+from test_dashboard_prepare import original as _original_fixture, ENTITY
+
+original = _original_fixture
+
 ROOT = Path(__file__).resolve().parents[1]
 QA = Path(os.environ.get("IQS_DASHBOARD_TEST_STOCKQA_ROOT", ROOT.parent / "StockQAbyLLM"))
 WIKI = Path(os.environ.get("IQS_DASHBOARD_TEST_STOCKWIKI_ROOT", ROOT.parent / "StockWiki"))
 sys.path[:0] = [str(ROOT / "scripts"), str(QA), str(WIKI)]
-from iqs_scan.workbench import dashboard_prepare as p
-from iqs_scan.workbench.dashboard_service import validate_config, ProductError
-from test_dashboard_prepare import original, ENTITY, tree
 
 
 @pytest.mark.parametrize("purpose,status", [
@@ -292,14 +294,12 @@ def _synthetic_response(store, bundle, qid, *, compact=False):
     from src.utils import quick_scan_subject_journal as sj
     from src.utils.quick_scan_subject_owner import register
     from src.utils.quick_scan_c06_authority import load_c06_authority
-    from src.utils.quick_scan_question_manifest import load_question_manifest
     from tests.unit.test_quick_scan_question_pack_store import _prepare, _receipt
     from tests.unit.test_quick_scan_observation_context import content
 
     authority = load_c06_authority(bundle["c06_authority"])
     context = authority["observation_context"]
     owner_config = json.loads(Path(bundle["owner_config"]).read_bytes())
-    from src.utils.quick_scan_owner_refresh import OwnerRefreshSession
     from stockwiki.paths import WorkspacePaths
     from stockwiki.quick_scan_store import QuickScanStore
     from stockwiki.quick_scan_routes import QuickScanRouteStore
@@ -466,7 +466,6 @@ def _deliver(store, wid, authority, routes, paths, base):
 def test_native_control_subset_admission_ack_then_normal_11_reuses_full_bank(original):
     from src.utils.quick_scan_work_store import QuickScanWorkStore
     from stockwiki.quick_scan_work_decision_owner import WorkDecisionPreviewStore
-    from stockwiki.paths import WorkspacePaths
 
     gateway, base, config = original
     # One original workspace proves both warm reuse and normal expiry. A

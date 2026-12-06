@@ -16,8 +16,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import sys
+import os
 from pathlib import Path
+import sys
+
+from iqs_scan.providers import api as model_config
 
 REQUIRED_QUESTION_FIELDS = ("id", "question", "module_id", "prompt", "prompt_sha256")
 HASH_FIELDS = ("prompt_sha256", "semantic_sha256", "definition_sha256")
@@ -125,12 +128,8 @@ def check_credentials(*, user_scope: bool = False) -> dict:
     Windows keeps user variables out of an already-running process, so `user_scope`
     also reads HKCU\\Environment — that is where this machine actually stores them.
     """
-    import os
-
-    from iqs_scan.providers import api as model_config
-
     def user_env() -> dict:
-        if not user_scope:
+        if not user_scope or sys.platform != "win32":
             return {}
         try:
             import winreg
@@ -151,17 +150,17 @@ def check_credentials(*, user_scope: bool = False) -> dict:
             return {}
 
     scope = user_env()
-    report: dict[str, object] = {"checked": [], "missing": []}
+    checked: list[dict[str, object]] = []
+    missing: list[str] = []
     for kind, entries in (("search", model_config.search_providers()), ("model", model_config.models())):
         for entry in entries:
             name = entry["key_env"]
             present = bool(os.environ.get(name) or scope.get(name))
-            report["checked"].append({"kind": kind, "id": entry["id"], "key_env": name, "present": present})
+            checked.append({"kind": kind, "id": entry["id"], "key_env": name, "present": present})
             if not present:
-                report["missing"].append(name)
-    report["missing"] = sorted(set(report["missing"]))
-    report["ok"] = not report["missing"]
-    return report
+                missing.append(name)
+    unique_missing = sorted(set(missing))
+    return {"checked": checked, "missing": unique_missing, "ok": not unique_missing}
 
 
 def main() -> int:

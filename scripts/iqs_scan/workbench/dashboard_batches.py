@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import logging
 import os
 from pathlib import Path
 import re
@@ -18,6 +19,8 @@ import uuid
 
 from ..foundation.api import operation_scope, read_owned_operation_failure, record_operation_failure
 from .dashboard_batch_records import BATCH_PROTOCOL, BatchRecords, DashboardBatchError, batch_digest
+
+_LOGGER = logging.getLogger(__name__)
 
 def _now():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -563,6 +566,7 @@ class BatchGateway:
             try:
                 tasks = self._tasks(record["entries"])
             except Exception as error:
+                _LOGGER.debug("Batch task listing failed for %s", batch_id, exc_info=True)
                 record.update(state="blocked", blocked_reasons=[getattr(error, "code", "original_owner_unavailable")])
                 self._save(record)
                 return False
@@ -571,6 +575,7 @@ class BatchGateway:
                     try:
                         self._refresh_existing(entry, tasks)
                     except Exception as error:
+                        _LOGGER.debug("Batch entry refresh failed for %s", entry.get("bundle_id"), exc_info=True)
                         self._failure(entry, error)
             active = sum(entry["state"] in self._ACTIVE for entry in record["entries"])
             if record["state"] == "draining":
@@ -634,6 +639,7 @@ class BatchGateway:
                     self._attach(entry, [run])
                     active += entry["state"] in self._ACTIVE
                 except Exception as error:
+                    _LOGGER.debug("Batch entry dispatch failed for %s", entry.get("bundle_id"), exc_info=True)
                     self._failure(entry, error)
                     classifier=getattr(self.execution,'prelaunch_refusal',None)
                     proof=classifier(error,entry) if classifier is not None else None
@@ -828,6 +834,7 @@ class BatchGateway:
                 try:
                     tasks = self._tasks(record['entries'], include_selected=True)
                 except Exception as exc:
+                    _LOGGER.debug("Batch force-abandon task check failed for %s", record.get('batch_id'), exc_info=True)
                     tasks = []
                     tasks_error = getattr(exc, 'code', type(exc).__name__)
                 else:

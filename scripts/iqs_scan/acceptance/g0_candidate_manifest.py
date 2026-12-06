@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import json
 from datetime import datetime, timezone
-from pathlib import Path
 
 
 ROOT = REPO_ROOT
@@ -50,7 +49,7 @@ def _downstream_task_ids(plan: dict) -> set[str]:
         raise ValueError("plan task IDs must be non-empty strings")
     if len(ids) != len(set(ids)) or "G0" not in ids:
         raise ValueError("plan task IDs must be unique and include G0")
-    children = {task_id: set() for task_id in ids}
+    children: dict[str, set[str]] = {task_id: set() for task_id in ids}
     for task in tasks:
         dependencies = task.get("depends_on", [])
         if not isinstance(dependencies, list):

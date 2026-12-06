@@ -8,12 +8,12 @@ from pathlib import Path
 from unittest.mock import patch
 from types import SimpleNamespace
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from iqs_scan.experiments import batching_benchmark as b
 from iqs_scan.experiments import batching_benchmark_archive as a
 from iqs_scan.experiments import batching_benchmark_report as r
 from iqs_scan.experiments import mimo_pilot_extension as e
+
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class ExtensionTests(unittest.TestCase):

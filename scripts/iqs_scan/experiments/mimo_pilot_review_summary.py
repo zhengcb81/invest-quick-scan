@@ -2,7 +2,6 @@
 import argparse
 import collections
 import json
-from pathlib import Path
 from . import batching_benchmark as b
 
 

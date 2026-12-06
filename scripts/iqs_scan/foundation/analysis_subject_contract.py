@@ -104,6 +104,8 @@ def validate_analysis_subject(
     if primary_state not in {"provisional", "verified"}:
         raise ValueError("primary issuer is not in the trusted issuer registry")
     as_of = _listing_datetime(value["scope_as_of"])
+    if as_of is None:
+        raise ValueError("analysis subject scope_as_of must be a valid timestamp")
     has_provisional_member = primary_state == "provisional"
     for member in memberships:
         member_state = trusted_issuer_states.get(member["entity_id"])

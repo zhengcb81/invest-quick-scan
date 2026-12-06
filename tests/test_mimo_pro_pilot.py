@@ -1,17 +1,16 @@
 """Offline tests for the small Pro experiment; no real keys or network."""
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from iqs_scan.experiments import batching_benchmark as b
 from iqs_scan.experiments import batching_benchmark_report as report
 from iqs_scan.experiments import mimo_pro_pilot as p
+
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class PilotTests(unittest.TestCase):

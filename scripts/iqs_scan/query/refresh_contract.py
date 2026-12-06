@@ -7,12 +7,12 @@ module has no databases, authentication, queue, model client or HTTP execution.
 
 
 import copy
-from datetime import timedelta
 from pathlib import Path
 
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import read_bundled_schema
 from . import query_contract as query
+from . import query_vendor_contract
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validators
 from .query_vendor_contract import profile_query_schema as vendor_profile_query_schema
 from referencing import Registry, Resource
@@ -145,7 +145,7 @@ def validate_request(request):
         }
         and source.get("schema_version") == "2.6.0"
     ):
-        from . import query_vendor_contract as selected
+        selected = query_vendor_contract
     selected.validate_request(source)
     if source["payload"]["snapshot_id"] is None:
         raise ValueError("refresh_frozen_snapshot_required")

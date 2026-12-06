@@ -37,4 +37,6 @@ __all__ = (
 )
 
 if __name__ == "__main__":
-    main()
+    from iqs_scan.foundation.cli_bootstrap import run_cli_entrypoint
+
+    raise SystemExit(run_cli_entrypoint(main, stage="iqs.question_sets"))

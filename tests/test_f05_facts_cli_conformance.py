@@ -18,7 +18,7 @@ from pathlib import Path
 
 from iqs_scan.foundation import module_contract
 from iqs_scan.query import query_facts_contract as fc
-from test_query_facts_contract import (digest, fact_request, fact_observation,
+from test_query_facts_contract import (digest, fact_observation,
                                        fact_pair, strict_pair,
                                        three_counterparty_pair)
 from test_query_capabilities_facts_wire import build_11, capabilities_request, owner_context

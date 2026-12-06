@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import importlib
 import importlib.util
 import json
 import os
@@ -326,7 +325,8 @@ def run_case(root, registration_path, expected_sha, case_id):
     from src.utils.quick_scan_work_transport import bind_quick_scan_budget,bind_quick_scan_route
     from src.utils.http_client import http_client_manager
     policy=docs['policy']; store=QuickScanWorkStore(native)
-    status=lambda:store.get_quick_scan_budget_status(policy['policy_id'],include_isolation=True)
+    def status():
+        return store.get_quick_scan_budget_status(policy['policy_id'],include_isolation=True)
     if not budget_ready(status()): raise ValueError('native_budget_not_ready')
     output_root=Path(r['output_root'])
     if not output_root.is_absolute() or not output_root.is_dir(): raise ValueError('existing_output_root_required')

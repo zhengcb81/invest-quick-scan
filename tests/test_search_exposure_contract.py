@@ -3,8 +3,9 @@
 import hashlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
 from iqs_scan.execution import search_exposure_contract as contract
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def document(tmp_path, **overrides):
