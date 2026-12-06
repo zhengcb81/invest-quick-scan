@@ -7,11 +7,13 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 from iqs_scan.foundation.api import (
     exception_diagnostic,
     redact_diagnostic_text,
     redacted_output_lines,
+    run_cli_entrypoint,
 )
 from tools.anti_trick_gate_spec.compliance_redaction import (
     BENIGN_CASES,
@@ -104,3 +106,142 @@ def test_feedback_owner_logs_runtime_errors_and_never_prints_raw_secret_to_stdou
     assert secret not in raw_log
     records = [json.loads(line) for line in raw_log.splitlines() if line.strip()]
     assert any(rec.get("step_id") == "feedback.owner" and rec.get("summary") for rec in records)
+
+
+def test_redaction_resists_quadratic_redos_chains():
+    # Warm up regex compilation before timing.
+    redact_diagnostic_text("warmup")
+    payloads = (
+        ("hyphen_2k", "a-" * 2000 + "x"),
+        ("hyphen_4k", "a-" * 4000 + "x"),
+        ("underscore_4k", "a_" * 4000 + "x"),
+        ("whitespace_4k", " " * 4000 + "x"),
+        ("quoted_chain_2k", '"a-"' * 2000 + "x"),
+        ("quoted_hyphen_4k", '"' + "a-" * 4000 + '"'),
+        ("unclosed_token_4k", 'token="' + "a" * 4000),
+        ("unclosed_cookie_4k", 'Cookie: session="' + "a" * 4000),
+        ("bearer_alpha_4k", "Bearer " + "a" * 4000),
+        ("basic_alpha_4k", "Basic " + "a" * 4000),
+    )
+    for label, payload in payloads:
+        started = time.perf_counter()
+        redact_diagnostic_text(payload)
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        assert elapsed_ms < 100.0, f"ReDoS regression on {label}: {elapsed_ms:.2f}ms"
+
+
+def test_cookie_dict_quoted_escaped_and_folded_variants_never_leak():
+    cases = (
+        (
+            "dict_cookie",
+            "{'Cookie': 'session=synth_dict_ck_01; csrftoken=synth_dict_csrf_02'}",
+            ("synth_dict_ck_01", "synth_dict_csrf_02"),
+            (),
+        ),
+        (
+            "json_set_cookie",
+            '{"Set-Cookie": "sid=synth_json_sc_03; HttpOnly", "status": "ok"}',
+            ("synth_json_sc_03",),
+            ('"status": "ok"',),
+        ),
+        (
+            "rfc6265_quoted_cookie",
+            'Cookie: session="synth_quoted_cookie_99"',
+            ("synth_quoted_cookie_99",),
+            (),
+        ),
+        (
+            "rfc6265_quoted_set_cookie",
+            'Set-Cookie: sid="synth_sc_99"; HttpOnly',
+            ("synth_sc_99",),
+            (),
+        ),
+        (
+            "rfc6265_full_quoted_cookie",
+            'Cookie: "session=synth_full_quoted_99"',
+            ("synth_full_quoted_99",),
+            (),
+        ),
+        (
+            "json_escaped_cookie",
+            '{"h": "Cookie: session=\\"synth_json_ck_14\\"", "ok": "keep"}',
+            ("synth_json_ck_14",),
+            ('"ok": "keep"',),
+        ),
+        (
+            "folded_cookie_lf",
+            "Cookie: a=1\n  b=synth_folded_cookie_06\nNext safe line\n",
+            ("synth_folded_cookie_06",),
+            ("Next safe line",),
+        ),
+        (
+            "folded_set_cookie_crlf",
+            "Set-Cookie: a=1\r\n\tb=synth_folded_sc_07\r\nNext safe line\r\n",
+            ("synth_folded_sc_07",),
+            ("Next safe line",),
+        ),
+        (
+            "repr_folded_cookie",
+            "'Cookie: a=1\\n  b=synth_repr_folded_ck'",
+            ("synth_repr_folded_ck",),
+            (),
+        ),
+    )
+    for name, sample, forbidden, required in cases:
+        for mode, fn in (
+            ("text", redact_diagnostic_text),
+            ("stream", lambda s: "".join(redacted_output_lines(iter(s.splitlines(keepends=True)), ()))),
+        ):
+            out = fn(sample)
+            for secret in forbidden:
+                assert secret not in out, f"{name} ({mode}) leaked {secret!r}: {out!r}"
+            for keep in required:
+                assert keep in out, f"{name} ({mode}) dropped benign text {keep!r}: {out!r}"
+
+
+def test_financial_and_technical_prose_is_not_over_redacted_and_redaction_is_idempotent():
+    prose_cases = (
+        "Basic Understanding of finance",
+        "Basic EPS_2026 increased 10%",
+        "Basic non-GAAP margin expanded",
+        "Basic Python tutorial",
+        "Bearer shares are prohibited",
+        "The bearer bond matured in 2026",
+    )
+    for text in prose_cases:
+        assert redact_diagnostic_text(text) == text
+
+    idempotent_samples = (
+        "Bearer [REDACTED]",
+        "Basic [REDACTED]",
+        "Authorization: Bearer [REDACTED]",
+        "Cookie: [REDACTED]",
+        *(vec.sample for vec in REDACTION_VECTORS),
+    )
+    for sample in idempotent_samples:
+        once = redact_diagnostic_text(sample)
+        twice = redact_diagnostic_text(once)
+        assert "[REDACTED]]" not in once, f"corrupted marker on first pass: {once!r}"
+        assert "[REDACTED]]" not in twice, f"corrupted marker on second pass: {twice!r}"
+        assert once == twice, f"non-idempotent redaction: {once!r} != {twice!r}"
+
+
+def test_cli_bootstrap_records_unrecorded_nonzero_int_return(tmp_path, monkeypatch):
+    runs = tmp_path / "runs"
+    runs.mkdir()
+    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(runs))
+    monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(tmp_path / "outbox"))
+    monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
+
+    def _returns_nonzero() -> int:
+        return 3
+
+    code = run_cli_entrypoint(_returns_nonzero, stage="iqs.test.nonzero_return")
+    assert code == 3
+    log = runs / "dashboard-runtime" / "runtime-failures.jsonl"
+    assert log.is_file()
+    rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert any(
+        row.get("step_id") == "iqs.test.nonzero_return" and row.get("code") == "cli_exit_nonzero"
+        for row in rows
+    )

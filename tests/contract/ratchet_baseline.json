@@ -91,13 +91,14 @@
     "scripts/iqs_scan/foundation/observation_profiles.py:SUPPORTED_VERSIONS": "e56cbcca0fb15e4a85ac3ea78eeda746b64223a0632882abe0a05ce4877bbecb",
     "scripts/iqs_scan/foundation/observation_profiles.py:_BASE_RESOURCES": "1c09c69d87188500eab1b66ed7050c1be9cba2d91dcd5bede104492efb4fe3a7",
     "scripts/iqs_scan/foundation/process_logs.py:_AUTH_HEADER": "b5c6af9ee582e3b7e6fa7b2042467f013c464080718ff4cced65d662caed9d05",
-    "scripts/iqs_scan/foundation/process_logs.py:_AUTH_VALUE": "1ade5e1e85d2e377a2f0f8675594bd8a0cc6b44912bfe7b9647dd198c2df76bb",
+    "scripts/iqs_scan/foundation/process_logs.py:_AUTH_VALUE": "55caaf975a421d33a142e7e3472881ea69149f8ddef18af319982dffd7a820d3",
     "scripts/iqs_scan/foundation/process_logs.py:_BARE_FOLD_START": "4e062f09222b2667ed835ca53ab9aeacf971bf5c9300f752903bdfaa16dcf44c",
-    "scripts/iqs_scan/foundation/process_logs.py:_COOKIE_HEADER": "b7608b8c20925e1b74ce9591c6cc61f0be8f3bb0f22fa54bc610998beeb9d616",
-    "scripts/iqs_scan/foundation/process_logs.py:_NAMED_CREDENTIAL": "95fb04650a9699bab2a360c25b92f3cf5738887536d47f147a3a9be6b4cad6cb",
+    "scripts/iqs_scan/foundation/process_logs.py:_COOKIE_HEADER": "00e804c4e9536f55e440723979f2b9d730045d36cfe06f47f0719b7735a1696f",
+    "scripts/iqs_scan/foundation/process_logs.py:_COOKIE_HEADER_START": "e426bc40a913f3cba9dd00196d08213e3d790fe668e03946dfae30f472c99386",
+    "scripts/iqs_scan/foundation/process_logs.py:_NAMED_CREDENTIAL": "6b1833c01910a90a506c4c2c46672443fab943585440df109cda30acd1d0a46b",
     "scripts/iqs_scan/foundation/process_logs.py:_PRIVATE_END": "755c14dfcdd6faf4883c2ed02a3aa6e516a1db3b6ec17a340438e73ecc81b1cf",
     "scripts/iqs_scan/foundation/process_logs.py:_PRIVATE_START": "731ea9917e83ab99190157d0e4dd6d20872773291e6c972eb16aba59f1442365",
-    "scripts/iqs_scan/foundation/process_logs.py:_RENDERED_AUTH_FOLD": "2c5fa96de1182fbb4056b1232571da2a03f6a8fd67912dc5a3e7381a080d6ae9",
+    "scripts/iqs_scan/foundation/process_logs.py:_RENDERED_AUTH_FOLD": "fdc0c0dd142ca3c582aa238f375509d4028dbe921e56284a345c8049faf9b77a",
     "scripts/iqs_scan/foundation/process_logs.py:_URL_USERINFO": "b83a850ec162b95a429f90b6b362ee1bf591e9336740cad0eb06b06ee714a392",
     "scripts/iqs_scan/foundation/runtime_feedback.py:_OWNED_SCOPE": "3b12c15d4c0a14cfec9e5232df2505ec1b556d679abd67d5ec8a112b73fda221",
     "scripts/iqs_scan/foundation/runtime_feedback.py:_SCOPE": "04fed75dbfcfec19f4abf4e0b096c1d968f892b27b832cb672905b6c16a37f84",
@@ -377,6 +378,36 @@
       "signal": "shared-context-variable:_QUESTION"
     },
     {
+      "count": 1,
+      "path": "scripts/iqs_scan/experiments/company_agent_contrast.py",
+      "rule": "AT-06",
+      "signal": "deferred-import:standard_answers"
+    },
+    {
+      "count": 1,
+      "path": "scripts/iqs_scan/experiments/company_agent_contrast_launcher.py",
+      "rule": "AT-06",
+      "signal": "deferred-import:company_agent_contrast"
+    },
+    {
+      "count": 1,
+      "path": "scripts/iqs_scan/experiments/company_agent_contrast_launcher.py",
+      "rule": "AT-06",
+      "signal": "deferred-import:company_agent_research_pilot"
+    },
+    {
+      "count": 1,
+      "path": "scripts/iqs_scan/experiments/company_agent_contrast_launcher.py",
+      "rule": "AT-06",
+      "signal": "deferred-import:standard_answers"
+    },
+    {
+      "count": 1,
+      "path": "scripts/iqs_scan/experiments/company_agent_research_pilot.py",
+      "rule": "AT-06",
+      "signal": "deferred-import:standard_answers"
+    },
+    {
       "count": 4,
       "path": "scripts/iqs_scan/acceptance/verified_evidence_audit.py",
       "rule": "AT-07",
@@ -599,7 +630,7 @@
       "signal": "allowance:RETURN_ROUTE_ALLOWLIST"
     }
   ],
-  "internal_import_edges": 666,
+  "internal_import_edges": 671,
   "schema": "s6-static-baseline/2",
   "source_files": [
     "scripts/__init__.py",

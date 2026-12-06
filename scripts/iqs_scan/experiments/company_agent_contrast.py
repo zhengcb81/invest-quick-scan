@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import copy
 from datetime import datetime, timezone
-import importlib
 import logging
 import os
 from pathlib import Path
@@ -68,7 +67,7 @@ def execute_case(*,case,questions,board,answer_schema,metrics,identity,limits,
     from iqs_answer_codec import expand
     from iqs_session_packing import create_segmented_session
     from iqs_claim_guard import check
-    standard_answers = importlib.import_module("standard_answers")
+    import standard_answers
 
     output=Path(output); output.mkdir(exist_ok=False)
     context=make_context(questions,board)

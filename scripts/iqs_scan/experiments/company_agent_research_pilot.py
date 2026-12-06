@@ -9,7 +9,6 @@ import argparse
 import copy
 from datetime import datetime, timezone
 import hashlib
-import importlib
 import importlib.util
 import json
 import logging
@@ -256,7 +255,7 @@ def main():
     from iqs_agent_runtime_lab.live_bootstrap import import_explicit_modules
     import_explicit_modules(root/"sources.json")
     sys.path.insert(0,config["iqs_scripts"])
-    standard_answers = importlib.import_module("standard_answers")
+    import standard_answers
     from iqs_company_agent_lab.strategy import make_strategy
     from iqs_company_agent_lab.request_context import TOOL_PARAMETERS
     from src.providers.llm_client import LLMClient

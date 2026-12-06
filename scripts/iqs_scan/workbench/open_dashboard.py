@@ -203,7 +203,7 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "i
     except ValueError as error:
         record_operation_failure(error, "dashboard.config", code="invalid_setup_upload_timeout",
                                  directory=state_root, refusal=True)
-        parser.exit(2, str(error) + "\n")
+        parser.exit(2, redact_diagnostic_text(str(error)) + "\n")
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     except OSError as error:

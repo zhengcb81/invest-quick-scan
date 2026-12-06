@@ -8,7 +8,6 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
-import importlib
 import importlib.util
 import json
 import os
@@ -37,13 +36,16 @@ REQUIRED_MODULES = ('company_agent_contrast', 'company_agent_research_pilot',
 # Imports stay deferred until the frozen input hashes have been checked, while
 # every allowed module remains statically inspectable by the boundary suite.
 def _load_company_agent_contrast():
-    return importlib.import_module('company_agent_contrast')
+    import company_agent_contrast as module
+    return module
 
 def _load_company_agent_research_pilot():
-    return importlib.import_module('company_agent_research_pilot')
+    import company_agent_research_pilot as module
+    return module
 
 def _load_standard_answers():
-    return importlib.import_module('standard_answers')
+    import standard_answers as module
+    return module
 
 def _load_iqs_answer_codec():
     import iqs_answer_codec as module

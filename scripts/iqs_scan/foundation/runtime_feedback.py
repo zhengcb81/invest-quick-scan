@@ -189,8 +189,8 @@ def record_operation_checkpoint(stage, state, *, directory=None, elapsed_ms=None
                 payload["evidence_ref"] += "@" + digest
         if not append_operation_checkpoint(root, payload):
             _tracking_incomplete()
-    except Exception:
-        _logger.debug("IQS checkpoint tracking failed", exc_info=True)
+    except Exception as _err:
+        _logger.debug("IQS checkpoint tracking failed (%s)", type(_err).__name__)
         _tracking_incomplete()
 
 
@@ -364,8 +364,12 @@ def read_owned_operation_failure(directory, run_id, attempt_id, *steps):
                     and observed["step_id"] in step_ids and isinstance(record.get("chain"), list)
                     and (record.get("native_run_id"), record.get("native_attempt_id")) == native):
                 return record
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-            _logger.debug("Per-cause diagnostic unavailable for %s; falling back to journal", reference, exc_info=True)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError) as _err:
+            _logger.debug(
+                "Per-cause diagnostic unavailable for %s (%s); falling back to journal",
+                reference,
+                type(_err).__name__,
+            )
         if rows is None:
             rows = read_operation_failures(Path(directory), OWNER, run_id, attempt_id)
         restored = _recover_owned_failure(rows, native, step_ids, reference)
@@ -453,10 +457,10 @@ def record_operation_failure(error, stage, *, directory=None, code="execution_fa
             atomic_write_json(path, result)
         else:
             unavailable = True
-    except Exception:
+    except Exception as _err:
         # Optional reporting must also tolerate broken exception introspection,
         # clocks, JSON encoding, rich custom exception attributes and storage I/O.
-        _logger.debug("IQS diagnostic recording failed", exc_info=True)
+        _logger.debug("IQS diagnostic recording failed (%s)", type(_err).__name__)
         unavailable = True
     finally:
         if local_record is not None:
@@ -467,8 +471,8 @@ def record_operation_failure(error, stage, *, directory=None, code="execution_fa
                     summary=summary, traceback_tail=tb_tail,
                 ):
                     unavailable = True
-            except Exception:
-                _logger.debug("IQS local failure journal append failed", exc_info=True)
+            except Exception as _err:
+                _logger.debug("IQS local failure journal append failed (%s)", type(_err).__name__)
                 unavailable = True
         if unavailable:
             _tracking_incomplete()
