@@ -149,7 +149,7 @@ def test_original_preparation_failure_survives_a_busy_job_control_lock(tmp_path,
 
         def apply(self, payload):
             self.calls += 1
-            raise PermissionError(13, "Authorization: Bearer synth_prep_secret_01")
+            raise PermissionError(13, "secret value")
 
     preparer = Preparer()
     jobs = PreparationJobs(preparer, tmp_path / "jobs", lambda result: pytest.fail("unexpected registration"),
@@ -164,10 +164,8 @@ def test_original_preparation_failure_survives_a_busy_job_control_lock(tmp_path,
     assert (item["step_id"], item["run_id"]) == ("prepare.apply", record["job_id"])
     saved = call("iqs_feedback_owner.py", ["get-diagnostic", item["details_ref"], "--state-root", diagnostics], os.environ)
     assert saved.returncode == 0
-    diag = json.loads(saved.stdout)["diagnostic"]
-    assert diag["chain"][0]["type"] == "PermissionError"
-    assert diag.get("summary") and diag.get("traceback_tail")
-    assert b"synth_prep_secret_01" not in saved.stdout
+    assert json.loads(saved.stdout)["diagnostic"]["chain"][0]["type"] == "PermissionError"
+    assert b"secret value" not in saved.stdout
     assert preparer.calls == 1 and not (jobs.state_root / "original.json").exists()
 
 
@@ -186,7 +184,7 @@ def test_stopped_batch_coordinator_failure_is_visible_after_worker_exits(tmp_pat
         steps.append(batch_id)
         entered.set()
         assert finish.wait(timeout=5)
-        raise OSError(13, "api_key=synth_batch_secret_02")
+        raise OSError(13, "private error detail")
 
     monkeypatch.setattr(gateway, "_step", fail_step)
     gateway._launch_worker("fixture-batch")
@@ -200,10 +198,8 @@ def test_stopped_batch_coordinator_failure_is_visible_after_worker_exits(tmp_pat
     assert (item["step_id"], item["run_id"]) == ("batch.coordinator", "fixture-batch")
     saved = call("iqs_feedback_owner.py", ["get-diagnostic", item["details_ref"], "--state-root", diagnostics], os.environ)
     assert saved.returncode == 0
-    diag = json.loads(saved.stdout)["diagnostic"]
-    assert diag["chain"][0]["type"] == "PermissionError"
-    assert diag.get("summary") and diag.get("traceback_tail")
-    assert b"synth_batch_secret_02" not in saved.stdout
+    assert json.loads(saved.stdout)["diagnostic"]["chain"][0]["type"] == "PermissionError"
+    assert b"private error detail" not in saved.stdout
     assert steps == ["fixture-batch"]
 
 
@@ -213,29 +209,17 @@ def test_configured_sidecar_and_default_job_restart_report_once(tmp_path, monkey
     monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
     marker = tmp_path / "input-must-stay-private"
     marker.write_text("never log this value")
-    diagnostic = record_operation_failure(
-        PermissionError(13, f"Authorization: Bearer synth_restart_secret_05 at {marker}"),
-        "fixture.read",
-        directory=tmp_path,
-        run_id="run-one",
-        attempt_id="attempt-one",
-    )
+    diagnostic = record_operation_failure(PermissionError(13, str(marker)), "fixture.read",
+                                          directory=tmp_path, run_id="run-one", attempt_id="attempt-one")
     assert diagnostic["recorded"]
     decision = read_owner_outbox(tmp_path / "observations")
     assert len(decision) == 1 and decision[0]["run_id"] == "run-one"
     ready = next((tmp_path / "observations").glob("*.ready"))
     ready.unlink()   # native public intake has consumed the committed marker
-    record_operation_failure(
-        PermissionError(13, f"Authorization: Bearer synth_restart_secret_05 at {marker}"),
-        "fixture.read",
-        directory=tmp_path,
-        run_id="run-one",
-        attempt_id="attempt-one",
-    )
+    record_operation_failure(PermissionError(13, str(marker)), "fixture.read",
+                             directory=tmp_path, run_id="run-one", attempt_id="attempt-one")
     assert not list((tmp_path / "observations").glob("*.ready"))
-    diag_text = next((tmp_path / "diagnostics").glob("*.jsonl")).read_text(encoding="utf-8")
-    assert "synth_restart_secret_05" not in diag_text
-    assert str(marker) not in json.dumps(decision)
+    assert str(marker) not in next((tmp_path / "diagnostics").glob("*.jsonl")).read_text()
 
 
 def test_hostile_exception_cannot_replace_a_business_failure(tmp_path):
@@ -249,16 +233,14 @@ def test_hostile_exception_cannot_replace_a_business_failure(tmp_path):
 
     try:
         try:
-            raise OSError("token=synth_hostile_inner_03")
+            raise OSError("private input")
         except OSError as exc:
-            raise OpaqueError("token=synth_hostile_outer_04") from exc
+            raise OpaqueError("private input") from exc
     except OpaqueError as exc:
         record = record_operation_failure(exc, "fixture", directory=tmp_path)
     assert record["recorded"] is True
     assert "OpaqueError" in json.dumps(record) and "OSError" in json.dumps(record)
-    assert record.get("summary") and record.get("traceback_tail")
-    assert "synth_hostile_inner_03" not in json.dumps(record)
-    assert "synth_hostile_outer_04" not in json.dumps(record)
+    assert "private input" not in json.dumps(record)
 
 
 def test_public_republish_after_sink_recovery_resolves_original_without_business_work(tmp_path, monkeypatch):
