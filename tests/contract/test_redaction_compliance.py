@@ -229,22 +229,42 @@ def test_financial_and_technical_prose_is_not_over_redacted_and_redaction_is_ide
         assert once == twice, f"non-idempotent redaction: {once!r} != {twice!r}"
 
 
-def test_cli_bootstrap_records_unrecorded_nonzero_int_return(tmp_path, monkeypatch):
+def test_cli_bootstrap_records_unhandled_and_system_exit_while_preserving_domain_return(
+    tmp_path, monkeypatch, capsys
+):
     runs = tmp_path / "runs"
     runs.mkdir()
     monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(runs))
     monkeypatch.setenv("RESEARCH_FEEDBACK_DIR", str(tmp_path / "outbox"))
     monkeypatch.delenv("RESEARCH_FEEDBACK_OUT", raising=False)
 
-    def _returns_nonzero() -> int:
-        return 3
-
-    code = run_cli_entrypoint(_returns_nonzero, stage="iqs.test.nonzero_return")
-    assert code == 3
+    # 1. Explicit integer domain return preserves exit code without side-effect failure rows.
+    assert run_cli_entrypoint(lambda: 2, stage="iqs.test.domain_return") == 2
     log = runs / "dashboard-runtime" / "runtime-failures.jsonl"
+    assert not log.exists()
+
+    # 2. Unrecorded SystemExit(3) is captured as cli_exit_nonzero.
+    def _raises_exit() -> int:
+        raise SystemExit(3)
+
+    assert run_cli_entrypoint(_raises_exit, stage="iqs.test.system_exit") == 3
     assert log.is_file()
     rows = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
-    assert any(
-        row.get("step_id") == "iqs.test.nonzero_return" and row.get("code") == "cli_exit_nonzero"
-        for row in rows
-    )
+    assert any(row.get("step_id") == "iqs.test.system_exit" and row.get("code") == "cli_exit_nonzero" for row in rows)
+
+    # 3. Unhandled exception is captured with 100% redacted summary/tail and redacted stderr.
+    secret = "synth_bootstrap_unhandled_991122"
+
+    def _crashes() -> int:
+        raise RuntimeError(f"Authorization: Bearer {secret}")
+
+    assert run_cli_entrypoint(_crashes, stage="iqs.test.unhandled_crash") == 1
+    captured = capsys.readouterr()
+    assert secret not in captured.err
+    assert secret not in captured.out
+    raw_log = log.read_text(encoding="utf-8")
+    assert secret not in raw_log
+    rows = [json.loads(line) for line in raw_log.splitlines() if line.strip()]
+    crash_rows = [row for row in rows if row.get("step_id") == "iqs.test.unhandled_crash"]
+    assert crash_rows and crash_rows[-1].get("code") == "cli_unhandled_exception"
+    assert crash_rows[-1].get("summary") and crash_rows[-1].get("traceback_tail")

@@ -276,6 +276,11 @@ def exception_diagnostic(error):
     return diagnostic
 
 
+def _structural_chain(chain: list[dict]) -> list[dict]:
+    """Keep only native structural cause coordinates for contract failure envelopes."""
+    return [{k: v for k, v in item.items() if k != "summary"} for item in chain if isinstance(item, dict)]
+
+
 def _scope(raw, default):
     if not isinstance(raw, str) or not raw:
         return default
@@ -338,12 +343,8 @@ def _recover_owned_failure(rows, native, step_ids, reference):
             continue
         observed = {key: row[key] for key in ("owner", "run_id", "attempt_id", "step_id", "version")}
         observed["actual"] = row["code"]
-        candidate = {"observation": observed, "chain": row["chain"], "recorded": True,
+        candidate = {"observation": observed, "chain": _structural_chain(row["chain"]), "recorded": True,
                      "native_run_id": native[0], "native_attempt_id": native[1]}
-        if isinstance(row.get("summary"), str) and row["summary"]:
-            candidate["summary"] = row["summary"]
-        if isinstance(row.get("traceback_tail"), str) and row["traceback_tail"]:
-            candidate["traceback_tail"] = row["traceback_tail"]
         if restored is not None and restored != candidate:
             return None
         restored = candidate
@@ -389,7 +390,7 @@ def read_runs_failure(runs_root, reference, *, republish=False):
 def record_operation_failure(error, stage, *, directory=None, code="execution_failed",
                              run_id=None, attempt_id=None, refusal=False,
                              disposition="deviation", evidence_ref=None, sidecar=None,
-                             substep=None, feedback_environment=None):
+                             substep=None, feedback_environment=None, include_message=True):
     """Best-effort capture at the owner boundary; diagnostics never own payment or work state."""
     _mark_failure_recorded()
     result = {"recorded": False, "feedback_recorded": False}
@@ -425,14 +426,15 @@ def record_operation_failure(error, stage, *, directory=None, code="execution_fa
         if refusal:
             row["refusal_code"] = code
         diag_payload = exception_diagnostic(error) if error is not None else {"chain": []}
-        result.update(diag_payload)
+        structural_chain = _structural_chain(diag_payload.get("chain", []))
+        result.update({"chain": structural_chain})
         local_record = (
             root,
             row,
-            result["chain"],
+            structural_chain,
             owned,
-            diag_payload.get("summary"),
-            diag_payload.get("traceback_tail"),
+            diag_payload.get("summary") if include_message else None,
+            diag_payload.get("traceback_tail") if include_message else None,
         )
         record = {**result, "recorded": True, "observation": row}
         if run_id:

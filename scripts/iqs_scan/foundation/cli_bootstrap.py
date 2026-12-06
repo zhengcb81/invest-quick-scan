@@ -48,14 +48,15 @@ def run_cli_entrypoint(
 ) -> int:
     """Execute any IQS CLI entrypoint inside a single pre-import diagnostic boundary.
 
-    - Records unhandled exceptions and unrecorded non-zero exits to the rotating local diagnostic
-      journal with 100% redacted summaries and tail tracebacks.
-    - Preserves original exit codes and stdout machine protocols without leaking raw secrets.
+    - Records unhandled exceptions and unrecorded non-zero SystemExit terminations to the rotating
+      local diagnostic journal with 100% redacted summaries and tail tracebacks.
+    - Preserves structured integer domain return codes (such as read-only validation refusals or
+      partial-coverage exit codes) and stdout machine protocols without side-effect writes or leaks.
     """
     active = getattr(_BOOTSTRAP_STATE, "active", False)
     if active:
         outcome = target() if argv is None else target(argv)
-        return outcome if isinstance(outcome, int) else 0
+        return outcome if isinstance(outcome, int) and not isinstance(outcome, bool) else 0
 
     _BOOTSTRAP_STATE.active = True
     mod = getattr(target, "__module__", "") or "iqs_scan"
@@ -66,15 +67,7 @@ def run_cli_entrypoint(
             with track_failure_recording() as tracker:
                 try:
                     outcome = target() if argv is None else target(argv)
-                    exit_code = outcome if isinstance(outcome, int) and not isinstance(outcome, bool) else 0
-                    if exit_code != 0 and not tracker["recorded"]:
-                        record_operation_failure(
-                            None,
-                            stage_label,
-                            code="cli_exit_nonzero",
-                            refusal=True,
-                        )
-                    return exit_code
+                    return outcome if isinstance(outcome, int) and not isinstance(outcome, bool) else 0
                 except KeyboardInterrupt:
                     return 130
                 except SystemExit as exc:

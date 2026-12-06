@@ -15,12 +15,12 @@ from .dashboard_errors import DashboardExecutionError
 from .dashboard_json import decode_owner_json
 
 _LOGGER = logging.getLogger(__name__)
-create_projection: Any = None
+questions_api: Any = None
 _PROJECTION_IMPORT_ERROR: Exception | None = None
 try:
-    from iqs_scan.questions.api import create_projection
+    from iqs_scan.questions import api as questions_api
 except ImportError as _projection_error:
-    _LOGGER.debug("Optional question projection exports unavailable at import time", exc_info=True)
+    _LOGGER.debug("Optional question projection exports unavailable at import time (%s)", type(_projection_error).__name__)
     _PROJECTION_IMPORT_ERROR = _projection_error
 
 
@@ -262,11 +262,11 @@ def export_deliveries(*, bundle_id, bundle, config, state_root, call, inspection
     result = _project_delivery(config=config, ledger=ledger, request=request, call=call,
                                operation='export', original=_original_scope(bundle, request))
     manifest=json.loads(Path(bundle['manifest']).read_text(encoding='utf-8-sig'))
-    if create_projection is None:
+    if questions_api is None:
         if _PROJECTION_IMPORT_ERROR is not None:
             raise _PROJECTION_IMPORT_ERROR
-        raise ModuleNotFoundError("iqs_scan.questions.api.create_projection is unavailable")
-    release=create_projection(manifest,root=Path(config['iqs_release_root']))
+        raise ModuleNotFoundError("iqs_scan.questions.api is unavailable")
+    release=questions_api.create_projection(manifest,root=Path(config['iqs_release_root']))
     raw_release=(json.dumps(release,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)+'\n').encode('utf8')
     release_sha=hashlib.sha256(raw_release).hexdigest()
     archive=state_root/'deliveries'

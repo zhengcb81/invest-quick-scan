@@ -34,7 +34,13 @@ def provider_question_scope(question_id: str):
 def _failure(error: BaseException, code: str, marker: str, *, status: int = 0) -> tuple[int, dict]:
     # Each question owns its occurrence. The issue still groups common causes.
     stage = "provider.http/" + code.removeprefix("provider_")
-    record_operation_failure(error, stage, code=code, substep=_QUESTION.get())
+    record_operation_failure(
+        error,
+        stage,
+        code=code,
+        substep=_QUESTION.get(),
+        include_message=False,
+    )
     return status, {"error": marker}
 
 

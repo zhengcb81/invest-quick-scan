@@ -75,10 +75,12 @@ _COOKIE_HEADER = re.compile(
 _AUTH_VALUE = re.compile(
     r"(?:"
     r"(?i:\b(?:sk-|tvly-|gh[pousr]_|AIza)[a-z0-9_.-]{6,})"
-    r"|(?i:\bbearer)[ \t]+(?!\[REDACTED\])"
+    r"|(?i:\bbearer)[ \t]+(?!\[REDACTED\])(?:"
     r"(?=[A-Za-z0-9_./+=-]*(?:[0-9_./+=-]|[a-z][A-Z]))"
     r"(?=[A-Za-z0-9_./+=-]*[A-Za-z]|[A-Za-z0-9_./+=-]{8,})"
     r"[A-Za-z0-9_./+=-]{6,}"
+    r"|[A-Za-z0-9_./+=-]{16,}"
+    r")"
     r"|\b[Bb][Aa][Ss][Ii][Cc][ \t]+(?!\[REDACTED\])"
     r"(?=[A-Za-z0-9+/]*(?:[0-9+/=]|[a-z][A-Z]))"
     r"(?:[A-Za-z0-9+/]{12,}={0,2}|[A-Za-z0-9+/]{6,}={1,2})"
