@@ -1412,7 +1412,7 @@ def test_pending_native_delivery_ignores_future_scan_controls_but_keeps_original
         value = json.loads(jobs._path(job_id).read_text(encoding='utf8'))
         value['entries'][0].pop('delivery_scope', None)
         value['entries'][0]['bundle_fingerprint'] = original_full['bundle_fingerprint']
-        jobs._write(jobs._path(job_id), value)
+        jobs._persist(jobs._path(job_id), value)
     bundle.update(work_lease_seconds=-1, pack_size=-1, shared_company_config='future-shared.json')
     admission = json.loads(Path(bundle['admission_config']).read_text())
     Path(admission['budget_policy_file']).unlink()

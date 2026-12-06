@@ -68,11 +68,18 @@ COMMAND_RECORD = {
 }
 
 
-def run(args, *, cwd, timeout=300, stdin_document=None):
-    """Windowless subprocess over a sanitised environment (no PYTHONPATH)."""
+def run(args, *, cwd, timeout=300, stdin_document=None, index=False):
+    """Windowless subprocess over a sanitised environment (no PYTHONPATH).
+
+    ``index`` is only used while preparing the venv; every probe of the
+    installed product runs with ``PIP_NO_INDEX`` set, so the product itself
+    can never reach a package index.
+    """
     environment = {key: value for key, value in os.environ.items() if key.upper() in _PASS_ENV}
     environment.update(PYTHONUTF8="1", PYTHONIOENCODING="utf-8", PYTHONDONTWRITEBYTECODE="1",
-                       PIP_NO_INDEX="1", PIP_DISABLE_PIP_VERSION_CHECK="1")
+                       PIP_DISABLE_PIP_VERSION_CHECK="1")
+    if not index:
+        environment["PIP_NO_INDEX"] = "1"
     return subprocess.run(
         [str(part) for part in args], cwd=str(cwd), env=environment,
         input=stdin_document,
@@ -94,33 +101,27 @@ def copy_wheel_source(source: Path, destination: Path) -> None:
 
 
 # The `workbench` extra owns the JSON-schema validator stack and `iqs-query`
-# sits behind it. The offline fixture cannot reach an index, so the exact
-# dependency set already present in the host interpreter is mirrored into the
-# clean venv (same interpreter build, so compiled files stay compatible).
-_EXTRA_PACKAGES = ("jsonschema", "referencing", "rpds-py", "attrs",
-                   "jsonschema-specifications")
+# sits behind it. `referencing` is pinned below 0.37 because 0.37 uses the
+# Python 3.13 `TypeVar(default=...)` syntax, while the CI matrix runs 3.12.
+_EXTRA_REQUIREMENTS = ("jsonschema>=4.18,<5", "referencing>=0.31,<0.37")
 
 
 def _mirror_workbench_extra(venv_python: Path, scratch: Path) -> None:
-    import importlib.metadata
-    import sysconfig
+    """Install the `workbench` extra into the clean venv.
 
-    located = run([venv_python, "-I", "-B", "-c",
-                   "import sysconfig, json; print(json.dumps(sysconfig.get_paths()['purelib']))"],
-                  cwd=scratch)
-    assert located.returncode == 0, stderr_of(located)[-800:]
-    venv_site = Path(json.loads(located.stdout.decode("ascii").strip()))
-    host_site = Path(sysconfig.get_paths()["purelib"])
-    for name in _EXTRA_PACKAGES:
-        distribution = importlib.metadata.distribution(name)
-        assert distribution is not None, f"host interpreter lacks {name}"
-        for file in distribution.files or []:
-            source = Path(distribution.locate_file(file))
-            if not source.is_file() or "__pycache__" in source.parts:
-                continue
-            target = venv_site / source.relative_to(host_site)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, target)
+    The bound is taken from the repository's own `requirements.txt` family so
+    the installed wheel is exercised with the same validator the repo ships.
+    """
+    installed = run([venv_python, "-m", "pip", "install", "--quiet",
+                     *_EXTRA_REQUIREMENTS], cwd=scratch, index=True)
+    assert installed.returncode == 0, stderr_of(installed)[-2000:]
+    verified = run([venv_python, "-I", "-B", "-c",
+                    "import importlib.metadata, json; "
+                    "print(json.dumps({'jsonschema': importlib.metadata.version('jsonschema'), "
+                    "'referencing': importlib.metadata.version('referencing')}))"],
+                   cwd=scratch)
+    assert verified.returncode == 0, stderr_of(verified)[-2000:]
+    assert json.loads(verified.stdout.decode("utf-8"))["jsonschema"]
 
 
 @pytest.fixture(scope="module")
