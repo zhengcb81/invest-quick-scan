@@ -257,7 +257,7 @@ def test_unready_batch_and_unknown_selection_do_not_create_a_job(tmp_path):
 def test_same_session_orphan_has_explicit_recovery_without_a_new_model_call(tmp_path):
     execution=Execution();jobs=DeliveryJobs(execution,tmp_path,'e'*64,lambda _:{'status':'delivered'},lambda _:None)
     job_id='deliveryjob_'+'1'*32
-    jobs._write(jobs._path(job_id),{'protocol':'iqs.delivery_job/1.0.0','job_id':job_id,
+    jobs._persist(jobs._path(job_id),{'protocol':'iqs.delivery_job/1.0.0','job_id':job_id,
         'deployment_sha256':'e'*64,'state':'running','session':jobs.session,
         'entries':[{**execution.bundle_registration('A'),'state':'importing'}]})
     assert jobs.get(job_id)['state']=='needs_original_inspection'
@@ -310,12 +310,12 @@ def test_restart_finishes_durable_delivered_entries_after_final_marker_crash(tmp
         lambda key: calls.append(key) or {'status':'delivered', 'items':[
             {'ack_reconciliation':{'status':'delivered'}}]}, lambda _: None,
         receiver_status=lambda: {'available':True, 'store_id':'original-owner'})
-    write = original._write
+    persist = original._persist
     def crash_final_marker(path, value):
         if value['state'] == 'completed':
             raise OSError('Synthetic process death after durable ACK outcome')
-        write(path, value)
-    monkeypatch.setattr(original, '_write', crash_final_marker)
+        persist(path, value)
+    monkeypatch.setattr(original, '_persist', crash_final_marker)
     jid = original.submit({'bundle_id':'A'})['job']['job_id']
     interrupted = settled(original, jid)
     assert interrupted["state"] == "needs_original_inspection"
@@ -379,10 +379,10 @@ def test_maximum_reference_count_is_readable_and_oversized_write_preserves_old_r
         'outcome':{'status':'delivered','package_count':33,'delivered_packages':33,'error_codes':[]}} for index in range(5000)]
     record={'protocol':'iqs.delivery_job/1.0.0','job_id':job_id,'deployment_sha256':'1'*64,
         'state':'completed','session':jobs.session,'entries':entries}
-    path=jobs._path(job_id);jobs._write(path,record)
+    path=jobs._path(job_id);jobs._persist(path,record)
     before=path.read_bytes()
     assert len(before)<16*1024*1024 and jobs.get(job_id)['counts']['delivered_scopes']==5000
-    with pytest.raises(DeliveryJobError):jobs._write(path,{**record,'invalid_blob':'x'*(16*1024*1024)})
+    with pytest.raises(DeliveryJobError):jobs._persist(path,{**record,'invalid_blob':'x'*(16*1024*1024)})
     assert path.read_bytes()==before
 
 
@@ -519,7 +519,7 @@ def test_missing_target_digest_does_not_match_a_missing_legacy_compatibility_ent
         fingerprint_profile=STABLE_DEPLOYMENT_PROFILE)
     jid=jobs.submit({'bundle_id':'A'})['job']['job_id'];settled(jobs,jid)
     path=jobs._path(jid);value=json.loads(path.read_bytes());value.pop('deployment_sha256')
-    value['deployment_fingerprint_profile']='iqs.delivery-deployment/1.1.0';jobs._write(path,value)
+    value['deployment_fingerprint_profile']='iqs.delivery-deployment/1.1.0';jobs._persist(path,value)
     with pytest.raises(DeliveryJobError):jobs.get(jid)
 
 
@@ -576,9 +576,9 @@ def test_unknown_deployment_profile_and_false_completed_summary_fail_closed(tmp_
     jobs=DeliveryJobs(execution,tmp_path,'1'*64,lambda _:{'status':'delivered'},lambda _:None)
     jid=jobs.submit({'bundle_id':'A'})['job']['job_id'];settled(jobs,jid)
     path=jobs._path(jid);value=json.loads(path.read_text(encoding='utf8'))
-    value['deployment_fingerprint_profile']='unknown-profile';jobs._write(path,value)
+    value['deployment_fingerprint_profile']='unknown-profile';jobs._persist(path,value)
     with pytest.raises(DeliveryJobError):jobs.get(jid)
-    value.pop('deployment_fingerprint_profile');value['entries'][0]['state']='pending';jobs._write(path,value)
+    value.pop('deployment_fingerprint_profile');value['entries'][0]['state']='pending';jobs._persist(path,value)
     changed=DeliveryJobs(execution,tmp_path,'2'*64,lambda _:pytest.fail('no import'),lambda _:None)
     with pytest.raises(DeliveryJobError):changed.get(jid)
 
@@ -590,7 +590,7 @@ def test_same_target_corrupt_completed_record_cannot_clear_active_guard(tmp_path
     path=jobs._path(jid);value=json.loads(path.read_text(encoding='utf8'))
     if fault=='pending_entry':value['entries'][0]['state']='pending'
     else:value['entries'][0]['outcome'].update(package_count=2,delivered_packages=1)
-    jobs._write(path,value);before=path.read_bytes()
+    jobs._persist(path,value);before=path.read_bytes()
     with pytest.raises(DeliveryJobError):jobs.get(jid)
     assert jobs.active() is True
     assert jobs.list()['jobs'][0]['reference_error']=='delivery_reference_invalid'

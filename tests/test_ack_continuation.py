@@ -7,7 +7,7 @@ import sys
 import pytest
 
 from test_dashboard_delivery import delivery as _delivery_fixture, TARGET, SOURCE
-from iqs_scan.workbench.dashboard_owner import _env
+from iqs_scan.workbench.dashboard_owner import owner_environment
 
 delivery = _delivery_fixture
 
@@ -24,7 +24,7 @@ print(json.dumps({w:view.get_result_delivery(w) for w in request['work_item_ids'
 '''
     result = subprocess.run([sys.executable, '-B', '-c', script, str(SOURCE)],
         input=json.dumps(bundle), capture_output=True, text=True, encoding='utf8',
-        timeout=30, env=_env())
+        timeout=30, env=owner_environment())
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 

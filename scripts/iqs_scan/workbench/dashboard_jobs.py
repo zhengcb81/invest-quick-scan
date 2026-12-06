@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import json
 import logging
 import os
@@ -46,6 +46,7 @@ class PreparationJobs:
         self.session = uuid.uuid4().hex
         self._threads = {}
         self._mutex = threading.RLock()
+        self.__active = threading.local()
 
     @staticmethod
     def has_records(state_root):
@@ -77,6 +78,27 @@ class PreparationJobs:
             raise DashboardJobError('preparation_job_corrupt', '准备引用损坏；不能按空记录重新提交。', 409) from source_error
 
     def _write(self, path, record):
+        """Write through an open transaction; refuse an unguarded write."""
+        binding = getattr(self.__active, "binding", None)
+        if binding is None:
+            raise RuntimeError("preparation_job_write_outside_transaction")
+        if path != self._path(record['job_id']):
+            raise ValueError("preparation_job_scope_mismatch")
+        binding.write(record)
+
+    @contextmanager
+    def transaction(self):
+        """Open the only writable scope; it is closed when the block exits."""
+        binding = _PreparationJobTransaction(self)
+        previous = getattr(self.__active, "binding", None)
+        self.__active.binding = binding
+        try:
+            yield binding
+        finally:
+            self.__active.binding = previous
+            binding.close()
+
+    def _persist(self, path, record):
         temporary = path.with_suffix('.'+uuid.uuid4().hex+'.tmp')
         try:
             with temporary.open('x', encoding='utf8', newline='\n') as stream:
@@ -111,7 +133,8 @@ class PreparationJobs:
                     record = {'protocol':'iqs.preparation_job/1.0.0', 'job_id': job_id,
                         **payload, 'state':'preparing', 'created_at':_now(), 'session':self.session,
                         'model_dispatch_started': False}
-                    self._write(path, record)
+                    with self.transaction() as transaction:
+                        transaction.write(record)
                 try:
                     thread = threading.Thread(target=self._run, args=(path, record, dict(payload)), daemon=True)
                     self._threads[job_id] = thread
@@ -139,11 +162,13 @@ class PreparationJobs:
                 return current['state']
             if current['state'] == 'abandoned':
                 current.update(result=result, prepared_at=_now(), registration_performed=False)
-                self._write(self._path(record['job_id']), current)
+                with self.transaction() as transaction:
+                    transaction.write(current)
                 return 'abandoned'
             record = {**current, 'state':'registration_in_progress', 'result':result,
                       'prepared_at':_now(), 'session':self.session}
-            self._write(self._path(record['job_id']), record)
+            with self.transaction() as transaction:
+                transaction.write(record)
             try:
                 record['registration'] = self.on_prepared(result)
                 record['state'] = 'registered'
@@ -152,7 +177,8 @@ class PreparationJobs:
                 code = getattr(exc, 'code', 'registration_failed')
                 record.update(state='registration_pending', registration_error=code,
                               failure_diagnostic=self._diagnose(exc, record, "prepare.register", code))
-            self._write(self._path(record['job_id']), record)
+            with self.transaction() as transaction:
+                transaction.write(record)
             return record['state']
 
     def _diagnose(self, error, record, stage, code):
@@ -188,7 +214,8 @@ class PreparationJobs:
                             error_code=code, failure_diagnostic=diagnostic,
                             message='未自动重试；先核对原准备记录，再明确处理。',
                         )
-                        self._write(path, current)
+                        with self.transaction() as transaction:
+                            transaction.write(current)
             except ControlBusyError:
                 # The original diagnostic is durable and get() reads it by job and session.
                 # Keep the locked record untouched. A concurrent recovery may own it.
@@ -284,7 +311,24 @@ class PreparationJobs:
                     raise DashboardJobError('already_registered', '原准备已登记；请在执行包中处理，不删除原记录。', 409)
                 record.update(state='abandoned', abandoned_at=_now(), allowed_actions=[],
                     notice='仅停止等待或自动登记，保留原owner已写记录，不回滚、不取消原任务。')
-                self._write(self._path(job_id), record)
+                with self.transaction() as transaction:
+                    transaction.write(record)
                 return record
         except ControlBusyError as source_error:
             raise DashboardJobError('preparation_control_busy', '另一准备操作正在记录，请刷新状态。', 409) from source_error
+
+
+class _PreparationJobTransaction:
+    """One closed-on-exit write scope for a preparation job reference."""
+
+    def __init__(self, jobs: PreparationJobs):
+        self.__jobs = jobs
+        self.__closed = False
+
+    def close(self) -> None:
+        self.__closed = True
+
+    def write(self, record: dict) -> None:
+        if self.__closed:
+            raise RuntimeError("preparation_job_transaction_closed")
+        self.__jobs._persist(self.__jobs._path(record['job_id']), record)

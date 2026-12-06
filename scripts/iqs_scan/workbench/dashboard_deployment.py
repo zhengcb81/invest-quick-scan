@@ -24,7 +24,13 @@ from .dashboard_job_facade import OwnerJobFacade
 from .dashboard_jobs import DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS, PreparationJobs
 from .dashboard_owner import OwnerGateway
 from .dashboard_prepare import PrepareGateway
-from .dashboard_request_context import RequestPorts
+from .dashboard_request_ports import (
+    DiagnosticPorts,
+    ExecutionPorts,
+    OwnerPorts,
+    RequestPorts,
+    WorkPorts,
+)
 from .dashboard_return_bridge import ReturnBridge
 
 
@@ -264,11 +270,35 @@ class DashboardDeployment:
                 self.__return_bridge = (self.__return_bridge_factory or ReturnBridge)(deepcopy(self.__config))
             return self.__return_bridge
 
-    def request_ports(self):
+    def request_ports(self, setup):
+        """Compose the typed per-request capabilities for this deployment.
+
+        Every owner/execution provider stays lazy: a read-only request such as
+        the setup view must never construct a gateway it would not use.
+        """
+        owner = partial(self.request_gateway, "owner")
         return RequestPorts(
-            self.request_gateway, self.__runtime.preparer, self.__runtime.preparation_jobs,
-            self.delivery_request, self.__runtime.batches, self.job_facade, self.return_verifier,
-            partial(provider_credential_presence, self.__root / "config/models.json"),
+            owner=OwnerPorts(
+                status=owner, search=owner, entity=owner, universe=owner,
+                membership=owner, company_result=owner, import_apply=owner,
+            ),
+            execution=ExecutionPorts(
+                read=partial(self.request_gateway, "execution"),
+                write=partial(self.request_gateway, "execution"),
+            ),
+            work=WorkPorts(
+                preparer=self.__runtime.preparer,
+                preparation_jobs=self.__runtime.preparation_jobs,
+                delivery_jobs=self.delivery_request,
+                batches=self.__runtime.batches,
+                job_facade=self.job_facade,
+            ),
+            diagnostics=DiagnosticPorts(
+                return_verifier=self.return_verifier,
+                credential_presence=partial(
+                    provider_credential_presence, self.__root / "config/models.json"),
+                setup=setup,
+            ),
         )
 
     def job_facade(self):

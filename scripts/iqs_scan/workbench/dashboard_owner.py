@@ -24,7 +24,10 @@ MEMBERSHIP_REQUEST_PROTOCOL = "stockwiki.membership_request/1.0.0"
 OWNER_COMMAND = "stockwiki.quick_scan_dashboard_cli"
 _ID = re.compile(r"^[A-Za-z0-9_.:-]{1,200}$")
 _ROOTS = ("stockwiki_root", "workspace_root")
-_MAX_BYTES = 16 * 1024 * 1024
+# Public surface for sibling dashboard modules (the module-boundary gate
+# enforces cross-module use of public names only): the same response size
+# limit and the same sanitized child-process environment.
+OWNER_RESPONSE_LIMIT = 16 * 1024 * 1024
 TIMEOUT_SECONDS_MAX = 600
 
 
@@ -59,7 +62,7 @@ def _payload(value, allowed):
     return dict(value)
 
 
-def _env(base: Mapping[str, str] | None = None):
+def owner_environment(base: Mapping[str, str] | None = None):
     result = dict(os.environ if base is None else base)
     for key in list(result):
         upper = key.upper()
@@ -71,13 +74,6 @@ def _env(base: Mapping[str, str] | None = None):
     return result
 
 
-# Public surface for sibling dashboard modules (the module-boundary gate
-# enforces cross-module use of public names only): the same response size
-# limit and the same sanitized child-process environment.
-OWNER_RESPONSE_LIMIT = _MAX_BYTES
-owner_environment = _env
-
-
 class OwnerGateway:
     """Trust paths only from deployment config, never request JSON."""
     def __init__(self, config: dict, *, child_environment: Mapping[str, str] | None = None):
@@ -87,7 +83,7 @@ class OwnerGateway:
         self.__environment = dict(child_environment) if child_environment is not None else None
 
     def _child_environment(self):
-        return _env() if self.__environment is None else _env(self.__environment)
+        return owner_environment() if self.__environment is None else owner_environment(self.__environment)
 
     def _deployment(self):
         config = copy.deepcopy(self.config)
@@ -157,7 +153,7 @@ class OwnerGateway:
             raise DashboardOwnerError("owner_process_unavailable", "Cannot start StockWiki interpreter", 503) from error
         except UnicodeError as error:
             raise DashboardOwnerError("owner_response_invalid", "StockWiki returned invalid UTF-8", 502) from error
-        if len(result.stdout.encode("utf-8")) > _MAX_BYTES:
+        if len(result.stdout.encode("utf-8")) > OWNER_RESPONSE_LIMIT:
             raise DashboardOwnerError("owner_response_too_large", "StockWiki response exceeded the dashboard limit", 502)
         try:
             response = decode_owner_json(result.stdout)
@@ -218,7 +214,7 @@ class OwnerGateway:
             raise DashboardOwnerError("owner_process_unavailable", "Cannot start StockWiki interpreter", 503) from error
         except UnicodeError as error:
             raise DashboardOwnerError("owner_response_invalid", "StockWiki returned invalid UTF-8", 502) from error
-        if len(result.stdout.encode("utf-8")) > _MAX_BYTES or len(result.stderr.encode("utf-8")) > 16_384:
+        if len(result.stdout.encode("utf-8")) > OWNER_RESPONSE_LIMIT or len(result.stderr.encode("utf-8")) > 16_384:
             raise DashboardOwnerError("owner_response_too_large", "StockWiki response exceeded the dashboard limit", 502)
         try:
             if result.returncode == 0:
@@ -416,8 +412,8 @@ def worker_main():
         record_operation_failure(None, "owner.worker.arguments", code="invalid_arguments", refusal=True)
         return 2
     try:
-        raw = sys.stdin.buffer.read(_MAX_BYTES + 1)
-        if len(raw) > _MAX_BYTES:
+        raw = sys.stdin.buffer.read(OWNER_RESPONSE_LIMIT + 1)
+        if len(raw) > OWNER_RESPONSE_LIMIT:
             raise DashboardOwnerError("request_too_large", "Owner request exceeds limit")
         request = decode_owner_json(raw.decode("utf-8"))
         gateway = OwnerGateway(request["config"])

@@ -189,35 +189,43 @@ class DashboardService:
         response = self.respond(method, target, body)
         return response.status, response.payload
 
+    def _setup_port(self):
+        """The service-owned reconfiguration entry exposed as a typed port."""
+        return _ServiceSetupPort(self)
+
     def respond(self, method, target, body=None) -> ObservedResponse:
         """Capture the response owner together with the public status and body."""
         started = time.monotonic()
         registered = False
         body = {} if body is None else body
+        path = urlsplit(target).path.rstrip('/')
+        # The setup PUT re-loads the active configuration under the service
+        # lock, so it must not count itself as an in-flight business command.
+        setup_write = method == 'PUT' and path == '/api/product/setup'
         diagnostic_root = self.__config["state_root"]
         try:
-            path = urlsplit(target).path.rstrip('/')
             with self._lock:
                 diagnostic_root = self.__config["state_root"]
                 self._load(keep_active_revision=method == 'GET')
                 diagnostic_root = self.__config["state_root"]
-                if method == 'PUT' and path == '/api/product/setup':
-                    if not isinstance(body, dict):
-                        raise ProductError('invalid_body', '请求内容必须是JSON对象。')
-                    result = self._setup(body)
-                    request = None
-                else:
-                    context = RequestContext.capture(
-                        self.__config, self._config_revision, self.config_path, self.csrf_token, self._runtime_origin,
-                    )
-                    request = DashboardRequest(context, self._deployment.request_ports(), self._snapshots)
-                    read_only_post = method == 'POST' and path.removeprefix('/api/product/') in {
-                        'prepare/preview', 'tasks/preview', 'batches/preview', 'universe/preview', 'import/preview'}
-                    if method != 'GET' and not read_only_post:
-                        self._commands_in_flight += 1
-                        registered = True
-            if request is not None:
-                result = request.dispatch(method, target, body)
+                context = RequestContext.capture(
+                    self.__config, self._config_revision, self.config_path,
+                    self.csrf_token, self._runtime_origin,
+                )
+                request = DashboardRequest(
+                    context, self._deployment.request_ports(self._setup_port), self._snapshots)
+                read_only_post = method == 'POST' and path.removeprefix('/api/product/') in {
+                    'prepare/preview', 'tasks/preview', 'batches/preview', 'universe/preview',
+                    'import/preview'}
+                if method != 'GET' and not read_only_post and not setup_write:
+                    self._commands_in_flight += 1
+                    registered = True
+            result = request.dispatch(method, target, body)
+            if setup_write:
+                # A successful setup may have moved the state root; report the
+                # root that now owns the response.
+                with self._lock:
+                    diagnostic_root = self.__config["state_root"]
             payload = {"ok": True, "data": redact(result), "elapsed_ms": round((time.monotonic()-started)*1000)}
             return ObservedResponse(200, payload, diagnostic_root)
         except Exception as exc:
@@ -238,3 +246,21 @@ class DashboardService:
             if registered:
                 with self._lock:
                     self._commands_in_flight -= 1
+
+
+class _ServiceSetupPort:
+    """The service-owned reconfiguration write, bound to one request.
+
+    The port re-acquires the service lock and re-loads the active
+    configuration before applying the body, exactly as the previous
+    service-level interception did.
+    """
+
+    def __init__(self, service: DashboardService):
+        self.__service = service
+
+    def write(self, body):
+        if not isinstance(body, dict):
+            raise ProductError('invalid_body', '请求内容必须是JSON对象。')
+        with self.__service._lock:
+            return self.__service._setup(body)

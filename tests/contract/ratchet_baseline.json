@@ -305,6 +305,7 @@
     "scripts/iqs_scan/workbench/dashboard_owner.py:_ID": "be2aab33cd4f08c8b544380ca582bb36f2d75c393ea154b6f3b9e7d4a4fb8cb8",
     "scripts/iqs_scan/workbench/dashboard_owner.py:_ROOTS": "fc32dcba7fa6743f468df9a44e617df46bd239f8174a8a8276c93f16504d7ef5",
     "scripts/iqs_scan/workbench/dashboard_prepare.py:_LOGGER": "101d9764af21793644b4d17e79fae470dc07bb8f752f629ca927573b457311df",
+    "scripts/iqs_scan/workbench/dashboard_request_routes.py:UNMATCHED": "955303ab53d92723ca8969d85d36d62c3621a266a67a578582bc5928c32de4dc",
     "scripts/iqs_scan/workbench/dashboard_requests.py:_LOGGER": "101d9764af21793644b4d17e79fae470dc07bb8f752f629ca927573b457311df",
     "scripts/iqs_scan/workbench/iqs_temporal_vendor/assess.py:_ANSWER_STATUSES": "96709a98f338bc823886fcc193a199742419e2ba777e78c21a671f9e5d162a87",
     "scripts/iqs_scan/workbench/iqs_temporal_vendor/assess.py:_CHECK_LEVELS": "e105c7d21203f286ed67973d2511820497985b7ca87f7dfff78da790614ffa6a",
@@ -336,30 +337,6 @@
     "scc_count": 0
   },
   "findings": [
-    {
-      "count": 1,
-      "path": "scripts/iqs_scan/workbench/dashboard_http.py",
-      "rule": "AT-02",
-      "signal": "private-alias:do_POST"
-    },
-    {
-      "count": 1,
-      "path": "scripts/iqs_scan/workbench/dashboard_http.py",
-      "rule": "AT-02",
-      "signal": "private-alias:do_PUT"
-    },
-    {
-      "count": 1,
-      "path": "scripts/iqs_scan/workbench/dashboard_owner.py",
-      "rule": "AT-02",
-      "signal": "private-alias:OWNER_RESPONSE_LIMIT"
-    },
-    {
-      "count": 1,
-      "path": "scripts/iqs_scan/workbench/dashboard_owner.py",
-      "rule": "AT-02",
-      "signal": "private-alias:owner_environment"
-    },
     {
       "count": 1,
       "path": "scripts/iqs_scan/foundation/runtime_feedback.py",
@@ -631,7 +608,7 @@
       "signal": "allowance:RETURN_ROUTE_ALLOWLIST"
     }
   ],
-  "internal_import_edges": 671,
+  "internal_import_edges": 675,
   "schema": "s6-static-baseline/2",
   "source_files": [
     "scripts/__init__.py",
@@ -858,6 +835,8 @@
     "scripts/iqs_scan/workbench/dashboard_prepare.py",
     "scripts/iqs_scan/workbench/dashboard_prepare_settings.py",
     "scripts/iqs_scan/workbench/dashboard_request_context.py",
+    "scripts/iqs_scan/workbench/dashboard_request_ports.py",
+    "scripts/iqs_scan/workbench/dashboard_request_routes.py",
     "scripts/iqs_scan/workbench/dashboard_requests.py",
     "scripts/iqs_scan/workbench/dashboard_return_bridge.py",
     "scripts/iqs_scan/workbench/dashboard_service.py",

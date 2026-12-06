@@ -909,7 +909,9 @@ def test_crash_orphan_is_adopted_only_for_an_exact_replay(tmp_path, gates):
               "updated_at": _now(), "submission": None, "error": None}
     from iqs_scan.workbench.dashboard_job_command_journal import FileCommandJournal
 
-    FileCommandJournal(facade.state_root).save(record)  # No idempotency index: crash window.
+    # Disk fixture: reproduce the crash window where the intent exists but the
+    # idempotency index does not. A live submission would also write the index.
+    FileCommandJournal(facade.state_root)._persist(record)
     result = facade.submit_run_scan(body)
     assert result["attached"] is True
     assert result["command"]["owner_job_id"].startswith("run-")
@@ -1010,24 +1012,34 @@ def test_reconcile_read_does_not_adopt_another_runs_observation(tmp_path, gates)
 def test_recovery_accepts_a_storage_neutral_journal_through_the_native_facade(tmp_path, gates):
     from contextlib import nullcontext
 
+    class _Handle:
+        def __init__(self, journal, owner_job_id):
+            self.journal, self.owner_job_id = journal, owner_job_id
+
+        def load_action(self, action, idempotency_key):
+            return self.journal.actions.get((self.owner_job_id, action, idempotency_key))
+
+        def record_action(self, action, idempotency_key, result, *, replace=False):
+            self.journal.actions[self.owner_job_id, action, idempotency_key] = {"action_result": result}
+
+        def load_observation(self):
+            return self.journal.load_observation(self.owner_job_id)
+
+        def save_observation(self, observation):
+            pytest.fail("resume unexpectedly inspected the owner")
+
     class MemoryJournal:
         def __init__(self):
             self.actions = {}
 
-        def lock_action(self, owner_job_id):
-            return nullcontext()
+        def transaction(self, owner_job_id):
+            return nullcontext(_Handle(self, owner_job_id))
 
         def load_action(self, owner_job_id, action, idempotency_key):
             return self.actions.get((owner_job_id, action, idempotency_key))
 
-        def record_action(self, owner_job_id, action, idempotency_key, result, *, replace=False):
-            self.actions[owner_job_id, action, idempotency_key] = {"action_result": result}
-
         def load_observation(self, owner_job_id):
             return None
-
-        def save_observation(self, owner_job_id, observation):
-            pytest.fail("resume unexpectedly inspected the owner")
 
     journal = MemoryJournal()
     state = tmp_path / "never-created"
@@ -1092,7 +1104,11 @@ def test_submission_and_cold_read_work_through_a_non_inheriting_command_journal(
                 assert self.rows[command_id]["state"] == "submitting"
                 self.by_key[idempotency_key] = command_id
 
-            yield SimpleNamespace(read=read, record_intent=record_intent)
+            def save(record):
+                assert record["command_id"] == command_id
+                self.rows[command_id] = deepcopy(record)
+
+            yield SimpleNamespace(read=read, record_intent=record_intent, save=save)
 
     # A file cannot be a parent for the normal journal's directory/lock paths.
     unavailable = tmp_path / "no-filesystem"

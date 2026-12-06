@@ -82,7 +82,7 @@ def test_reconcile_reads_registered_job_before_its_writer_releases_the_lock(tmp_
     service = DashboardService(tmp_path, execution_factory=Execution, prepare_factory=Prepare)
     jobs = service._preparation_jobs()
     published, allow_exit = threading.Event(), threading.Event()
-    original_write = jobs._write
+    original_write = jobs._persist
 
     def published_while_locked(path, record):
         original_write(path, record)
@@ -90,7 +90,7 @@ def test_reconcile_reads_registered_job_before_its_writer_releases_the_lock(tmp_
             published.set()
             assert allow_exit.wait(5), 'test did not release the terminal writer'
 
-    monkeypatch.setattr(jobs, '_write', published_while_locked)
+    monkeypatch.setattr(jobs, '_persist', published_while_locked)
     payload = {'preview_id': 'prepare_' + 'a' * 32, 'preview_token': 'a' * 64}
     result = service.dispatch('POST', '/api/product/prepare/apply', payload)
     assert result[0] == 200
