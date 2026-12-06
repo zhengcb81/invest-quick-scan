@@ -1,0 +1,27 @@
+{
+  "schema_version": "anti-trick-review-receipt/1",
+  "card_id": "P3-R06",
+  "repo": "invest-quick-scan",
+  "commit_sha": "ad0a864070fbe8544cfa464adab08021653a5aaa",
+  "verdict": "ACCEPTED",
+  "blocking_findings": [],
+  "adversarial_probe_run": "3-round independent read-only adversarial audit on ad0a864070fbe8544cfa464adab08021653a5aaa (caught & verified fixes for _NAMED_CREDENTIAL O(N^2) ReDoS, Cookie dict/quoted/JSON/folded leaks, financial prose over-redaction, [REDACTED]] idempotence, 5 AT-06 importlib evasions + weakened contrast launcher test, cli_bootstrap non-zero int recording, open_dashboard:206 redaction, runtime_feedback debug exc_info, and _RENDERED_AUTH_FOLD Cookie-whitespace ReDoS): verify-manifest v2.0.0 valid=true; scan --strict --no-slack --zero-rule AT-11/13/14 exit=0 (671 internal edges, 0 cycles, 0 slack, AT-06=5 pre-existing verbatim at 299bc08, AT-11/13/14=0); ci-contract valid=true; ruff check scripts tests exit=0; mypy --platform linux --python-version 3.12 scripts exit=0 (292 files); bare-wheel jsonschema-less imports pass; redaction 32/32 vectors + 4/4 benign + Cookie/prose/idempotence probes pass with linear ReDoS timings (Cookie+8000 spaces 5.91ms, Set-Cookie+8000 spaces 6.63ms, a-*8000 30.32ms); repo_coverage_findings 0 across 1342 files; tests/contract/ 13 passed (38.06s, including R01-R05 & Windows new_visible_windows==0).",
+  "file_sha256": {
+    "tools/anti_trick_gate_spec/spec_manifest.json": "97a3f0ffdef28c00dbe31bf72bd962e4eda151197dd83c2aa25fa476bdfbbbd6",
+    "scripts/iqs_scan/foundation/cli_bootstrap.py": "a6b9d6683287a5c6d3a697ad01358004904e7e8edb8df276434a124cf793f898",
+    "scripts/iqs_scan/foundation/process_logs.py": "fd1dce52499aa86bc9fbbe7a84db864a9060405ddf3a59b29dab4b02a106fce8",
+    "scripts/iqs_scan/foundation/runtime_log.py": "db231cafc0c9b5ed8eda08e3bc4a605cbe8b7ffd363cec7e3480c09be848d10a",
+    "scripts/iqs_scan/foundation/runtime_feedback.py": "71b6d03636a53b9b3174e71911732bff0edb92c5110fa7481081deda1b6805c4",
+    "scripts/iqs_scan/tools/feedback_owner.py": "1929f16e540ee6e0f852a52b43f56517d387188b347a93a1ff6d4a1a77acc523",
+    "scripts/iqs_scan/workbench/open_dashboard.py": "20b86c995048fb142666690f392cec96d2d37b79731ef32180eb23120f3e8cf5",
+    "scripts/iqs_scan/experiments/company_agent_contrast_launcher.py": "d10b07a0dca1c48a88b9f0dd39010c6da4d3f67f1cf35a1d25f12b3e5b997547",
+    "tests/contract/ratchet_baseline.json": "1e2d8a03fd287d32f61b7ecfa79b69fd958f09f29c74434856753c0274d4bfe1",
+    "tests/contract/test_redaction_compliance.py": "7ca4519e844d4d469c73736df8b97eedb61cd4ddb97616cb202464aafd47169b",
+    "tests/contract/test_rollover_durability.py": "1c235b60281339f03cc3240d213ce5082460961073dbf58f52a4f6af6ce3e819",
+    "tests/contract/test_anti_trick_gates.py": "5dc1f130e31915164af0aa4cd03f70fc145ee89eadd9614958a7e1609dce37d4",
+    "tools/ci_test_policy.json": "e0abf67a1642ab694e9881d4a8106322590e4d8abb6fe6d0e36d789de92271d4",
+    "ci_contract.json": "d48ff3c9f4bc07ed1940b4488f4aba855eb76950c51891c91e3828912bdc49e0",
+    "pyproject.toml": "d9ce70dd19b34a6cc799e2b34eb310dafad8fd311ce7504e7a53bc594e1a0c84",
+    ".github/workflows/quality.yml": "eea71486868f4ee3a09e00162258b69aca632a373c7c6d1ffcec0c1e3734337e"
+  }
+}
