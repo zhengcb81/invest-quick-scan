@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 import json
 from pathlib import Path
 from typing import Any
 
 from .dashboard_configuration import DASHBOARD_ORIGIN_KEY
+from .dashboard_request_ports import RequestPorts
+
+__all__ = ["ObservedResponse", "RequestContext", "RequestPorts"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,20 +32,6 @@ class RequestContext:
 
     def configuration(self) -> dict[str, Any]:
         return json.loads(self.__configuration)
-
-
-@dataclass(frozen=True, slots=True)
-class RequestPorts:
-    """Per-deployment use cases without the service's reconfiguration methods."""
-
-    gateway: Callable[[str], Any]
-    preparer: Callable[[], Any]
-    preparation_jobs: Callable[[], Any]
-    delivery_jobs: Callable[[], Any]
-    batches: Callable[[], Any]
-    job_facade: Callable[[], Any]
-    return_verifier: Callable[[], Any]
-    credential_presence: Callable[[], dict[str, bool]]
 
 
 @dataclass(frozen=True, slots=True)

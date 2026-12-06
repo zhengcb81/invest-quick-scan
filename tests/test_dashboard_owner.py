@@ -14,7 +14,7 @@ import sys
 
 import pytest
 
-from iqs_scan.workbench.dashboard_owner import DashboardOwnerError, OwnerGateway, _env
+from iqs_scan.workbench.dashboard_owner import DashboardOwnerError, OwnerGateway, owner_environment
 from iqs_scan.workbench.dashboard_membership_request import (
     OWNER_PROTOCOL,
     apply_keyed_membership,
@@ -105,14 +105,14 @@ print(json.dumps({'protocol': 'stockwiki.quick_scan_dashboard_reply/1.0.0',
                           "stockwiki_python": sys.executable}, "operation": "coverage", "payload": {}}
     result = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/dashboard_owner.py"), "--worker"],
                             input=json.dumps(request), capture_output=True, text=True, encoding="utf-8",
-                            timeout=10, env=_env())
+                            timeout=10, env=owner_environment())
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"protocol": "iqs.dashboard.owner/1.0.0", "result": {"total_entities": 2}}
 
     request["payload"] = []
     rejected = subprocess.run([sys.executable, "-B", str(ROOT / "scripts/dashboard_owner.py"), "--worker"],
                               input=json.dumps(request), capture_output=True, text=True, encoding="utf-8",
-                              timeout=10, env=_env())
+                              timeout=10, env=owner_environment())
     assert rejected.returncode == 2
     assert json.loads(rejected.stdout)["error"]["code"] == "invalid_payload"
 
@@ -153,7 +153,7 @@ assert view['entity']['entity']['entity_id'] == 'ENT_TEST'
 """
     result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", program], cwd=ROOT,
                             input=json.dumps(config), capture_output=True, text=True, encoding="utf-8",
-                            timeout=20, env=_env())
+                            timeout=20, env=owner_environment())
     assert result.returncode == 0, result.stderr
 
 
@@ -208,7 +208,7 @@ result=import_package(QuickScanObservationStore(paths),facts,frozen_release=_rel
 assert result['summary']=={'accepted':1},result
 '''
     result = subprocess.run([sys.executable, "-B", "-c", script, str(STOCKWIKI), str(workspace), str(bundle)],
-                            capture_output=True, text=True, encoding="utf-8", timeout=40, env=_env())
+                            capture_output=True, text=True, encoding="utf-8", timeout=40, env=owner_environment())
     assert result.returncode == 0, result.stderr
     config = {"stockwiki_root": str(STOCKWIKI), "workspace_root": str(workspace),
               "stockwiki_python": sys.executable, "iqs_root": str(ROOT), "universe_id": "TEST", "scratch_root": str(tmp_path),
@@ -444,7 +444,7 @@ second.update(canonical_name=first['canonical_name'],identity_revision=2)
 store.save_entity(second,source_bindings=bindings)
 '''
     seeded = subprocess.run([sys.executable, "-B", "-c", script, str(STOCKWIKI), str(workspace), ENTITY, SECOND],
-                            capture_output=True, text=True, encoding="utf-8", timeout=40, env=_env())
+                            capture_output=True, text=True, encoding="utf-8", timeout=40, env=owner_environment())
     assert seeded.returncode == 0, seeded.stderr
     name = gateway.entity(ENTITY)["entity"]["canonical_name"]
     before = _tree(workspace)
@@ -578,7 +578,7 @@ package=_package([
 Path(sys.argv[2]).write_text(json.dumps(package),encoding='utf8')
 '''
     done = subprocess.run([sys.executable, '-B', '-c', script, str(STOCKWIKI), str(bundle/'package.json')],
-                          cwd=tmp_path, capture_output=True, text=True, encoding='utf8', timeout=30, env=_env())
+                          cwd=tmp_path, capture_output=True, text=True, encoding='utf8', timeout=30, env=owner_environment())
     assert done.returncode == 0, done.stderr
     preview = gateway.import_preview({'bundle_id': 'TEST_BUNDLE'})
     assert preview['can_apply'] is False
@@ -617,7 +617,7 @@ def test_input_validation_and_secret_free_child(monkeypatch):
             gateway.search(**options)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "test-secret-never-a-real-key")
     monkeypatch.setenv("PYTHONPATH", "untrusted-extra-import-root")
-    assert "DEEPSEEK_API_KEY" not in _env() and "PYTHONPATH" not in _env()
+    assert "DEEPSEEK_API_KEY" not in owner_environment() and "PYTHONPATH" not in owner_environment()
     with pytest.raises(DashboardOwnerError):
         gateway.entity("../../somewhere")
 

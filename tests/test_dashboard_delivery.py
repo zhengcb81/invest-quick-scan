@@ -102,9 +102,9 @@ for item,checkpoint in items:
  mapping[package['items'][0]['observation_id']]=item['work_item_id'];acks.append(_ack_for_package(package))
 print(json.dumps({'work_store':str(store.path),'work_item_ids':mapping,'receipt':{'acks':acks}}))
 '''
-    from iqs_scan.workbench.dashboard_owner import _env
+    from iqs_scan.workbench.dashboard_owner import owner_environment
     done = subprocess.run([sys.executable,'-B','-c',script,str(SOURCE),str(tmp_path)],
-        capture_output=True,text=True,encoding='utf8',timeout=40,env=_env())
+        capture_output=True,text=True,encoding='utf8',timeout=40,env=owner_environment())
     assert done.returncode == 0, done.stderr
     data = json.loads(done.stdout)
     gateway = ExecutionGateway({'stockqa_root':str(SOURCE),'stockqa_python':sys.executable})
@@ -490,10 +490,10 @@ else:
 raw=b'{"original":"sealed-package"}'
 module._immutable(Path(sys.argv[2]),raw,**({'expected_digest':hashlib.sha256(raw).hexdigest()} if sys.argv[4]=='derived' else {}))
 '''
-    from iqs_scan.workbench.dashboard_owner import _env
+    from iqs_scan.workbench.dashboard_owner import owner_environment
     from iqs_scan import __file__ as package_file
     owner_import_root = Path(package_file).resolve().parent.parent
-    result=subprocess.run([sys.executable,'-B','-c',code,str(owner_import_root),str(path),fault,'derived' if derived else 'generic'],env=_env(),
+    result=subprocess.run([sys.executable,'-B','-c',code,str(owner_import_root),str(path),fault,'derived' if derived else 'generic'],env=owner_environment(),
         capture_output=True,text=True,encoding='utf8',timeout=20,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert result.returncode==17, result.stderr

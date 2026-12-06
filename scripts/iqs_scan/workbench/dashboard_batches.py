@@ -116,7 +116,8 @@ class BatchGateway:
     def _save(self, record):
         record["updated_at"] = _now()
         record["cursor"] = next((index for index, row in enumerate(record["entries"]) if row["state"] != "owner_ready"), len(record["entries"]))
-        self.__records.write(record)
+        with self.__records.transaction() as transaction:
+            transaction.write(record)
 
     def _inspect(self, bundle_id, expected=None, *, execution=None):
         gateway = self.execution if execution is None else execution

@@ -199,11 +199,16 @@ def test_owner_implementation_transport_is_detected(source):
     assert len(_owner_implementation_references(source)) == 1
 
 
-@pytest.mark.parametrize("filename", [
-    "dashboard_owner.py", "dashboard_company_projection.py", "dashboard_delivery.py",
-    "dashboard_execution.py", "dashboard_prepare.py", "dashboard_membership_request.py",
-])
-def test_migrated_owner_clients_only_call_public_commands(filename):
-    path = SCRIPTS / filename
+WORKBENCH_MODULES = sorted(
+    path.relative_to(SCRIPTS).as_posix() for path in SCRIPTS.rglob("*.py")
+)
+
+
+@pytest.mark.parametrize("relative_name", WORKBENCH_MODULES)
+def test_migrated_owner_clients_only_call_public_commands(relative_name):
+    """The whole workbench package (not only the six migrated files) must keep
+    reading the original owner through its fixed public commands."""
+    path = SCRIPTS / relative_name
     violations = _owner_implementation_references(path.read_text(encoding="utf-8-sig"))
-    assert not violations, "\n".join(f"{filename}:{line}: {name}" for line, name in violations)
+    assert not violations, "\n".join(
+        f"{relative_name}:{line}: {name}" for line, name in violations)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import copy
@@ -99,6 +100,7 @@ class DeliveryJobs:
         self.session=uuid.uuid4().hex; self._threads={}
         self._dispatch_lock = threading.RLock()
         self.receiver_status = receiver_status
+        self.__active = threading.local()
 
     @staticmethod
     def has_records(state_root):
@@ -257,6 +259,27 @@ class DeliveryJobs:
         return True
 
     def _write(self,path,value):
+        """Write through an open transaction; refuse an unguarded write."""
+        binding = getattr(self.__active, "binding", None)
+        if binding is None:
+            raise RuntimeError("delivery_job_write_outside_transaction")
+        if path != self._path(value['job_id']):
+            raise ValueError("delivery_job_scope_mismatch")
+        binding.write(value)
+
+    @contextmanager
+    def transaction(self):
+        """Open the only writable scope; it is closed when the block exits."""
+        binding = _DeliveryJobTransaction(self)
+        previous = getattr(self.__active, "binding", None)
+        self.__active.binding = binding
+        try:
+            yield binding
+        finally:
+            self.__active.binding = previous
+            binding.close()
+
+    def _persist(self,path,value):
         raw=json.dumps(value,ensure_ascii=False,allow_nan=False,indent=2)
         if len(raw.encode('utf8'))>16*1024*1024:
             raise DeliveryJobError('delivery_reference_too_large','交付引用超过上限；原ACK保留，不能写入不可恢复记录。')
@@ -303,7 +326,8 @@ class DeliveryJobs:
                     'model_calls':0,'financial_accuracy_proven':False}
                 if callable(self.receiver_status):
                     record['receiver'] = None  # Frozen by actual status in the worker, outside the UI lock.
-                self._write(path,record)
+                with self.transaction() as transaction:
+                    transaction.write(record)
                 self._launch(job_id, record['worker_attempt_id'], attempt)
                 return {'attached':False,'job':record,'status':'accepted','API_requests':0}
         except ControlBusyError as source_error:
@@ -345,7 +369,8 @@ class DeliveryJobs:
                     # crash writing the job-level marker. Close this reference
                     # only; no current receiver or new import is involved.
                     record.update(state='completed',finished_at=record.get('finished_at') or _now())
-                    self._write(path,record)
+                    with self.transaction() as transaction:
+                        transaction.write(record)
                     return
                 record.update(state='running',session=self.session)
                 try:
@@ -360,9 +385,11 @@ class DeliveryJobs:
                         if entry['state'] != 'delivered':
                             entry.update(state='pending', error_code=getattr(error, 'code', 'delivery_receiver_unavailable'))
                     record.update(state='partial',finished_at=_now())
-                    self._write(path,record)
+                    with self.transaction() as transaction:
+                        transaction.write(record)
                     return
-                self._write(path,record)
+                with self.transaction() as transaction:
+                    transaction.write(record)
                 for entry in record['entries']:
                     if entry['state']=='delivered': continue
                     try:
@@ -370,7 +397,8 @@ class DeliveryJobs:
                         if not self._same_scope(entry,current,record.get('deployment_fingerprint_profile',LEGACY_DEPLOYMENT_PROFILE)):
                             raise DeliveryJobError('delivery_bundle_changed','交付输入发生变化。')
                         entry.update(state='importing')
-                        self._write(path,record)
+                        with self.transaction() as transaction:
+                            transaction.write(record)
                         scope_attempt = f"{attempt_id}.{entry['bundle_id']}"
                         with operation_scope(job_id, scope_attempt, recoverable=True):
                             outcome = attempt.deliver(entry["bundle_id"])
@@ -388,9 +416,11 @@ class DeliveryJobs:
                             exc, job_id, attempt_id, "delivery.scope", code=code, substep=entry["bundle_id"],
                         )
                         entry.update(state='pending', error_code=code, observed_at=_now(), failure_diagnostic=diagnostic)
-                    self._write(path,record)
+                    with self.transaction() as transaction:
+                        transaction.write(record)
                 record.update(state='completed' if all(row['state']=='delivered' for row in record['entries']) else 'partial',finished_at=_now())
-                self._write(path,record)
+                with self.transaction() as transaction:
+                    transaction.write(record)
         except Exception as error:
             _LOGGER.debug("Delivery worker run failed for %s", job_id, exc_info=True)
             self._attempt_failure(
@@ -483,9 +513,26 @@ class DeliveryJobs:
                         # The lease session can outlive retries. Allocate a new
                         # durable occurrence only when actually scheduling work.
                         record.update(state='running', session=self.session, worker_attempt_id=uuid.uuid4().hex)
-                    self._write(path,record)
+                    with self.transaction() as transaction:
+                        transaction.write(record)
                 if action=='resume':
                     self._launch(job_id, record['worker_attempt_id'], attempt)
             return self.get(job_id, execution=attempt.execution)
         except ControlBusyError as source_error:
             raise DeliveryJobError('delivery_still_running','原交付仍在进行，请等其安全完成，不重复派发。') from source_error
+
+
+class _DeliveryJobTransaction:
+    """One closed-on-exit write scope for a delivery job reference."""
+
+    def __init__(self, jobs: DeliveryJobs):
+        self.__jobs = jobs
+        self.__closed = False
+
+    def close(self) -> None:
+        self.__closed = True
+
+    def write(self, record: dict) -> None:
+        if self.__closed:
+            raise RuntimeError("delivery_job_transaction_closed")
+        self.__jobs._persist(self.__jobs._path(record['job_id']), record)

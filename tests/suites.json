@@ -74,7 +74,9 @@
       "test_provisional_scoring.py",
       "test_runtime_failure_diagnostics.py",
       "test_execution_reference_owner.py",
-      "test_workbench_background_processes.py"
+      "test_workbench_background_processes.py",
+      "test_s6_installed_wheel_recovery.py",
+      "test_s6_store_write_guards.py"
     ],
     "integration": [
       "test_acceptance_provider_entrypoints.py",
@@ -171,7 +173,8 @@
       "contract/test_anti_trick_gates.py",
       "contract/test_redaction_compliance.py",
       "contract/test_rollover_durability.py",
-      "test_ci_offline_sharding.py"
+      "test_ci_offline_sharding.py",
+      "contract/test_request_ports_b02.py"
     ],
     "e2e": [
       "test_producer_pipeline_e2e.py"
@@ -184,5 +187,5 @@
       "test_unknown_intent_cold_native_e2e.py"
     ]
   },
-  "partition_revision": 6
+  "partition_revision": 7
 }

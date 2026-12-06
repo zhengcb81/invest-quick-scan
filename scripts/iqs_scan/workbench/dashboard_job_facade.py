@@ -320,24 +320,24 @@ class OwnerJobFacade:
                             listing_id=company["listing_id"],
                             analysis_subject_id=company["analysis_subject_id"], as_of=record["as_of"])
                     except DashboardExecutionError as exc:
-                        self._refuse_submission(record, exc)
+                        self._refuse_submission(binding, record, exc)
                     record["registration"] = {key: registration[key] for key in
                         ("bundle_id", "entity_id", "bundle_fingerprint")}
-                    self._commands.save(record)
+                    binding.save(record)
                 try:
                     started = execution.start(record["registration"])
                 except DashboardExecutionError as exc:
                     if exc.code == "launch_in_progress":
                         raise OwnerJobError("facade_busy", "原启动引用正在处理，请使用同一命令重试。", 409) from exc
                     if exc.prelaunch_not_started:
-                        self._refuse_submission(record, exc)
-                    return self._unknown_submission(record, attached=existing is not None)
+                        self._refuse_submission(binding, record, exc)
+                    return self._unknown_submission(binding, record, attached=existing is not None)
                 except Exception:
                     _LOGGER.debug("Execution start raised unexpected error", exc_info=True)
-                    return self._unknown_submission(record, attached=existing is not None)
+                    return self._unknown_submission(binding, record, attached=existing is not None)
             run = started.get("run") if isinstance(started, dict) else None
             if not self._matches_start_reference(record, run):
-                return self._unknown_submission(record, attached=existing is not None)
+                return self._unknown_submission(binding, record, attached=existing is not None)
             record.update(owner_job_id=run["run_id"], owner_kind="run",
                 state="submitted", submission={
                     "process_started": started.get("process_started"),
@@ -348,21 +348,21 @@ class OwnerJobFacade:
                     "bundle_id": run.get("bundle_id"),
                     "bundle_fingerprint": run.get("bundle_fingerprint"),
                     "started_at": run.get("started_at")})
-            self._commands.save(record)
+            binding.save(record)
             return self._submission_reply(record, attached=existing is not None)
 
-    def _refuse_submission(self, record, error):
+    def _refuse_submission(self, binding, record, error):
         record.update(state="refused",
             error={"code": error.code, "message": error.message}, finished_at=_now())
-        self._commands.save(record)
+        binding.save(record)
         raise OwnerJobError("submission_refused", "原owner明确拒绝启动；本次未开始派发。",
             error.status, details={"command_id": record["command_id"],
                                    "refusal_code": error.code})
 
-    def _unknown_submission(self, record, *, attached):
+    def _unknown_submission(self, binding, record, *, attached):
         record.update(state="needs_original_inspection", error={"code": "start_reference_unknown",
             "message": "原启动结果未知。请查询命令，或使用原命令与幂等键查回原启动引用。"})
-        self._commands.save(record)
+        binding.save(record)
         return self._submission_reply(record, attached=attached)
 
     def _submission_reply(self, record, *, attached):
@@ -763,8 +763,8 @@ class OwnerJobFacade:
         deadline = time.monotonic() + 5.0
         while True:
             try:
-                with self._recovery.lock_action(owner_job_id):
-                    replay = self._recovery.load_action(owner_job_id, action, idempotency_key)
+                with self._recovery.transaction(owner_job_id) as recovery:
+                    replay = recovery.load_action(action, idempotency_key)
                     if replay is not None:
                         view, annotation = self.project_job(owner_job_id)
                         return {"protocol": WIRE_PROTOCOL, "replayed": True,
@@ -774,15 +774,16 @@ class OwnerJobFacade:
                     if action == "cancel":
                         plan = self._prepare_cancel(kind, owner_job_id)
                     elif action == "retry":
-                        plan = self._prepare_retry(kind, owner_job_id)
+                        plan = self._prepare_retry(kind, owner_job_id, recovery)
                     else:
                         plan = None
                     if mutates_owner:
                         unknown = {"action": action, "outcome": "unknown",
                                    "notice": "操作结果待核对原任务。相同请求不会再次派发。"}
-                        self._recovery.record_action(owner_job_id, action, idempotency_key, unknown)
+                        recovery.record_action(action, idempotency_key, unknown)
                     try:
-                        result = self._dispatch_action(kind, owner_job_id, action, plan=plan)
+                        result = self._dispatch_action(
+                            kind, owner_job_id, action, plan=plan, recovery=recovery)
                     except OwnerJobError:
                         if not mutates_owner:
                             raise
@@ -792,7 +793,8 @@ class OwnerJobFacade:
                             raise
                         result = unknown
                     else:
-                        self._recovery.record_action(owner_job_id, action, idempotency_key, result, replace=mutates_owner)
+                        recovery.record_action(
+                            action, idempotency_key, result, replace=mutates_owner)
                 break
             except ControlBusyError as source_error:
                 if time.monotonic() >= deadline:
@@ -818,13 +820,13 @@ class OwnerJobFacade:
                 details={"status": view["status"], "mapping_version": MAPPING_VERSION})
         return {"native": native, "status": view["status"]}
 
-    def _has_uncertain_paid_work(self, kind, owner_job_id, native):
+    def _has_uncertain_paid_work(self, kind, owner_job_id, native, recovery):
         if kind == "run":
             proof = native.get("retirement") if isinstance(native, dict) else None
             counts = proof.get("work_status_counts") if isinstance(proof, dict) else None
             if isinstance(counts, dict) and (set(counts) & _WORK_UNKNOWN):
                 return True
-            observed = self._recovery.load_observation(owner_job_id)
+            observed = recovery.load_observation()
             obs_counts = observed.get("work_status_counts") if isinstance(observed, dict) else None
             if isinstance(obs_counts, dict) and (set(obs_counts) & _WORK_UNKNOWN):
                 return True
@@ -838,7 +840,7 @@ class OwnerJobFacade:
             return bool(reasons & _BATCH_UNCERTAIN_REASONS)
         return False
 
-    def _prepare_retry(self, kind, owner_job_id):
+    def _prepare_retry(self, kind, owner_job_id, recovery):
         native = self._native_record(kind, owner_job_id)
         if native is None:
             raise OwnerJobError("retry_forbidden",
@@ -846,7 +848,8 @@ class OwnerJobFacade:
                 details={"mapping_version": MAPPING_VERSION, "reason": "reference_absent",
                          "owner_rule": "inspect_original_owner_no_automatic_resend"})
         view, _ = self.project_job(owner_job_id)
-        if view["status"] == "unknown" or not view["status_known"] or self._has_uncertain_paid_work(kind, owner_job_id, native):
+        if view["status"] == "unknown" or not view["status_known"] or self._has_uncertain_paid_work(
+                kind, owner_job_id, native, recovery):
             raise OwnerJobError("retry_forbidden",
                 "原任务状态未知或存在uncertain/leased在途付费调用，禁止自动重试；请先reconcile核原owner。", 409,
                 details={"mapping_version": MAPPING_VERSION, "reason": "uncertain_or_unknown",
@@ -857,19 +860,19 @@ class OwnerJobFacade:
                 details={"status": view["status"], "mapping_version": MAPPING_VERSION})
         return {"native": native, "status": view["status"]}
 
-    def _dispatch_action(self, kind, owner_job_id, action, *, plan=None):
+    def _dispatch_action(self, kind, owner_job_id, action, *, plan=None, recovery):
         if action == "cancel":
-            return self._cancel(kind, owner_job_id, plan=plan)
+            return self._cancel(kind, owner_job_id, plan=plan, recovery=recovery)
         if action == "retry":
-            return self._retry(kind, owner_job_id, plan=plan)
+            return self._retry(kind, owner_job_id, plan=plan, recovery=recovery)
         if action == "reconcile":
             # reconcile只核原owner状态，不自动重发、不完成登记、不改预算。
-            return self._reconcile(kind, owner_job_id)
+            return self._reconcile(kind, owner_job_id, recovery)
         if action == "resume":
             return self._resume(kind, owner_job_id)
         raise OwnerJobError("action_unknown", "不支持的Dashboard动作。")
 
-    def _cancel(self, kind, owner_job_id, *, plan=None):
+    def _cancel(self, kind, owner_job_id, *, plan=None, recovery):
         info = plan if plan is not None else self._prepare_cancel(kind, owner_job_id)
         native = info["native"]
         if kind == "run":
@@ -896,8 +899,8 @@ class OwnerJobFacade:
                 "notice": "准备作业已取消；原owner已写记录保留。",
                 "result_digest": _digest(result) if isinstance(result, dict) else None}
 
-    def _retry(self, kind, owner_job_id, *, plan=None):
-        info = plan if plan is not None else self._prepare_retry(kind, owner_job_id)
+    def _retry(self, kind, owner_job_id, *, plan=None, recovery):
+        info = plan if plan is not None else self._prepare_retry(kind, owner_job_id, recovery)
         native = info["native"]
         if kind == "run":
             execution = self._execution()
@@ -919,7 +922,7 @@ class OwnerJobFacade:
                 "notice": "已确认无uncertain/leased在途付费调用，重试请求已交原owner链路安全接续。",
                 "result_digest": _digest(result) if isinstance(result, dict) else None}
 
-    def _reconcile(self, kind, owner_job_id):
+    def _reconcile(self, kind, owner_job_id, recovery):
         if kind == "run":
             try:
                 inspected = self._execution().control(owner_job_id, "inspect")
@@ -939,7 +942,7 @@ class OwnerJobFacade:
                            "launch_attempt": native_run.get("launch_attempt") if isinstance(native_run, dict) else None,
                            "inspection_sha256": preview.get("inspection_sha256") if isinstance(preview, dict) else None,
                            "work_status_counts": counts}
-            self._recovery.save_observation(owner_job_id, observation)
+            recovery.save_observation(observation)
             status = self._status_from_work_counts(counts)
             return {"action": "reconcile", "outcome": "inspected", "status_after": status,
                     "observed_at": observation["observed_at"],

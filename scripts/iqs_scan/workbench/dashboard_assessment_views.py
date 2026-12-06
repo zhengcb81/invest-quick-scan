@@ -46,8 +46,9 @@ def pin_company_result_route(iqs_link, snapshot):
 
 
 class AssessmentViews:
-    def __init__(self, *, owner, return_bridge, origin, record_failure):
+    def __init__(self, *, owner, company_results, return_bridge, origin, record_failure):
         self._owner = owner
+        self._company_results = company_results
         self._return_bridge = return_bridge
         self._origin = origin
         self._record_failure = record_failure
@@ -210,7 +211,7 @@ class AssessmentViews:
 
     def read_company_result(self, entity_id, result_id):
         """Read an owner result and distinguish a missing pin from an unavailable store."""
-        owner_payload = self._owner().company_result(entity_id, result_id)
+        owner_payload = self._company_results().company_result(entity_id, result_id)
         try:
             response = projection.project_result(owner_payload)
         except projection.ProjectionError as error:
@@ -239,7 +240,7 @@ class AssessmentViews:
 
     def company_assessment_history(self, entity_id, limit, offset):
         """B03: GET `company/history` - bounded owner company result history."""
-        owner_payload = self._owner().company_history(entity_id, limit, offset)
+        owner_payload = self._company_results().company_history(entity_id, limit, offset)
         try:
             return projection.project_history(owner_payload, limit=limit, offset=offset)
         except projection.ProjectionError as error:

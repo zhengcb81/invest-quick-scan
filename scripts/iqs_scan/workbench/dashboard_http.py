@@ -259,8 +259,11 @@ def product_handler(base_handler, service):
                 return
             self._respond(self.command, body)
 
-        do_POST = _write
-        do_PUT = _write
+        def do_POST(self):
+            return self._write()
+
+        def do_PUT(self):
+            return self._write()
 
         def do_DELETE(self):
             if self._guard(write=True):
