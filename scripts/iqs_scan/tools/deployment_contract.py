@@ -12,7 +12,6 @@ from iqs_scan import REPO_ROOT
 
 from copy import deepcopy
 import json
-from pathlib import Path
 import re
 from typing import Any
 
@@ -255,7 +254,7 @@ def command_decision(operation: str, context: dict[str, Any]) -> dict:
                 "action": "authorize_bounded_search_probe" if approved else "require_explicit_action_and_budget_cap",
                 "dispatch_authorized": approved,
                 "authorized_external_action": external_action if approved else None,
-                "dispatch_budget_cap": dict(budget_cap) if approved else None}
+                "dispatch_budget_cap": dict(budget_cap) if approved and isinstance(budget_cap, dict) else None}
     if operation == "stop":
         target = context.get("run")
         if not (isinstance(target, dict) and target.get("run_id")

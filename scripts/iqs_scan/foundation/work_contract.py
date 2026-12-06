@@ -8,9 +8,22 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta, timezone
 import hashlib
 import json
+import logging
 import re
+from typing import Any, Callable
 
 from ._schema_resources import _matches_identity_reference
+
+_validate_work_item: Callable[..., Any] | None
+_WORK_VALIDATION_ERROR: Exception | None = None
+try:
+    from .contract_validation import validate_work_item as _validate_work_item
+except (ImportError, OSError, ValueError) as _work_validation_error:
+    _validate_work_item = None
+    _WORK_VALIDATION_ERROR = _work_validation_error
+_LOGGER = logging.getLogger(__name__)
+if _WORK_VALIDATION_ERROR is not None:
+    _LOGGER.debug("Optional work-item schema validator unavailable at import time", exc_info=_WORK_VALIDATION_ERROR)
 
 API_PROTOCOL = "iqs.work-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
@@ -289,9 +302,9 @@ def transition_allowed(current: str, target: str, *, now: str | None = None,
 def transition_work_item(work_item: dict, target: str, *,
                          scope_owner_entity_id: str | None = None, **proof) -> bool:
     """Validate the persisted item before deriving transition identity/proofs."""
-    from .contract_validation import validate_work_item
-
-    validate_work_item(work_item, scope_owner_entity_id=scope_owner_entity_id)
+    if _validate_work_item is None:
+        raise _WORK_VALIDATION_ERROR or ImportError("validate_work_item unavailable")
+    _validate_work_item(work_item, scope_owner_entity_id=scope_owner_entity_id)
     proof_attempt_id = proof.pop("uncertain_attempt_id", None)
     persisted_attempt_id = work_item.get("uncertain_attempt_id")
     if proof_attempt_id is not None and proof_attempt_id != persisted_attempt_id:

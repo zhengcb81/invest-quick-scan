@@ -2,7 +2,6 @@
 import collections
 import json
 import statistics
-from pathlib import Path
 
 from . import batching_benchmark as b
 from . import batching_benchmark_report as report

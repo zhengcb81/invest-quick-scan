@@ -3,14 +3,25 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import sys
 import tempfile
+from typing import Any
 
 from .dashboard_errors import DashboardExecutionError
 from .dashboard_json import decode_owner_json
+
+_LOGGER = logging.getLogger(__name__)
+create_projection: Any = None
+_PROJECTION_IMPORT_ERROR: Exception | None = None
+try:
+    from iqs_scan.questions.api import create_projection
+except ImportError as _projection_error:
+    _LOGGER.debug("Optional question projection exports unavailable at import time", exc_info=True)
+    _PROJECTION_IMPORT_ERROR = _projection_error
 
 
 DELIVERY_REQUEST_PROTOCOL = 'stockqa.delivery_scope_request/1.0.0'
@@ -250,8 +261,11 @@ def export_deliveries(*, bundle_id, bundle, config, state_root, call, inspection
     # questions remain not_exportable, without holding completed answers.
     result = _project_delivery(config=config, ledger=ledger, request=request, call=call,
                                operation='export', original=_original_scope(bundle, request))
-    from iqs_scan.questions.api import create_projection
     manifest=json.loads(Path(bundle['manifest']).read_text(encoding='utf-8-sig'))
+    if create_projection is None:
+        if _PROJECTION_IMPORT_ERROR is not None:
+            raise _PROJECTION_IMPORT_ERROR
+        raise ModuleNotFoundError("iqs_scan.questions.api.create_projection is unavailable")
     release=create_projection(manifest,root=Path(config['iqs_release_root']))
     raw_release=(json.dumps(release,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False)+'\n').encode('utf8')
     release_sha=hashlib.sha256(raw_release).hexdigest()

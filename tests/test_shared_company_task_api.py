@@ -1,6 +1,7 @@
 """Synthetic contract tests for the IQS-to-owner task factory boundary."""
 import hashlib
 import importlib
+import json
 import sys
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -56,7 +57,6 @@ def _install_owner_apis(monkeypatch, *, company_agent_protocol="iqs.company-agen
         protocol="iqs.company-agent-task/1.0.0",
         raw={"protocol": "iqs.company-scan-task/1.0.0", "question_refs": []},
     )
-    limits = {"max_search_queries_per_session": 0, "max_model_requests_per_session": 1}
 
     def canonical_json(value):
         return json.dumps(value, sort_keys=True, separators=(",", ":"))
@@ -118,7 +118,7 @@ def _install_owner_apis(monkeypatch, *, company_agent_protocol="iqs.company-agen
         "company_scan_pack_group_key",
         "validate_company_scan_task",
     ]
-    owner = _owner_inputs()
+    _owner_inputs()
     stockqa_api.company_scan_contract = lambda lifecycle: pytest.fail(
         "the cross-project task factory must not project owner internals into IQS"
     )

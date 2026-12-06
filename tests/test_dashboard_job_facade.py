@@ -4,7 +4,6 @@ Every dispatch in these tests goes through fakes that RECORD the call, so the
 tests double as the evidence that the façade only *delegates* to the existing
 execution chain (never wraps thin_scan, never fabricates bundles or budgets).
 """
-import json
 from pathlib import Path
 import sys
 

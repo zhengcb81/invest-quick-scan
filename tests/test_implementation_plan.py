@@ -8,8 +8,9 @@ import tempfile
 import unittest
 
 
-ROOT = Path(__file__).resolve().parents[1]
 from iqs_scan.tools import implementation_plan as ip
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class ImplementationPlanTests(unittest.TestCase):

@@ -22,6 +22,9 @@ import json
 import sys
 from pathlib import Path
 
+from iqs_scan.providers import api as model_config
+from iqs_scan.providers.api import ask_model
+
 ROOT = REPO_ROOT
 
 PROBE_SCHEMA = "applic-llm-probe/1.0.0"
@@ -278,9 +281,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--modules", default=None,
                         help="只判这些模块（逗号分隔，如 industrial,recovery,turnaround,distressed）")
     args = parser.parse_args(argv)
-
-    from iqs_scan.providers import api as model_config
-    from iqs_scan.providers.api import ask_model
 
     route = model_config.routes()[args.model]
     companies = []

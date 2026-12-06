@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -47,7 +46,7 @@ def summarise(run_dir: Path) -> dict:
 
     evidence_counts = [len(a.get("evidence") or []) for a in scored]
     with_counter = sum(1 for a in scored if a.get("counterevidence"))
-    reasons = Counter()
+    reasons: Counter[str] = Counter()
     for answer in insufficient:
         reasons[(answer.get("summary") or "").strip()[:60] or "<empty>"] += 1
 

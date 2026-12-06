@@ -5,6 +5,7 @@ from iqs_scan import REPO_ROOT
 
 import json
 from pathlib import Path
+from typing import Any, TypeGuard
 import re
 import sys
 from time import monotonic_ns
@@ -31,7 +32,7 @@ def load_package(plan_dir: Path) -> tuple[dict, dict]:
     return values[0], values[1]
 
 
-def string_list(value: object) -> bool:
+def string_list(value: Any) -> TypeGuard[list[str]]:
     return (isinstance(value, list) and bool(value)
             and all(isinstance(x, str) and bool(x.strip()) for x in value))
 

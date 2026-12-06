@@ -88,6 +88,9 @@ def _iqs_validate(request_path: Path) -> tuple[int, dict]:
          "--input", str(request_path), "--schema-version", "2.2.0"],
         cwd=IQS_ROOT, capture_output=True, timeout=120, check=False,
     )
+    if not result.stdout.strip():
+        detail = result.stderr.decode("utf-8", errors="replace").strip()[:200]
+        raise ValueError(f"identity_contract_cli returned no stdout (exit {result.returncode}): {detail}")
     return result.returncode, json.loads(result.stdout)
 
 

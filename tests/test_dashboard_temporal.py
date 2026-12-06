@@ -1,16 +1,18 @@
 """Native row binding and honest TIME shadow; all data here are synthetic."""
 from copy import deepcopy
-import json
 from pathlib import Path
 import sys
 
 import pytest
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 # Canonical package entry (P3-06A): not the scripts-level compat shims.
 from iqs_scan.workbench import dashboard_temporal as temporal
 from iqs_scan.workbench.iqs_temporal_vendor import load_observation_clock_policies
+from test_dashboard_owner import owner as _owner_fixture
+
+owner = _owner_fixture
+
+ROOT=Path(__file__).resolve().parents[1]
 
 NOW='2026-10-31T12:00:00Z'
 ENTITY='ENT_SYNTHETIC_TIME'
@@ -211,6 +213,3 @@ def test_native_subprocess_view_is_readonly_and_old_entity_unchanged(owner):
     assert actual['temporal_shadow']['production_reuse_applied'] is False
     assert actual['temporal_shadow']['records']
     assert _tree(workspace)==before
-
-
-from test_dashboard_owner import owner

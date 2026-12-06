@@ -10,6 +10,7 @@ import re
 from datetime import timedelta
 from jsonschema import ValidationError
 from . import query_contract as originals
+from . import query_vendor_contract as vendor
 from iqs_scan.foundation.api import validate_parsed_answer
 from iqs_scan.foundation.api import module_digest as digest
 from iqs_scan.foundation.api import parse_utc, freshness_status
@@ -147,7 +148,6 @@ def assess_originals(rows,*,store_id,at_utc,trusted_check_level_receipts,field_p
 
 
 def assess_vendor_originals(rows,*,store_id,at_utc,trusted_check_level_receipts,field_policy):
-    from . import query_vendor_contract as vendor
     return _assess(rows,store_id=store_id,at_utc=at_utc,
         trusted_check_level_receipts=trusted_check_level_receipts,field_policy=field_policy,
         bound_original=lambda row:_bound(row, vendor.original_observation))

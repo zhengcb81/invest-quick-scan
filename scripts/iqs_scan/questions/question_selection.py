@@ -11,6 +11,7 @@ from pathlib import Path
 
 from iqs_scan.foundation import api as module_contract
 from . import question_library as library
+from . import routing as route_engine
 
 ROOT = REPO_ROOT
 
@@ -156,8 +157,6 @@ def published_selection(profile, mode, modules, release, route_decision, context
         return select_questions(profile, mode, modules, contexts, root=local_root,
                                 default_diagnostics=defaults, include_basic=not historical_profile_defaults)
     if route_decision.get('schema_version') == '2.0.0':
-        from . import routing as route_engine
-
         route_engine.validate_route_snapshot(route_decision, root=local_root)
         if (package is None or route_decision['module_package_id'] != package['package_id']
                 or profile != route_engine.profile_from_route(route_decision)):

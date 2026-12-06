@@ -12,9 +12,9 @@ import unittest
 import pytest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tests"))
 from live_e2e_sandbox import IsolationError, LiveE2ESandbox
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class LiveE2ESandboxTests(unittest.TestCase):
@@ -156,7 +156,8 @@ class LiveE2ESandboxTests(unittest.TestCase):
     def test_external_state_drift_preserves_run_directory_until_state_is_restored(self):
         protected = self.base / "protected-profile.json"
         protected.write_text("before", encoding="utf-8")
-        observer = lambda: {"sha256": hashlib.sha256(protected.read_bytes()).hexdigest()}
+        def observer():
+            return {"sha256": hashlib.sha256(protected.read_bytes()).hexdigest()}
         sandbox = LiveE2ESandbox(base_dir=self.base, state_observer=observer)
         marker = sandbox.path("logs") / "run.log"
         marker.write_text("test log", encoding="utf-8")

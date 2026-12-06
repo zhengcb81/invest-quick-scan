@@ -123,7 +123,7 @@ def test_verify_confirms_the_same_issuer_and_listing(tmp_path):
     assert len(runner.calls) == 2
     r25_argv, r25_kwargs = runner.calls[0]
     business_argv, business_kwargs = runner.calls[1]
-    assert f'--root' in ' '.join(r25_argv) and AMEC_R25 in r25_argv
+    assert '--root' in ' '.join(r25_argv) and AMEC_R25 in r25_argv
     assert AMEC_R25_LISTING not in r25_argv, 'the r25 side resolves the entity, not one listing'
     assert AMEC_BUSINESS in business_argv and AMEC_BUSINESS_LISTING in business_argv
     assert business_kwargs['cwd'] == str(tmp_path / 'stockwiki')

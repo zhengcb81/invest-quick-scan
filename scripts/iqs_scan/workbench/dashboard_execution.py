@@ -10,6 +10,7 @@ from iqs_scan import REPO_ROOT
 
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -26,8 +27,6 @@ from ..foundation.api import (
     redacted_output_lines, register_process_log,
 )
 from .dashboard_locks import control_lock, ControlBusyError
-
-
 from . import dashboard_delivery
 from .dashboard_errors import DashboardExecutionError
 from .dashboard_execution_references import (
@@ -37,6 +36,8 @@ from .dashboard_execution_registry import ExecutionBundleRegistry
 from .dashboard_execution_runtime import ExecutionRuntime
 from .dashboard_json import decode_owner_json, owner_refusal
 from ._background_process import run_background, start_background
+
+_LOGGER = logging.getLogger(__name__)
 
 
 def _now():
@@ -77,6 +78,7 @@ def _probe_process(pid):
                 evidence = 'unknown'
         return evidence
     except Exception:
+        _LOGGER.debug("Process probe failed for pid %r", pid, exc_info=True)
         return 'unknown'
 
 
@@ -280,7 +282,6 @@ class ExecutionGateway:
 
     @operation_scope()
     def _call(self, command, root, runtime, *, input_value=None):
-        from ..foundation.api import record_operation_failure
         try:
             result = run_background(command, cwd=runtime, env=self._environment(root),
                 input=json.dumps(input_value) if input_value is not None else None,
@@ -818,15 +819,12 @@ class ExecutionGateway:
                 return {"status": "started", "run": record, "process_started": True, "paid_dispatch_started": False if recovery else None}
 
     def _failed_launch(self, error, record):
-        from ..foundation.api import record_operation_failure
-
         return record_operation_failure(error, "execution.launch", code="launch_failed", directory=self.state_root,
                                         run_id=record.get("feedback_run_id") or record["run_id"],
                                         attempt_id=record.get("feedback_attempt_id") or str(record.get("launch_attempt", 1)))
 
     def _finish(self, process, path, record):
         secret_values = [value for key, value in os.environ.items() if re.search(r"KEY|TOKEN|SECRET|PASSWORD", key, re.I) and len(value) >= 8]
-        from ..foundation.api import record_operation_failure
 
         def note(error, stage, code):
             return record_operation_failure(error, stage, code=code, directory=self.state_root,
@@ -897,6 +895,7 @@ class ExecutionGateway:
                 except (OSError, ValueError, TypeError, AttributeError):
                     pass  # An absent display sidecar never hides original ledger progress.
         except Exception as error:
+            _LOGGER.debug("Execution observe failed", exc_info=True)
             record.update(process_state="needs_original_inspection", finished_at=_now(),
                           failure_diagnostic=note(error, "execution.observe", "process_state_unknown"))
         finally:

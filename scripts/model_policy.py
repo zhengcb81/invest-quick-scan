@@ -1,9 +1,17 @@
 """Legacy IQS file entry for the declared providers capability."""
 
-from iqs_scan.providers.model_policy import main
-
 __all__ = ["main"]
 
 
 if __name__ == "__main__":
-    main()
+    from iqs_scan.foundation.cli_bootstrap import emit_redacted_traceback, run_cli_entrypoint
+    from iqs_scan.foundation.runtime_feedback import record_operation_failure
+
+    try:
+        from iqs_scan.providers.model_policy import main as _entry
+    except Exception as _import_error:
+        record_operation_failure(_import_error, "iqs.model_policy.import", code="cli_import_failed")
+        raise SystemExit(emit_redacted_traceback()) from _import_error
+    raise SystemExit(run_cli_entrypoint(_entry, stage="iqs.model_policy"))
+else:
+    from iqs_scan.providers.model_policy import main

@@ -12,7 +12,10 @@ PROTOCOL='iqs.refresh_validation/1.0.0'
 
 
 def main(argv=None):
-    return execute(parse_refresh_args(argv))
+    return module_contract.run_cli_entrypoint(
+        lambda: execute(parse_refresh_args(argv)),
+        stage="iqs.refresh",
+    )
 
 
 def _read_input(handle, max_bytes):
@@ -46,7 +49,7 @@ def execute(args: Namespace) -> int:
             if 'request' not in value:raise ValueError('refresh_input_fields')
             contract.validate_request(value['request']);result=value['request']
         elif args.operation=='preview':
-            fields=('request','owner_state','created_at','expires_at')
+            fields: tuple[str, ...] = ('request','owner_state','created_at','expires_at')
             if not value.keys() >= set(fields):raise ValueError('refresh_input_fields')
             result=contract.create_preview(**{key:value[key] for key in fields})
         elif args.operation == 'frozen-record':
@@ -72,8 +75,11 @@ def execute(args: Namespace) -> int:
             operation=args.operation,input_sha256=contract.digest(value),result=result,
             API_requests=0,database_writes=0,permission_authenticated=False)).decode('utf-8'))
         return 0
-    except (ValueError,TypeError,KeyError,OSError,UnicodeError,RecursionError):
-        print(json.dumps(dict(protocol=PROTOCOL,status='rejected',operation=args.operation,
-            error_code='refresh_contract_rejected',API_requests=0,database_writes=0,
+    except (ValueError, TypeError, KeyError, OSError, UnicodeError, RecursionError) as error:
+        module_contract.record_operation_failure(
+            error, "refresh.contract", code="refresh_contract_rejected", refusal=True
+        )
+        print(json.dumps(dict(protocol=PROTOCOL, status='rejected', operation=args.operation,
+            error_code='refresh_contract_rejected', API_requests=0, database_writes=0,
             permission_authenticated=False)))
         return 2

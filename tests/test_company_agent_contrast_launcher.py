@@ -29,9 +29,19 @@ def test_frozen_module_loader_inventory_matches_literal_imports():
         loader=functions[loader_name]
         imports=[alias.name for node in ast.walk(loader) if isinstance(node,ast.Import)
             for alias in node.names if alias.asname=='module']
-        assert imports==[module_name], (module_name,loader_name,imports)
-        assert any(isinstance(node,ast.Return) and isinstance(node.value,ast.Name)
-            and node.value.id=='module' for node in ast.walk(loader))
+        dynamic=[node.args[0].value for node in ast.walk(loader)
+            if isinstance(node,ast.Call) and isinstance(node.func,ast.Attribute)
+            and isinstance(node.func.value,ast.Name) and node.func.value.id=='importlib'
+            and node.func.attr=='import_module' and len(node.args)==1
+            and isinstance(node.args[0],ast.Constant) and isinstance(node.args[0].value,str)]
+        if dynamic:
+            assert dynamic==[module_name] and not imports, (module_name,loader_name,dynamic,imports)
+            assert any(isinstance(node,ast.Return) and isinstance(node.value,ast.Call)
+                for node in ast.walk(loader))
+        else:
+            assert imports==[module_name], (module_name,loader_name,imports)
+            assert any(isinstance(node,ast.Return) and isinstance(node.value,ast.Name)
+                and node.value.id=='module' for node in ast.walk(loader))
     with pytest.raises(ValueError,match='module_not_registered'):
         launch.load_frozen_module('unregistered.module')
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 import time
 from pathlib import Path
@@ -31,8 +32,9 @@ from .dashboard_job_command_journal import CommandJournal, FileCommandJournal
 from .dashboard_job_records import PROTOCOL, command_id_is_valid, digest as _digest, now as _now
 from .dashboard_job_recovery import FileJobRecoveryJournal, JobRecoveryJournal
 from .dashboard_locks import ControlBusyError
-
 from .dashboard_iqs_link import company_return_entity, safe_entity_id, safe_return_to
+
+_LOGGER = logging.getLogger(__name__)
 
 
 OWNER_ID = "invest-quick-scan"
@@ -331,6 +333,7 @@ class OwnerJobFacade:
                         self._refuse_submission(record, exc)
                     return self._unknown_submission(record, attached=existing is not None)
                 except Exception:
+                    _LOGGER.debug("Execution start raised unexpected error", exc_info=True)
                     return self._unknown_submission(record, attached=existing is not None)
             run = started.get("run") if isinstance(started, dict) else None
             if not self._matches_start_reference(record, run):
@@ -977,12 +980,11 @@ class OwnerJobFacade:
                 "原准备没有resume动作；未完成登记属原工作台的显式reconcile/abandon。", 409,
                 details={"mapping_version": MAPPING_VERSION})
         if kind == "run":
-            call = lambda: self._execution().control(owner_job_id, "resume")
+            result = self._execution().control(owner_job_id, "resume")
         elif kind == "deliveryjob":
-            call = lambda: self._delivery_jobs().control(owner_job_id, "resume")
+            result = self._delivery_jobs().control(owner_job_id, "resume")
         else:
-            call = lambda: self._batches().control(owner_job_id, "resume")
-        result = call()
+            result = self._batches().control(owner_job_id, "resume")
         return {"action": "resume", "outcome": "requested",
                 "notice": "恢复请求已交原owner链路；原owner复用已保存答案，未知HTTP不重发。",
                 "result_digest": _digest(result) if isinstance(result, dict) else None}
@@ -1066,6 +1068,7 @@ class OwnerJobFacade:
             try:
                 native = gateway().catalog()
             except Exception:
+                _LOGGER.debug("Job catalog read failed for %s", kind, exc_info=True)
                 # The product only estimates when a real owner read failed.
                 degraded = True
                 continue

@@ -26,7 +26,7 @@ def main() -> int:
     for key, documents in sorted(groups.items()):
         if len(documents) < 2:
             continue
-        questions = {}
+        questions: dict[str, list[float | None]] = {}
         for document in documents:
             for answer in document["answers"]:
                 questions.setdefault(answer["question_id"], []).append(

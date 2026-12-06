@@ -15,11 +15,10 @@ import hashlib
 import html
 import json
 import os
-import sys
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
-from iqs_scan.foundation.api import operation_scope, record_operation_failure  # noqa: E402
+from iqs_scan.foundation.api import operation_scope, record_operation_failure, run_cli_entrypoint  # noqa: E402
 from iqs_scan.questions import api as question_bank  # noqa: E402
 from iqs_scan.providers import api as model_config  # noqa: E402
 from iqs_scan.providers import api as provider_transport  # noqa: E402
@@ -192,7 +191,7 @@ def _evidence_block(sources: list[dict]) -> str:
     block stops growing at SOURCE_TOTAL_LIMIT so a batch of long pages cannot
     crowd out the question or exceed the model's context.
     """
-    lines = []
+    lines: list[str] = []
     used = 0
     for index, source in enumerate(sources, start=1):
         summary = source["summary"][:SOURCE_SUMMARY_LIMIT]
@@ -273,9 +272,7 @@ def normalize_bank_answer(raw: dict) -> dict:
 
 def ask_model(provider: dict, prompt: str, max_tokens: int = 1200) -> dict:
     """Compatibility entry point; orchestration and experiments use the API."""
-    from iqs_scan.providers import api as model_invocation
-
-    return model_invocation.ask_model(provider, prompt, max_tokens, transport=post_json)
+    return model_config.ask_model(provider, prompt, max_tokens, transport=post_json)
 
 
 def clean_answer(raw: dict, sources: list[dict]) -> tuple[dict, list[str]]:
@@ -307,7 +304,7 @@ def clean_answer(raw: dict, sources: list[dict]) -> tuple[dict, list[str]]:
         if not summary:
             summary = "本次检索未提供可核验的结构性证据。"
     evidence = [{"url": u, "title": allowed[u]["title"], "date": allowed[u]["date"]} for u in evidence_urls]
-    return {"status": status, "score": score, "summary": summary[:300], "evidence": evidence}, problems
+    return {"status": status, "score": score, "summary": str(summary)[:300], "evidence": evidence}, problems
 
 
 def render(company: str, answers: list[dict], meta: dict, out: Path) -> None:
@@ -440,8 +437,13 @@ def main(argv=None, *, default_data_root: Path | None = ROOT) -> int:
                 if found:
                     sources.extend(found)
                     break
-            seen = set()
-            sources = [s for s in sources if not (s["url"] in seen or seen.add(s["url"]))]
+            seen: set[str] = set()
+            deduped_sources = []
+            for s in sources:
+                if s["url"] not in seen:
+                    seen.add(s["url"])
+                    deduped_sources.append(s)
+            sources = deduped_sources
             # The search API has no date parameter, so drop anything published after
             # the information cutoff before it can reach the prompt. Otherwise the
             # model sees only late material, refuses to cite it, and the question is
@@ -475,12 +477,12 @@ def main(argv=None, *, default_data_root: Path | None = ROOT) -> int:
                             candidate = ask_model(provider, prompt, budget)
                         if bank is not None:
                             candidate = normalize_bank_answer(candidate)
-                        error = candidate.get("error")
+                        candidate_error = candidate.get("error")
                         # Retry once on a malformed answer, and once with a larger
                         # budget when reasoning consumed the whole allowance.
-                        if attempt == 0 and error == "model_not_json":
+                        if attempt == 0 and candidate_error == "model_not_json":
                             continue
-                        if attempt == 0 and error == "model_truncated_no_content":
+                        if attempt == 0 and candidate_error == "model_truncated_no_content":
                             budget = int(budget * 2)
                             continue
                         raw = candidate
@@ -526,4 +528,4 @@ def main(argv=None, *, default_data_root: Path | None = ROOT) -> int:
 
 def installed_main(argv=None) -> int:
     """The installed entry uses selected data and config rather than a checkout."""
-    return main(argv, default_data_root=None)
+    return run_cli_entrypoint(lambda: main(argv, default_data_root=None), stage="iqs.thin_scan")

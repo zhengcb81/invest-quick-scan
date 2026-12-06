@@ -10,4 +10,6 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    from iqs_scan.foundation.cli_bootstrap import run_cli_entrypoint
+
+    raise SystemExit(run_cli_entrypoint(main, stage="iqs.workbench_snapshot_cli"))

@@ -1,13 +1,12 @@
 """Isolated driver boundaries with the original IQS answer validator."""
 import copy
 import json
-import sys
 from pathlib import Path
 import pytest
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from company_agent_research_pilot import AnswerSink,public_board,run_session
 from standard_answers import validate_content
+
+ROOT=Path(__file__).resolve().parents[1]
 
 SOURCE={'source_id':'SYN-SOURCE','official_url':'https://example.com/synthetic','publication_date':'2026-01-01'}
 QUESTIONS=[{'id':'Q1'},{'id':'Q2'}]

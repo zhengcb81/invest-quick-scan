@@ -1,7 +1,6 @@
 """Pure scoped research lead projection; missing provenance never proves independence."""
 
 import copy
-from pathlib import Path
 from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
 from . import query_contract as core

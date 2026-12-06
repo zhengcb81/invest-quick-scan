@@ -6,16 +6,15 @@ import copy
 import hashlib
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
 from iqs_scan.workbench import c06_authority as exporter
 import standard_answers as sa
 from test_standard_answers import published_fixture
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 RUN = {'run_id': 'fixture-run', 'scan_id': 'fixture-scan', 'inputset_id': 'fixture-input',

@@ -42,7 +42,7 @@ def _outcome(package_id: str, code: str | None = None,
     if code is None:
         return 0, {"status": "valid", "package_id": package_id,
                    "validation_scope": SCOPE, "errors": []}
-    errors = [{"code": code}]
+    errors: list[dict[str, object]] = [{"code": code}]
     if details:
         errors[0]["details"] = details
     return 2, {"status": "invalid", "package_id": package_id,
@@ -144,6 +144,7 @@ def validate_handoff(input_path: Path, package_id: str,
     authorized = [_normal_path(path) for path in scope["authorized_paths"]]
     if owner_root is None or any(path is None for path in authorized):
         return _outcome(package_id, "declared_scope_invalid")
+    allowed_paths = [path for path in authorized if path is not None]
     for value in changed:
         path = _normal_path(value)
         if path is None:
@@ -154,7 +155,7 @@ def validate_handoff(input_path: Path, package_id: str,
             rel = path[len(owner_root):].lstrip("/")
         else:
             rel = path
-        if not any(_within(rel, allowed) or _within(path, allowed) for allowed in authorized):
+        if not any(_within(rel, allowed) or _within(path, allowed) for allowed in allowed_paths):
             return _outcome(package_id, "changed_path_out_of_scope")
 
     if any(root["created"] and not root["cleaned"] for root in report["verification"]["temporary_roots"]):

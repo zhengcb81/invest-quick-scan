@@ -7,22 +7,24 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import sys
+import threading
 import traceback
 import uuid
 
 from .feedback_io import FEEDBACK_SCHEMA, append_feedback
 from .json_io import atomic_write_json, physical_path
+from .process_logs import redact_diagnostic_text
 from .runtime_log import (
     append_operation_checkpoint,
     append_operation_failure,
     read_operation_failures,
     read_operation_trace,
 )
-from .process_logs import redact_diagnostic_text
 
 OWNER = "invest-quick-scan"
 DEFAULT_STATE_ROOT = Path(__file__).resolve().parents[3] / "runs" / "dashboard-runtime"
@@ -32,6 +34,33 @@ _SCOPE = ContextVar("iqs_operation_scope", default=(None, None))
 _OWNED_SCOPE = ContextVar("iqs_owned_operation", default=None)
 _NATIVE_RUN_ENV = "IQS_NATIVE_RUN_ID"
 _NATIVE_ATTEMPT_ENV = "IQS_NATIVE_ATTEMPT_ID"
+_SUMMARY_CHAR_LIMIT = 500
+_TRACEBACK_TAIL_LINES = 24
+_TRACEBACK_TAIL_CHARS = 4000
+_logger = logging.getLogger(__name__)
+_recording_state = threading.local()
+
+
+def _mark_failure_recorded() -> None:
+    trackers = getattr(_recording_state, "trackers", None)
+    if trackers:
+        for state in trackers:
+            state["recorded"] = True
+
+
+@contextmanager
+def track_failure_recording():
+    """Track whether any failure diagnostic was recorded inside a CLI bootstrap scope."""
+    trackers = getattr(_recording_state, "trackers", None)
+    if trackers is None:
+        trackers = []
+        _recording_state.trackers = trackers
+    state = {"recorded": False}
+    trackers.append(state)
+    try:
+        yield state
+    finally:
+        trackers.pop()
 
 
 def operation_identifiers(run_id=None, attempt_id=None, *, feedback_environment=None):
@@ -128,7 +157,7 @@ def run_diagnostic_command(main):
             try:
                 sys.stderr.write(redact_diagnostic_text(traceback.format_exc(chain=False)))
             except (OSError, ValueError):
-                pass
+                return 1
         return 1
 
 
@@ -136,7 +165,7 @@ def _tracking_incomplete():
     try:
         print("IQS failure tracking incomplete", file=sys.stderr)
     except (ValueError, OSError):
-        pass
+        return
 
 
 def record_operation_checkpoint(stage, state, *, directory=None, elapsed_ms=None, evidence_ref=None):
@@ -158,8 +187,10 @@ def record_operation_checkpoint(stage, state, *, directory=None, elapsed_ms=None
             payload["evidence_ref"] = _scope(ref, "reference-unavailable")
             if re.fullmatch(r"[a-f0-9]{64}", digest):
                 payload["evidence_ref"] += "@" + digest
-        append_operation_checkpoint(root, payload)
+        if not append_operation_checkpoint(root, payload):
+            _tracking_incomplete()
     except Exception:
+        _logger.debug("IQS checkpoint tracking failed", exc_info=True)
         _tracking_incomplete()
 
 
@@ -167,8 +198,46 @@ def read_run_trace(directory, run_id, attempt_id):
     return read_operation_trace(Path(directory), OWNER, run_id, attempt_id)
 
 
+def _safe_redacted_summary(current: BaseException, *, limit: int = _SUMMARY_CHAR_LIMIT) -> str:
+    try:
+        raw = BaseException.__str__(current)
+    except (TypeError, ValueError, RuntimeError, AttributeError, RecursionError):
+        return ""
+    if not isinstance(raw, str) or not raw:
+        return ""
+    cleaned = redact_diagnostic_text(raw).replace("\r", " ").replace("\n", " ").strip()
+    if len(cleaned) > limit:
+        cleaned = cleaned[: limit - 3] + "..."
+    return cleaned
+
+
+def _safe_redacted_traceback_tail(
+    error: BaseException,
+    *,
+    max_lines: int = _TRACEBACK_TAIL_LINES,
+    max_chars: int = _TRACEBACK_TAIL_CHARS,
+) -> str:
+    try:
+        lines: list[str] = []
+        tb = BaseException.__dict__["__traceback__"].__get__(error)
+        while tb is not None:
+            code = tb.tb_frame.f_code
+            lines.append(f'  File "{Path(code.co_filename).name}", line {tb.tb_lineno}, in {code.co_name}')
+            tb = tb.tb_next
+        exc_type = type.__getattribute__(type(error), "__name__")
+        summary = _safe_redacted_summary(error)
+        lines.append(f"{exc_type}: {summary}" if summary else exc_type)
+        tail = "\n".join(lines[-max_lines:])
+    except (TypeError, ValueError, RuntimeError, AttributeError, RecursionError):
+        return ""
+    redacted = redact_diagnostic_text(tail)
+    if len(redacted) > max_chars:
+        redacted = "..." + redacted[-(max_chars - 3):]
+    return redacted
+
+
 def exception_diagnostic(error):
-    """Only native exception relations and source coordinates; never messages, locals or arguments."""
+    """Capture native exception relations, coordinates, redacted summaries, and tail traceback (never locals)."""
     chain = []
     pending = [("raised", error)]
     seen = set()
@@ -178,7 +247,10 @@ def exception_diagnostic(error):
             continue
         seen.add(id(current))
         name = type.__getattribute__(type(current), "__name__")
+        summary = _safe_redacted_summary(current)
         item = {"relation": relation, "type": name, "frames": []}
+        if summary:
+            item["summary"] = summary
         tb = BaseException.__traceback__.__get__(current)
         while tb is not None:
             code = tb.tb_frame.f_code
@@ -193,7 +265,15 @@ def exception_diagnostic(error):
         chain.append(item)
         pending.append(("context", BaseException.__context__.__get__(current)))
         pending.append(("cause", BaseException.__cause__.__get__(current)))
-    return {"chain": chain}
+    diagnostic = {"chain": chain}
+    if isinstance(error, BaseException):
+        top_summary = _safe_redacted_summary(error)
+        if top_summary:
+            diagnostic["summary"] = top_summary
+        tail = _safe_redacted_traceback_tail(error)
+        if tail:
+            diagnostic["traceback_tail"] = tail
+    return diagnostic
 
 
 def _scope(raw, default):
@@ -260,6 +340,10 @@ def _recover_owned_failure(rows, native, step_ids, reference):
         observed["actual"] = row["code"]
         candidate = {"observation": observed, "chain": row["chain"], "recorded": True,
                      "native_run_id": native[0], "native_attempt_id": native[1]}
+        if isinstance(row.get("summary"), str) and row["summary"]:
+            candidate["summary"] = row["summary"]
+        if isinstance(row.get("traceback_tail"), str) and row["traceback_tail"]:
+            candidate["traceback_tail"] = row["traceback_tail"]
         if restored is not None and restored != candidate:
             return None
         restored = candidate
@@ -281,7 +365,7 @@ def read_owned_operation_failure(directory, run_id, attempt_id, *steps):
                     and (record.get("native_run_id"), record.get("native_attempt_id")) == native):
                 return record
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
-            pass
+            _logger.debug("Per-cause diagnostic unavailable for %s; falling back to journal", reference, exc_info=True)
         if rows is None:
             rows = read_operation_failures(Path(directory), OWNER, run_id, attempt_id)
         restored = _recover_owned_failure(rows, native, step_ids, reference)
@@ -303,6 +387,7 @@ def record_operation_failure(error, stage, *, directory=None, code="execution_fa
                              disposition="deviation", evidence_ref=None, sidecar=None,
                              substep=None, feedback_environment=None):
     """Best-effort capture at the owner boundary; diagnostics never own payment or work state."""
+    _mark_failure_recorded()
     result = {"recorded": False, "feedback_recorded": False}
     local_record = None
     unavailable = False
@@ -335,8 +420,16 @@ def record_operation_failure(error, stage, *, directory=None, code="execution_fa
                "evidence_ref": evidence_ref or reference, "details_ref": reference}
         if refusal:
             row["refusal_code"] = code
-        result.update(exception_diagnostic(error) if error is not None else {"chain": []})
-        local_record = (root, row, result["chain"], owned)
+        diag_payload = exception_diagnostic(error) if error is not None else {"chain": []}
+        result.update(diag_payload)
+        local_record = (
+            root,
+            row,
+            result["chain"],
+            owned,
+            diag_payload.get("summary"),
+            diag_payload.get("traceback_tail"),
+        )
         record = {**result, "recorded": True, "observation": row}
         if run_id:
             record["native_run_id"] = _scope(run_id, run)
@@ -363,12 +456,19 @@ def record_operation_failure(error, stage, *, directory=None, code="execution_fa
     except Exception:
         # Optional reporting must also tolerate broken exception introspection,
         # clocks, JSON encoding, rich custom exception attributes and storage I/O.
+        _logger.debug("IQS diagnostic recording failed", exc_info=True)
         unavailable = True
     finally:
         if local_record is not None:
             try:
-                append_operation_failure(*local_record)
+                root_dir, obs_row, chain_list, owned_scope, summary, tb_tail = local_record
+                if not append_operation_failure(
+                    root_dir, obs_row, chain_list, owned_scope,
+                    summary=summary, traceback_tail=tb_tail,
+                ):
+                    unavailable = True
             except Exception:
+                _logger.debug("IQS local failure journal append failed", exc_info=True)
                 unavailable = True
         if unavailable:
             _tracking_incomplete()

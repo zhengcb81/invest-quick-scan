@@ -2,19 +2,18 @@
 import hashlib
 import json
 from pathlib import Path
-import sys
 import unittest
 
 import pytest
 from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker, ValidationError
 
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import contract_validation as cv
 import standard_answers as sa
 from iqs_scan.foundation import work_contract as wc
 from test_standard_answers import frozen_zero_row_fact_packet, published_fixture, rehash
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def owner_context(**updates):

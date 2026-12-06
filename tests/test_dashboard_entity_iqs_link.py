@@ -16,7 +16,6 @@ from pathlib import Path
 import json
 import sys
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from iqs_scan.workbench import dashboard_iqs_link as link

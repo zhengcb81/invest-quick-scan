@@ -5,8 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from facts_offline_inputs import facts_inputs
-
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = {"run_id": "R1", "scan_id": "S1", "inputset_id": "I1",

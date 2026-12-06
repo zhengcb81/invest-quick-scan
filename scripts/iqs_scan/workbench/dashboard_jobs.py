@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from contextlib import nullcontext
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -17,6 +18,8 @@ from ..foundation.api import (
 )
 from .dashboard_job_catalog import read_job_catalog
 from .dashboard_locks import control_lock, ControlBusyError
+
+_LOGGER = logging.getLogger(__name__)
 
 
 DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS = 1.0
@@ -145,6 +148,7 @@ class PreparationJobs:
                 record['registration'] = self.on_prepared(result)
                 record['state'] = 'registered'
             except Exception as exc:
+                _LOGGER.debug("Preparation registration failed for %s", record.get('job_id'), exc_info=True)
                 code = getattr(exc, 'code', 'registration_failed')
                 record.update(state='registration_pending', registration_error=code,
                               failure_diagnostic=self._diagnose(exc, record, "prepare.register", code))
@@ -170,6 +174,7 @@ class PreparationJobs:
             registered = self._register(record, result)
             outcome = {"registered": "completed", "abandoned": "refused"}.get(registered, "failed")
         except Exception as exc:
+            _LOGGER.debug("Preparation apply failed for %s", record.get("job_id"), exc_info=True)
             code = getattr(exc, "code", "preparation_interrupted")
             diagnostic = self._diagnose(exc, record, "prepare.apply", code)
             try:
@@ -214,6 +219,7 @@ class PreparationJobs:
             try:
                 record['original_preparation']=self.preparer.preparation(record['preview_id'])
             except Exception as exc:
+                _LOGGER.debug("Preparation phase lookup failed for %s", job_id, exc_info=True)
                 record['phase_read_error'] = getattr(exc, 'code', 'preparation_phase_unavailable')
         return record
 

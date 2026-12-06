@@ -25,6 +25,7 @@ from .policy import (
     LEGACY_FAMILY,
     LEGACY_VERSION,
     candidate_policy,
+    validate_question_policy,
 )
 
 PROTOCOL = "iqs.temporal_policy_candidate/1.0.0"
@@ -544,8 +545,6 @@ def assess_reuse(
     context: dict[str, Any],
     verification_verifier: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
-    from .policy import validate_question_policy
-
     observation = _normalize_observation(observation)
     _validate_context(context)
     validate_question_policy(question_policy)
@@ -562,7 +561,7 @@ def assess_reuse(
     info_dt = _information_datetime(info) if info is not None else None
     if info_dt is not None and info_dt > now_dt:
         raise bad("information_date_in_future", str(info))
-    if info is not None:
+    if info_dt is not None:
         # Import-time contract: the answer may not claim information beyond the
         # cutoff it was captured under. A DIFFERENT requested cutoff is a
         # context gate (cutoff_changed), not an information violation.
@@ -592,6 +591,8 @@ def assess_reuse(
         decision = "blocked_context"
         reasons = list(blocking_context)
     elif family == LEGACY_FAMILY:
+        if ttl_hours is None:
+            raise bad("ttl_hours_invalid", repr(ttl_hours))
         valid_until = _legacy_legs(observation, ttl_hours)
         meta = {
             "information_as_of": info,
@@ -745,6 +746,4 @@ def assess_reuse(
 
 
 def _candidate_clock_rules(clock_rules: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
-    from .policy import candidate_policy
-
     return candidate_policy(clock_rules)["clock_rules"]

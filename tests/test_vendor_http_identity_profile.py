@@ -8,7 +8,6 @@ import tempfile
 from unittest.mock import patch
 from jsonschema import ValidationError
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from iqs_scan.workbench import c06_authority as exporter
 import standard_answers as sa
 from iqs_scan.foundation import observation_profiles as profiles
 import test_c06_authority as legacy_fixture

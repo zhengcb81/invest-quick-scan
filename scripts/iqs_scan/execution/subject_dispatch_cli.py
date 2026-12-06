@@ -1,7 +1,12 @@
 """Fixed offline contract adapter. Validated content does not attest its source."""
 
 from iqs_scan import REPO_ROOT
+from ..foundation import api as module_contract
 from ..foundation.api import RuntimeArgumentParser
+from iqs_scan.query import api as contract
+from iqs_scan.questions.api import create_execution_profile, create_projection, create_question_config
+import base64
+import hashlib
 import json
 from pathlib import Path
 
@@ -11,7 +16,6 @@ def main(argv=None):
     parser.add_argument('--input',required=True)
     parser.add_argument('--release-root',default=str(REPO_ROOT))
     args=parser.parse_args(argv)
-    from iqs_scan.query import api as contract
     try:
         value=contract.load_document(args.input)
         if args.operation=='request':
@@ -27,23 +31,17 @@ def main(argv=None):
             result=contract.bind_original(**value)
         elif args.operation=='vendor-original':
             if set(value)!={'observation'}:raise ValueError('subject_contract_input_fields')
-            import base64
-            from iqs_scan.foundation import api as module_contract
-            from iqs_scan.query import api as vendor
             observation=value['observation'];raw=module_contract.canonical_bytes(observation)
             if observation.get('schema_version')!='1.2.0':raise ValueError('subject_original_profile_mismatch')
-            import hashlib
-            result=vendor.original_observation({'original_json_base64':base64.b64encode(raw).decode('ascii'),
+            result=contract.original_observation({'original_json_base64':base64.b64encode(raw).decode('ascii'),
                 'raw_sha256':hashlib.sha256(raw).hexdigest(),'payload_sha256':contract.subject_dispatch_digest(observation),
                 'observation_wire_profile':'stockwiki-portable-observation/1.1.0',
                 'observation_id':observation['observation_id']})
         elif args.operation=='execution-profile':
             if set(value)!={'manifest','observation_schema_version'}:raise ValueError('subject_contract_input_fields')
-            from iqs_scan.questions.api import create_execution_profile
             result=create_execution_profile(root=Path(args.release_root),**value)
         else:
             if set(value)!={'manifest'}:raise ValueError('subject_contract_input_fields')
-            from iqs_scan.questions.api import create_projection, create_question_config
             project=create_projection if args.operation=='release' else create_question_config
             result=project(value['manifest'],root=Path(args.release_root))
         output={'protocol':'iqs.subject_dispatch_validation/1.0.0','operation':args.operation,

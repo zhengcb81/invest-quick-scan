@@ -14,18 +14,20 @@ from pathlib import Path
 from jsonschema import ValidationError
 
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import validate_parsed_answer
 from . import module_registry
 from . import question_manifest as manifest_contract
 from . import question_library as library
+from . import routing as route_engine
 from .question_prompts import (
-    ANSWER_RULE,  # noqa: F401 - legacy public re-export
-    applied_contexts,  # noqa: F401 - legacy public re-export
+    ANSWER_RULE as ANSWER_RULE,
+    applied_contexts as applied_contexts,
     render_question,
     render_screening_question as _prompt_renderer,
     renderer_rules_sha256 as _renderer_rules_sha256,
     renderer_for_release,
     RENDERER_VERSION,
-    standard_prompt,
+    standard_prompt as standard_prompt,
 )
 from .question_fingerprints import question_fingerprint
 from . import question_selection as _selection_contract
@@ -233,8 +235,6 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         raise ValueError('module package cannot issue standard observations; historical read only')
     route_v2 = route_decision is not None and route_decision.get('schema_version') == '2.0.0'
     if route_v2:
-        from . import routing as route_engine
-
         if not isinstance(now_utc, str) or not isinstance(expected_route_decision_id, str):
             raise ValueError('route v2 composition requires current execution time and independent decision identity')
         if route_decision.get('module_package_id') != package['package_id']:
@@ -368,7 +368,6 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
 def compose_from_route(route_decision, output_dir, *, now_utc, expected_route_decision_id,
                        answer_format='screening-1', max_questions=None, fact_question_ids=None, root=None):
     """Execute a v2 dispatch without inventing a legacy profile or current time."""
-    from . import routing as route_engine
     return compose(route_engine.profile_from_route(route_decision),
                    route_decision['dispatch_plan']['resolved_mode'], output_dir, answer_format,
                    package_id=route_decision['module_package_id'], route_decision=route_decision,
@@ -998,7 +997,6 @@ def normalize_screening(manifest, bundle):
                       'published_date': published_date,
                       'information_as_of': content['information_as_of'],
                       'check_level': 'screening_audited', 'check_level_receipt_id': receipt_id}
-            from iqs_scan.foundation.api import validate_parsed_answer
             validate_parsed_answer(parsed, trusted_check_level_receipts={receipt_id: trusted_receipt},
                                    expected_entity_id=entity_id, expected_observation_id=observation_id)
             issued_receipts[receipt_id] = trusted_receipt
@@ -1191,11 +1189,9 @@ def main():
             package = module_registry.publish_fact_bank(args.module_package_id, root=ROOT)
             result = {'package_id': package['package_id'], 'release_id': package['release_id'], 'activated': False}
         elif args.command == 'publish-routing':
-            from . import routing as route_engine
             result = route_engine.publish_routing_package(root=ROOT, renderer_version=RENDERER_VERSION,
                 renderer_rules_sha256=renderer_rules_sha256(), activate=args.activate)
         elif args.command == 'routing-v2-request':
-            from . import routing as route_engine
             request = route_engine.build_route_request(module_registry.read_json(Path(args.identity)),
                                                        package_id=args.module_package_id, root=ROOT)
             if request['request_protocol'] not in {
@@ -1208,7 +1204,6 @@ def main():
             write_json(output / 'route-request.json', request)
             result = {'question_id': 'ROUTE_02', 'prompt_sha256': request['prompt_sha256'], 'out_dir': str(output)}
         elif args.command == 'resolve-route':
-            from . import routing as route_engine
             inputs = module_registry.read_json(Path(args.input))
             route_response = (Path(args.candidate).read_text(encoding='utf-8-sig')
                               if args.candidate else None)

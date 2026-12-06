@@ -8,16 +8,15 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
-import sys
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import module_contract as mc
 from iqs_scan.questions import routing
 from iqs_scan.questions import stockqa_adapter
 import test_stockqa_adapter as native_fixtures
 import test_routing as routing_fixtures
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _native_hash(receipt):

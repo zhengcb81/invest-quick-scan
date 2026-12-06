@@ -1,7 +1,6 @@
 """Query 2.6 selects an explicit original observation profile."""
 
 import copy
-from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 

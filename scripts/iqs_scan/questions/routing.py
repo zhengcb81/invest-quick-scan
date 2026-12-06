@@ -18,6 +18,18 @@ import re
 
 from iqs_scan.foundation import api as mc
 from . import module_registry as registry
+from . import stockqa_adapter
+from .routing_contract import (
+    AXES as AXES,
+    PREDICATES as PREDICATES,
+    BASE_SHARES,
+    STRATEGIC_SHARES,
+    POSITION,
+    RECOVERY_POSITIONS,
+    SHARES,
+    FACT_KEYS,
+    validate_policy as validate_policy,
+)
 
 ROOT = REPO_ROOT
 ROUTER_VERSION = "2.5.0"
@@ -25,8 +37,6 @@ ROUTER_VERSION = "2.5.0"
 including unresolved classifications. Historical 2.4 decisions retain their
 original read semantics; new incomplete dispatches require a refreshed route.
 """
-from .routing_contract import (AXES, PREDICATES, BASE_SHARES, STRATEGIC_SHARES,
-    POSITION, RECOVERY_POSITIONS, SHARES, FACT_KEYS, validate_policy)
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
@@ -239,7 +249,6 @@ def parse_route_response(value, route_input):
         value = json.loads(value, object_pairs_hook=mc.unique_json_object)
     if isinstance(value, dict) and value.get("schema_version") in {
             "stockqa.quick_scan_result/1.0.0", "stockqa.quick_scan_result/1.1.0"}:
-        from . import stockqa_adapter
         trusted_identity = dict(identity)
         if "identity_snapshot_sha256" in route_input:
             trusted_identity["identity_snapshot_sha256"] = route_input["identity_snapshot_sha256"]
@@ -311,7 +320,6 @@ def _completed_search_urls(receipt):
     if not isinstance(receipt, dict):
         return frozenset()
     if "search_binding" in receipt:
-        from . import stockqa_adapter
         return stockqa_adapter.external_search_urls(receipt, entity_id=receipt.get("entity_id"),
             question_id="ROUTE_02", route_receipt=True)
     calls = receipt.get("web_search_calls")

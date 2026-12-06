@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shlex
 import subprocess
 from pathlib import Path, PurePosixPath
 
+_LOGGER = logging.getLogger(__name__)
 # Reference kinds that name a git object rather than a file.
 GIT_REF_FIELDS = ("base_commit", "result_commit", "snapshot_commit")
 
@@ -126,7 +128,7 @@ def external_roots(handoff: dict) -> list[Path]:
 
 def check_paths_exist(handoff: dict, repo: Path) -> list[dict]:
     """Every changed_path must exist on disk or in the repo's history."""
-    problems = []
+    problems: list[dict] = []
     changed = (handoff.get("scope") or {}).get("changed_paths") or []
     if not changed:
         return problems
@@ -216,6 +218,14 @@ def _blob_sha256s(repo: Path, commit: str, rel: str) -> tuple[str, ...]:
             digest = hashlib.sha256(proc.stdout).hexdigest()
             if digest not in forms:
                 forms.append(digest)
+        elif proc.stderr:
+            _LOGGER.debug(
+                "git %s failed for %s:%s: %s",
+                args[0],
+                commit,
+                rel,
+                proc.stderr.decode("utf-8", errors="replace").strip()[:200],
+            )
     return tuple(forms)
 
 
@@ -280,7 +290,7 @@ def check_interface_hashes(handoff: dict, repo: Path, commit: str = "",
     first hit. Eagerly hashing a data-root the size of this workspace took
     forty minutes; the lazy order takes seconds.
     """
-    problems = []
+    problems: list[dict] = []
     interfaces = handoff.get("interfaces") or []
     if not interfaces:
         return problems
@@ -368,7 +378,7 @@ def check_artifacts_self_hashes(handoff_path: Path, repo: Path,
     could never be self-consistent; demanding it would only force churn. Every
     other entry — source, data, logs, demo artifacts — must match.
     """
-    problems = []
+    problems: list[dict] = []
     artifacts_path = handoff_path.parent / "artifacts.json"
     if not artifacts_path.is_file():
         return problems

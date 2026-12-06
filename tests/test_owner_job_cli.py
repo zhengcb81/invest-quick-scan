@@ -16,11 +16,11 @@ import threading
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'scripts'))
 from iqs_scan.workbench.dashboard_http import product_handler
 from iqs_scan.workbench.dashboard_job_catalog import NativeJobCatalog, NativeJobRef
 from iqs_scan.workbench.dashboard_service import DashboardService
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class Owner:

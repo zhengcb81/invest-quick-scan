@@ -37,16 +37,13 @@ REQUIRED_MODULES = ('company_agent_contrast', 'company_agent_research_pilot',
 # Imports stay deferred until the frozen input hashes have been checked, while
 # every allowed module remains statically inspectable by the boundary suite.
 def _load_company_agent_contrast():
-    import company_agent_contrast as module
-    return module
+    return importlib.import_module('company_agent_contrast')
 
 def _load_company_agent_research_pilot():
-    import company_agent_research_pilot as module
-    return module
+    return importlib.import_module('company_agent_research_pilot')
 
 def _load_standard_answers():
-    import standard_answers as module
-    return module
+    return importlib.import_module('standard_answers')
 
 def _load_iqs_answer_codec():
     import iqs_answer_codec as module
@@ -326,7 +323,8 @@ def run_case(root, registration_path, expected_sha, case_id):
     from src.utils.quick_scan_work_transport import bind_quick_scan_budget,bind_quick_scan_route
     from src.utils.http_client import http_client_manager
     policy=docs['policy']; store=QuickScanWorkStore(native)
-    status=lambda:store.get_quick_scan_budget_status(policy['policy_id'],include_isolation=True)
+    def status():
+        return store.get_quick_scan_budget_status(policy['policy_id'],include_isolation=True)
     if not budget_ready(status()): raise ValueError('native_budget_not_ready')
     output_root=Path(r['output_root'])
     if not output_root.is_absolute() or not output_root.is_dir(): raise ValueError('existing_output_root_required')

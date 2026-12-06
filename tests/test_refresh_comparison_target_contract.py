@@ -1,6 +1,5 @@
 """Versioned wire target candidates; no owner authentication or financial gold."""
 
-import copy
 
 import pytest
 from iqs_scan.query import refresh_contract as refresh

@@ -1,0 +1,27 @@
+{
+  "schema": "s6-ci-contract/1",
+  "pyproject": "pyproject.toml",
+  "local_release_entries": [
+    "scripts/ci_tests.py"
+  ],
+  "source_roots": [
+    "scripts"
+  ],
+  "mypy_targets": [
+    "scripts"
+  ],
+  "required_zero_rules": [
+    "AT-11",
+    "AT-13",
+    "AT-14"
+  ],
+  "require_dual_platform": true,
+  "required_platforms": [
+    "linux",
+    "windows"
+  ],
+  "require_redaction_suite": true,
+  "require_rollover_suite": true,
+  "redaction_suite_path": "tests/contract/test_redaction_compliance.py",
+  "rollover_suite_path": "tests/contract/test_rollover_durability.py"
+}

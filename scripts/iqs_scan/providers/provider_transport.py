@@ -16,7 +16,7 @@ API_PROTOCOL = "iqs.provider-json-transport-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "post_json", "provider_question_scope",
 })
-_QUESTION = ContextVar("iqs_provider_question", default=None)
+_QUESTION: ContextVar[str | None] = ContextVar("iqs_provider_question", default=None)
 _READ_CHUNK_BYTES = 64 * 1024
 
 

@@ -1,7 +1,6 @@
 """Capabilities1.2 adds explicit execution support, never financial coverage."""
 
-import copy,json
-from pathlib import Path
+import copy
 from jsonschema import Draft202012Validator,FormatChecker,ValidationError
 from . import query_capabilities_contract as base
 from iqs_scan.foundation import api as observation_profiles

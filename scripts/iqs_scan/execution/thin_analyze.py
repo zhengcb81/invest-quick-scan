@@ -5,6 +5,7 @@ import argparse
 import json
 import statistics
 from pathlib import Path
+from typing import Any
 
 
 def main() -> int:
@@ -20,7 +21,7 @@ def main() -> int:
     names = {}
     for slug, document in companies:
         names[slug] = document.get("company") or slug
-    by_question = {}
+    by_question: dict[str, dict[str, Any]] = {}
     for slug, document in companies:
         for answer in document["answers"]:
             by_question.setdefault(answer["question_id"], {"question": answer["question"], "scores": {},

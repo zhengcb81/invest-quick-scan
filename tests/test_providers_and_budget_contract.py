@@ -9,11 +9,11 @@ from pathlib import Path
 import unittest
 
 from jsonschema import Draft202012Validator, ValidationError
+from iqs_scan.providers import model_policy as model_policy
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "schemas/model-policy.schema.json").read_text(encoding="utf-8"))
 TEMPLATE = json.loads((ROOT / "examples/model-policy.template.json").read_text(encoding="utf-8"))
-from iqs_scan.providers import model_policy as model_policy
 
 
 class ProvidersAndBudgetContractTests(unittest.TestCase):

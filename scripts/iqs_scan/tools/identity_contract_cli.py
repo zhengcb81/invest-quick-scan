@@ -5,9 +5,9 @@ authenticate caller-supplied trust context or certify a StockWiki producer.
 """
 from __future__ import annotations
 
-from ..foundation.api import RuntimeArgumentParser
+from ..foundation import api as cv
+from ..foundation.api import RuntimeArgumentParser, record_operation_failure
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -55,8 +55,6 @@ def _json_pointer(parts: Any) -> str:
 
 
 def _load_schemas(wire_profile: str) -> tuple[dict[str, Any], dict[str, Any], Registry]:
-    from iqs_scan.foundation import api as cv
-
     request_schema = cv.identity_cli_request_schema()
     identity_schema = cv.identity_schema_for_wire_profile(wire_profile)
     registry = Registry().with_resource(
@@ -139,8 +137,6 @@ def _schema_failure(
 def _validate_semantics(request: dict[str, Any], wire_profile: str) -> None:
     # Called only after schema/version/input gates. This CLI remains the
     # public boundary; callers do not import this module's Python internals.
-    from iqs_scan.foundation import api as cv
-
     payload = request["payload"]
     trusted = request["trusted_context"]
     if request["object_type"] == "entity":
@@ -220,10 +216,11 @@ def validate_file(
             "code": "validator_unavailable",
             "pointer": "",
         }]), 2
-    except Exception:
+    except Exception as exc:
         # Keep the public CLI fail-closed if a local schema reference or
         # validator dependency is unexpectedly broken; never emit a traceback
         # that could include caller-controlled input.
+        record_operation_failure(exc, "identity.validate", code="validator_unavailable")
         return response([{
             "code": "validator_unavailable",
             "pointer": "",

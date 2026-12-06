@@ -26,9 +26,6 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
 from iqs_scan.foundation.work_contract import API_PROTOCOL as WORK_CONTRACT_PROTOCOL
 from iqs_scan.foundation.work_contract import freshness_status, parse_utc, ttl_valid_until
 from iqs_scan.workbench.iqs_temporal_vendor import (
@@ -37,6 +34,9 @@ from iqs_scan.workbench.iqs_temporal_vendor import (
     load_observation_clock_policies,
     resolve_policy,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 C04 = json.loads((ROOT / "tests/fixtures/legacy_c04_values.json").read_text(encoding="utf-8"))
 CATALOG, BINDINGS = load_observation_clock_policies()

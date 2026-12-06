@@ -26,7 +26,7 @@ def check(pack_dir, *, root=None):
         return dict(protocol=PROTOCOL, status="rejected", errors=["facts_pack_files_missing"])
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        questions = json.loads(questions_path.read_text(encoding="utf-8"))
+        json.loads(questions_path.read_text(encoding="utf-8"))
     except (UnicodeError, json.JSONDecodeError):
         return dict(protocol=PROTOCOL, status="rejected", errors=["facts_pack_not_strict_json"])
     if manifest.get("schema_version") != "3.0":

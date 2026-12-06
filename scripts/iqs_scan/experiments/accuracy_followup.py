@@ -1,6 +1,7 @@
 """Paired follow-up to locked accuracy pilot; no production adapter or new HTTP stack."""
 import argparse
 import json
+import logging
 import os
 import random
 import sys
@@ -12,6 +13,7 @@ from urllib.parse import urlsplit
 from . import accuracy_pilot as p
 from . import batching_benchmark as b
 from . import zai_route_diagnostic as z
+_LOGGER=logging.getLogger(__name__)
 PARENT=b.ROOT/'runs/accuracy-pilot-2026-10-07-01'
 DIAG=b.ROOT/'runs/accuracy-pilot-zai-diagnostic-2026-10-07-01'
 FILES=['scripts/iqs_scan/experiments/accuracy_followup.py','scripts/iqs_scan/experiments/zai_route_diagnostic.py','scripts/iqs_scan/experiments/accuracy_pilot.py','scripts/iqs_scan/experiments/batching_benchmark.py',
@@ -215,7 +217,9 @@ def score_request(run,module,delegate,ledger,slug,route,arm,warm=False):
             result.update(state='valid',answers=rows)
         except (ValueError,TypeError) as exc:
             result.update(state='invalid_answer',parse_error=type(exc).__name__,final_content_sha256=b.fingerprint(content))
-    except Exception as exc:result['exception_type']=type(exc).__name__
+    except Exception as exc:
+        _LOGGER.debug("Followup arm execution failed", exc_info=True)
+        result['exception_type'] = type(exc).__name__
     result.update(receipt=observer.receipt,wall_s=round(time.monotonic()-started,3))
     b.write_json(run/'score-results'/(arm+'.json'),result)
     if result['state']=='valid' and cache.get(key) is None:cache.put(key,result)

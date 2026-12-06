@@ -331,7 +331,7 @@ def test_company_dashboard_plan_and_missing_static_root_are_actionable(tmp_path)
 
 
 def _env(tmp_path):
-    return {**{k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC'}},
+    return {**{k:v for k,v in os.environ.items() if k.upper() in {'SYSTEMROOT','WINDIR','PATH','PATHEXT','COMSPEC','PYTHONUSERBASE'}},
             'TEMP':str(tmp_path),'TMP':str(tmp_path),'PYTHONUTF8':'1','PYTHONDONTWRITEBYTECODE':'1'}
 
 

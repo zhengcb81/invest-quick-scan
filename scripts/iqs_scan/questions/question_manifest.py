@@ -14,13 +14,14 @@ from jsonschema import Draft7Validator, FormatChecker
 from iqs_scan.foundation import api as module_contract
 from . import module_registry
 from . import question_library as library
+from . import routing as route_engine
 from .question_fingerprints import question_fingerprint
 from .question_prompts import (
-    render_question,
-    render_screening_question,
-    renderer_rules_sha256,
+    render_question as render_question,
+    render_screening_question as render_screening_question,
+    renderer_rules_sha256 as renderer_rules_sha256,
     renderer_for_release,
-    standard_prompt,
+    standard_prompt as standard_prompt,
 )
 from .question_selection import (
     apply_question_budget,
@@ -263,8 +264,6 @@ def validate_published_manifest(manifest, *, root):
             raise ValueError('new scan selection omits mandatory basic diagnostics')
     mandatory = ()
     if route_decision is not None and route_decision.get('schema_version') == '2.0.0':
-        from . import routing as route_engine
-
         execution = manifest.get('routing_execution')
         if not isinstance(execution, dict) or set(execution) != {'checked_at', 'expected_decision_id'}:
             raise ValueError('route v2 manifest requires its original execution validation receipt')

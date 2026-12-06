@@ -5,7 +5,9 @@ import hashlib
 import re
 
 from . import query_contract as qc
+from . import query_vendor_contract
 from iqs_scan.foundation import api as module_contract
+from iqs_scan.foundation.api import validate_profile_descriptor
 
 API_PROTOCOL='iqs.subject-dispatch-contract-api/1.0.0'
 PUBLIC_API_EXPORTS=frozenset({
@@ -58,9 +60,8 @@ def validate_dispatch_request(value,*,registered_at):
         or question.get('response_kind','score') not in {'score','fact'}):
         raise ValueError('subject_dispatch_question_contract_invalid')
     if fields==FIELDS_V12:
-        from iqs_scan.foundation.api import validate_profile_descriptor
         validate_profile_descriptor(value['execution_profile'])
-        from . import query_vendor_contract as selected_query
+        selected_query = query_vendor_contract
     else:selected_query=qc
     selected_query.validate_request(query_request(value,registered_at))
     return copy.deepcopy(value)
@@ -84,7 +85,7 @@ def bind_original(receipt,observation,*,payload_sha256,observation_sequence,ack_
     d=receipt['dispatch_request']
     raw=module_contract.canonical_bytes(observation)
     if d['protocol']=='stockwiki.subject_dispatch_request/1.2.0':
-        from . import query_vendor_contract as selected_query
+        selected_query = query_vendor_contract
     else:selected_query=qc
     original=selected_query.original_observation({'original_json_base64':base64.b64encode(raw).decode('ascii'),
         'raw_sha256':hashlib.sha256(raw).hexdigest(),'payload_sha256':payload_sha256,

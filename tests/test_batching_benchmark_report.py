@@ -1,13 +1,11 @@
-import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from iqs_scan.experiments import batching_benchmark as b
 from iqs_scan.experiments import batching_benchmark_report as report
+
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class ReportTests(unittest.TestCase):
@@ -22,7 +20,8 @@ class ReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             run=Path(tmp);(run/'results').mkdir();(run/'blocks').mkdir()
             usage={'usage':{'prompt_tokens':100,'completion_tokens':10}}
-            row=lambda q:dict(question_id=q,status='unknown',score=None)
+            def row(q):
+                return dict(question_id=q,status='unknown',score=None)
             b.write_json(run/'results/first.json',{'answers':[row('Q1')],'item_inspection':{'answers':[row('Q2')]},'receipt':usage})
             b.write_json(run/'results/follow.json',{'answers':[row('Q3')],'receipt':usage})
             base=dict(company='C',route='minimax',group_size=5,requested=3,valid_rows=1,scored=0,wall_s=10,question_ids=['Q1','Q2','Q3'])

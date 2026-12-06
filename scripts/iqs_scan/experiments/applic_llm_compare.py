@@ -19,9 +19,11 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = REPO_ROOT
+from iqs_scan.providers import api as model_config
+from iqs_scan.providers.api import ask_model
+from . import applic_llm_probe as probe
 
-from . import applic_llm_probe as probe  # noqa: E402
+ROOT = REPO_ROOT
 
 COMPARE_SCHEMA = "applic-llm-compare/1.0.0"
 
@@ -178,8 +180,6 @@ def main(argv: list[str] | None = None) -> int:
             if path.is_file():
                 reports[model_id] = json.loads(path.read_text(encoding="utf-8"))
     else:
-        from iqs_scan.providers import api as model_config
-        from iqs_scan.providers.api import ask_model
         routes = model_config.routes()
         for model_id in args.model:
             route = routes[model_id]

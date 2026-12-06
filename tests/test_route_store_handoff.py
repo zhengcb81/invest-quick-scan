@@ -13,19 +13,19 @@ import sys
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import module_contract as mc
 from iqs_scan.questions import question_library
 from iqs_scan.questions import question_sets as qs
+from iqs_scan.questions import routing
+from iqs_scan.tools import route_store_handoff as handoff
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _basic_count(root):
     """The common coverage includes required diagnostics outside the core score."""
     _, modules = question_library.load_library(root=root)
     return len(qs.basic_questions(modules))
-from iqs_scan.questions import routing
-from iqs_scan.tools import route_store_handoff as handoff
 
 NOW = "2026-10-09T12:00:00Z"
 

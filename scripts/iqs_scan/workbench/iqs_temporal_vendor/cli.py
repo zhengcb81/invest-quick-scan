@@ -16,6 +16,8 @@ import argparse
 import json
 import sys
 
+from iqs_scan.foundation.api import record_operation_failure, run_cli_entrypoint
+
 from .assess import assess_reuse
 from .errors import TimeSemanticsError
 from .policy import (
@@ -65,7 +67,7 @@ def _build_context(observation: dict) -> dict:
     because a bare CLI observation carries no screening context.
     """
     scope = observation.get("scope")
-    scope_key = _SCOPE_ID_KEYS.get(scope)
+    scope_key = _SCOPE_ID_KEYS.get(scope) if isinstance(scope, str) else None
     if scope_key is None or scope_key not in observation:
         raise TimeSemanticsError("observation_scope_invalid", repr(scope))
     scope_id = observation[scope_key]
@@ -153,12 +155,19 @@ def _run(options: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv=None) -> int:
+def _main(argv=None) -> int:
     options = build_parser().parse_args(argv)
     try:
         return _run(options)
     except TimeSemanticsError as error:
+        record_operation_failure(
+            error, "temporal.assess", code=error.error_code, refusal=True
+        )
         json.dump(_refusal(error.error_code, error.detail if error.detail else str(error)),
                   sys.stdout, ensure_ascii=False, sort_keys=True)
         sys.stdout.write("\n")
         return 2
+
+
+def main(argv=None) -> int:
+    return run_cli_entrypoint(lambda: _main(argv), stage="iqs.temporal_assess")

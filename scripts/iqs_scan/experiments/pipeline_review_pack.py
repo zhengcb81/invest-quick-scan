@@ -100,7 +100,6 @@ def build_pack(manifest_paths: list[Path], snapshot_path: Path, out_dir: Path) -
                     "module_title": catalog.get("title") or "",
                     "module_applies_when": catalog.get("applies_when") or "",
                     "category": disagreement["category"],
-                    "category": disagreement["category"],
                     "category_label": CATEGORY_LABELS.get(
                         disagreement["category"], disagreement["category"]
                     ),

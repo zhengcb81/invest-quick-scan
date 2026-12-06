@@ -148,7 +148,7 @@ class ExecutionReferenceStore:
 
 
 def _validate_reference(value: object, file_id: str) -> dict:
-    if not _matches_reference(value, file_id):
+    if not isinstance(value, dict) or not _matches_reference(value, file_id):
         raise ValueError("invalid_process_reference")
     return value
 

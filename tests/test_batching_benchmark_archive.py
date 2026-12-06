@@ -7,11 +7,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'scripts'))
 from iqs_scan.experiments import batching_benchmark as b
 from iqs_scan.experiments import batching_benchmark_archive as arc
 from iqs_scan.experiments import batching_benchmark_report as report
+
+ROOT=Path(__file__).resolve().parents[1]
 
 
 class ArchiveTests(unittest.TestCase):

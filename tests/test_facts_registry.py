@@ -1,6 +1,5 @@
 """Offline facts pack registry tests."""
 
-import json
 import subprocess
 import sys
 from pathlib import Path

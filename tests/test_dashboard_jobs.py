@@ -1,6 +1,5 @@
 """Preparation timeouts and registration recovery never repeat original apply."""
 import json
-from pathlib import Path
 import threading
 import time
 

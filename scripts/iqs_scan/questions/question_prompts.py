@@ -7,7 +7,6 @@ renderers retain their output semantics; comments and source layout are not an A
 from iqs_scan import REPO_ROOT
 import hashlib
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import NamedTuple, Callable
 

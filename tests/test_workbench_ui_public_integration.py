@@ -11,17 +11,18 @@ import shutil
 import subprocess
 import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from urllib.request import urlopen
-
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "scripts"
-sys.path.insert(0, str(SCRIPTS))
 
 from iqs_scan.workbench.dashboard_http import product_handler
 from iqs_scan.workbench.dashboard_service import DashboardService
 from iqs_scan.workbench.open_dashboard import _handler as static_handler
 from iqs_scan.workbench.workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "scripts"
+sys.path.insert(0, str(SCRIPTS))
+
 
 
 class Owner:
@@ -108,7 +109,7 @@ def test_current_ui_partial_snapshot_and_formal_results_survive_reopen(tmp_path)
             live_snapshot = json.loads(response.read())
         with urlopen(origin + "api/product/status", timeout=10) as response:
             assert response.status == 200
-            live_status = json.loads(response.read())
+            assert isinstance(json.loads(response.read()), dict)
         with urlopen(origin + "api/product/results", timeout=10) as response:
             assert response.status == 200
             live_results = json.loads(response.read())

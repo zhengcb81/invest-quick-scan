@@ -2,15 +2,14 @@
 import copy
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "tests")]
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.tools.identity_contract_cli import validate_file
 from test_identity_contract_cli import _entity_request
+
+ROOT = Path(__file__).resolve().parents[1]
 
 PROFILE = "stockwiki-g2b/1.1.0"
 OLD = "stockwiki-g2b/1.0.0"

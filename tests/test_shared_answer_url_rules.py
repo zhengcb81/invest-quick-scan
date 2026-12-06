@@ -1,13 +1,12 @@
 """Citation instructions retain evidence provenance and semantic URL parameters."""
 import copy
-import sys
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.questions import question_prompts
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize("kind", ["score", "fact"])

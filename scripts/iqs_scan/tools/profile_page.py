@@ -189,7 +189,7 @@ table{{width:100%;border-collapse:collapse;margin:6px 0}} th,td{{text-align:left
 .review{{background:#eff6ff;border-color:#bfdbfe}} .caveat{{background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:8px 10px;font-size:12px;color:#991b1b}}
 </style></head><body><main>
 <h1>{html.escape(entity['canonical_name'])}</h1>
-<div class="sub">entity {html.escape(entity['entity_id'])} · {html.escape(entity['identity_state'])} rev{html.escape(str(entity['identity_revision']))} · listings {html.escape(', '.join(f"{l['market']}:{l['ticker']}" for l in listings))} · observations {len(observations)} <a href="index.html">← all profiles</a></div>
+<div class="sub">entity {html.escape(entity['entity_id'])} · {html.escape(entity['identity_state'])} rev{html.escape(str(entity['identity_revision']))} · listings {html.escape(', '.join(f"{item['market']}:{item['ticker']}" for item in listings))} · observations {len(observations)} <a href="index.html">← all profiles</a></div>
 <div class="banner">只读研究型画像：全部为 insufficient_evidence / score=null；不构成评分、投资建议或财务准确性结论。</div>
 <div class="card"><b>状态</b>：{html.escape(entity['identity_state'])} · owner 路由：{"有" if routed else "无"} · 观察：{len(observations)}{(' · ' + checks) if checks else ''} · 下一步：<b>{html.escape(action)}</b></div>
 {_review_banner(reviews or {})}

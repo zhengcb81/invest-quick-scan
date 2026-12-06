@@ -4,17 +4,16 @@ from __future__ import annotations
 import copy
 import json
 from pathlib import Path
-import sys
 import unittest
 
 from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker, ValidationError
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.tools import deployment_contract as dc
 from iqs_scan.foundation import exchange_contract as ec
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 
 def load(path: str) -> dict:

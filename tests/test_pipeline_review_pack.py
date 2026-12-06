@@ -133,7 +133,7 @@ def test_apply_writes_ledger_with_verbatim_reason(sample, tmp_path):
 
     assert code == 0
     assert result["rows_added"] == 2
-    ledger = [json.loads(l) for l in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
+    ledger = [json.loads(line) for line in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(ledger) == 2
     assert ledger[0]["owner_reason_verbatim"] == "保留组装，人工优先"
     assert ledger[0]["snapshot_id"] == "applicsnap_test"
@@ -209,7 +209,7 @@ def test_apply_partial_writes_complete_rows_and_reports_pending(sample, tmp_path
     assert result["status"] == "partial"
     assert result["rows_added"] == 1
     assert [p["row_id"] for p in result["pending"]] == ["R002"]
-    ledger = [json.loads(l) for l in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
+    ledger = [json.loads(line) for line in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["row_id"] for r in ledger] == ["R001"]
 
 
@@ -242,7 +242,7 @@ def test_apply_partial_then_complete_the_pending_row(sample, tmp_path):
 
     assert code == 0
     assert result["rows_added"] == 1
-    ledger = [json.loads(l) for l in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
+    ledger = [json.loads(line) for line in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
     assert {r["row_id"]: r["owner_reason_verbatim"] for r in ledger} == {
         "R001": "人工优先", "R002": "机器学习平台是真实业务"
     }
@@ -296,5 +296,5 @@ def test_apply_conflicts_with_a_different_verdict_are_rejected(sample, tmp_path)
     assert code == 2
     assert result["status"] == "conflict"
     # original verdict untouched
-    ledger = [json.loads(l) for l in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
+    ledger = [json.loads(line) for line in (ledger_dir / f"{pack['pack_id']}.jsonl").read_text(encoding="utf-8").splitlines()]
     assert ledger[0]["decision"] == "keep_composition"

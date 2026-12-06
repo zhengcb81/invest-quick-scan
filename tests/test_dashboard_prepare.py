@@ -644,7 +644,8 @@ print(json.dumps(result))
     assert fresh['bank_reuse']['decision_id']==original_route['decision_id']
     assert (fresh_dir/'manifest.json').read_bytes()==original_manifest
     final=gateway.apply({k:fresh[k] for k in ('preview_id','preview_token')})
-    ids=lambda result: sorted(x['work_item_id'] for group in result['execution_bundles'] for x in group['admission']['registration']['items'])
+    def ids(result):
+        return sorted(x['work_item_id'] for group in result['execution_bundles'] for x in group['admission']['registration']['items'])
     assert ids(final)==ids(initial) and len(ids(final))==36
     current=owner('read')
     assert current['history']==[original_route['decision_id'],churn['decision_id'],original_route['decision_id']]

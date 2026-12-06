@@ -10,10 +10,23 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import logging
 import os
 import tempfile
 import time
 from pathlib import Path
+from typing import Any
+
+from . import shared_company_ports
+
+_LOGGER = logging.getLogger(__name__)
+answers_api: Any = None
+_ANSWERS_IMPORT_ERROR: Exception | None = None
+try:
+    from iqs_scan.answers import api as answers_api
+except ImportError as _answers_error:
+    _LOGGER.debug("Optional answers validation exports unavailable at import time", exc_info=True)
+    _ANSWERS_IMPORT_ERROR = _answers_error
 
 
 PROTOCOL = "iqs.shared-company-engine/1.1.0"
@@ -31,9 +44,7 @@ class SharedEngineInterrupted(RuntimeError):
 
 
 def _current_owner_api_protocols():
-    from .shared_company_ports import current_owner_api_protocols
-
-    return current_owner_api_protocols()
+    return shared_company_ports.current_owner_api_protocols()
 
 
 def _task_contract(task):
@@ -65,9 +76,7 @@ def capabilities():
     # Capability discovery reports our minimum public-port requirements and
     # remains usable before sibling repositories are installed. Runtime
     # admission checks their actual declarations separately.
-    from .shared_company_ports import required_owner_api_protocols
-
-    owner_apis = required_owner_api_protocols()
+    owner_apis = shared_company_ports.required_owner_api_protocols()
     return {
         "protocol": PROTOCOL,
         "execution_api": "execute_shared_engine",
@@ -164,9 +173,17 @@ def preflight(task, services, session_config):
     return config
 
 
+def _require_answers_api():
+    if answers_api is None:
+        if _ANSWERS_IMPORT_ERROR is not None:
+            raise _ANSWERS_IMPORT_ERROR
+        raise ModuleNotFoundError("iqs_scan.answers.api is unavailable")
+    return answers_api
+
+
 def _original_answer_resources(context, root):
     """Compatibility wrapper for callers of the original helper."""
-    from iqs_scan.answers import api
+    api = _require_answers_api()
     try:
         return api.original_answer_resources(context, root)
     except api.AnswerSemanticsRejected as error:
@@ -175,7 +192,7 @@ def _original_answer_resources(context, root):
 
 def _frozen_answer_semantics(task, context, *, release_root=None, semantic_resources=None):
     """Delegate answer validation to the IQS-owned public validation module."""
-    from iqs_scan.answers import api
+    api = _require_answers_api()
     try:
         return api.frozen_answer_semantics(
             task,
