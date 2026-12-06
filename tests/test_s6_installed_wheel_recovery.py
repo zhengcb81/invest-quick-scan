@@ -97,8 +97,14 @@ def copy_wheel_source(source: Path, destination: Path) -> None:
 # sits behind it. The offline fixture must not reach an index, so the exact
 # dependency set already present in the host interpreter is mirrored into the
 # clean venv (same interpreter build, so compiled files stay compatible).
+# `typing_extensions` is a *declared* runtime dependency of `referencing` on
+# Python < 3.13 (`typing-extensions>=4.4.0; python_version < '3.13'`).  Both
+# referencing 0.36.x and 0.37.x define `D = TypeVar("D", default=Any)`, which
+# only works on 3.13 natively; without `typing_extensions` in the venv the
+# import falls back to `typing.TypeVar(default=...)` and raises TypeError on
+# the 3.12 CI matrix.  Mirror it or the five console scripts cannot import.
 _EXTRA_PACKAGES = ("jsonschema", "referencing", "rpds-py", "attrs",
-                   "jsonschema-specifications")
+                   "jsonschema-specifications", "typing_extensions")
 
 
 def _mirror_workbench_extra(venv_python: Path, scratch: Path) -> None:
@@ -121,8 +127,12 @@ def _mirror_workbench_extra(venv_python: Path, scratch: Path) -> None:
             target = venv_site / source.relative_to(host_site)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
+    # Importing — not merely reading metadata — is the point: a mirror that
+    # copies referencing but forgets its Python<3.13 typing_extensions shim
+    # installs cleanly yet explodes with `TypeVar(default=...)` on first import.
     verified = run([venv_python, "-I", "-B", "-c",
-                    "import importlib.metadata, json; "
+                    "import importlib.metadata, json, jsonschema, referencing; "
+                    "import referencing.typing; "
                     "print(json.dumps({'jsonschema': importlib.metadata.version('jsonschema'), "
                     "'referencing': importlib.metadata.version('referencing')}))"],
                    cwd=scratch)
