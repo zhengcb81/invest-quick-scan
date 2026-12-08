@@ -178,7 +178,14 @@
       "contract/test_request_ports_b02.py"
     ],
     "e2e": [
-      "test_producer_pipeline_e2e.py"
+      "test_producer_pipeline_e2e.py",
+      "e2e/test_p5_d1_main_chain.py",
+      "e2e/test_p5_d2_startup_failfast.py",
+      "e2e/test_p5_d3_kill_cold_recovery.py",
+      "e2e/test_p5_d4_upstream_faults.py",
+      "e2e/test_p5_d5_log_disk_faults.py",
+      "e2e/test_p5_d6_windows_native.py",
+      "e2e/test_p5_d7_clean_wheel_install.py"
     ],
     "native": [
       "test_company_scan_native_e2e.py",
@@ -188,5 +195,5 @@
       "test_unknown_intent_cold_native_e2e.py"
     ]
   },
-  "partition_revision": 7
+  "partition_revision": 8
 }
