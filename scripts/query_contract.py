@@ -2,22 +2,22 @@
 
 from iqs_scan.query.query_contract import (
     API_PROTOCOL,
-    PUBLIC_API_EXPORTS,
     MAX_OBSERVATION_BYTES,
+    PUBLIC_API_EXPORTS,
     ProfileQueryDialect,
+    index_subject_refs,
+    load_document,
+    observation_variant_key,
+    original_observation,
     parse_utc_timestamp,
+    profile_query_schema,
     query_sha256,
     seal_response,
-    observation_variant_key,
-    index_subject_refs,
-    original_observation,
     validate_original_semantics,
     validate_owner_observation_reference,
-    validate_subject_ref_shape,
     validate_request,
     validate_response,
-    profile_query_schema,
-    load_document,
+    validate_subject_ref_shape,
 )
 
 __all__ = [

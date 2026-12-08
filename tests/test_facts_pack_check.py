@@ -5,7 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 HISTORICAL_PACK = ROOT / "docs/implementation/reviews/catl-profile-2026-10-18/facts-pack-quick"
 

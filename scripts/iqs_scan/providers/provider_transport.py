@@ -1,14 +1,14 @@
 """Small JSON HTTP transport shared by model and search adapters."""
 from __future__ import annotations
 
+import json
+import urllib.error
+import urllib.request
 from contextlib import contextmanager
 from contextvars import ContextVar
 from hashlib import sha256
 from http.client import HTTPException, IncompleteRead
-import json
 from time import monotonic
-import urllib.error
-import urllib.request
 
 from ..foundation.api import record_operation_failure
 

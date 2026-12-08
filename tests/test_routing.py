@@ -2,11 +2,12 @@
 import copy
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 from jsonschema import ValidationError
 
 from iqs_scan.foundation import module_contract as mc

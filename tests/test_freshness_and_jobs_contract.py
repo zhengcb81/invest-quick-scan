@@ -1,8 +1,8 @@
 """C04 contract tests. Exercise the repository's reference rules, not copied test lambdas."""
-from copy import deepcopy
 import json
-from pathlib import Path
 import unittest
+from copy import deepcopy
+from pathlib import Path
 
 from jsonschema import Draft7Validator, FormatChecker, ValidationError
 

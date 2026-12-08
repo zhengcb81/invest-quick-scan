@@ -16,16 +16,19 @@ Exit codes follow the repo's public-CLI convention:
 """
 from __future__ import annotations
 
-from ..foundation.api import (
-    RuntimeArgumentParser,
-    operation_scope,
-    operation_state_root,
-    record_operation_failure,
-)
 import http.client
 import json
 import sys
 import urllib.parse
+
+from ..foundation.api import (
+    DEFAULT_WORKBENCH_PORT,
+    RuntimeArgumentParser,
+    loads_strict_json,
+    operation_scope,
+    operation_state_root,
+    record_operation_failure,
+)
 
 WIRE_PROTOCOL = "iqs-job/1"
 OPERATIONS = ("submit", "get-status", "allowed-actions", "act", "list-jobs", "get-command")
@@ -48,15 +51,7 @@ def _read_request(explicit_path):
         raise ValueError("empty request")
     if MAX_BODY_BYTES is not None and len(raw) > MAX_BODY_BYTES:
         raise ValueError("request_too_large")
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate_json_key")
-            result[key] = value
-        return result
-    value = json.loads(raw.decode("utf-8"), object_pairs_hook=pairs,
-        parse_constant=lambda item: (_ for _ in ()).throw(ValueError("nonfinite_json")))
+    value = loads_strict_json(raw.decode("utf-8"))
     if not isinstance(value, dict):
         raise ValueError("object_required")
     return value
@@ -109,7 +104,7 @@ def main(argv=None):
                      "只接受语义参数与limits引用；不收路径、命令串或凭据；"
                      "预算授权走owner既有spend_authorization链，本CLI不做任何绕过。"))
     parser.add_argument("--origin", required=True,
-                        help="本机产品控制面origin，例如 http://127.0.0.1:8765（由open_dashboard启动输出）")
+                        help=f"本机产品控制面origin，例如 http://127.0.0.1:{DEFAULT_WORKBENCH_PORT}（由open_dashboard启动输出）")
     parser.add_argument("--operation", choices=OPERATIONS, required=True)
     parser.add_argument("--owner-job-id", help="run-*/prepjob_*/deliveryjob_*/batch-* 之ID")
     parser.add_argument("--command-id", help="get-command的命令ID")

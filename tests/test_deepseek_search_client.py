@@ -3,7 +3,6 @@
 import json
 from pathlib import Path
 
-
 from iqs_scan.experiments import deepseek_search_client as client
 
 ROOT = Path(__file__).resolve().parents[1]

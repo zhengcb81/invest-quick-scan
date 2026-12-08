@@ -1,24 +1,29 @@
 """Launch the existing read-only VIEW package; no API or database access here."""
 from __future__ import annotations
 
-from ..foundation.api import RuntimeArgumentParser
-from pathlib import Path
 import runpy
 import sys
+from pathlib import Path
+
+from ..foundation.api import IQSSettings, RuntimeArgumentParser
 
 
 def main(argv=None):
     parser = RuntimeArgumentParser(description="查看已有快扫导出；不扫描、不刷新、不调用模型。关闭终端或 Ctrl+C 停止服务。")
+    env_viewer_root = IQSSettings.read_env_str("IQS_VIEWER_ROOT")
     parser.add_argument("--bundle", required=True, help="已导出的 bundle.json；不默认载入合成示例")
     parser.add_argument("--viewer-root", type=Path,
-                        default=Path(__file__).resolve().parents[4] / "iqs-viewer-lab",
-                        help="VIEW 源码目录，默认同级 iqs-viewer-lab")
+                        default=Path(env_viewer_root) if env_viewer_root else None,
+                        help="VIEW 源码目录（也可通过 IQS_VIEWER_ROOT 指定）")
     parser.add_argument("--port", type=int, default=0, help="默认随机本机端口")
     parser.add_argument("--open", dest="open_browser", action="store_true", help="同时打开浏览器")
     args = parser.parse_args(argv)
+    if args.viewer_root is None:
+        sys.stderr.write("Viewer source is missing; provide --viewer-root or set IQS_VIEWER_ROOT.\n")
+        return 2
     source = args.viewer_root.resolve() / "src"
     if not (source / "iqs_viewer_lab" / "__main__.py").is_file():
-        sys.stderr.write("Viewer source is missing; provide --viewer-root pointing to iqs-viewer-lab.\n")
+        sys.stderr.write("Viewer source is missing; provide --viewer-root or set IQS_VIEWER_ROOT pointing to iqs-viewer-lab.\n")
         return 2
     command = ["serve", "--bundle", str(Path(args.bundle).resolve()), "--host", "127.0.0.1", "--port", str(args.port)]
     if args.open_browser:

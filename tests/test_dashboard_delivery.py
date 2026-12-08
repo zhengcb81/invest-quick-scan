@@ -2,13 +2,16 @@
 import copy
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
+from iqs_scan.workbench.dashboard_execution import (
+    DashboardExecutionError,
+    ExecutionGateway,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = Path(os.environ.get('IQS_STOCKQA_DELIVERY_TEST_ROOT', ROOT.parent/'StockQAbyLLM')).resolve()
@@ -137,6 +140,7 @@ def test_same_native_receiver_reuses_original_binding_when_locator_label_changes
                                                     for missing in [False, 'row', 'omitted']] + [(0, 'all')])
 def test_scope_export_keeps_unfinished_questions_without_blocking_sealed_answers(tmp_path, monkeypatch, ready_count, missing_work):
     import hashlib
+
     from iqs_scan.questions import api as questions
     from iqs_scan.workbench.dashboard_delivery import export_deliveries
 
@@ -490,8 +494,8 @@ else:
 raw=b'{"original":"sealed-package"}'
 module._immutable(Path(sys.argv[2]),raw,**({'expected_digest':hashlib.sha256(raw).hexdigest()} if sys.argv[4]=='derived' else {}))
 '''
-    from iqs_scan.workbench.dashboard_owner import owner_environment
     from iqs_scan import __file__ as package_file
+    from iqs_scan.workbench.dashboard_owner import owner_environment
     owner_import_root = Path(package_file).resolve().parent.parent
     result=subprocess.run([sys.executable,'-B','-c',code,str(owner_import_root),str(path),fault,'derived' if derived else 'generic'],env=owner_environment(),
         capture_output=True,text=True,encoding='utf8',timeout=20,
@@ -513,6 +517,7 @@ module._immutable(Path(sys.argv[2]),raw,**({'expected_digest':hashlib.sha256(raw
 @pytest.mark.parametrize('release', [False, True])
 def test_exact_content_address_repairs_legacy_torn_derived_cache_without_rewriting_correct_cache(tmp_path, release):
     import hashlib
+
     from iqs_scan.workbench.dashboard_delivery import _immutable
     raw=b'{"original":"sealed-or-frozen-release"}'
     digest=hashlib.sha256(raw).hexdigest()
@@ -529,6 +534,7 @@ def test_exact_content_address_repairs_legacy_torn_derived_cache_without_rewriti
 @pytest.mark.parametrize('fault', ['raw_digest','target_address'])
 def test_derived_cache_repair_requires_matching_original_bytes_and_content_address(tmp_path, fault):
     import hashlib
+
     from iqs_scan.workbench.dashboard_delivery import _immutable
     raw=b'{"original":"sealed"}'
     digest=hashlib.sha256(raw).hexdigest()

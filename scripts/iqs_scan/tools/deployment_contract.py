@@ -8,15 +8,15 @@ new lifecycle work follows the current implementation plan and owner checks.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
-from copy import deepcopy
 import json
 import re
+from copy import deepcopy
 from typing import Any
 
-from iqs_scan.foundation import api as exchange
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+
+from iqs_scan import REPO_ROOT
+from iqs_scan.foundation import api as exchange
 
 ROOT = REPO_ROOT
 DEPLOYMENT_SCHEMA = json.loads(

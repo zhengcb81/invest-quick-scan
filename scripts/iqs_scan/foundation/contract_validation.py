@@ -24,33 +24,77 @@ from referencing import Registry, Resource
 
 from ._contract_shared import _validate_draft7
 from ._schema_resources import _matches_identity_reference, read_schema_json
-from .exchange_contract import validate_package_integrity
 from .analysis_subject_contract import (
     analysis_subject_perimeter_sha256 as analysis_subject_perimeter_sha256,
+)
+from .analysis_subject_contract import (
     analysis_subject_perimeter_snapshot as analysis_subject_perimeter_snapshot,
+)
+from .analysis_subject_contract import (
     validate_analysis_subject as validate_analysis_subject,
+)
+from .analysis_subject_contract import (
     validate_analysis_subject_event as validate_analysis_subject_event,
+)
+from .analysis_subject_contract import (
     validate_analysis_subject_transition as validate_analysis_subject_transition,
+)
+from .exchange_contract import validate_package_integrity
+from .identity_contract import (
+    IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA as IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA,
 )
 from .identity_contract import (
     IDENTITY_SCHEMA as IDENTITY_SCHEMA,
-    IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA as IDENTITY_COMPACT_WIRE_PROFILE_SCHEMA,
+)
+from .identity_contract import (
     IDENTITY_WIRE_PROFILE_SCHEMA as IDENTITY_WIRE_PROFILE_SCHEMA,
+)
+from .identity_contract import (
     SOURCE_BINDING_SCHEMA as SOURCE_BINDING_SCHEMA,
+)
+from .identity_contract import (
     SOURCE_BINDING_V21_SCHEMA as SOURCE_BINDING_V21_SCHEMA,
+)
+from .identity_contract import (
     STOCKWIKI_G2B_COMPACT_WIRE_PROFILE as STOCKWIKI_G2B_COMPACT_WIRE_PROFILE,
+)
+from .identity_contract import (
     STOCKWIKI_G2B_WIRE_PROFILE as STOCKWIKI_G2B_WIRE_PROFILE,
+)
+from .identity_contract import (
     STOCKWIKI_G2B_WIRE_PROFILES as STOCKWIKI_G2B_WIRE_PROFILES,
+)
+from .identity_contract import (
     identity_cli_request_schema as identity_cli_request_schema,
+)
+from .identity_contract import (
     identity_schema_for_wire_profile as identity_schema_for_wire_profile,
+)
+from .identity_contract import (
     validate_entity as validate_entity,
+)
+from .identity_contract import (
     validate_entity_relationship as validate_entity_relationship,
+)
+from .identity_contract import (
     validate_identifier_claim_v21 as validate_identifier_claim_v21,
+)
+from .identity_contract import (
     validate_identity_event as validate_identity_event,
+)
+from .identity_contract import (
     validate_identity_transition as validate_identity_transition,
+)
+from .identity_contract import (
     validate_identity_v20_read as validate_identity_v20_read,
+)
+from .identity_contract import (
     validate_legacy_entity_read as validate_legacy_entity_read,
+)
+from .identity_contract import (
     validate_name_alias_claim_v21 as validate_name_alias_claim_v21,
+)
+from .identity_contract import (
     validate_universe_manifest as validate_universe_manifest,
 )
 

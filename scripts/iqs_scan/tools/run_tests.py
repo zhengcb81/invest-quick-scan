@@ -1,20 +1,20 @@
 """Run explicit, complete test partitions without collecting archived copies."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 GROUPS = ("fast", "integration", "e2e", "native")

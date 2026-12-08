@@ -1,6 +1,6 @@
 """Synthetic scope/coverage boundary fixtures; never a real owner golden."""
-import copy
 import base64
+import copy
 import hashlib
 import json
 
@@ -648,9 +648,17 @@ def test_g07_residual_display_caps_removed():
     from iqs_scan.execution import owner_job_cli
     from iqs_scan.query import (
         query_capabilities_contract as caps,
+    )
+    from iqs_scan.query import (
         query_facts_contract as facts,
+    )
+    from iqs_scan.query import (
         query_pool_contract as pool,
+    )
+    from iqs_scan.query import (
         query_research_contract as research,
+    )
+    from iqs_scan.query import (
         query_review_lead_contract as leads,
     )
     from iqs_scan.workbench import dashboard_http, dashboard_prepare

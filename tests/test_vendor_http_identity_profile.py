@@ -1,17 +1,21 @@
 """Synthetic IQS authority/ingest boundaries, never vendor or financial gold."""
 import copy
 import json
-from pathlib import Path
 import sys
-import unittest
 import tempfile
+import unittest
+from pathlib import Path
 from unittest.mock import patch
+
 from jsonschema import ValidationError
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 import standard_answers as sa
-from iqs_scan.foundation import observation_profiles as profiles
 import test_c06_authority as legacy_fixture
 from test_standard_answers import rehash
+
+from iqs_scan.foundation import observation_profiles as profiles
+
 
 class VendorIdentityProfileTests(unittest.TestCase):
     @classmethod

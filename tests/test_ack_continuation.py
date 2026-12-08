@@ -5,8 +5,9 @@ import subprocess
 import sys
 
 import pytest
+from test_dashboard_delivery import SOURCE, TARGET
+from test_dashboard_delivery import delivery as _delivery_fixture
 
-from test_dashboard_delivery import delivery as _delivery_fixture, TARGET, SOURCE
 from iqs_scan.workbench.dashboard_owner import owner_environment
 
 delivery = _delivery_fixture

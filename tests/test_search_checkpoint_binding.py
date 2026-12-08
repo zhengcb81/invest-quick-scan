@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from iqs_scan.execution import search_checkpoint_binding as binding
-
 from iqs_scan.foundation import search_receipt as receipts
 
 ROOT = Path(__file__).resolve().parents[1]

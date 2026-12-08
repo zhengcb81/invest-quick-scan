@@ -14,6 +14,7 @@ import sqlite3
 from contextlib import closing
 from datetime import date
 from pathlib import Path
+
 from iqs_scan.foundation.api import validate_metric_coordinates
 from iqs_scan.questions.api import valid_url
 

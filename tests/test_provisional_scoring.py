@@ -3,8 +3,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from iqs_scan.questions import question_prompts as prompts
 from test_standard_answers import fixture, sa
+
+from iqs_scan.questions import question_prompts as prompts
 
 
 def test_current_score_rules_request_tentative_judgment_and_explicit_gaps():

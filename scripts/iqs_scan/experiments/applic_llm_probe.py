@@ -14,14 +14,13 @@ so tests run offline.
 
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import json
 import sys
 from pathlib import Path
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.providers import api as model_config
 from iqs_scan.providers.api import ask_model
 

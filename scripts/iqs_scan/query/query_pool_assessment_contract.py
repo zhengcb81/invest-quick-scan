@@ -6,12 +6,14 @@ neither audit receipts nor field TTL/policy. No financial truth certification.
 
 import copy
 import re
-from jsonschema import Draft202012Validator,FormatChecker,ValidationError
-from . import query_pool_contract as raw
+
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+
+from iqs_scan.foundation.api import canonical_bytes, read_bundled_schema
+
 from . import query_contract as profiles
+from . import query_pool_contract as raw
 from .query_field_assessment import LEVELS
-from iqs_scan.foundation.api import canonical_bytes
-from iqs_scan.foundation.api import read_bundled_schema
 
 SCHEMA=read_bundled_schema("quick_scan/query-pool-qualified.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())

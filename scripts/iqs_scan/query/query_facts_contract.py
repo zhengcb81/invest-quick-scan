@@ -21,10 +21,12 @@ import math
 import re
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
-from . import query_contract as core
-from . import query_vendor_contract as vendor
+
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import read_bundled_schema
+
+from . import query_contract as core
+from . import query_vendor_contract as vendor
 
 SCHEMA = read_bundled_schema("quick_scan/query-facts-v2.7.schema.json")
 SCHEMA_28 = read_bundled_schema("quick_scan/query-facts-v2.8.schema.json")

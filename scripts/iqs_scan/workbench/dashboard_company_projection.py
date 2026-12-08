@@ -15,15 +15,14 @@ become a company result through this projection.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 import re
 import subprocess
+from pathlib import Path
 from typing import Any
 
-from .dashboard_json import decode_owner_json
-from . import company_result_coverage
-from . import dashboard_company_feedback
+from . import company_result_coverage, dashboard_company_feedback
 from ._background_process import run_background
+from .dashboard_json import decode_owner_json
 
 PROJECTION_PROTOCOL = "iqs.dashboard.company_assessment/1"
 # 1.1.0 adds the derived ``coverage`` block (per-question status and per-group

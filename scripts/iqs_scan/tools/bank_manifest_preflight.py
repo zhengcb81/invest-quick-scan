@@ -17,8 +17,8 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from iqs_scan.providers import api as model_config
 

@@ -12,16 +12,16 @@ from ..execution.api import provider_credential_presence
 from .dashboard_batches import BatchGateway
 from .dashboard_configuration import ProductError
 from .dashboard_delivery_jobs import (
-    DeliveryJobs,
     LEGACY_DEPLOYMENT_PROFILE,
     PREVIOUS_DEPLOYMENT_PROFILE,
     STABLE_DEPLOYMENT_PROFILE,
+    DeliveryJobs,
     delivery_deployment_fingerprint,
 )
 from .dashboard_execution import ExecutionGateway
 from .dashboard_import_delivery import deliver_scope
 from .dashboard_job_facade import OwnerJobFacade
-from .dashboard_jobs import DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS, PreparationJobs
+from .dashboard_jobs import PreparationJobs
 from .dashboard_owner import OwnerGateway
 from .dashboard_prepare import PrepareGateway
 from .dashboard_request_ports import (
@@ -111,7 +111,7 @@ class _DeploymentRuntime:
                     partial(self.__on_prepared, deployment=deepcopy(self.__settings)),
                     diagnostic_root=self.__state_root,
                     record_lock_timeout_seconds=self.__settings["prepare"].get(
-                        "record_lock_timeout_seconds", DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS,
+                        "record_lock_timeout_seconds",
                     ),
                 )
             return self.__jobs

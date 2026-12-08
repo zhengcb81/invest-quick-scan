@@ -14,8 +14,12 @@ from .subject_context_export import (
 )
 from .subject_dispatch_contract import (
     bind_original,
-    digest as subject_dispatch_digest,
     validate_dispatch_request,
+)
+from .subject_dispatch_contract import (
+    digest as subject_dispatch_digest,
+)
+from .subject_dispatch_contract import (
     validate_receipt as validate_dispatch_receipt,
 )
 

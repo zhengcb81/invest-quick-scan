@@ -15,8 +15,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from iqs_scan.foundation import contract_validation as cv
 from test_identity_contract_cli import _entity_request
+
+from iqs_scan.foundation import contract_validation as cv
 
 ROOT = Path(__file__).resolve().parents[1]
 

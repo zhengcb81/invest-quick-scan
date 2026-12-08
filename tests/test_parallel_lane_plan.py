@@ -10,7 +10,6 @@ from pathlib import Path, PurePosixPath
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
-
 ROOT = Path(__file__).resolve().parents[1]
 LANE_DIR = ROOT / "docs" / "implementation" / "parallel-lanes"
 

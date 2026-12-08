@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
 import sys
+from pathlib import Path
 
 from iqs_scan import REPO_ROOT
 
-from .dashboard_owner import TIMEOUT_SECONDS_MAX, valid_timeout_seconds
+from ..foundation.api import DEFAULT_SETTINGS, DEFAULT_WORKBENCH_PORT, IQSSettings
 from .dashboard_iqs_link import normalize_loopback_origin
+from .dashboard_owner import TIMEOUT_SECONDS_MAX, valid_timeout_seconds
 from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
 
 ROOT = REPO_ROOT
@@ -66,20 +67,22 @@ def reject_credentials(value):
 
 def defaults(root):
     root = Path(root).resolve()
-    stockqa = root.parent/'StockQAbyLLM'
-    llm = stockqa/'llm_apis.json'
-    return {'schema_version': '1.0.0', 'stockwiki_root': str(root.parent/'StockWiki'),
-        'stockqa_root': str(root.parent/'StockQAbyLLM'), 'stockwiki_python': sys.executable,
+    stockwiki_root = IQSSettings.read_env_str('IQS_STOCKWIKI_ROOT')
+    stockqa_root = IQSSettings.read_env_str('IQS_STOCKQA_ROOT')
+    llm = (Path(stockqa_root) / 'llm_apis.json') if stockqa_root else None
+    has_llm = llm is not None and llm.is_file()
+    return {'schema_version': '1.0.0', 'stockwiki_root': stockwiki_root,
+        'stockqa_root': stockqa_root, 'stockwiki_python': sys.executable,
         'stockqa_python': sys.executable, 'workspace_root': '',
         'workspace_kind': 'unconfigured', 'workspace_label': '待连接公司快扫工作区',
         'state_root': str(root/'runs/dashboard-runtime'),
         # CROSS-ID-DASHBOARD-RETURN: the Dashboard's own StockWiki business
         # workspace. Empty keeps cross-ID returns degraded exactly as before.
         'return_bridge_workspace_root': '',
-        'runtime_dir': str(stockqa) if llm.is_file() else '', 'model_policy_path': str(llm) if llm.is_file() else '',
+        'runtime_dir': stockqa_root if has_llm else '', 'model_policy_path': str(llm) if has_llm else '',
         'iqs_release_root': '', 'universe_id': 'default',
         'execution_bundles': {}, 'import_bundles': {}, 'prepare': {},
-        'batch': {'max_concurrency': 1}, 'timeout_seconds': 60}
+        'batch': {'max_concurrency': 1}, 'timeout_seconds': DEFAULT_SETTINGS.dashboard_timeout_seconds}
 
 
 def validate_config(value, root):
@@ -130,7 +133,7 @@ def validate_config(value, root):
         normalized_origin = normalize_loopback_origin(origin)
         if normalized_origin is None:
             raise ProductError('invalid_dashboard_origin',
-                               'dashboard_origin 必须是本机 http(s) origin，例如 http://127.0.0.1:8899。')
+                               f'dashboard_origin 必须是本机 http(s) origin，例如 http://127.0.0.1:{DEFAULT_WORKBENCH_PORT}。')
         result['dashboard_origin'] = normalized_origin
     options = result['prepare']
     if not isinstance(options, dict) or set(options)-PREPARE_KEYS:
@@ -151,7 +154,11 @@ def validate_config(value, root):
         value = options['record_lock_timeout_seconds']
         if type(value) not in (int, float) or not 0 <= value <= TIMEOUT_SECONDS_MAX:
             raise ProductError('invalid_prepare_timeout', 'prepare.record_lock_timeout_seconds 超出允许范围。')
-    if options.get('native_timeout_seconds',300)>options.get('worker_timeout_seconds',900):
+    if options.get(
+        'native_timeout_seconds', DEFAULT_SETTINGS.prepare_native_timeout_seconds,
+    ) > options.get(
+        'worker_timeout_seconds', DEFAULT_SETTINGS.prepare_worker_timeout_seconds,
+    ):
         raise ProductError('invalid_prepare_timeout','native阶段超时不能大于完整准备超时。')
     for key in PREPARE_PATHS & options.keys():
         item = options[key]

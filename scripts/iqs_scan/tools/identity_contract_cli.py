@@ -5,8 +5,6 @@ authenticate caller-supplied trust context or certify a StockWiki producer.
 """
 from __future__ import annotations
 
-from ..foundation import api as cv
-from ..foundation.api import RuntimeArgumentParser, record_operation_failure
 import json
 from pathlib import Path
 from typing import Any
@@ -15,6 +13,8 @@ from jsonschema import Draft7Validator, FormatChecker
 from jsonschema import ValidationError as JsonSchemaValidationError
 from referencing import Registry, Resource
 
+from ..foundation import api as cv
+from ..foundation.api import RuntimeArgumentParser, record_operation_failure
 
 SCHEMA_VERSION = "2.2.0"
 CLI_VERSION = "1.2.0"

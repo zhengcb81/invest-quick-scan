@@ -1,10 +1,10 @@
 """Product execution boundary tests; every child is a temporary fake owner CLI."""
 import hashlib
 import json
-from pathlib import Path
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 
@@ -1396,7 +1396,10 @@ def test_paid_seal_uses_original_locator_after_switching_future_config(deploymen
 
 @pytest.mark.parametrize('legacy_entry', [False, True])
 def test_pending_native_delivery_ignores_future_scan_controls_but_keeps_original_scope(deployment, legacy_entry):
-    from iqs_scan.workbench.dashboard_delivery_jobs import DeliveryJobs, STABLE_DEPLOYMENT_PROFILE
+    from iqs_scan.workbench.dashboard_delivery_jobs import (
+        STABLE_DEPLOYMENT_PROFILE,
+        DeliveryJobs,
+    )
     config, runtime, bundle = deployment
     gateway = ExecutionGateway(config)
     original_full = gateway.bundle_registration('test')
@@ -1506,6 +1509,7 @@ def test_pid_reuse_requires_creation_strictly_after_same_launch_observation(monk
 @pytest.mark.skipif(__import__('sys').platform != 'win32', reason='actual Windows readonly API')
 def test_actual_windows_process_time_probe_does_not_signal_current_process():
     import os
+
     from iqs_scan.workbench import dashboard_execution as mod
     assert mod._process_created_after(os.getpid(), '2000-01-01T00:00:00Z') is True
     assert mod._process_created_after(os.getpid(), '2100-01-01T00:00:00Z') is False

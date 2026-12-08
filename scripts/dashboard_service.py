@@ -1,9 +1,9 @@
 """Published IQS workbench compatibility entry."""
 
 from iqs_scan.workbench.dashboard_service import (
+    ROOT,
     DashboardService,
     ProductError,
-    ROOT,
     defaults,
     redact,
     validate_config,

@@ -1,15 +1,15 @@
 """One-click local dashboard: roster + every company profile page."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
-from ..foundation.api import RuntimeArgumentParser
-import json
 import html
+import json
 import subprocess
 import sys
 from pathlib import Path
 
+from iqs_scan import REPO_ROOT
+
+from ..foundation.api import IQSSettings, RuntimeArgumentParser
 from . import facts_registry
 from .report_links import local_report_link
 
@@ -31,13 +31,22 @@ def main(argv=None):
     parser.add_argument("--workspace", type=Path, required=True, help="Explicit workspace for this legacy offline report")
     parser.add_argument("--work", type=Path, help="Original retrieval work database; omit to report provenance as not checked")
     parser.add_argument("--out", type=Path, default=ROOT / "runs/offline-dashboard")
+    env_preflight = IQSSettings.read_env_str("IQS_ONE_CLICK_PREFLIGHT_CHECK")
     parser.add_argument("--links", type=Path, default=DEFAULT_LINKS)
+    parser.add_argument(
+        "--preflight-check",
+        type=Path,
+        default=Path(env_preflight) if env_preflight else None,
+        help="Optional historical observation preflight check.json (or set IQS_ONE_CLICK_PREFLIGHT_CHECK)",
+    )
     args = parser.parse_args(argv)
     # Resolve the caller's choices once before child commands change cwd.
-    for key in ('workspace', 'work', 'out', 'links'):
+    for key in ('workspace', 'work', 'out', 'links', 'preflight_check'):
         value = getattr(args, key)
         if value is not None:
             setattr(args, key, value.expanduser().resolve())
+    if args.preflight_check is not None and not args.preflight_check.is_file():
+        parser.error(f"preflight check file missing: {args.preflight_check}")
     args.out.mkdir(parents=True, exist_ok=True)
     fin_dir = args.out/"financial-check"
     fin_dir.mkdir(parents=True, exist_ok=True)
@@ -93,14 +102,21 @@ def main(argv=None):
     answer_pages = sorted(ROOT.glob("docs/implementation/reviews/**/answers.html"))
     scored_pages = sorted(ROOT.glob("docs/implementation/reviews/search-scored-*/index.html"))
     preflight_card = ""
-    preflight_path = ROOT/"docs/implementation/reviews/observation-preflight-2026-10-18/check.json"
-    if preflight_path.is_file():
+    preflight_path = args.preflight_check
+    if preflight_path is None:
+        discovered = sorted(ROOT.glob("docs/implementation/reviews/observation-preflight-*/check.json"))
+        preflight_path = discovered[-1] if discovered else None
+    if preflight_path is not None and preflight_path.is_file():
         preflight = json.loads(preflight_path.read_text(encoding="utf-8"))
         failures = [r for r in preflight.get("results", []) if r.get("result") == "fail"]
         detail = "；".join(Path(r["package"]).name + ": " + ",".join(r.get("problems", [])) for r in failures[:3])
-        preflight_card = ('<div class="card"><b>历史观察导入检查（2026-10-18，不代表所选工作区）</b>：' + str(preflight.get("packages", 0))
-                          + ' 包 · ' + str(preflight.get("pass", 0)) + ' pass · ' + str(preflight.get("fail", 0))
-                          + ' fail<br><span class="muted">' + html.escape(detail) + '</span></div>')
+        preflight_label = preflight_path.parent.name.removeprefix("observation-preflight-")
+        preflight_card = (
+            f'<div class="card"><b>历史观察导入检查（{html.escape(preflight_label)}，不代表所选工作区）</b>：'
+            + str(preflight.get("packages", 0))
+            + ' 包 · ' + str(preflight.get("pass", 0)) + ' pass · ' + str(preflight.get("fail", 0))
+            + ' fail<br><span class="muted">' + html.escape(detail) + '</span></div>'
+        )
     scored_card = ""
     if scored_pages:
         import shutil

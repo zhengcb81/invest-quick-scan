@@ -2,8 +2,9 @@
 import copy
 import json
 from pathlib import Path
+
 import pytest
-from company_agent_research_pilot import AnswerSink,public_board,run_session
+from company_agent_research_pilot import AnswerSink, public_board, run_session
 from standard_answers import validate_content
 
 ROOT=Path(__file__).resolve().parents[1]

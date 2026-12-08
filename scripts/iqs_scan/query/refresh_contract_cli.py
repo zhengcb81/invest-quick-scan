@@ -1,8 +1,9 @@
 """Fixed offline preview validator. Never authenticates a supplied owner JSON."""
-from argparse import Namespace
 import json
 import sys
+from argparse import Namespace
 from pathlib import Path
+
 from iqs_scan.foundation import api as module_contract
 
 from . import refresh_contract as contract

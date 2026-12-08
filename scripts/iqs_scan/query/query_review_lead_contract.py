@@ -1,10 +1,13 @@
 """Pure named review intake validation; claims are never verified identity."""
 
 import copy
-from jsonschema import Draft202012Validator,FormatChecker,ValidationError
-from . import query_contract as core
+
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import read_bundled_schema
+
+from . import query_contract as core
 
 SCHEMA=read_bundled_schema("quick_scan/query-review-lead.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())

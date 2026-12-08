@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from contextlib import closing
-from hashlib import sha256
 import json
-from pathlib import Path
 import re
 import sqlite3
 import sys
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
 
-from . import scan_result_check as check
 from ..foundation.api import (
     RuntimeArgumentParser,
     operation_state_root,
@@ -21,6 +20,7 @@ from ..foundation.api import (
     record_operation_failure,
     run_cli_entrypoint,
 )
+from . import scan_result_check as check
 
 OWNER = check.OWNER
 _SAFE_ERROR_CODE = re.compile(r"^[a-z][a-z0-9_]{0,79}$")

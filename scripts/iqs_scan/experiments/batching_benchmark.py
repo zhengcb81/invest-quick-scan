@@ -7,8 +7,6 @@ All outputs live in a run-owned IQS directory; source repositories remain read-o
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import importlib
@@ -27,13 +25,15 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
-from types import SimpleNamespace, ModuleType
+from types import ModuleType, SimpleNamespace
 from urllib.parse import urlsplit
+
+from iqs_scan import REPO_ROOT
+from iqs_scan.foundation.api import IQSSettings, atomic_write_json, loads_strict_json
 from iqs_scan.providers import api as model_config
 
 _LOGGER = logging.getLogger(__name__)
 ROOT = REPO_ROOT
-STOCKQA = ROOT.parent / 'StockQAbyLLM'
 FROZEN_COMMIT = '6a9ff13864ebb160d5c4ab3cf2f42155d9f4aa99'
 RUNTIME_FILES = (
     'src/__init__.py', 'src/config/__init__.py', 'src/config/settings.py',
@@ -86,10 +86,7 @@ def fingerprint(value):
 
 
 def write_json(path, value):
-    path = Path(path)
-    tmp = path.with_suffix(path.suffix + '.tmp')
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False), encoding='utf-8')
-    tmp.replace(path)
+    atomic_write_json(path, value, ensure_ascii=False, indent=2)
 
 
 class BudgetExceeded(RuntimeError):
@@ -111,9 +108,10 @@ class Ledger:
         self.path = Path(root) / 'attempts.jsonl'
         self.lock = threading.RLock()
         self.caps = dict(model=model_cap, search=search_cap, usd=usd_cap)
-        self.events = [json.loads(line,object_pairs_hook=unique_object,
-            parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite_ledger')))
-            for line in self.path.read_text(encoding='utf-8').splitlines()] if self.path.exists() else []
+        self.events = [
+            loads_strict_json(line, nonfinite_error='nonfinite_ledger')
+            for line in self.path.read_text(encoding='utf-8').splitlines()
+        ] if self.path.exists() else []
         self.reserved={};self.finished={}
         for event in self.events:
             if not isinstance(event,dict):raise ValueError('invalid_ledger_event')
@@ -214,8 +212,7 @@ def parse_answers(content, qids, source_ids):
     content=content.strip()
     if content.startswith('```json\n') and content.endswith('\n```'):
         content=content[8:-4]
-    obj = json.loads(content, object_pairs_hook=unique_object,
-                     parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite_json')))
+    obj = loads_strict_json(content)
     required = {'question_id','status','score','confidence','rationale','evidence_refs','claims','counterevidence','sensitivity'}
     # JSON-mode MiMo can place the final whole item beside the answers array.
     # Preserve every field/item and require the final exact qid sequence below;
@@ -262,8 +259,7 @@ def inspect_items(content, qids, source_ids):
     """
     text=content.strip()
     if text.startswith('```json\n') and text.endswith('\n```'):text=text[8:-4]
-    obj=json.loads(text,object_pairs_hook=unique_object,
-                   parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite_json')))
+    obj = loads_strict_json(text)
     fields={'question_id','status','score','confidence','rationale','evidence_refs','claims','counterevidence','sensitivity'}
     if isinstance(obj,dict) and set(obj)=={'answers'}|fields and isinstance(obj['answers'],list):
         obj={'answers':obj['answers']+[{k:obj[k] for k in fields}]}
@@ -343,31 +339,45 @@ def read_key(name):
     return key
 
 
-def git_bytes(path):
-    r = subprocess.run(['git','--no-optional-locks','-C',str(STOCKQA),'show',FROZEN_COMMIT+':'+path], capture_output=True)
+def resolve_stockqa_root(stockqa_root: Path | str | None = None) -> Path:
+    if stockqa_root is not None:
+        explicit = str(stockqa_root).strip()
+        if not explicit or '\0' in explicit:
+            raise ValueError('stockqa_root_required: provide --stockqa-root or set IQS_STOCKQA_ROOT')
+        return Path(explicit).expanduser().resolve()
+    configured = IQSSettings.read_env_str('IQS_STOCKQA_ROOT')
+    if not configured:
+        raise ValueError('stockqa_root_required: provide --stockqa-root or set IQS_STOCKQA_ROOT')
+    return Path(configured).expanduser().resolve()
+
+
+def git_bytes(path, *, stockqa_root: Path | str | None = None):
+    repo = resolve_stockqa_root(stockqa_root)
+    r = subprocess.run(['git', '--no-optional-locks', '-C', str(repo), 'show', FROZEN_COMMIT + ':' + path], capture_output=True)
     if r.returncode:
         detail = r.stderr.decode('utf-8', errors='replace').strip()[:200]
         raise RuntimeError('frozen_source_unavailable:' + path + (f': {detail}' if detail else ''))
     return r.stdout
 
 
-def prepare(run):
+def prepare(run, *, stockqa_root: Path | str | None = None):
     """Explicit source-only export, never all-repo archive or llm_apis config."""
     if (ROOT/'docs/implementation/experiments/artifacts'/run.name).exists():
         raise ValueError('run_id_already_archived_zero_send')
     if (run/'attempts.jsonl').exists() and (run/'attempts.jsonl').stat().st_size:
         raise ValueError('prepare_forbidden_after_first_send')
+    repo = resolve_stockqa_root(stockqa_root)
     runtime = run / 'runtime'
     runtime.mkdir(exist_ok=True)
     hashes = {}
     for file in RUNTIME_FILES:
-        raw = git_bytes(file)
+        raw = git_bytes(file, stockqa_root=repo)
         target = runtime / file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(raw)
         hashes[file] = hashlib.sha256(raw).hexdigest()
     # Existing experimental inputs only, no raw responses/secrets copied.
-    frozen = json.loads(git_bytes('pilot_runs/b01b_method_2026-10-07/questions_rendered.json'))
+    frozen = json.loads(git_bytes('pilot_runs/b01b_method_2026-10-07/questions_rendered.json', stockqa_root=repo))
     questions = [dict(question_id=q['question_id'], text=q['text'], anchors=q['anchors'], rubric_version=q['rubric_version']) for q in frozen]
     if len(questions)!=30 or len({q['question_id'] for q in questions})!=30:
         raise ValueError('30_question_freeze_invalid')
@@ -921,11 +931,13 @@ def matrix(run, module, ledger, stage):
     return ledger.summary()
 
 
-def main():
+def main(argv=None):
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('action',choices=['prepare','search','probe-v5','core','minimax','minimax30','search-cross','repeat','targeted-search','targeted','scoped-prepare','scoped','scoped-repeat','deepseek-small3','minimax-small5','minimax-repair','summary'])
     ap.add_argument('--run',required=True)
-    args=ap.parse_args(); run=Path(args.run).resolve()
+    ap.add_argument('--stockqa-root', type=Path, default=None,
+                    help='Explicit StockQAbyLLM repository root (or set IQS_STOCKQA_ROOT)')
+    args=ap.parse_args(argv); run=Path(args.run).resolve()
     allowed=ROOT/'runs'
     if not run.is_relative_to(allowed) or run==allowed:
         raise ValueError('run_must_be_owned_IQS_subdirectory')
@@ -935,7 +947,7 @@ def main():
     try:
         os.write(fd,str(os.getpid()).encode())
         for directory in ('evidence','results','blocks'): (run/directory).mkdir(exist_ok=True)
-        if args.action=='prepare':result=prepare(run)
+        if args.action=='prepare':result=prepare(run, stockqa_root=args.stockqa_root)
         elif args.action=='scoped-prepare':result=prepare_scoped(run)
         else:
             budget=json.loads((run/'budget.json').read_text(encoding='utf-8'))

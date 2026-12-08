@@ -1,14 +1,14 @@
 """Render read-only company profile pages from stored observations."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import html
 import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 DEFAULT_WS = REPO_ROOT / "workspace"
 

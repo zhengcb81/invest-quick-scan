@@ -5,9 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 from iqs_scan import REPO_ROOT
 from iqs_scan.tools.run_tests import run_group

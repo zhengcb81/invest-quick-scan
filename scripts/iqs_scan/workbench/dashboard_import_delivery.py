@@ -1,7 +1,7 @@
 """Apply an import using the exact receiver and original execution owners."""
 
-from functools import partial
 import logging
+from functools import partial
 
 from ..foundation.api import record_operation_failure
 from .dashboard_configuration import ProductError

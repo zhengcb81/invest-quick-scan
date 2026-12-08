@@ -8,12 +8,14 @@ The native owner adapter must establish receipt provenance before calling it.
 import copy
 import re
 from datetime import timedelta
+
 from jsonschema import ValidationError
+
+from iqs_scan.foundation.api import freshness_status, parse_utc, validate_parsed_answer
+from iqs_scan.foundation.api import module_digest as digest
+
 from . import query_contract as originals
 from . import query_vendor_contract as vendor
-from iqs_scan.foundation.api import validate_parsed_answer
-from iqs_scan.foundation.api import module_digest as digest
-from iqs_scan.foundation.api import parse_utc, freshness_status
 
 LEVELS=('unverified_model_output','execution_verified','screening_audited','formal_research_accepted')
 RECEIPT_KEYS={'receipt_id','entity_id','question_id','observation_id','authorized_check_level',

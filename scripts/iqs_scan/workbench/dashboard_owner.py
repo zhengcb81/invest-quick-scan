@@ -1,21 +1,21 @@
 """IQS client for StockWiki's public dashboard owner commands."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 import copy
-from datetime import datetime, timezone
-from ..foundation.api import record_operation_failure
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from pathlib import Path
 
+from ..foundation.api import DEFAULT_SETTINGS, record_operation_failure
+from ._background_process import run_background
 from .dashboard_company_projection import ProjectionError, read_company_assessment
 from .dashboard_json import decode_owner_json
 from .dashboard_temporal import build_entity_view
-from ._background_process import run_background
 
 PROTOCOL = "iqs.dashboard.owner/1.0.0"
 REQUEST_PROTOCOL = "stockwiki.quick_scan_dashboard_request/1.0.0"
@@ -27,8 +27,8 @@ _ROOTS = ("stockwiki_root", "workspace_root")
 # Public surface for sibling dashboard modules (the module-boundary gate
 # enforces cross-module use of public names only): the same response size
 # limit and the same sanitized child-process environment.
-OWNER_RESPONSE_LIMIT = 16 * 1024 * 1024
-TIMEOUT_SECONDS_MAX = 600
+OWNER_RESPONSE_LIMIT = DEFAULT_SETTINGS.max_record_bytes
+TIMEOUT_SECONDS_MAX = DEFAULT_SETTINGS.dashboard_timeout_seconds_max
 
 
 def valid_timeout_seconds(value):

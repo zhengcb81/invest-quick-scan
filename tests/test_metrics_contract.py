@@ -2,8 +2,9 @@
 Covers scenarios: SC-08, SC-09, SC-10, SC-11, SC-15, DUR-01, DUR-02, DUR-03.
 """
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
+
 from jsonschema import validate
 
 from iqs_scan.foundation import contract_validation as cv

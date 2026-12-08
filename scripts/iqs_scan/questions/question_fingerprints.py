@@ -1,6 +1,7 @@
 """Stable semantic fingerprints for question answers across published releases."""
 
 from iqs_scan.foundation import api as module_contract
+
 from .question_prompts import renderer_for_release
 
 

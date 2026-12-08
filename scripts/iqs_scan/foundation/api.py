@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import logging
 
-from .canonical_json import canonical_bytes, digest as module_digest, unique_json_object
-
+from ._schema_resources import read_schema_json as read_bundled_schema
+from .canonical_json import canonical_bytes, unique_json_object
+from .canonical_json import digest as module_digest
+from .cli_bootstrap import run_cli_entrypoint
 from .feedback_io import (
     FEEDBACK_ATTEMPT_ENV,
     FEEDBACK_OUT_ENV,
@@ -14,12 +16,26 @@ from .feedback_io import (
     diagnose_feedback,
     feedback_path,
 )
-from ._schema_resources import read_schema_json as read_bundled_schema
-from .json_io import physical_path, read_json, replace_after_readers_close, write_json
 from .file_lock import ControlBusyError, control_lock
-from .cli_bootstrap import run_cli_entrypoint
-from .process_logs import read_process_log, redact_diagnostic_text, redacted_output_lines, register_process_log
-from .runtime_log import RotatingJsonlWriter
+from .json_io import (
+    DuplicateJsonKeyError,
+    atomic_write_bytes,
+    atomic_write_json,
+    atomic_write_text,
+    is_transient_windows_read_sharing_error,
+    is_transient_windows_sharing_error,
+    loads_strict_json,
+    physical_path,
+    read_json,
+    replace_after_readers_close,
+    write_json,
+)
+from .process_logs import (
+    read_process_log,
+    redact_diagnostic_text,
+    redacted_output_lines,
+    register_process_log,
+)
 from .runtime_feedback import (
     RuntimeArgumentParser,
     child_feedback_environment,
@@ -31,9 +47,16 @@ from .runtime_feedback import (
     read_owned_operation_failure,
     read_run_trace,
     read_runs_failure,
-    record_operation_failure,
     record_operation_checkpoint,
+    record_operation_failure,
     run_diagnostic_command,
+)
+from .runtime_log import RotatingJsonlWriter
+from .settings import (
+    DEFAULT_SETTINGS,
+    DEFAULT_WORKBENCH_PORT,
+    IQSSettings,
+    load_settings,
 )
 from .work_contract import API_PROTOCOL as WORK_CONTRACT_PROTOCOL
 from .work_contract import freshness_status, parse_utc, ttl_valid_until
@@ -42,8 +65,8 @@ _LOGGER = logging.getLogger(__name__)
 _DOMAIN_EXPORTS_ERROR: Exception | None = None
 try:
     from ._domain_exports import (
-        JsonSchemaValidationError,
         ROUTE_SCHEMA,
+        JsonSchemaValidationError,
         build_search_receipt,
         core_construct_ids,
         exchange_sha256,
@@ -95,9 +118,20 @@ API_PROTOCOL = "iqs.foundation-api/1.0.0"
 
 __all__ = (
     "API_PROTOCOL",
+    "DEFAULT_SETTINGS",
+    "DEFAULT_WORKBENCH_PORT",
+    "DuplicateJsonKeyError",
+    "IQSSettings",
     "WORK_CONTRACT_PROTOCOL",
     "ControlBusyError",
     "control_lock",
+    "atomic_write_bytes",
+    "atomic_write_json",
+    "atomic_write_text",
+    "is_transient_windows_read_sharing_error",
+    "is_transient_windows_sharing_error",
+    "load_settings",
+    "loads_strict_json",
     "FEEDBACK_ATTEMPT_ENV",
     "FEEDBACK_OUT_ENV",
     "FEEDBACK_RUN_ENV",

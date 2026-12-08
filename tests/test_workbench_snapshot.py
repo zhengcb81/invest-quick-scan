@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from iqs_scan.workbench.dashboard_configuration import validate_config
 from iqs_scan.workbench.workbench_snapshot import (
-    _lock_diff,
     _load_roster,
+    _lock_diff,
     build_workbench_snapshot,
     load_workbench_snapshot,
     unavailable_workbench_snapshot,

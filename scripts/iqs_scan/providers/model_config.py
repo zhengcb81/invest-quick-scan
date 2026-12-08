@@ -1,11 +1,11 @@
 """Load the single IQS model/provider configuration."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import json
 import os
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 CONFIG = ROOT / "config/models.json"

@@ -1,12 +1,12 @@
 """Historic grant settings are inert while genuine work leases are bounded."""
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from iqs_scan.workbench.dashboard_service import ProductError, validate_config
 from iqs_scan.workbench import dashboard_prepare as prepare
+from iqs_scan.workbench.dashboard_service import ProductError, validate_config
 
 
 @pytest.mark.parametrize('value', [None, -1, 14400, "historical"])

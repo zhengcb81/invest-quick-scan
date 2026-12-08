@@ -2,13 +2,16 @@
 
 import hashlib
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
 from iqs_scan.workbench import dashboard_delivery as delivery
-from iqs_scan.workbench.dashboard_execution import DashboardExecutionError, ExecutionGateway
+from iqs_scan.workbench.dashboard_execution import (
+    DashboardExecutionError,
+    ExecutionGateway,
+)
 
 REQUEST = 'stockqa.delivery_scope_request/1.0.0'
 RESPONSE = 'stockqa.delivery_scope_response/1.0.0'

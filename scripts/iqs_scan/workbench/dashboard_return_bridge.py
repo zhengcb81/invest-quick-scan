@@ -29,11 +29,16 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .dashboard_owner import (OWNER_RESPONSE_LIMIT, TIMEOUT_SECONDS_MAX,
-                              owner_environment, valid_timeout_seconds)
-from .dashboard_json import decode_owner_json
-from .dashboard_iqs_link import safe_entity_id
+from ..foundation.api import DEFAULT_SETTINGS
 from ._background_process import run_background
+from .dashboard_iqs_link import safe_entity_id
+from .dashboard_json import decode_owner_json
+from .dashboard_owner import (
+    OWNER_RESPONSE_LIMIT,
+    TIMEOUT_SECONDS_MAX,
+    owner_environment,
+    valid_timeout_seconds,
+)
 
 BRIDGE_CLI = "dashboard_identity_bridge_cli.py"
 BRIDGE_SCHEMA = "stockwiki.dashboard_identity/1"
@@ -151,9 +156,10 @@ class ReturnBridge:
         executable = Path(config["stockwiki_python"])
         if not executable.is_file():
             return None, "bridge_python_missing"
-        timeout = config.get("timeout_seconds", 30)
+        default_timeout = DEFAULT_SETTINGS.owner_default_timeout_seconds
+        timeout = config.get("timeout_seconds", default_timeout)
         if not valid_timeout_seconds(timeout):
-            timeout = 30
+            timeout = default_timeout
         timeout = min(float(timeout), float(TIMEOUT_SECONDS_MAX))
         command = [str(executable), "-B", "-X", "utf8", str(cli), "resolve",
                    "--entity-id", entity_id, "--root", str(workspace_root)]

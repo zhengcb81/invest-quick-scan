@@ -5,10 +5,11 @@ or observation import.
 """
 from __future__ import annotations
 
-from ..foundation.api import RuntimeArgumentParser
 import html
 import json
 from pathlib import Path
+
+from ..foundation.api import RuntimeArgumentParser
 
 PAGE = """<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>{run_id} answers</title>

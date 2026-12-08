@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import errno
-from itertools import count
 import json
 import os
-from pathlib import Path
 import sys
 import threading
 import time
+from datetime import datetime, timezone
+from itertools import count
+from pathlib import Path
 
 from .file_lock import ControlBusyError, control_lock
 from .json_io import physical_path
 from .process_logs import redact_diagnostic_text
+from .settings import (
+    DEFAULT_SETTINGS,
+    MIN_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS,
+    IQSSettings,
+)
 
-DEFAULT_MAX_BYTES = 2 * 1024 * 1024
-DEFAULT_BACKUP_COUNT = 2
-DEFAULT_LOCK_TIMEOUT_SECONDS = 5.0
+DEFAULT_MAX_BYTES = DEFAULT_SETTINGS.runtime_log_max_bytes
+DEFAULT_BACKUP_COUNT = DEFAULT_SETTINGS.runtime_log_backup_count
+DEFAULT_LOCK_TIMEOUT_SECONDS = DEFAULT_SETTINGS.runtime_log_lock_timeout_seconds
 _TRANSIENT_WINERRORS = frozenset({5, 32, 33})
 _TRANSIENT_ERRNOS = frozenset({errno.EAGAIN, errno.EACCES, errno.EBUSY})
 _PERMANENT_ERROR_DEDUP_SECONDS = 60.0
@@ -104,14 +109,33 @@ class RotatingJsonlWriter:
         self,
         log_path: Path | str,
         *,
-        max_bytes: int = DEFAULT_MAX_BYTES,
-        backup_count: int = DEFAULT_BACKUP_COUNT,
-        lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
+        max_bytes: int | None = None,
+        backup_count: int | None = None,
+        lock_timeout_seconds: float | None = None,
     ) -> None:
         self.log_path = physical_path(Path(log_path))
-        self.max_bytes = max(0, int(max_bytes))
-        self.backup_count = max(0, int(backup_count))
-        self.lock_timeout_seconds = max(2.0, float(lock_timeout_seconds))
+        resolved_max_bytes = (
+            IQSSettings.read_env_int("IQS_RUNTIME_LOG_MAX_BYTES", DEFAULT_MAX_BYTES, min_value=0)
+            if max_bytes is None
+            else int(max_bytes)
+        )
+        resolved_backup_count = (
+            IQSSettings.read_env_int("IQS_RUNTIME_LOG_BACKUP_COUNT", DEFAULT_BACKUP_COUNT, min_value=0)
+            if backup_count is None
+            else int(backup_count)
+        )
+        resolved_lock_timeout = (
+            IQSSettings.read_env_float(
+                "IQS_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS",
+                DEFAULT_LOCK_TIMEOUT_SECONDS,
+                min_value=MIN_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS,
+            )
+            if lock_timeout_seconds is None
+            else float(lock_timeout_seconds)
+        )
+        self.max_bytes = max(0, resolved_max_bytes)
+        self.backup_count = max(0, resolved_backup_count)
+        self.lock_timeout_seconds = max(MIN_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS, resolved_lock_timeout)
 
     def append_record(self, payload: dict[str, object]) -> bool:
         line = json.dumps(payload, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
@@ -144,8 +168,9 @@ def _append(
     filename: str,
     payload: dict[str, object],
     *,
-    max_bytes: int = DEFAULT_MAX_BYTES,
-    backup_count: int = DEFAULT_BACKUP_COUNT,
+    max_bytes: int | None = None,
+    backup_count: int | None = None,
+    lock_timeout_seconds: float | None = None,
 ) -> bool:
     log_path = physical_path(Path(directory) / filename)
     now = datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
@@ -163,7 +188,7 @@ def _append(
         log_path,
         max_bytes=max_bytes,
         backup_count=backup_count,
-        lock_timeout_seconds=DEFAULT_LOCK_TIMEOUT_SECONDS,
+        lock_timeout_seconds=lock_timeout_seconds,
     )
     return writer.append_record(envelope)
 

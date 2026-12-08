@@ -16,7 +16,6 @@ from iqs_scan import REPO_ROOT
 
 from .stockwiki_mapping_contract import MappingContractError, validate_mapping_dto
 
-
 IQS_ROOT = REPO_ROOT
 EXPECTED_SHA256 = "0efc2c04daa7b6345078410a5df5ae0aa5bec9098b1523d7c25f9f60f53e5d2f"
 MAPPING_SHA256 = "da3991c0d85ef9a0bce7c9152475b9184942df74c34fab4c5c935fb0e375a96f"

@@ -5,14 +5,14 @@ count, and the next action an operator must take. Never writes.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import json
 import sqlite3
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 DEFAULT_WS = REPO_ROOT / "workspace"
 DEFAULT_LINKS = REPO_ROOT / "config/candidate-links.json"

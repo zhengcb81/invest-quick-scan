@@ -1,12 +1,12 @@
 """Client for the StockQA-owned native receipt-presence command."""
 
-from dataclasses import dataclass
 import json
 import logging
-from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 
 _logger = logging.getLogger(__name__)
 

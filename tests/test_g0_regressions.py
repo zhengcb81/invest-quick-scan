@@ -3,14 +3,19 @@ from __future__ import annotations
 
 import copy
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
-from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker, ValidationError
+from jsonschema import (
+    Draft7Validator,
+    Draft202012Validator,
+    FormatChecker,
+    ValidationError,
+)
 
 from iqs_scan.foundation import contract_validation as cv
-from iqs_scan.tools import deployment_contract as dc
 from iqs_scan.foundation import exchange_contract as ec
+from iqs_scan.tools import deployment_contract as dc
 
 ROOT = Path(__file__).resolve().parents[1]
 

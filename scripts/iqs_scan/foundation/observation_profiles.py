@@ -5,13 +5,16 @@ Authority and downstream pre-send/receipt verification remain independent.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
 import copy
 import hashlib
 import json
-import math
 import stat
+
 from jsonschema import Draft202012Validator
+
+from iqs_scan import REPO_ROOT
+
+from .json_io import loads_strict_json
 
 ROOT=REPO_ROOT
 API_PROTOCOL="iqs.observation-profile-api/1.0.0"
@@ -24,17 +27,6 @@ SUPPORTED_VERSIONS=frozenset({'1.0.0','1.1.0','1.2.0'})
 _BASE_RESOURCES=frozenset({'schemas/observation.schema.json','schemas/answer-content.schema.json','questions/metric-registry.json'})
 def _canonical_sha(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')).hexdigest()
-def _unique(pairs):
-    result={}
-    for k,v in pairs:
-        if k in result:raise ValueError('execution_profile_duplicate_json_key')
-        result[k]=v
-    return result
-def _constant(value):raise ValueError('execution_profile_nonfinite_json')
-def _finite_float(value):
-    result=float(value)
-    if not math.isfinite(result):raise ValueError('execution_profile_nonfinite_json')
-    return result
 def _read(relative):
     p=ROOT/relative
     for component in (p,*p.parents):
@@ -45,7 +37,11 @@ def _read(relative):
     if not stat.S_ISREG(s.st_mode) or s.st_nlink!=1 or s.st_size>1048576:raise ValueError('execution_profile_resource_invalid')
     with p.open('rb') as f:raw=f.read(1048577)
     if len(raw)>1048576:raise ValueError('execution_profile_resource_too_large')
-    return json.loads(raw.decode('utf-8'),object_pairs_hook=_unique,parse_constant=_constant,parse_float=_finite_float)
+    return loads_strict_json(
+        raw.decode('utf-8'),
+        duplicate_error='execution_profile_duplicate_json_key',
+        nonfinite_error='execution_profile_nonfinite_json',
+    )
 def schema_for(version, resources=None):
     """Select a profile using archived resources, or this deployment's resources."""
     if not isinstance(version,str) or version not in SUPPORTED_VERSIONS:raise ValueError('unsupported_observation_execution_profile')

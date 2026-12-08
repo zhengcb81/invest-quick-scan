@@ -1,6 +1,8 @@
 """New view negotiates explicitly; original endpoint and read-only behavior preserved."""
 from copy import deepcopy
-from test_dashboard_http import product as _product_fixture, call, Owner
+
+from test_dashboard_http import Owner, call
+from test_dashboard_http import product as _product_fixture
 
 product = _product_fixture
 

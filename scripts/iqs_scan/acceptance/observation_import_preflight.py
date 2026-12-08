@@ -10,7 +10,6 @@ from pathlib import Path
 from ..foundation.api import RuntimeArgumentParser, record_operation_failure
 from .stockqa_receipt_lookup import ReceiptLookupUnavailable, StockQAReceiptLookup
 
-
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 

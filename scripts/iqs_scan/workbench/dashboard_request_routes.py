@@ -10,20 +10,27 @@ method/path parsing.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
-from urllib.parse import parse_qs, urlsplit
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import parse_qs, urlsplit
 
 from .dashboard_assessment_views import pin_company_result_route
 from .dashboard_configuration import ProductError, reject_credentials
 from .dashboard_import_delivery import apply_import
-from .dashboard_job_facade import MAPPING_VERSION, WIRE_PROTOCOL, OWNER_JOB_ID_PATTERN as JOB_ID_PATTERN
+from .dashboard_job_facade import MAPPING_VERSION, WIRE_PROTOCOL
+from .dashboard_job_facade import OWNER_JOB_ID_PATTERN as JOB_ID_PATTERN
 from .dashboard_membership_request import (
-    apply_keyed_membership, preview_keyed_membership,
-    membership_history as read_membership_history, membership_request_read as read_membership_request,
+    apply_keyed_membership,
+    preview_keyed_membership,
+)
+from .dashboard_membership_request import (
+    membership_history as read_membership_history,
+)
+from .dashboard_membership_request import (
+    membership_request_read as read_membership_request,
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing only

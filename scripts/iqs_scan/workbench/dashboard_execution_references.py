@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
+import re
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
-import re
-import uuid
 
-from ..foundation.api import record_operation_failure, replace_after_readers_close
+from ..foundation.api import (
+    atomic_write_json,
+    loads_strict_json,
+    record_operation_failure,
+)
 from .dashboard_job_catalog import read_job_catalog
 
 
@@ -19,28 +21,11 @@ def read_execution_json(path):
     raw = Path(path).read_bytes()
     if len(raw) > 8 * 1024 * 1024:
         raise ValueError("input_too_large")
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate_json_key")
-            result[key] = value
-        return result
-    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=pairs,
-                      parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite_json")))
+    return loads_strict_json(raw.decode("utf-8-sig"))
 
 
 def _write(path, value):
-    temporary = path.with_name(path.name + "." + uuid.uuid4().hex + ".pending")
-    try:
-        with temporary.open("x", encoding="utf-8", newline="\n") as stream:
-            json.dump(value, stream, ensure_ascii=False, allow_nan=False, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        replace_after_readers_close(temporary, path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    atomic_write_json(path, value, ensure_ascii=False, indent=2)
 
 
 def execution_json_digest(value):

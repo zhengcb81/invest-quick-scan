@@ -9,19 +9,31 @@ import copy
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 import pytest
 
-from iqs_scan.workbench.dashboard_prepare import DashboardPrepareError, PrepareGateway, _env, _new, _apply_guard, _control_path, _native_cli, _timeouts, _sha, _snapshot_sha
+from iqs_scan.workbench.dashboard_prepare import (
+    DashboardPrepareError,
+    PrepareGateway,
+    _apply_guard,
+    _control_path,
+    _env,
+    _native_cli,
+    _new,
+    _sha,
+    _snapshot_sha,
+    _timeouts,
+)
 
 
 def test_work_binding_transport_uses_only_public_projection(monkeypatch, tmp_path):
     from types import SimpleNamespace
+
     from iqs_scan.workbench import dashboard_prepare
     binding = dict(entity_id='ENT_EXAMPLE', subject_key='ASJ_EXAMPLE', perimeter_sha256='a'*64,
         identity_revision=1, information_cutoff='2026-11-01', scope='entity', scope_id='ENT_EXAMPLE',
@@ -49,6 +61,7 @@ def test_work_binding_transport_uses_only_public_projection(monkeypatch, tmp_pat
 
 def test_work_binding_transport_refuses_duplicate_projection_keys(monkeypatch, tmp_path):
     from types import SimpleNamespace
+
     from iqs_scan.workbench.dashboard_prepare import _read_continuation_bank
 
     response = (b'{"protocol":"iqs.original_work_bank_bindings/1.0.0",'
@@ -103,6 +116,7 @@ def test_frozen_bank_equivalence_ignores_only_route_clock_and_id_not_meaning():
 @pytest.mark.parametrize('fault',['conflicting_hashes','invalid_hash','missing_snapshot','duplicate_snapshot','reader_unavailable','no_active_work'])
 def test_reuse_requires_exact_unique_original_work_hash_and_owner_snapshot(tmp_path,monkeypatch,fault):
     from types import SimpleNamespace
+
     from iqs_scan.workbench import dashboard_prepare as api
     binding={'entity_id':ENTITY,'subject_key':'ASJ_test@1','identity_revision':3,'perimeter_sha256':'a'*64}
     payload={'native':{'binding':binding,'selected_listing':{'security_id':'SEC_test'}},
@@ -1162,10 +1176,12 @@ def test_i4_fresh_reuse_expiry_refresh_and_readonly_history_do_not_extend_cache(
     the sibling source checkout.
     """
     from datetime import datetime, timedelta, timezone
-    from test_dashboard_unusable_recovery import _deliver, _synthetic_response
+
     from src.utils.quick_scan_work_store import QuickScanWorkStore
     from stockwiki.paths import WorkspacePaths
     from stockwiki.quick_scan_observations import QuickScanObservationStore
+    from test_dashboard_unusable_recovery import _deliver, _synthetic_response
+
     from iqs_scan.workbench import dashboard_prepare as prepare
 
     gateway, base, config = original
@@ -1406,6 +1422,7 @@ def test_readonly_cache_preview_preserves_native_dates_and_binds_selected_scope(
 
 def test_g13_delisted_entity_unregistered_profile_and_cache_update_reconcile(tmp_path, monkeypatch):
     import shutil
+
     from iqs_scan.workbench import dashboard_prepare as prepare
 
     iqs_copy = tmp_path / 'iqs'

@@ -2,8 +2,8 @@
 import re
 
 from iqs_scan.foundation.api import module_digest, profile_descriptor
-from . import module_registry
-from . import question_manifest
+
+from . import module_registry, question_manifest
 
 API_PROTOCOL = "iqs.frozen-question-projection-api/1.1.0"
 PUBLIC_API_EXPORTS = frozenset({

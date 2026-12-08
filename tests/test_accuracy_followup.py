@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+
 from iqs_scan.experiments import accuracy_followup as f
 
 ROOT=Path(__file__).resolve().parents[1]

@@ -1,13 +1,13 @@
 """Recovery and immutable evidence for the IQS native coverage checker."""
 
-from concurrent.futures import ThreadPoolExecutor
-from hashlib import sha256
 import json
-from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
+from pathlib import Path
 
 import pytest
 

@@ -2,9 +2,10 @@
 Covers scenarios: SC-02, SC-03, SC-04, SC-05, SC-06, SC-07, SC-16, SC-09, RULE-01, RULE-02, RULE-03.
 """
 import json
-from pathlib import Path
 import unittest
-from jsonschema import validate, ValidationError
+from pathlib import Path
+
+from jsonschema import ValidationError, validate
 
 from iqs_scan.foundation import contract_validation as cv
 

@@ -1,14 +1,14 @@
 """Native row binding and honest TIME shadow; all data here are synthetic."""
+import sys
 from copy import deepcopy
 from pathlib import Path
-import sys
 
 import pytest
+from test_dashboard_owner import owner as _owner_fixture
 
 # Canonical package entry (P3-06A): not the scripts-level compat shims.
 from iqs_scan.workbench import dashboard_temporal as temporal
 from iqs_scan.workbench.iqs_temporal_vendor import load_observation_clock_policies
-from test_dashboard_owner import owner as _owner_fixture
 
 owner = _owner_fixture
 
@@ -202,7 +202,8 @@ def test_mixed_date_explanation_never_depends_on_retired_verification_receipts(q
 @pytest.mark.owner_assets
 def test_native_subprocess_view_is_readonly_and_old_entity_unchanged(owner):
     # Reuse the existing original-owner isolated fixture; no hand-made owner success.
-    from test_dashboard_owner import _tree,ENTITY as native_entity
+    from test_dashboard_owner import ENTITY as native_entity
+    from test_dashboard_owner import _tree
     gateway,workspace,_=owner
     before=_tree(workspace);legacy=gateway.entity(native_entity)
     actual=gateway.entity_view(native_entity)

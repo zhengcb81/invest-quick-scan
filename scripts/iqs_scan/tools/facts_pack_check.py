@@ -5,12 +5,12 @@ that every question is a facts question; it does not register or send anything.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import json
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 PROTOCOL = "iqs.facts_pack_check/1.0.0"

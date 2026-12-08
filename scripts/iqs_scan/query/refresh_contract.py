@@ -9,13 +9,15 @@ module has no databases, authentication, queue, model client or HTTP execution.
 import copy
 from pathlib import Path
 
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validators
+from referencing import Registry, Resource
+
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import read_bundled_schema
+
 from . import query_contract as query
 from . import query_vendor_contract
-from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validators
 from .query_vendor_contract import profile_query_schema as vendor_profile_query_schema
-from referencing import Registry, Resource
 
 API_PROTOCOL = "iqs.refresh-preview-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({

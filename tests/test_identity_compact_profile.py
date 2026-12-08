@@ -1,13 +1,14 @@
 """Synthetic lexical/join tests only; these are not owner producer goldens."""
 import copy
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
+
+from test_identity_contract_cli import _entity_request
 
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.tools.identity_contract_cli import validate_file
-from test_identity_contract_cli import _entity_request
 
 ROOT = Path(__file__).resolve().parents[1]
 

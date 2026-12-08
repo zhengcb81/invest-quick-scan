@@ -1,6 +1,5 @@
 """Private C06 v2 get_profiles boundary; production capability is not published."""
 
-from iqs_scan import REPO_ROOT
 import base64
 import copy
 import hashlib
@@ -9,10 +8,12 @@ from datetime import datetime
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+from referencing import Registry, Resource
+
+from iqs_scan import REPO_ROOT
+from iqs_scan.answers import api as standard_answers
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import read_bundled_schema, validate_profile_descriptor
-from iqs_scan.answers import api as standard_answers
-from referencing import Registry, Resource
 
 ROOT=REPO_ROOT
 API_PROTOCOL = "iqs.query-contract-api/1.0.0"
@@ -69,7 +70,7 @@ def load_document(path):
             raw=handle.read() if MAX_INPUT_BYTES is None else handle.read(MAX_INPUT_BYTES+1)
         if MAX_INPUT_BYTES is not None and len(raw)>MAX_INPUT_BYTES:
             raise ValueError('query_input_too_large')
-        value=json.loads(raw.decode('utf-8-sig'),object_pairs_hook=module_contract.unique_json_object)
+        value = module_contract.loads_strict_json(raw.decode('utf-8-sig'))
         if not isinstance(value,dict):
             raise ValueError('query_object_required')
         module_contract.canonical_bytes(value)
@@ -157,7 +158,7 @@ def _read_original(row):
         raw = base64.b64decode(row['original_json_base64'], validate=True)
         if hashlib.sha256(raw).hexdigest() != row['raw_sha256']:
             raise ValueError('query_original_bytes_mismatch')
-        observation = json.loads(raw.decode('utf-8'), object_pairs_hook=module_contract.unique_json_object)
+        observation = module_contract.loads_strict_json(raw.decode('utf-8'))
         if not isinstance(observation, dict):
             raise ValueError('query_original_observation_invalid')
         return observation

@@ -28,11 +28,13 @@ import time
 from pathlib import Path
 
 from .dashboard_errors import DashboardExecutionError, OwnerJobError
+from .dashboard_iqs_link import company_return_entity, safe_entity_id, safe_return_to
 from .dashboard_job_command_journal import CommandJournal, FileCommandJournal
-from .dashboard_job_records import PROTOCOL, command_id_is_valid, digest as _digest, now as _now
+from .dashboard_job_records import PROTOCOL, command_id_is_valid
+from .dashboard_job_records import digest as _digest
+from .dashboard_job_records import now as _now
 from .dashboard_job_recovery import FileJobRecoveryJournal, JobRecoveryJournal
 from .dashboard_locks import ControlBusyError
-from .dashboard_iqs_link import company_return_entity, safe_entity_id, safe_return_to
 
 _LOGGER = logging.getLogger(__name__)
 

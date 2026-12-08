@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 import sys
 import threading
 import traceback
+from collections.abc import Callable
 from typing import Any
 
 from .process_logs import redact_diagnostic_text
-from .runtime_feedback import operation_scope, record_operation_failure, track_failure_recording
+from .runtime_feedback import (
+    operation_scope,
+    record_operation_failure,
+    track_failure_recording,
+)
 
 _BOOTSTRAP_STATE = threading.local()
 

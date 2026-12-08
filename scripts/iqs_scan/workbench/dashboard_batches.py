@@ -7,18 +7,27 @@ an original-owner inspection before it can dispatch another company.
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
-from datetime import datetime, timezone
 import logging
 import os
-from pathlib import Path
 import re
 import threading
 import time
 import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
 
-from ..foundation.api import operation_scope, read_owned_operation_failure, record_operation_failure
-from .dashboard_batch_records import BATCH_PROTOCOL, BatchRecords, DashboardBatchError, batch_digest
+from ..foundation.api import (
+    operation_scope,
+    read_owned_operation_failure,
+    record_operation_failure,
+)
+from .dashboard_batch_records import (
+    BATCH_PROTOCOL,
+    BatchRecords,
+    DashboardBatchError,
+    batch_digest,
+)
 
 _LOGGER = logging.getLogger(__name__)
 

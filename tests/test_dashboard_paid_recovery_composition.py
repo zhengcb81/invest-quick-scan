@@ -1,14 +1,14 @@
 """Cold read an archived paid work scope through the real IQS and StockQA ports."""
 
-from contextlib import closing
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import sqlite3
 import sys
 import time
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 

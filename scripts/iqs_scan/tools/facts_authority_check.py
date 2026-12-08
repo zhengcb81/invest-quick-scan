@@ -9,8 +9,7 @@ import argparse
 import json
 from pathlib import Path
 
-from . import facts_context_build
-from . import facts_context_check
+from . import facts_context_build, facts_context_check
 
 PROTOCOL = "iqs.facts_authority_check/1.0.0"
 VERSIONS = {"answer_schema", "identity_schema", "model_policy_schema", "observation_schema", "question_catalog"}

@@ -5,14 +5,15 @@ No fixture here certifies a StockWiki identity or an actual company answer.
 import copy
 import hashlib
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from iqs_scan.workbench import c06_authority as exporter
 import standard_answers as sa
 from test_standard_answers import published_fixture
+
+from iqs_scan.workbench import c06_authority as exporter
 
 ROOT = Path(__file__).resolve().parents[1]
 

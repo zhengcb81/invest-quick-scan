@@ -1,15 +1,15 @@
 """Deterministic unit coverage: fake original executor, no process/API/database."""
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
-from pathlib import Path
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from pathlib import Path
 
 import pytest
 
-from iqs_scan.workbench.dashboard_batches import BatchGateway, DashboardBatchError
 from iqs_scan.workbench import dashboard_batch_records
+from iqs_scan.workbench.dashboard_batches import BatchGateway, DashboardBatchError
 
 
 def fingerprint(value):
@@ -101,7 +101,10 @@ class FakeExecution:
 
 
 def test_positive_original_preflight_refusal_does_not_turn_into_unknown_launch(tmp_path):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
     class KnownPreflight(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         refusal=True
@@ -129,7 +132,10 @@ def test_positive_original_preflight_refusal_does_not_turn_into_unknown_launch(t
 
 
 def test_generic_same_preflight_error_code_is_still_unknown(tmp_path):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
     class UnknownPreflight(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         def start(self,payload):
@@ -143,7 +149,10 @@ def test_generic_same_preflight_error_code_is_still_unknown(tmp_path):
 
 
 def test_proved_preview_drift_refreshes_once_then_launches_with_new_intent(tmp_path):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
 
     class Drift(FakeExecution):
         prelaunch_refusal = staticmethod(ExecutionGateway.prelaunch_refusal)
@@ -176,7 +185,10 @@ def test_proved_preview_drift_refreshes_once_then_launches_with_new_intent(tmp_p
 
 
 def test_proved_preview_drift_is_bounded(tmp_path):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
 
     class Drift(FakeExecution):
         prelaunch_refusal = staticmethod(ExecutionGateway.prelaunch_refusal)
@@ -203,7 +215,10 @@ def test_proved_preview_drift_is_bounded(tmp_path):
 
 @pytest.mark.parametrize('classified,blocked', [(False, []), (True, ['owner_budget_blocked'])])
 def test_preview_drift_never_refreshes_unknown_launch_or_owner_block(tmp_path, classified, blocked):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway, DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
 
     class Refused(FakeExecution):
         prelaunch_refusal = staticmethod(ExecutionGateway.prelaunch_refusal)
@@ -231,7 +246,10 @@ def test_preview_drift_never_refreshes_unknown_launch_or_owner_block(tmp_path, c
 
 
 def test_old_not_started_proof_is_cleared_before_a_later_lost_launch_response(tmp_path):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
     class Twice(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         first=True
@@ -863,6 +881,8 @@ def test_resume_racing_with_finished_worker_schedules_a_replacement(tmp_path, mo
 
 
 def test_transient_windows_replace_contention_retries_only_record_write_not_execution(setup, monkeypatch):
+    from iqs_scan.foundation import json_io
+
     gateway, execution = setup
     original_replace = dashboard_batch_records.os.replace
     failures = 0
@@ -870,8 +890,11 @@ def test_transient_windows_replace_contention_retries_only_record_write_not_exec
         nonlocal failures
         if failures < 2:
             failures += 1
-            raise PermissionError("simulated Windows reader lock")
+            error = PermissionError("simulated Windows reader lock")
+            error.winerror = 32
+            raise error
         return original_replace(source, target)
+    monkeypatch.setattr(json_io, "_is_windows_runtime", lambda: True)
     monkeypatch.setattr(dashboard_batch_records.os, "replace", contended_replace)
     batch_id = start(gateway, ("a",))
     gateway._step(batch_id)
@@ -1466,6 +1489,8 @@ def test_native_preview_barrier_does_not_block_projection_reads_local_previews_o
 
 
 def test_read_projection_retries_transient_windows_permission_without_returning_fake_empty(setup, monkeypatch):
+    from iqs_scan.foundation import json_io
+
     gateway, execution = setup
     plan = gateway.registration_preview({"bundle_ids": ["a"]})
     batch_id = gateway.start({"preview_id": plan["preview_id"]})["batch"]["batch_id"]
@@ -1475,8 +1500,11 @@ def test_read_projection_retries_transient_windows_permission_without_returning_
         nonlocal failures
         if path.name == batch_id + ".json" and failures < 2:
             failures += 1
-            raise PermissionError("simulated transient Windows file reader")
+            error = PermissionError("simulated transient Windows file reader")
+            error.winerror = 32
+            raise error
         return original(path)
+    monkeypatch.setattr(json_io, "_is_windows_runtime", lambda: True)
     monkeypatch.setattr(Path, "read_bytes", contended_read)
     assert gateway.get(batch_id)["entries"][0]["state"] == "selected"
     assert failures == 2 and execution.preview_calls == []
@@ -1678,7 +1706,10 @@ def test_legacy_deferred_proof_retains_original_reason_until_later_explicit_resu
 
 @pytest.mark.parametrize('fault',[None,'nonce','unknown_code','profile','bool_api','new_process','uncertain','owner_leased'])
 def test_abandon_proven_prelaunch_only_preserves_all_original_work(tmp_path,fault):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
     class OriginalRefusal(FakeExecution):
         prelaunch_refusal=staticmethod(ExecutionGateway.prelaunch_refusal)
         def preview(self,payload,**kwargs):
@@ -1713,7 +1744,10 @@ def test_abandon_proven_prelaunch_only_preserves_all_original_work(tmp_path,faul
 
 
 def test_generic_error_without_code_cannot_borrow_typed_prelaunch_proof(tmp_path):
-    from iqs_scan.workbench.dashboard_execution import ExecutionGateway,DashboardExecutionError
+    from iqs_scan.workbench.dashboard_execution import (
+        DashboardExecutionError,
+        ExecutionGateway,
+    )
     class MisclassifyingAdapter(FakeExecution):
         def start(self,payload):raise RuntimeError('unclassified failure')
         @staticmethod

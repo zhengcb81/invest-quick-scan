@@ -1,17 +1,18 @@
 """Keyless synthetic fixtures; no production DB and no provider requests."""
-import copy
 import ast
+import copy
 import json
 import socket
 import sys
 from contextlib import contextmanager
-from types import ModuleType
-from types import SimpleNamespace
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
-from pathlib import Path
+
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
 from iqs_scan.experiments import company_agent_contrast_launcher as launch
+
 
 def test_frozen_module_loader_inventory_matches_literal_imports():
     source=Path(launch.__file__).read_text(encoding='utf-8')

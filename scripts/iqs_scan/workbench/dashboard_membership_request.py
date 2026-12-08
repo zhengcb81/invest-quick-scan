@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from .dashboard_owner import DashboardOwnerError, MEMBERSHIP_REQUEST_PROTOCOL
+from .dashboard_owner import MEMBERSHIP_REQUEST_PROTOCOL, DashboardOwnerError
 
 PROTOCOL = "iqs.dashboard.member_request/1.0.0"
 OWNER_PROTOCOL = MEMBERSHIP_REQUEST_PROTOCOL

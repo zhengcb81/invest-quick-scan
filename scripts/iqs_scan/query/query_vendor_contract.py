@@ -6,6 +6,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 from iqs_scan.foundation.api import observation_schema_for as schema_for
 from iqs_scan.foundation.api import read_bundled_schema
+
 from .query_contract import ProfileQueryDialect, query_sha256, seal_response
 
 API_PROTOCOL = "iqs.query-vendor-contract-api/1.0.0"

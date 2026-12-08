@@ -8,14 +8,16 @@ read-back semantics. Only ``scripts/iqs_scan/questions/routing.py`` changed.
 """
 import copy
 import json
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from test_routing import RoutingFixture  # noqa: E402  (shares the offline 48-module package)
+# Shares the offline 48-module package fixture.
+from test_routing import RoutingFixture  # noqa: E402
+
 from iqs_scan.questions import module_registry as registry  # noqa: E402
 from iqs_scan.questions import question_sets as qs  # noqa: E402
 from iqs_scan.questions import routing  # noqa: E402

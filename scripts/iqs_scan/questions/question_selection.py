@@ -5,11 +5,11 @@ boundary. It owns routing-to-question selection, budget trimming and release
 locks; it does not own file output or answer normalization.
 """
 
-from iqs_scan import REPO_ROOT
-
 from pathlib import Path
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as module_contract
+
 from . import question_library as library
 from . import routing as route_engine
 

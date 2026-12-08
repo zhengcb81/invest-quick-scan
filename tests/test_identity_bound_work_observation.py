@@ -1,17 +1,21 @@
 """W03 identity-bound v2 envelopes; all fixtures are offline and disposable."""
 import hashlib
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 import pytest
-from jsonschema import Draft7Validator, Draft202012Validator, FormatChecker, ValidationError
-
+import standard_answers as sa
+from jsonschema import (
+    Draft7Validator,
+    Draft202012Validator,
+    FormatChecker,
+    ValidationError,
+)
+from test_standard_answers import frozen_zero_row_fact_packet, published_fixture, rehash
 
 from iqs_scan.foundation import contract_validation as cv
-import standard_answers as sa
 from iqs_scan.foundation import work_contract as wc
-from test_standard_answers import frozen_zero_row_fact_packet, published_fixture, rehash
 
 ROOT = Path(__file__).resolve().parents[1]
 

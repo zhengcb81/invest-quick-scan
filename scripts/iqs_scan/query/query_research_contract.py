@@ -2,11 +2,13 @@
 
 import copy
 from urllib.parse import urlsplit
-from jsonschema import Draft202012Validator,FormatChecker,ValidationError
-from . import query_contract as core
+
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+
 from iqs_scan.foundation import api as module_contract
-from iqs_scan.foundation.api import read_bundled_schema
-from iqs_scan.foundation.api import independent_support
+from iqs_scan.foundation.api import independent_support, read_bundled_schema
+
+from . import query_contract as core
 
 SCHEMA=read_bundled_schema("quick_scan/query-research.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())

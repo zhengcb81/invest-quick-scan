@@ -1,13 +1,14 @@
 """Private two-phase dispatch contract, reusing the query/answer validators."""
-import copy
 import base64
+import copy
 import hashlib
 import re
 
-from . import query_contract as qc
-from . import query_vendor_contract
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import validate_profile_descriptor
+
+from . import query_contract as qc
+from . import query_vendor_contract
 
 API_PROTOCOL='iqs.subject-dispatch-contract-api/1.0.0'
 PUBLIC_API_EXPORTS=frozenset({

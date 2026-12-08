@@ -4,12 +4,12 @@ The module has no CLI, provider, network, or persistence dependency. Released
 renderers retain their output semantics; comments and source layout are not an API.
 """
 
-from iqs_scan import REPO_ROOT
 import hashlib
 import json
 from types import SimpleNamespace
-from typing import NamedTuple, Callable
+from typing import Callable, NamedTuple
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation.api import read_json
 
 ROOT = REPO_ROOT

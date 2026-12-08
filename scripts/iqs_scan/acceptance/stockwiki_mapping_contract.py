@@ -7,8 +7,6 @@ the source's authenticity by itself.
 
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import hashlib
 import json
 from datetime import datetime, timedelta
@@ -16,6 +14,7 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 SCHEMA = json.loads((ROOT / "schemas/quick_scan/identity-mapping-dto.schema.json").read_text(encoding="utf-8"))

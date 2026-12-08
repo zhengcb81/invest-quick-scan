@@ -2,12 +2,12 @@
 import ast
 import copy
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,9 +89,9 @@ class QuestionLibraryBoundaryTests(unittest.TestCase):
             self.assertTrue(path.resolve().is_relative_to(Path(temp_dir).resolve()))
 
     def test_catalog_and_profile_contract_match_legacy_facade_at_injected_root(self):
+        from iqs_scan.answers import standard_answers as answers
         from iqs_scan.questions import question_library as library
         from iqs_scan.questions import question_sets as question_cli
-        from iqs_scan.answers import standard_answers as answers
 
         with tempfile.TemporaryDirectory(prefix="iqs-question-catalog-") as temp_dir:
             alternate_root = Path(temp_dir)

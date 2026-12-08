@@ -4,9 +4,10 @@ No company documents/LLM or production release catalog is modified.
 """
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
+from pathlib import Path
+
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))

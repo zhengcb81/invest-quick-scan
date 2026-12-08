@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from iqs_scan.workbench.dashboard_jobs import PreparationJobs, DashboardJobError
+from iqs_scan.workbench.dashboard_jobs import DashboardJobError, PreparationJobs
 
 SELECTION={'preview_id':'prepare_'+'1'*32,'preview_token':'a'*64}
 

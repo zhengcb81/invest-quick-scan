@@ -17,7 +17,6 @@ from urllib.parse import urlsplit
 
 from iqs_scan.foundation import api as mc
 
-
 QUICK_SCAN_RESULT_V1 = "stockqa.quick_scan_result/1.0.0"
 QUICK_SCAN_RESULT_V1_1 = "stockqa.quick_scan_result/1.1.0"
 SUPPORTED_RESULT_VERSIONS = frozenset({QUICK_SCAN_RESULT_V1, QUICK_SCAN_RESULT_V1_1})

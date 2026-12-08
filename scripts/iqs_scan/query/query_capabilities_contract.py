@@ -2,11 +2,14 @@
 
 import copy
 import re
+
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
+
+from iqs_scan.foundation.api import canonical_bytes, read_bundled_schema
+from iqs_scan.foundation.api import module_digest as digest
+
 from . import query_contract as profiles
 from . import query_pool_scope_contract as scoped
-from iqs_scan.foundation.api import canonical_bytes, module_digest as digest
-from iqs_scan.foundation.api import read_bundled_schema
 
 SCHEMA = read_bundled_schema("quick_scan/query-capabilities.schema.json")
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())

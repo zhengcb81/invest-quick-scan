@@ -9,14 +9,14 @@ and exports a decisions file that scripts/pipeline_review_apply.py ingests.
 
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import datetime
 import hashlib
 import json
 import sys
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 from . import applic_pipeline_check as apc  # noqa: E402
 

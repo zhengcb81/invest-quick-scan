@@ -1,8 +1,10 @@
 """Synthetic controlled-refresh boundaries, never proof of financial accuracy."""
 import copy
+
 import pytest
-from iqs_scan.query import refresh_contract as refresh
 from test_query_contract_v2 import pair
+
+from iqs_scan.query import refresh_contract as refresh
 
 
 def inputs():
@@ -133,9 +135,9 @@ def test_preview_expiry_does_not_refuse_validation_after_24h():
 
 def test_refresh_preview_above_8mib_validates_with_cli_extra_keys():
     import json
-    from pathlib import Path
     import subprocess
     import sys
+    from pathlib import Path
 
     request, state = inputs()
     base_item = state['items'][0]

@@ -14,7 +14,6 @@ import pytest
 
 from iqs_scan.query import query_facts_contract as fc
 
-
 SCHEMA_SHA256 = 'cd3e03417289a99f5194263603ead6d954fd601b875cd3d5c08a74505ba8cbad'
 OWNER_RELATIONS = ['sells_to', 'supplies', 'buys_input_from', 'partners_with']
 READ_AT = '2026-10-09T21:01:00Z'

@@ -1,8 +1,8 @@
 """Public compatibility entry for iqs_scan.experiments.company_agent_research_pilot."""
 
 from iqs_scan.experiments.company_agent_research_pilot import (
-    AnswerSink,
     SAFE_VALIDATION_MESSAGES,
+    AnswerSink,
     build_prefix,
     canonical,
     load,

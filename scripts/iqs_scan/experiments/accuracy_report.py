@@ -2,8 +2,9 @@
 import argparse
 from collections import defaultdict
 from pathlib import Path
-from . import accuracy_pilot as p
+
 from . import accuracy_assessment as a
+from . import accuracy_pilot as p
 
 
 def assess(root,amendments=True):

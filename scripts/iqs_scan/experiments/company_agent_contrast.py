@@ -7,13 +7,19 @@ price ledger, hidden provider history or production owner is implemented here.
 from __future__ import annotations
 
 import copy
-from datetime import datetime, timezone
 import logging
 import os
-from pathlib import Path
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
-from .company_agent_research_pilot import canonical, sha, write, AnswerSink, safe_validation_error
+from .company_agent_research_pilot import (
+    AnswerSink,
+    canonical,
+    safe_validation_error,
+    sha,
+    write,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -53,7 +59,7 @@ def prefix_text(questions, board, answer_schema, metrics, identity):
 
 
 def _leaks(value):
-    from iqs_company_agent_lab.answers import iter_strings, REASONING_MARKER_PATTERNS
+    from iqs_company_agent_lab.answers import REASONING_MARKER_PATTERNS, iter_strings
     return any(p.search(s) for s in iter_strings(value) for p in REASONING_MARKER_PATTERNS)
 
 
@@ -64,10 +70,10 @@ def _strict_text(text):
 
 def execute_case(*,case,questions,board,answer_schema,metrics,identity,limits,
                  session_factory,inputs_root,output,check_budget,before_step=None):
-    from iqs_answer_codec import expand
-    from iqs_session_packing import create_segmented_session
-    from iqs_claim_guard import check
     import standard_answers
+    from iqs_answer_codec import expand
+    from iqs_claim_guard import check
+    from iqs_session_packing import create_segmented_session
 
     output=Path(output); output.mkdir(exist_ok=False)
     context=make_context(questions,board)

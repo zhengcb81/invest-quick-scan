@@ -1,8 +1,8 @@
 """C07 deployment/lifecycle contract tests; no runtime is launched."""
 import copy
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 

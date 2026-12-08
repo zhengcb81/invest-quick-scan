@@ -1,28 +1,33 @@
 """Async original-owner bank preparation references, never a model-work queue."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from contextlib import contextmanager, nullcontext
-import json
 import logging
-import os
-from pathlib import Path
 import re
 import threading
 import time
 import uuid
+from contextlib import contextmanager, nullcontext
+from datetime import datetime, timezone
+from pathlib import Path
 
 from ..foundation.api import (
-    operation_scope, read_owned_operation_failure, record_operation_checkpoint, record_operation_failure,
-    replace_after_readers_close,
+    DEFAULT_SETTINGS,
+    IQSSettings,
+    atomic_write_json,
+    is_transient_windows_read_sharing_error,
+    loads_strict_json,
+    operation_scope,
+    read_owned_operation_failure,
+    record_operation_checkpoint,
+    record_operation_failure,
 )
 from .dashboard_job_catalog import read_job_catalog
-from .dashboard_locks import control_lock, ControlBusyError
+from .dashboard_locks import ControlBusyError, control_lock
 
 _LOGGER = logging.getLogger(__name__)
 
 
-DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS = 1.0
+DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS = DEFAULT_SETTINGS.record_lock_timeout_seconds
 
 
 class DashboardJobError(ValueError):
@@ -38,11 +43,20 @@ def _now():
 class PreparationJobs:
     def __init__(
         self, preparer, state_root, on_prepared, *, diagnostic_root=None,
-        record_lock_timeout_seconds=DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS,
+        record_lock_timeout_seconds=None,
     ):
         self.preparer, self.state_root, self.on_prepared = preparer, Path(state_root), on_prepared
         self.diagnostic_root = Path(diagnostic_root or state_root)
-        self.record_lock_timeout_seconds = record_lock_timeout_seconds
+        self.record_lock_timeout_seconds = (
+            IQSSettings.read_env_float(
+                "IQS_RECORD_LOCK_TIMEOUT_SECONDS",
+                DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS,
+                min_value=0.0,
+                max_value=float(DEFAULT_SETTINGS.dashboard_timeout_seconds_max),
+            )
+            if record_lock_timeout_seconds is None
+            else record_lock_timeout_seconds
+        )
         self.session = uuid.uuid4().hex
         self._threads = {}
         self._mutex = threading.RLock()
@@ -63,12 +77,13 @@ class PreparationJobs:
                 try:
                     raw = path.read_bytes()
                     break
-                except PermissionError:
-                    if attempt == 7: raise
+                except PermissionError as error:
+                    if not is_transient_windows_read_sharing_error(error, path) or attempt == 7:
+                        raise
                     time.sleep(min(.005 * 2 ** attempt, .04))
-            if len(raw) > 16*1024*1024:
+            if len(raw) > DEFAULT_SETTINGS.max_record_bytes:
                 raise ValueError('large job')
-            record = json.loads(raw.decode('utf8'))
+            record = loads_strict_json(raw.decode('utf8'))
             if record.get('protocol') != 'iqs.preparation_job/1.0.0' or record.get('job_id') != path.stem:
                 raise ValueError('invalid reference')
             return record
@@ -99,14 +114,7 @@ class PreparationJobs:
             binding.close()
 
     def _persist(self, path, record):
-        temporary = path.with_suffix('.'+uuid.uuid4().hex+'.tmp')
-        try:
-            with temporary.open('x', encoding='utf8', newline='\n') as stream:
-                json.dump(record, stream, ensure_ascii=False, allow_nan=False, indent=2)
-                stream.flush(); os.fsync(stream.fileno())
-            replace_after_readers_close(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        atomic_write_json(path, record, ensure_ascii=False, indent=2)
 
     def submit(self, payload):
         if (not isinstance(payload, dict) or set(payload) != {'preview_id', 'preview_token'}

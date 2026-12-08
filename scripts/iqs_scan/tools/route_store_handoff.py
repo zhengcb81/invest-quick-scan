@@ -5,16 +5,16 @@ source authentication, a fee approval, or proof of real company evidence.
 History validation never grants a new execution. No network or DB access.
 """
 
-from iqs_scan import REPO_ROOT
 import argparse
 import copy
 import hashlib
 import json
-from pathlib import Path
 import re
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.questions import api as question_manifest
 from iqs_scan.questions import api as routing

@@ -2,16 +2,15 @@
 
 import io
 import json
-from pathlib import Path
 import sqlite3
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from iqs_scan.workbench import dashboard_execution, dashboard_prepare
 from iqs_scan.workbench.dashboard_delivery_jobs import DeliveryJobs
-
 
 SECRET = "sk-local-only-secret https://private.invalid/?token=never-log"
 
@@ -145,16 +144,25 @@ def test_prepare_wrapper_retains_original_safe_failure_without_raw_stderr(tmp_pa
 
 
 def test_diagnostic_output_failure_is_nonblocking_and_records_incomplete(tmp_path, monkeypatch, capsys):
+    from iqs_scan.foundation import runtime_feedback
     from iqs_scan.foundation.api import record_operation_failure
 
     original_open = Path.open
+    original_atomic_write_json = runtime_feedback.atomic_write_json
 
     def broken(target, *args, **kwargs):
         if target.suffix == ".jsonl":
             raise OSError(13, SECRET)
         return original_open(target, *args, **kwargs)
 
+    def broken_atomic_write_json(target, payload, *args, **kwargs):
+        # Atomic staging uses a ``.tmp`` sibling, so fail on the real ``.jsonl`` destination.
+        if Path(target).suffix == ".jsonl":
+            raise OSError(13, SECRET)
+        return original_atomic_write_json(target, payload, *args, **kwargs)
+
     monkeypatch.setattr(Path, "open", broken)
+    monkeypatch.setattr(runtime_feedback, "atomic_write_json", broken_atomic_write_json)
     diagnostic = record_operation_failure(RuntimeError(SECRET), "test", directory=tmp_path)
     assert diagnostic["recorded"] is False
     assert "tracking incomplete" in capsys.readouterr().err

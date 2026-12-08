@@ -1,14 +1,16 @@
 """Fixed offline contract adapter. Validated content does not attest its source."""
 
-from iqs_scan import REPO_ROOT
-from ..foundation import api as module_contract
-from ..foundation.api import RuntimeArgumentParser
 import base64
 import hashlib
 import json
 import logging
 from pathlib import Path
 from typing import Any
+
+from iqs_scan import REPO_ROOT
+
+from ..foundation import api as module_contract
+from ..foundation.api import RuntimeArgumentParser
 
 _LOGGER = logging.getLogger(__name__)
 contract: Any = None

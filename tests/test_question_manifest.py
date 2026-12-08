@@ -2,15 +2,16 @@
 
 import ast
 import inspect
-from pathlib import Path
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from iqs_scan.questions import question_manifest as manifest_contract  # noqa: E402
 import question_sets as qs  # noqa: E402
+
+from iqs_scan.questions import question_manifest as manifest_contract  # noqa: E402
 
 
 class QuestionManifestBoundaryTests(unittest.TestCase):

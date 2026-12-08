@@ -2,10 +2,11 @@
 Covers scenarios: ID-01, ID-02, ID-03, ID-04, UNI-04.
 """
 import json
+import unittest
 from copy import deepcopy
 from pathlib import Path
-import unittest
-from jsonschema import validate, ValidationError
+
+from jsonschema import ValidationError, validate
 
 from iqs_scan.foundation import contract_validation as cv
 

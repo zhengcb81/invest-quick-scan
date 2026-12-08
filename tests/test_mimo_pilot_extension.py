@@ -5,8 +5,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from iqs_scan.experiments import batching_benchmark as b
 from iqs_scan.experiments import batching_benchmark_archive as a

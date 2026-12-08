@@ -14,14 +14,13 @@ from __future__ import annotations
 
 from typing import Mapping
 
-from .canonical_json import digest as canonical_digest
-
 from ._contract_shared import (
     _listing_datetime,
     _validate_draft7,
     _validate_effective_interval,
 )
 from ._schema_resources import read_schema_json
+from .canonical_json import digest as canonical_digest
 
 API_PROTOCOL = "iqs.analysis-subject-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({

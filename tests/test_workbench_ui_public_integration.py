@@ -3,21 +3,25 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
-
-import pytest
 import queue
 import shutil
 import subprocess
 import sys
 import threading
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from urllib.request import urlopen
+
+import pytest
 
 from iqs_scan.workbench.dashboard_http import product_handler
 from iqs_scan.workbench.dashboard_service import DashboardService
 from iqs_scan.workbench.open_dashboard import _handler as static_handler
-from iqs_scan.workbench.workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
+from iqs_scan.workbench.workbench_snapshot import (
+    build_workbench_snapshot,
+    load_workbench_snapshot,
+    write_workbench_snapshot,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
