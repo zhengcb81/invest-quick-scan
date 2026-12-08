@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import socket
+import subprocess
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -514,8 +515,26 @@ for label, value in (("zero", 0), ("bool", True), ("negative", -1)):
     except ValueError as error:
         refusals[label] = str(error)
 accepted = routing.enforce_route_budget({"marker": "ok"}, 24)
+
+# Every frozen historical release must stay cold-readable, byte-stable and
+# distinct from the current one; nothing may be mutated by reading it.
+frozen = {}
+for path in sorted((root / "questions" / "releases" / "packages").glob("pkg_*.json")):
+    before = path.read_bytes()
+    historical_package, historical_modules, historical_release, _ = (
+        module_registry.load_package(path.stem, root=root)
+    )
+    after = path.read_bytes()
+    frozen[path.stem] = {
+        "package_id": historical_package["package_id"],
+        "release_id": historical_release["release_id"],
+        "modules": len(historical_modules),
+        "question_floor": routing.minimum_question_count(historical_modules),
+        "unchanged": before == after,
+    }
 print(json.dumps({
     "package_id": package["package_id"],
+    "release_id": release["release_id"],
     "module_count": len(modules),
     "minimum": routing.minimum_question_count(modules),
     "closure": closure,
@@ -523,6 +542,9 @@ print(json.dumps({
     "refusals": refusals,
     "accepted": accepted,
     "authority_bytes": sorted(release)[:6],
+    "frozen_count": len(frozen),
+    "frozen": frozen,
+    "current_in_frozen": package["package_id"] in frozen,
 }))
 """
 
@@ -545,6 +567,17 @@ def test_routing_dependency_closure_and_dispatch_budget_boundary(tmp_path):
     assert set(facts["refusals"]) == {"zero", "bool", "negative"}
     for message in facts["refusals"].values():
         assert "max_questions must be a positive integer" in message
+
+    # 铁律3: the frozen historical release list stays cold-readable and unmutated.
+    assert facts["frozen_count"] >= 2, facts["frozen_count"]
+    assert facts["current_in_frozen"] is True, facts["frozen"]
+    for package_id, entry in facts["frozen"].items():
+        assert entry["package_id"] == package_id
+        assert entry["release_id"].startswith("modrel_")
+        assert entry["modules"] > 0
+        assert entry["question_floor"] >= 1
+        assert entry["unchanged"] is True, f"reading a frozen release mutated it: {package_id}"
+    assert facts["release_id"].startswith("modrel_")
 
     # The dispatch budget is really enforced by the composing CLI, and an
     # explicit small budget is honoured exactly while a large one is capped by
@@ -592,3 +625,82 @@ def test_routing_dependency_closure_and_dispatch_budget_boundary(tmp_path):
     assert refused["status"] == "rejected"
     assert refused["coverage_gaps"]
     assert not (tmp_path / "budget-gap" / "manifest.json").exists()
+
+
+@pytest.mark.e2e_offline
+def test_question_bank_dispatch_validates_identically_with_zero_network_and_writes(tmp_path):
+    """The real dispatch contract validates a released bank with 0 requests and 0 writes."""
+    bank = tmp_path / "bank-standard"
+    profile = support.write_json(tmp_path / "dispatch-profile.json", PROFILE)
+    composed = support.run_cli(
+        "question_sets.py",
+        args=["compose", "--profile", profile, "--mode", "quick",
+              "--out-dir", bank, "--answer-format", "standard-1",
+              "--now-utc", "2026-12-08T00:00:00Z"],
+    )
+    assert composed.returncode == 0, support.stderr_text(composed)[-2000:]
+    composed_report = support.json_document_stdout(composed, context="compose standard-1")
+    assert composed_report["question_count"] > 0
+    manifest_path = bank / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["answer_format"] == "standard-1"
+    question_ids = [question["id"] for question in manifest["questions"]]
+    assert len(question_ids) == composed_report["question_count"]
+
+    def dispatch(operation: str, payload) -> tuple[subprocess.CompletedProcess[bytes], dict]:
+        request = support.write_json(tmp_path / f"dispatch-{operation}.json", payload)
+        result = support.run_cli(
+            "subject_dispatch_cli.py",
+            args=["--operation", operation, "--input", request],
+        )
+        return result, support.machine_stdout(result, context=f"dispatch {operation}")
+
+    questions_run, questions = dispatch("questions", {"manifest": manifest})
+    assert questions_run.returncode == 0, support.stderr_text(questions_run)[-1500:]
+    assert questions["protocol"] == "iqs.subject_dispatch_validation/1.0.0"
+    assert questions["operation"] == "questions"
+    assert questions["status"] == "validated"
+    assert questions["API_requests"] == 0
+    assert questions["database_writes"] == 0
+    assert questions["identity_attested"] is False
+    transport = questions["result"]
+    assert transport["question_transport"] == "stockqa.identified_questions/1.0.0"
+    delivered = [item["question_id"] for item in transport["questions"]]
+    assert delivered == question_ids
+    assert all(isinstance(item["text"], str) and item["text"] for item in transport["questions"])
+
+    release_run, release = dispatch("release", {"manifest": manifest})
+    assert release_run.returncode == 0, support.stderr_text(release_run)[-1500:]
+    assert release["status"] == "validated"
+    assert release["API_requests"] == 0
+    assert release["database_writes"] == 0
+    assert release["result"]["module_package_id"] == manifest["module_package_id"]
+    assert release["result"]["release_id"] == manifest["module_release_id"]
+
+    profile_run, execution_profile = dispatch(
+        "execution-profile",
+        {"manifest": manifest, "observation_schema_version": "1.2.0"},
+    )
+    assert profile_run.returncode == 0, support.stderr_text(profile_run)[-1500:]
+    assert execution_profile["status"] == "validated"
+    assert execution_profile["API_requests"] == 0
+    assert execution_profile["database_writes"] == 0
+    assert execution_profile["result"]["observation_schema_version"] == "1.2.0"
+
+    # Negative control: the same bank compiled for the legacy format is refused,
+    # so the standard-1 gate above is a real contract and not a free pass.
+    legacy_bank = tmp_path / "bank-legacy"
+    legacy = support.run_cli(
+        "compose_company_bank.py",
+        args=["--profile", profile, "--out-dir", legacy_bank,
+              "--now-utc", "2026-12-08T00:00:00Z", "--allow-coverage-gap"],
+    )
+    assert legacy.returncode == 0, support.stderr_text(legacy)[-1500:]
+    legacy_manifest = json.loads((legacy_bank / "manifest.json").read_text(encoding="utf-8"))
+    assert legacy_manifest["answer_format"] != "standard-1"
+    legacy_run, legacy_reply = dispatch("questions", {"manifest": legacy_manifest})
+    assert legacy_run.returncode == 2
+    assert legacy_reply["status"] == "rejected"
+    assert legacy_reply["error_code"] == "subject_dispatch_contract_rejected"
+    assert legacy_reply["API_requests"] == 0
+    assert legacy_reply["database_writes"] == 0

@@ -32,6 +32,24 @@ import pytest
 #: The documented default workbench port a port-less run would try to bind.
 DEFAULT_WORKBENCH_PORT = 8766
 
+#: The fourteen ``IQS_*`` variables ``IQSSettings.from_env`` resolves dynamically.
+DYNAMIC_ENV_VARS = (
+    "IQS_WORKBENCH_PORT",
+    "IQS_STOCKWIKI_ROOT",
+    "IQS_STOCKQA_ROOT",
+    "IQS_UI_ROOT",
+    "IQS_VIEWER_ROOT",
+    "IQS_MODULE_PACKAGE_ID",
+    "IQS_EXECUTION_CALL_TIMEOUT_SECONDS",
+    "IQS_RECORD_LOCK_TIMEOUT_SECONDS",
+    "IQS_DASHBOARD_MAX_BODY_BYTES",
+    "IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS",
+    "IQS_DASHBOARD_SETUP_MAX_BYTES",
+    "IQS_RUNTIME_LOG_MAX_BYTES",
+    "IQS_RUNTIME_LOG_BACKUP_COUNT",
+    "IQS_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS",
+)
+
 #: Tokens that a real environment can carry but a strict int parser must reject.
 PORT_TOKENS = {
     "true": "true",
@@ -548,3 +566,67 @@ def test_refused_startup_redacts_credentials_everywhere(tmp_path, case_id):
     assert "[REDACTED]" in err, f"stderr carries no redaction marker: {err[-400:]!r}"
     assert secret not in _durable_text(case.runs_root), "the secret leaked to the durable journal"
     assert secret not in _durable_text(case.state_root), "the secret leaked to the state root"
+
+
+_NON_STRING_ENV_PROGRAM = """
+import json, sys
+from iqs_scan.foundation.api import IQSSettings
+
+non_string = json.loads(sys.argv[1])
+accepted, refused = [], {}
+for key, value in non_string.items():
+    try:
+        IQSSettings.from_env({key: value})
+        accepted.append(key)
+    except ValueError as error:
+        refused[key] = str(error)
+control = IQSSettings.from_env({"IQS_WORKBENCH_PORT": "8891"}).workbench_port
+print(json.dumps({"accepted": accepted, "refused": refused, "control_port": control}))
+"""
+
+#: Non-``str`` values that no real OS environment can carry, so they are handed
+#: to the documented ``IQSSettings.from_env(mapping)`` API inside a real process.
+_NON_STRING_ENV_VALUES = {
+    "IQS_WORKBENCH_PORT": 8766,
+    "IQS_STOCKWIKI_ROOT": 123,
+    "IQS_STOCKQA_ROOT": 1.5,
+    "IQS_UI_ROOT": ["root"],
+    "IQS_VIEWER_ROOT": {"root": "x"},
+    "IQS_MODULE_PACKAGE_ID": True,
+    "IQS_EXECUTION_CALL_TIMEOUT_SECONDS": 12.5,
+    "IQS_RECORD_LOCK_TIMEOUT_SECONDS": 2.5,
+    "IQS_DASHBOARD_MAX_BODY_BYTES": 4096,
+    "IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS": 3.5,
+    "IQS_DASHBOARD_SETUP_MAX_BYTES": 2048,
+    "IQS_RUNTIME_LOG_MAX_BYTES": 1024,
+    "IQS_RUNTIME_LOG_BACKUP_COUNT": 3,
+    "IQS_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS": 6.5,
+}
+
+
+@pytest.mark.e2e_offline
+def test_non_string_env_values_cannot_cross_the_settings_boundary(tmp_path):
+    """No ``IQS_*`` variable may accept a non-``str`` value from the environment mapping.
+
+    An OS environment only ever holds strings, so the non-``str`` class cannot be
+    delivered as a real env var. It is instead driven through the published
+    ``IQSSettings.from_env(mapping)`` contract in a real interpreter, which is
+    the same boundary the process uses when ``env`` is ``None``.
+    """
+    assert set(_NON_STRING_ENV_VALUES) == set(DYNAMIC_ENV_VARS), (
+        "the non-str sweep must cover every dynamically resolved IQS_* variable"
+    )
+    program = support.write_text(tmp_path / "non_string_env.py", _NON_STRING_ENV_PROGRAM)
+    result = support.run_cli(
+        [sys.executable, "-B", "-X", "utf8", str(program),
+         json.dumps(_NON_STRING_ENV_VALUES)],
+        env=support.clean_env(),
+    )
+    assert result.returncode == 0, support.stderr_text(result)[-1500:]
+    report = support.machine_stdout(result, context="non-string env")
+    assert report["accepted"] == [], f"non-string values were accepted: {report['accepted']}"
+    assert set(report["refused"]) == set(_NON_STRING_ENV_VALUES)
+    for key, message in report["refused"].items():
+        assert message == f"{key} must be a string", (key, message)
+    # Positive control: the same keys as strings are genuinely accepted.
+    assert report["control_port"] == 8891
