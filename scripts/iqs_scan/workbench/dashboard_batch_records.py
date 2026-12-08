@@ -16,7 +16,7 @@ from typing import Protocol
 from ..foundation.api import (
     DEFAULT_SETTINGS,
     atomic_write_bytes,
-    is_transient_windows_sharing_error,
+    is_transient_windows_read_sharing_error,
     loads_strict_json,
 )
 from .dashboard_job_catalog import read_job_catalog
@@ -53,7 +53,7 @@ def read_batch_file(path):
             raw = path.read_bytes()
             break
         except PermissionError as error:
-            if not is_transient_windows_sharing_error(error) or attempt == 7:
+            if not is_transient_windows_read_sharing_error(error, path) or attempt == 7:
                 raise
             time.sleep(min(0.005 * 2 ** attempt, 0.04))
     if len(raw) > MAX_RECORD_BYTES:

@@ -4,10 +4,10 @@ from __future__ import annotations
 import argparse
 import html
 import json
-import os
 import shutil
 from pathlib import Path
 
+from iqs_scan.foundation.api import IQSSettings
 from iqs_scan.questions import api as question_sets
 
 from .thin_scan import default_basic_questions
@@ -28,14 +28,16 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--date", default=os.environ.get("IQS_THIN_SCAN_DATE"),
-                        help="Optional run date suffix (matches thin-scan-*-<date>)")
-    parser.add_argument("--run-glob", default=os.environ.get("IQS_THIN_SCAN_GLOB"),
-                        help="Explicit glob pattern under --runs (default: thin-scan-* or thin-scan-*-<date>)")
+    parser.add_argument("--date", default=None,
+                        help="Optional run date suffix (matches thin-scan-*-<date>; or set IQS_THIN_SCAN_DATE)")
+    parser.add_argument("--run-glob", default=None,
+                        help="Explicit glob pattern under --runs (default: thin-scan-* or thin-scan-*-<date>; or set IQS_THIN_SCAN_GLOB)")
     parser.add_argument("--names-file", type=Path, default=None,
                         help="Optional JSON mapping from run directory slug to display name")
     args = parser.parse_args(argv)
-    pattern = args.run_glob or (f"thin-scan-*-{args.date}" if args.date else "thin-scan-*")
+    run_date = args.date if args.date is not None else (IQSSettings.read_env_str("IQS_THIN_SCAN_DATE") or None)
+    run_glob = args.run_glob if args.run_glob is not None else (IQSSettings.read_env_str("IQS_THIN_SCAN_GLOB") or None)
+    pattern = run_glob or (f"thin-scan-*-{run_date}" if run_date else "thin-scan-*")
     names = _load_name_overrides(args.names_file)
     args.out.mkdir(parents=True, exist_ok=True)
     companies = []

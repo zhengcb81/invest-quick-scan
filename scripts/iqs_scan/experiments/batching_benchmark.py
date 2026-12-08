@@ -341,7 +341,10 @@ def read_key(name):
 
 def resolve_stockqa_root(stockqa_root: Path | str | None = None) -> Path:
     if stockqa_root is not None:
-        return Path(stockqa_root).expanduser().resolve()
+        explicit = str(stockqa_root).strip()
+        if not explicit or '\0' in explicit:
+            raise ValueError('stockqa_root_required: provide --stockqa-root or set IQS_STOCKQA_ROOT')
+        return Path(explicit).expanduser().resolve()
     configured = IQSSettings.read_env_str('IQS_STOCKQA_ROOT')
     if not configured:
         raise ValueError('stockqa_root_required: provide --stockqa-root or set IQS_STOCKQA_ROOT')

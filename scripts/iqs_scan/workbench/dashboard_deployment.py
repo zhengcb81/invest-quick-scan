@@ -21,7 +21,7 @@ from .dashboard_delivery_jobs import (
 from .dashboard_execution import ExecutionGateway
 from .dashboard_import_delivery import deliver_scope
 from .dashboard_job_facade import OwnerJobFacade
-from .dashboard_jobs import DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS, PreparationJobs
+from .dashboard_jobs import PreparationJobs
 from .dashboard_owner import OwnerGateway
 from .dashboard_prepare import PrepareGateway
 from .dashboard_request_ports import (
@@ -111,7 +111,7 @@ class _DeploymentRuntime:
                     partial(self.__on_prepared, deployment=deepcopy(self.__settings)),
                     diagnostic_root=self.__state_root,
                     record_lock_timeout_seconds=self.__settings["prepare"].get(
-                        "record_lock_timeout_seconds", DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS,
+                        "record_lock_timeout_seconds",
                     ),
                 )
             return self.__jobs

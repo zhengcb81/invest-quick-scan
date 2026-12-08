@@ -12,8 +12,9 @@ from pathlib import Path
 
 from ..foundation.api import (
     DEFAULT_SETTINGS,
+    IQSSettings,
     atomic_write_json,
-    is_transient_windows_sharing_error,
+    is_transient_windows_read_sharing_error,
     loads_strict_json,
     operation_scope,
     read_owned_operation_failure,
@@ -42,11 +43,20 @@ def _now():
 class PreparationJobs:
     def __init__(
         self, preparer, state_root, on_prepared, *, diagnostic_root=None,
-        record_lock_timeout_seconds=DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS,
+        record_lock_timeout_seconds=None,
     ):
         self.preparer, self.state_root, self.on_prepared = preparer, Path(state_root), on_prepared
         self.diagnostic_root = Path(diagnostic_root or state_root)
-        self.record_lock_timeout_seconds = record_lock_timeout_seconds
+        self.record_lock_timeout_seconds = (
+            IQSSettings.read_env_float(
+                "IQS_RECORD_LOCK_TIMEOUT_SECONDS",
+                DEFAULT_RECORD_LOCK_TIMEOUT_SECONDS,
+                min_value=0.0,
+                max_value=float(DEFAULT_SETTINGS.dashboard_timeout_seconds_max),
+            )
+            if record_lock_timeout_seconds is None
+            else record_lock_timeout_seconds
+        )
         self.session = uuid.uuid4().hex
         self._threads = {}
         self._mutex = threading.RLock()
@@ -68,7 +78,7 @@ class PreparationJobs:
                     raw = path.read_bytes()
                     break
                 except PermissionError as error:
-                    if not is_transient_windows_sharing_error(error) or attempt == 7:
+                    if not is_transient_windows_read_sharing_error(error, path) or attempt == 7:
                         raise
                     time.sleep(min(.005 * 2 ** attempt, .04))
             if len(raw) > DEFAULT_SETTINGS.max_record_bytes:

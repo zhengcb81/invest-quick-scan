@@ -3,11 +3,18 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 API_PROTOCOL = "iqs.settings-api/1.0.0"
 DEFAULT_WORKBENCH_PORT = 8766
+MIN_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS = 2.0
+
+_ASCII_INT_RE = re.compile(r"[+-]?[0-9]+")
+_ASCII_FLOAT_RE = re.compile(
+    r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?",
+)
 
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL",
@@ -56,7 +63,10 @@ def _validate_float(
 ) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{name} must be a finite number (bool rejected)")
-    numeric = float(value)
+    try:
+        numeric = float(value)
+    except OverflowError as error:
+        raise ValueError(f"{name} must be finite (overflow rejected)") from error
     if not math.isfinite(numeric):
         raise ValueError(f"{name} must be finite (NaN/Inf rejected)")
     if strictly_positive and numeric <= 0:
@@ -99,6 +109,34 @@ def _validate_optional_nonempty_str(name: str, value: object) -> str | None:
     if not isinstance(value, str) or not value.strip() or "\0" in value:
         raise ValueError(f"{name} must be a non-empty string")
     return value.strip()
+
+
+def _read_raw_env(key: str, env: Mapping[str, str] | None) -> str | None:
+    source = os.environ if env is None else env
+    raw: object = source.get(key)
+    if raw is None:
+        return None
+    if not isinstance(raw, str):
+        raise ValueError(f"{key} must be a string")
+    return raw
+
+
+def _parse_ascii_int(key: str, stripped: str) -> int:
+    if _ASCII_INT_RE.fullmatch(stripped) is None:
+        raise ValueError(f"{key} must be an integer")
+    try:
+        return int(stripped)
+    except ValueError as error:
+        raise ValueError(f"{key} must be an integer") from error
+
+
+def _parse_ascii_float(key: str, stripped: str) -> float:
+    if _ASCII_FLOAT_RE.fullmatch(stripped) is None:
+        raise ValueError(f"{key} must be a finite number")
+    try:
+        return float(stripped)
+    except (ValueError, OverflowError) as error:
+        raise ValueError(f"{key} must be a finite number") from error
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +189,12 @@ class IQSSettings:
         timeout_max = _validate_int(
             "dashboard_timeout_seconds_max", self.dashboard_timeout_seconds_max, min_value=1,
         )
+        try:
+            timeout_max_float = float(timeout_max)
+        except OverflowError as error:
+            raise ValueError("dashboard_timeout_seconds_max must fit in a finite float") from error
+        if not math.isfinite(timeout_max_float):
+            raise ValueError("dashboard_timeout_seconds_max must fit in a finite float")
         _validate_int(
             "dashboard_timeout_seconds",
             self.dashboard_timeout_seconds,
@@ -161,7 +205,7 @@ class IQSSettings:
             "owner_default_timeout_seconds",
             self.owner_default_timeout_seconds,
             min_value=1.0,
-            max_value=float(timeout_max),
+            max_value=timeout_max_float,
         )
         _validate_float(
             "execution_call_timeout_seconds",
@@ -191,7 +235,7 @@ class IQSSettings:
             "record_lock_timeout_seconds",
             self.record_lock_timeout_seconds,
             min_value=0.0,
-            max_value=float(timeout_max),
+            max_value=timeout_max_float,
         )
 
         _validate_int("http_max_body_bytes", self.http_max_body_bytes, min_value=1)
@@ -216,7 +260,7 @@ class IQSSettings:
         _validate_float(
             "runtime_log_lock_timeout_seconds",
             self.runtime_log_lock_timeout_seconds,
-            min_value=0.0,
+            min_value=MIN_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS,
         )
 
         _validate_int("thin_scan_source_summary_limit", self.thin_scan_source_summary_limit, min_value=1)
@@ -238,8 +282,7 @@ class IQSSettings:
         *,
         env: Mapping[str, str] | None = None,
     ) -> str:
-        source = os.environ if env is None else env
-        raw = source.get(key)
+        raw = _read_raw_env(key, env)
         if raw is None:
             return _validate_path_str(key, default)
         return _validate_path_str(key, raw.strip())
@@ -250,8 +293,7 @@ class IQSSettings:
         *,
         env: Mapping[str, str] | None = None,
     ) -> str | None:
-        source = os.environ if env is None else env
-        raw = source.get(key)
+        raw = _read_raw_env(key, env)
         if raw is None or not raw.strip():
             return None
         return _validate_optional_nonempty_str(key, raw)
@@ -265,14 +307,10 @@ class IQSSettings:
         max_value: int | None = None,
         env: Mapping[str, str] | None = None,
     ) -> int:
-        source = os.environ if env is None else env
-        raw = source.get(key)
+        raw = _read_raw_env(key, env)
         if raw is None or not raw.strip():
             return _validate_int(key, default, min_value=min_value, max_value=max_value)
-        try:
-            parsed = int(raw.strip())
-        except ValueError as error:
-            raise ValueError(f"{key} must be an integer") from error
+        parsed = _parse_ascii_int(key, raw.strip())
         return _validate_int(key, parsed, min_value=min_value, max_value=max_value)
 
     @staticmethod
@@ -283,17 +321,13 @@ class IQSSettings:
         max_value: int | None = None,
         env: Mapping[str, str] | None = None,
     ) -> int | None:
-        source = os.environ if env is None else env
-        raw = source.get(key)
+        raw = _read_raw_env(key, env)
         if raw is None:
             return None
         stripped = raw.strip()
         if not stripped:
             raise ValueError(f"{key} must be an integer")
-        try:
-            parsed = int(stripped)
-        except ValueError as error:
-            raise ValueError(f"{key} must be an integer") from error
+        parsed = _parse_ascii_int(key, stripped)
         return _validate_int(key, parsed, min_value=min_value, max_value=max_value)
 
     @staticmethod
@@ -306,8 +340,7 @@ class IQSSettings:
         strictly_positive: bool = False,
         env: Mapping[str, str] | None = None,
     ) -> float:
-        source = os.environ if env is None else env
-        raw = source.get(key)
+        raw = _read_raw_env(key, env)
         if raw is None or not raw.strip():
             return _validate_float(
                 key,
@@ -316,10 +349,7 @@ class IQSSettings:
                 max_value=max_value,
                 strictly_positive=strictly_positive,
             )
-        try:
-            parsed = float(raw.strip())
-        except ValueError as error:
-            raise ValueError(f"{key} must be a finite number") from error
+        parsed = _parse_ascii_float(key, raw.strip())
         return _validate_float(
             key,
             parsed,
@@ -337,17 +367,13 @@ class IQSSettings:
         strictly_positive: bool = False,
         env: Mapping[str, str] | None = None,
     ) -> float | None:
-        source = os.environ if env is None else env
-        raw = source.get(key)
+        raw = _read_raw_env(key, env)
         if raw is None:
             return None
         stripped = raw.strip()
         if not stripped:
             raise ValueError(f"{key} must be a finite number")
-        try:
-            parsed = float(stripped)
-        except ValueError as error:
-            raise ValueError(f"{key} must be a finite number") from error
+        parsed = _parse_ascii_float(key, stripped)
         return _validate_float(
             key,
             parsed,
@@ -412,7 +438,7 @@ class IQSSettings:
             runtime_log_lock_timeout_seconds=cls.read_env_float(
                 "IQS_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS",
                 DEFAULT_SETTINGS.runtime_log_lock_timeout_seconds,
-                min_value=0.0,
+                min_value=MIN_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS,
                 env=env,
             ),
         )

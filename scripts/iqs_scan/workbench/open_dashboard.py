@@ -145,29 +145,37 @@ def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
 
 def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
     parser = RuntimeArgumentParser(description="本机公司快扫工作台；浏览不调用模型，启动不运行测试。")
-    env_ui_root = IQSSettings.read_env_str("IQS_UI_ROOT")
-    resolved_default_ui_root = (
-        default_ui_root
-        if default_ui_root is not None
-        else (Path(env_ui_root) if env_ui_root else None)
-    )
-    try:
-        default_port = IQSSettings.read_env_int(
-            "IQS_WORKBENCH_PORT", DEFAULT_SETTINGS.workbench_port, min_value=0, max_value=65535,
-        )
-    except ValueError as error:
-        parser.error(str(error))
-    parser.add_argument("--ui-root", type=Path, default=resolved_default_ui_root,
+    parser.add_argument("--ui-root", type=Path, default=None,
                         help="UI源码仓，只读取 src/app 静态文件；也可通过 IQS_UI_ROOT 指定")
     parser.add_argument("--data-root", type=Path, default=default_data_root,
                         required=default_data_root is None, help="IQS配置、题库与运行数据根目录")
-    parser.add_argument("--port", type=int, default=default_port, help="本机端口；0 表示由系统分配")
+    parser.add_argument(
+        "--port", type=int, default=None,
+        help=f"本机端口；0 表示由系统分配（默认 {DEFAULT_SETTINGS.workbench_port}，可通过 IQS_WORKBENCH_PORT 覆盖）",
+    )
     parser.add_argument("--no-refresh", action="store_true", help="仅读取已有展示快照，不重新读取owner或写快照")
     parser.add_argument("--dashboard-config", type=Path, help="本机owner与执行配置；默认config/dashboard.local.json")
     parser.add_argument("--plan", action="store_true", help="显示启动范围，不读取owner、不写快照、不启动服务")
     args = parser.parse_args(argv)
+    if args.port is None:
+        try:
+            args.port = IQSSettings.read_env_int(
+                "IQS_WORKBENCH_PORT", DEFAULT_SETTINGS.workbench_port, min_value=0, max_value=65535,
+            )
+        except ValueError as error:
+            parser.error(str(error))
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
+    if args.ui_root is None:
+        if default_ui_root is not None:
+            args.ui_root = Path(default_ui_root)
+        else:
+            try:
+                env_ui_root = IQSSettings.read_env_str("IQS_UI_ROOT")
+            except ValueError as error:
+                parser.error(str(error))
+            if env_ui_root:
+                args.ui_root = Path(env_ui_root)
 
     if args.ui_root is None:
         record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)

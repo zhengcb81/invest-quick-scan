@@ -1,11 +1,14 @@
 """Small shared UTF-8 JSON file helpers for local configuration and artifacts."""
 from __future__ import annotations
 
+import errno
 import json
 import math
 import os
+import stat
 import time
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +20,7 @@ PUBLIC_API_EXPORTS = frozenset({
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "is_transient_windows_read_sharing_error",
     "is_transient_windows_sharing_error",
     "loads_strict_json",
     "physical_path",
@@ -26,7 +30,8 @@ PUBLIC_API_EXPORTS = frozenset({
 })
 
 _TRANSIENT_WINERRORS = frozenset({5, 32, 33})
-_REPLACE_BACKOFF_DELAYS: tuple[float | None, ...] = (
+_DEFAULT_REPLACE_MAX_ATTEMPTS = 8
+_DEFAULT_REPLACE_DELAYS: tuple[float, ...] = (
     0.005,
     0.01,
     0.02,
@@ -34,7 +39,6 @@ _REPLACE_BACKOFF_DELAYS: tuple[float | None, ...] = (
     0.04,
     0.04,
     0.04,
-    None,
 )
 
 
@@ -51,6 +55,27 @@ def is_transient_windows_sharing_error(error: OSError) -> bool:
     return _is_windows_runtime() and getattr(error, "winerror", None) in _TRANSIENT_WINERRORS
 
 
+def is_transient_windows_read_sharing_error(
+    error: OSError,
+    path: Path | str | None = None,
+) -> bool:
+    """Return True for NT transient sharing errors raised by file open()/read_bytes().
+
+    CPython's Windows ``os.replace()`` sets ``error.winerror`` via Win32 ``MoveFileExW``,
+    whereas ``open()`` / ``Path.read_bytes()`` goes through MSVCRT ``_wopen()`` which maps
+    transient ``ERROR_SHARING_VIOLATION`` / ``ERROR_ACCESS_DENIED`` to ``errno.EACCES`` with
+    ``winerror=None``. Existing directories and non-transient WinErrors are never retried.
+    """
+    if not _is_windows_runtime():
+        return False
+    if path is not None and _is_existing_directory(path):
+        return False
+    winerror = getattr(error, "winerror", None)
+    if winerror is not None:
+        return winerror in _TRANSIENT_WINERRORS
+    return error.errno == errno.EACCES
+
+
 def physical_path(path: Path | str) -> Path:
     """Convert only at the local I/O boundary so Windows can open long owner roots."""
     result = Path(path)
@@ -64,19 +89,65 @@ def physical_path(path: Path | str) -> Path:
     return Path("\\\\?\\" + absolute)
 
 
-def replace_after_readers_close(source: Path | str, destination: Path | str) -> None:
+def _is_existing_directory(path: Path | str) -> bool:
+    """Return True if path is an existing real directory without following symlinks."""
+    try:
+        return stat.S_ISDIR(os.lstat(path).st_mode)
+    except OSError:
+        return False
+
+
+def _validate_replace_retry_bounds(
+    max_attempts: int,
+    delays: Sequence[float],
+) -> tuple[int, tuple[float, ...]]:
+    if isinstance(max_attempts, bool) or not isinstance(max_attempts, int) or max_attempts < 1:
+        raise ValueError("max_attempts must be an integer >= 1 (bool rejected)")
+    if not isinstance(delays, Sequence) or isinstance(delays, (str, bytes, bytearray)):
+        raise ValueError("delays must be a sequence of finite non-negative numbers")
+    validated_delays: list[float] = []
+    for item in delays:
+        if isinstance(item, bool) or not isinstance(item, (int, float)):
+            raise ValueError("delays must contain finite non-negative numbers (bool rejected)")
+        try:
+            numeric = float(item)
+        except OverflowError as error:
+            raise ValueError("delays must contain finite non-negative numbers") from error
+        if not math.isfinite(numeric) or numeric < 0.0:
+            raise ValueError("delays must contain finite non-negative numbers")
+        validated_delays.append(numeric)
+    if max_attempts > 1 and not validated_delays:
+        raise ValueError("delays must be non-empty when max_attempts > 1")
+    return max_attempts, tuple(validated_delays)
+
+
+def replace_after_readers_close(
+    source: Path | str,
+    destination: Path | str,
+    *,
+    max_attempts: int = _DEFAULT_REPLACE_MAX_ATTEMPTS,
+    delays: Sequence[float] = _DEFAULT_REPLACE_DELAYS,
+) -> None:
     """Publish a completed local file despite transient Windows reader sharing.
 
     Retries are strictly bounded and NT-only for WinError in {5, 32, 33}.
-    Non-transient or POSIX PermissionError fails immediately without sleeping.
+    Non-transient errors, WinError 5 targeting an existing directory, and POSIX
+    PermissionError fail immediately without sleeping.
     """
-    for delay in _REPLACE_BACKOFF_DELAYS:
+    attempts_limit, backoff_delays = _validate_replace_retry_bounds(max_attempts, delays)
+    for attempt in range(attempts_limit):
         try:
             os.replace(source, destination)
             return
         except PermissionError as error:
-            if delay is None or not is_transient_windows_sharing_error(error):
+            winerror = getattr(error, "winerror", None)
+            if (
+                attempt + 1 >= attempts_limit
+                or not is_transient_windows_sharing_error(error)
+                or (winerror == 5 and _is_existing_directory(destination))
+            ):
                 raise
+            delay = backoff_delays[min(attempt, len(backoff_delays) - 1)]
             time.sleep(delay)
 
 
@@ -133,7 +204,7 @@ def atomic_write_json(
     atomic_write_bytes(
         target,
         (serialized + "\n").encode("utf-8"),
-        suffix=target.suffix or ".tmp",
+        suffix=".tmp",
     )
 
 

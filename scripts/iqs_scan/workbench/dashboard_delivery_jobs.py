@@ -5,7 +5,6 @@ import copy
 import hashlib
 import json
 import logging
-import os
 import re
 import threading
 import time
@@ -18,10 +17,13 @@ from pathlib import Path
 from typing import Any
 
 from ..foundation.api import (
+    DEFAULT_SETTINGS,
+    atomic_write_bytes,
+    is_transient_windows_read_sharing_error,
+    loads_strict_json,
     operation_scope,
     read_owned_operation_failure,
     record_operation_failure,
-    replace_after_readers_close,
 )
 from .dashboard_job_catalog import read_job_catalog
 from .dashboard_locks import ControlBusyError, control_lock
@@ -170,9 +172,12 @@ class DeliveryJobs:
         return self.state_root/(job_id+'.json')
 
     def _read_record(self, path):
-        raw=path.read_bytes()
-        if len(raw)>16*1024*1024: raise ValueError('large')
-        value=json.loads(raw.decode('utf8'))
+        raw = path.read_bytes()
+        if len(raw) > DEFAULT_SETTINGS.max_record_bytes:
+            raise ValueError('large')
+        value = loads_strict_json(raw.decode('utf8'))
+        if not isinstance(value, dict):
+            raise ValueError('invalid')
         if (value.get('protocol')!='iqs.delivery_job/1.0.0' or value.get('job_id')!=path.stem
             or re.fullmatch('[a-f0-9]{64}',str(value.get('deployment_sha256',''))) is None
             or value.get('state') not in {'running','partial','completed','abandoned'}
@@ -234,7 +239,9 @@ class DeliveryJobs:
                     value['history_bundle_references_verified']=verified
                 return value
             except PermissionError as source_error:
-                if attempt<7: time.sleep(.01);continue
+                if is_transient_windows_read_sharing_error(source_error, path) and attempt < 7:
+                    time.sleep(.01)
+                    continue
                 raise DeliveryJobError('delivery_reference_busy','交付记录暂不可读；不会按空任务重做。') from source_error
             except FileNotFoundError as source_error:
                 raise DeliveryJobError('delivery_job_unknown','没有该交付任务。',404) from source_error
@@ -282,17 +289,11 @@ class DeliveryJobs:
             self.__active.binding = previous
             binding.close()
 
-    def _persist(self,path,value):
-        raw=json.dumps(value,ensure_ascii=False,allow_nan=False,indent=2)
-        if len(raw.encode('utf8'))>16*1024*1024:
-            raise DeliveryJobError('delivery_reference_too_large','交付引用超过上限；原ACK保留，不能写入不可恢复记录。')
-        temporary=path.with_suffix('.'+uuid.uuid4().hex+'.tmp')
-        try:
-            with temporary.open('x',encoding='utf8',newline='\n') as stream:
-                stream.write(raw)
-                stream.flush();os.fsync(stream.fileno())
-            replace_after_readers_close(temporary, path)
-        finally: temporary.unlink(missing_ok=True)
+    def _persist(self, path, value):
+        raw = json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2).encode('utf8')
+        if len(raw) > DEFAULT_SETTINGS.max_record_bytes:
+            raise DeliveryJobError('delivery_reference_too_large', '交付引用超过上限；原ACK保留，不能写入不可恢复记录。')
+        atomic_write_bytes(path, raw)
 
     def submit(self, payload, *, attempt=None):
         attempt = _DeliveryAttempt(self.execution, self.deliver_scope) if attempt is None else attempt

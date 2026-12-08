@@ -1,25 +1,30 @@
 """Phase-4 hardening tests: no sibling guesses, port 8766 & IQSSettings, atomic JSON I/O."""
 from __future__ import annotations
 
+import errno
 import json
 import os
 import sqlite3
 from contextlib import closing
+from dataclasses import FrozenInstanceError
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
 from iqs_scan.execution import owner_job_cli, thin_compare, thin_median
 from iqs_scan.experiments import batching_benchmark
-from iqs_scan.foundation import json_io
+from iqs_scan.foundation import json_io, runtime_log
 from iqs_scan.foundation.api import (
     DEFAULT_SETTINGS,
     DEFAULT_WORKBENCH_PORT,
     DuplicateJsonKeyError,
     IQSSettings,
+    RotatingJsonlWriter,
     atomic_write_bytes,
     atomic_write_json,
     atomic_write_text,
+    is_transient_windows_read_sharing_error,
     load_settings,
     loads_strict_json,
     replace_after_readers_close,
@@ -28,6 +33,9 @@ from iqs_scan.foundation.api import (
 from iqs_scan.tools import one_click, status_report
 from iqs_scan.workbench import (
     dashboard_configuration,
+    dashboard_delivery_jobs,
+    dashboard_deployment,
+    dashboard_jobs,
     dashboard_prepare,
     open_dashboard,
     view_quick_scan,
@@ -129,6 +137,10 @@ def test_batching_benchmark_does_not_guess_sibling_stockqa_when_env_unset(tmp_pa
     explicit_arg.mkdir()
     assert batching_benchmark.resolve_stockqa_root(explicit_arg) == explicit_arg.resolve()
 
+    for blank in ("", "   ", "\t\n"):
+        with pytest.raises(ValueError, match="stockqa_root_required"):
+            batching_benchmark.resolve_stockqa_root(blank)
+
 
 # ---------------------------------------------------------------------------
 # IQS-02: Port 8766, IQSSettings strict validation, parameterized package & dates
@@ -169,6 +181,19 @@ def test_default_workbench_port_is_8766_and_help_reflects_it(tmp_path, monkeypat
     ) == 2
     assert captured_ports == [8766]
 
+    # --help and explicit --port must not be blocked by an invalid IQS_WORKBENCH_PORT env var.
+    monkeypatch.setenv("IQS_WORKBENCH_PORT", "not-a-port")
+    with pytest.raises(SystemExit) as dash_help:
+        open_dashboard._main(["--help"], default_data_root=tmp_path)
+    assert dash_help.value.code == 0
+    assert "8766" in capsys.readouterr().out
+
+    assert open_dashboard._main(
+        ["--data-root", str(tmp_path), "--ui-root", str(ui), "--port", "8766", "--plan"],
+        default_data_root=tmp_path,
+    ) == 0
+    assert json.loads(capsys.readouterr().out)["listener"] is False
+
 
 @pytest.mark.parametrize("kwargs", [
     {"workbench_port": True},
@@ -184,13 +209,117 @@ def test_default_workbench_port_is_8766_and_help_reflects_it(tmp_path, monkeypat
     {"record_lock_timeout_seconds": float("nan")},
     {"execution_call_timeout_seconds": float("inf")},
     {"runtime_log_lock_timeout_seconds": float("-inf")},
+    {"runtime_log_lock_timeout_seconds": 1.5},
     {"http_setup_upload_timeout_seconds": float("nan")},
     {"http_setup_upload_timeout_seconds": 0.0},
+    {"dashboard_timeout_seconds_max": 10**400},
+    {"record_lock_timeout_seconds": 10**400},
     {"prepare_worker_timeout_seconds": 300, "prepare_native_timeout_seconds": 600},
 ])
 def test_iqs_settings_strict_validation_rejects_bool_nan_inf_and_invalid_ranges(kwargs):
     with pytest.raises(ValueError):
         IQSSettings(**kwargs)
+
+
+def test_iqs_settings_is_frozen_and_rejects_non_str_unicode_and_underscore_env():
+    with pytest.raises(FrozenInstanceError):
+        setattr(DEFAULT_SETTINGS, "workbench_port", 9999)
+
+    for bad_env_value in (8766, True, 123, 2.5):
+        non_str_env = cast(Any, {
+            "IQS_WORKBENCH_PORT": bad_env_value,
+            "IQS_STOCKWIKI_ROOT": bad_env_value,
+            "IQS_MODULE_PACKAGE_ID": bad_env_value,
+            "IQS_DASHBOARD_SETUP_MAX_BYTES": bad_env_value,
+            "IQS_RECORD_LOCK_TIMEOUT_SECONDS": bad_env_value,
+            "IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS": bad_env_value,
+        })
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_str("IQS_STOCKWIKI_ROOT", env=non_str_env)
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_optional_str("IQS_MODULE_PACKAGE_ID", env=non_str_env)
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_int("IQS_WORKBENCH_PORT", 8766, env=non_str_env)
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_optional_int("IQS_DASHBOARD_SETUP_MAX_BYTES", env=non_str_env)
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_float("IQS_RECORD_LOCK_TIMEOUT_SECONDS", 1.0, env=non_str_env)
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_optional_float("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS", env=non_str_env)
+
+    for bad_int in ("٢", "４８", "8_766", "1_000"):
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_int("IQS_WORKBENCH_PORT", 8766, env={"IQS_WORKBENCH_PORT": bad_int})
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_optional_int("IQS_DASHBOARD_SETUP_MAX_BYTES", env={"IQS_DASHBOARD_SETUP_MAX_BYTES": bad_int})
+
+    for bad_float in ("٢", "４８", "１.５", "1_0.5", "1_000"):
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_float("IQS_RECORD_LOCK_TIMEOUT_SECONDS", 1.0, env={"IQS_RECORD_LOCK_TIMEOUT_SECONDS": bad_float})
+        with pytest.raises(ValueError):
+            IQSSettings.read_env_optional_float(
+                "IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS",
+                env={"IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS": bad_float},
+            )
+
+
+def test_dynamic_runtime_wiring_for_record_lock_and_runtime_log_env_vars(tmp_path, monkeypatch):
+    monkeypatch.setenv("IQS_RECORD_LOCK_TIMEOUT_SECONDS", "3.25")
+    jobs = dashboard_jobs.PreparationJobs(object(), tmp_path / "jobs", lambda _r: {})
+    assert jobs.record_lock_timeout_seconds == 3.25
+
+    explicit_jobs = dashboard_jobs.PreparationJobs(
+        object(), tmp_path / "jobs-explicit", lambda _r: {}, record_lock_timeout_seconds=0.5,
+    )
+    assert explicit_jobs.record_lock_timeout_seconds == 0.5
+
+    runtime = dashboard_deployment._DeploymentRuntime(
+        tmp_path,
+        {
+            "state_root": str(tmp_path / "state"),
+            "workspace_root": str(tmp_path / "ws"),
+            "prepare": {},
+            "batch": {},
+            "execution_bundles": {},
+            "import_bundles": {},
+        },
+        owner_factory=None,
+        execution_factory=None,
+        prepare_factory=lambda _cfg: object(),
+        on_prepared=lambda _r, **_kw: {},
+    )
+    assert runtime.preparation_jobs().record_lock_timeout_seconds == 3.25
+
+    monkeypatch.setenv("IQS_RUNTIME_LOG_MAX_BYTES", "128")
+    monkeypatch.setenv("IQS_RUNTIME_LOG_BACKUP_COUNT", "1")
+    monkeypatch.setenv("IQS_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS", "7.5")
+    writer = RotatingJsonlWriter(tmp_path / "trace.jsonl")
+    assert writer.max_bytes == 128
+    assert writer.backup_count == 1
+    assert writer.lock_timeout_seconds == 7.5
+
+    observed_lock_timeouts: list[float] = []
+    real_control_lock = runtime_log.control_lock
+
+    def spy_control_lock(path, *, timeout_seconds=0.0):
+        observed_lock_timeouts.append(timeout_seconds)
+        return real_control_lock(path, timeout_seconds=timeout_seconds)
+
+    monkeypatch.setattr(runtime_log, "control_lock", spy_control_lock)
+    log_dir = tmp_path / "runtime-logs"
+    log_dir.mkdir()
+    for seq in range(4):
+        assert runtime_log.append_operation_checkpoint(
+            log_dir,
+            {"owner": "iqs", "run_id": "r1", "attempt_id": "a1", "seq": seq, "pad": "x" * 90},
+        )
+    assert observed_lock_timeouts and all(value == 7.5 for value in observed_lock_timeouts)
+    assert (log_dir / "runtime-events.jsonl.1").is_file()
+    assert not (log_dir / "runtime-events.jsonl.2").exists()
+
+    monkeypatch.setenv("IQS_RUNTIME_LOG_LOCK_TIMEOUT_SECONDS", "1.5")
+    with pytest.raises(ValueError):
+        RotatingJsonlWriter(tmp_path / "too-low.jsonl")
 
 
 def test_load_settings_reads_overrides_and_rejects_nonfinite_env():
@@ -281,6 +410,16 @@ def test_thin_compare_and_thin_median_accept_arbitrary_dates_and_names(tmp_path,
     md_text = md_path.read_text(encoding="utf-8")
     assert "| DemoCorp | 2 | 1/1 | 7.0 |" in md_text
     assert "OtherCorp" not in md_text
+
+    # Env vars via IQSSettings work and whitespace env values are treated as unset.
+    monkeypatch.setenv("IQS_THIN_SCAN_DATE", "2026-12-08")
+    monkeypatch.setenv("IQS_THIN_SCAN_GLOB", "   ")
+    out_env = tmp_path / "compare-env"
+    assert thin_compare.main(["--runs", str(runs), "--out", str(out_env)]) == 0
+    assert "OtherCorp" not in (out_env / "compare.html").read_text(encoding="utf-8")
+    md_env = tmp_path / "median-env.md"
+    assert thin_median.main(["--runs", str(runs), "--markdown", str(md_env)]) == 0
+    assert "| DemoCorp | 2 | 1/1 | 7.0 |" in md_env.read_text(encoding="utf-8")
 
 
 def test_status_report_fails_fast_without_required_args_and_accepts_explicit_paths(tmp_path, monkeypatch):
@@ -408,15 +547,96 @@ def test_replace_after_readers_close_fails_immediately_without_sleep_on_non_tran
     assert sleeps == []
 
 
-def test_atomic_writers_fsync_and_preserve_prior_file_on_failure(tmp_path, monkeypatch):
+def test_replace_after_readers_close_winerror_5_on_directory_fails_immediately_without_sleep(
+    tmp_path, monkeypatch,
+):
+    source = tmp_path / "source.tmp"
+    source.write_bytes(b"payload")
+    existing_dir = tmp_path / "target_dir"
+    existing_dir.mkdir()
+    attempts = 0
+    sleeps: list[float] = []
+
+    def dir_denied(_src, _dst):
+        nonlocal attempts
+        attempts += 1
+        err = PermissionError("access denied on directory target")
+        err.winerror = 5
+        raise err
+
+    monkeypatch.setattr(json_io.os, "name", "nt")
+    monkeypatch.setattr(json_io.os, "replace", dir_denied)
+    monkeypatch.setattr(json_io.time, "sleep", sleeps.append)
+
+    with pytest.raises(PermissionError):
+        replace_after_readers_close(source, existing_dir)
+    assert attempts == 1
+    assert sleeps == []
+
+
+def test_replace_after_readers_close_exhausts_bounded_retries_and_validates_bounds_upfront(
+    tmp_path, monkeypatch,
+):
+    source = tmp_path / "source.tmp"
+    target = tmp_path / "target.json"
+    source.write_bytes(b"payload")
+    attempts = 0
+    sleeps: list[float] = []
+
+    def always_transient(_src, _dst):
+        nonlocal attempts
+        attempts += 1
+        err = PermissionError("still held")
+        err.winerror = 32
+        raise err
+
+    monkeypatch.setattr(json_io.os, "name", "nt")
+    monkeypatch.setattr(json_io.os, "replace", always_transient)
+    monkeypatch.setattr(json_io.time, "sleep", sleeps.append)
+
+    with pytest.raises(PermissionError):
+        replace_after_readers_close(source, target)
+    assert attempts == 8
+    assert sleeps == [0.005, 0.01, 0.02, 0.04, 0.04, 0.04, 0.04]
+
+    # Invalid retry bounds must fail upfront before touching disk.
+    attempts = 0
+    sleeps.clear()
+    bad_calls: list[dict[str, Any]] = [
+        {"max_attempts": 0},
+        {"max_attempts": -1},
+        {"max_attempts": True},
+        {"max_attempts": 2, "delays": ()},
+        {"delays": [float("nan")]},
+        {"delays": [float("inf")]},
+        {"delays": [-0.01]},
+        {"delays": [True]},
+        {"delays": [10**400]},
+        {"delays": "not-a-delay-seq"},
+    ]
+    for bad_kwargs in bad_calls:
+        with pytest.raises(ValueError):
+            replace_after_readers_close(source, target, **bad_kwargs)
+    assert attempts == 0
+    assert sleeps == []
+
+
+def test_atomic_writers_fsync_stage_with_tmp_suffix_and_preserve_prior_file_on_failure(tmp_path, monkeypatch):
     fsync_calls: list[int] = []
+    staged_suffixes: list[str] = []
     real_fsync = os.fsync
+    real_replace = json_io.replace_after_readers_close
 
     def record_fsync(fd: int) -> None:
         fsync_calls.append(fd)
         real_fsync(fd)
 
+    def record_replace(src: Path | str, dst: Path | str) -> None:
+        staged_suffixes.append(Path(src).suffix)
+        real_replace(src, dst)
+
     monkeypatch.setattr(json_io.os, "fsync", record_fsync)
+    monkeypatch.setattr(json_io, "replace_after_readers_close", record_replace)
 
     raw_target = tmp_path / "bytes.bin"
     atomic_write_bytes(raw_target, b"hello\n")
@@ -430,18 +650,96 @@ def test_atomic_writers_fsync_and_preserve_prior_file_on_failure(tmp_path, monke
     atomic_write_json(json_target, {"b": 1, "a": 2})
     assert json.loads(json_target.read_text(encoding="utf-8")) == {"b": 1, "a": 2}
 
-    pretty_target = tmp_path / "pretty.json"
+    fail_dir = tmp_path / "replace_fail"
+    fail_dir.mkdir()
+    pretty_target = fail_dir / "pretty.json"
     write_json(pretty_target, {"k": "v"})
     assert json.loads(pretty_target.read_text(encoding="utf-8")) == {"k": "v"}
     assert len(fsync_calls) == 4
+    # Staging files must ALWAYS use .tmp, never .json (so *.json scanners never see temp files).
+    assert staged_suffixes == [".tmp", ".tmp", ".tmp", ".tmp"]
 
-    # If atomic replace fails, prior bytes remain intact and temporary file is cleaned up.
+    # If atomic replace fails, prior bytes remain intact and ZERO leftover files of ANY suffix remain.
     prior = pretty_target.read_bytes()
     monkeypatch.setattr(json_io, "replace_after_readers_close", lambda _s, _d: (_ for _ in ()).throw(OSError("disk full")))
     with pytest.raises(OSError, match="disk full"):
         write_json(pretty_target, {"k": "corrupted"})
     assert pretty_target.read_bytes() == prior
-    assert not list(tmp_path.glob(".*.tmp"))
+    assert list(fail_dir.iterdir()) == [pretty_target]
+
+    # Mid-write exception (during fsync before replace) must also clean up temp file and preserve target.
+    mid_dir = tmp_path / "mid_write_fail"
+    mid_dir.mkdir()
+    mid_target = mid_dir / "record.json"
+    mid_target.write_bytes(b'{"stable":true}\n')
+    replace_called = False
+
+    def fail_fsync(_fd: int) -> None:
+        raise OSError("mid-write io error")
+
+    def forbid_replace(_src: Path | str, _dst: Path | str) -> None:
+        nonlocal replace_called
+        replace_called = True
+
+    monkeypatch.setattr(json_io.os, "fsync", fail_fsync)
+    monkeypatch.setattr(json_io, "replace_after_readers_close", forbid_replace)
+    with pytest.raises(OSError, match="mid-write io error"):
+        atomic_write_json(mid_target, {"stable": False})
+    assert not replace_called
+    assert mid_target.read_bytes() == b'{"stable":true}\n'
+    assert list(mid_dir.iterdir()) == [mid_target]
+
+
+def test_delivery_jobs_uses_strict_json_and_atomic_io(tmp_path, monkeypatch):
+    jobs = dashboard_delivery_jobs.DeliveryJobs(
+        object(), tmp_path / "delivery", "a" * 64, lambda _b: {"status": "delivered"}, lambda _id: None,
+    )
+    job_id = "deliveryjob_" + "a" * 32
+    path = jobs._path(job_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        '{"protocol":"iqs.delivery_job/1.0.0","job_id":"' + job_id + '","job_id":"' + job_id + '"}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError):
+        jobs._read_record(path)
+
+    sleeps: list[float] = []
+    monkeypatch.setattr(dashboard_delivery_jobs.time, "sleep", sleeps.append)
+    monkeypatch.setattr(json_io, "_is_windows_runtime", lambda: False)
+    monkeypatch.setattr(jobs, "_read_record", lambda _p: (_ for _ in ()).throw(PermissionError("posix denied")))
+    with pytest.raises(dashboard_delivery_jobs.DeliveryJobError) as busy:
+        jobs._read(path)
+    assert busy.value.code == "delivery_reference_busy"
+    assert sleeps == []
+
+
+def test_windows_read_sharing_classifier_handles_msvcrt_eacces_and_rejects_directories_and_posix(
+    tmp_path, monkeypatch,
+):
+    regular = tmp_path / "record.json"
+    regular.write_bytes(b"{}")
+    directory = tmp_path / "dir_target"
+    directory.mkdir()
+
+    msvcrt_eacces = PermissionError(errno.EACCES, "Permission denied")
+    win32_sharing = PermissionError("sharing violation")
+    win32_sharing.winerror = 32
+    win32_write_protect = PermissionError("write protected")
+    win32_write_protect.winerror = 19
+    bare_error = PermissionError("synthetic persistent denial")
+
+    monkeypatch.setattr(json_io, "_is_windows_runtime", lambda: True)
+    assert is_transient_windows_read_sharing_error(msvcrt_eacces, regular) is True
+    assert is_transient_windows_read_sharing_error(win32_sharing, regular) is True
+    assert is_transient_windows_read_sharing_error(msvcrt_eacces, directory) is False
+    assert is_transient_windows_read_sharing_error(win32_sharing, directory) is False
+    assert is_transient_windows_read_sharing_error(win32_write_protect, regular) is False
+    assert is_transient_windows_read_sharing_error(bare_error, regular) is False
+
+    monkeypatch.setattr(json_io, "_is_windows_runtime", lambda: False)
+    assert is_transient_windows_read_sharing_error(msvcrt_eacces, regular) is False
+    assert is_transient_windows_read_sharing_error(win32_sharing, regular) is False
 
 
 def test_loads_strict_json_rejects_duplicate_keys_and_nonfinite_numbers():

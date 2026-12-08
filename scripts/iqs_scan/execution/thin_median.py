@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import statistics
 from pathlib import Path
+
+from iqs_scan.foundation.api import IQSSettings
 
 _RETEST_SEGMENT = re.compile(r"-retest(?=(?:-\d{4}-\d{2}-\d{2})?$)")
 
@@ -15,12 +16,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--markdown", type=Path, required=True)
-    parser.add_argument("--date", default=os.environ.get("IQS_THIN_SCAN_DATE"),
-                        help="Optional run date suffix (matches thin-scan-*-<date>)")
-    parser.add_argument("--run-glob", default=os.environ.get("IQS_THIN_SCAN_GLOB"),
-                        help="Explicit glob pattern under --runs (default: thin-scan-* or thin-scan-*-<date>)")
+    parser.add_argument("--date", default=None,
+                        help="Optional run date suffix (matches thin-scan-*-<date>; or set IQS_THIN_SCAN_DATE)")
+    parser.add_argument("--run-glob", default=None,
+                        help="Explicit glob pattern under --runs (default: thin-scan-* or thin-scan-*-<date>; or set IQS_THIN_SCAN_GLOB)")
     args = parser.parse_args(argv)
-    pattern = args.run_glob or (f"thin-scan-*-{args.date}" if args.date else "thin-scan-*")
+    run_date = args.date if args.date is not None else (IQSSettings.read_env_str("IQS_THIN_SCAN_DATE") or None)
+    run_glob = args.run_glob if args.run_glob is not None else (IQSSettings.read_env_str("IQS_THIN_SCAN_GLOB") or None)
+    pattern = run_glob or (f"thin-scan-*-{run_date}" if run_date else "thin-scan-*")
     groups: dict[str, list[dict]] = {}
     for directory in sorted(args.runs.glob(pattern)):
         answers = directory / "answers.json"
