@@ -8,6 +8,7 @@ import os
 import re
 import sys
 import tempfile
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -139,7 +140,8 @@ def _immutable(path, raw, *, expected_digest=None):
                 raise DashboardExecutionError('delivery_archive_changed','原封存包归档已变化，不能覆盖。',409) from source_error
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            with suppress(OSError):
+                temporary.unlink(missing_ok=True)
 
 
 def _scope_inputs(bundle):

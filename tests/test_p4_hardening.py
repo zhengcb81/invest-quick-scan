@@ -33,6 +33,7 @@ from iqs_scan.foundation.api import (
 from iqs_scan.tools import one_click, status_report
 from iqs_scan.workbench import (
     dashboard_configuration,
+    dashboard_delivery,
     dashboard_delivery_jobs,
     dashboard_deployment,
     dashboard_jobs,
@@ -688,6 +689,71 @@ def test_atomic_writers_fsync_stage_with_tmp_suffix_and_preserve_prior_file_on_f
     assert not replace_called
     assert mid_target.read_bytes() == b'{"stable":true}\n'
     assert list(mid_dir.iterdir()) == [mid_target]
+
+
+@pytest.mark.parametrize("failure_stage", ["fsync", "replace"])
+def test_atomic_write_bytes_cleanup_unlink_error_does_not_mask_original_exception(
+    tmp_path, monkeypatch, failure_stage,
+):
+    target = tmp_path / "record.json"
+    target.write_bytes(b'{"prior":true}\n')
+    unlink_calls: list[Path] = []
+    real_unlink = Path.unlink
+
+    def failing_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".tmp":
+            unlink_calls.append(self)
+            raise PermissionError("simulated Windows AV lock during cleanup")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", failing_unlink)
+    if failure_stage == "fsync":
+        monkeypatch.setattr(
+            json_io.os,
+            "fsync",
+            lambda _fd: (_ for _ in ()).throw(OSError("primary fsync failure")),
+        )
+        expected_msg = "primary fsync failure"
+    else:
+        monkeypatch.setattr(
+            json_io,
+            "replace_after_readers_close",
+            lambda _s, _d: (_ for _ in ()).throw(OSError("primary replace failure")),
+        )
+        expected_msg = "primary replace failure"
+
+    with pytest.raises(OSError, match=expected_msg) as caught:
+        atomic_write_bytes(target, b'{"prior":false}\n')
+    assert not isinstance(caught.value, PermissionError)
+    assert len(unlink_calls) == 1
+    assert target.read_bytes() == b'{"prior":true}\n'
+
+
+def test_dashboard_delivery_immutable_cleanup_unlink_error_does_not_mask_original_exception(
+    tmp_path, monkeypatch,
+):
+    target = tmp_path / "archive.json"
+    unlink_calls: list[Path] = []
+    real_unlink = Path.unlink
+
+    def failing_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self.suffix == ".tmp":
+            unlink_calls.append(self)
+            raise PermissionError("simulated Windows lock during delivery cleanup")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", failing_unlink)
+    monkeypatch.setattr(
+        dashboard_delivery.os,
+        "link",
+        lambda _s, _d: (_ for _ in ()).throw(OSError("primary link failure")),
+    )
+
+    with pytest.raises(OSError, match="primary link failure") as caught:
+        dashboard_delivery._immutable(target, b'{"ok":true}\n')
+    assert not isinstance(caught.value, PermissionError)
+    assert len(unlink_calls) == 1
+    assert not target.exists()
 
 
 def test_delivery_jobs_uses_strict_json_and_atomic_io(tmp_path, monkeypatch):

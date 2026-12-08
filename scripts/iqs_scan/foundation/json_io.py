@@ -9,6 +9,7 @@ import stat
 import time
 import uuid
 from collections.abc import Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -163,7 +164,8 @@ def atomic_write_bytes(path: Path | str, data: bytes, *, suffix: str = ".tmp") -
             os.fsync(stream.fileno())
         replace_after_readers_close(temporary, target)
     finally:
-        temporary.unlink(missing_ok=True)
+        with suppress(OSError):
+            temporary.unlink(missing_ok=True)
 
 
 def atomic_write_text(
