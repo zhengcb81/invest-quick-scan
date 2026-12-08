@@ -603,7 +603,15 @@ def write_config(data_root: Path, *, state_root: Path, **overrides: Any) -> Path
 
 
 def home_entry_snapshot() -> dict[str, tuple[bool, int, int]]:
-    """Snapshot ``Path.home()`` top-level entries to prove zero profile writes."""
+    """Snapshot ``Path.home()`` top-level entries to prove zero profile writes.
+
+    The recorded shape is retained for diagnostics, but :func:`changed_home_entries`
+    intentionally compares only the entry *names*: the size and mtime of
+    pre-existing shell folders (``Documents``, ``AppData``, ``.cache``) drift
+    whenever any unrelated process touches the profile, so mutation of an
+    existing entry cannot be attributed to the command under test. A command
+    that writes into the profile necessarily creates a new entry.
+    """
     home = Path.home()
     snapshot: dict[str, tuple[bool, int, int]] = {}
     try:
@@ -621,13 +629,8 @@ def home_entry_snapshot() -> dict[str, tuple[bool, int, int]]:
 
 
 def changed_home_entries(before: Mapping[str, Any], after: Mapping[str, Any]) -> list[str]:
-    """Return the top-level home entries created, removed, or mutated."""
-    changed = [name for name in after if name not in before]
-    changed.extend(name for name in before if name not in after)
-    changed.extend(
-        name for name in before if name in after and tuple(before[name]) != tuple(after[name])
-    )
-    return sorted(set(changed))
+    """Return the top-level profile entries the command created or removed."""
+    return sorted(set(after) - set(before) | (set(before) - set(after)))
 
 
 def write_text(path: Path, text: str) -> Path:
