@@ -5,12 +5,13 @@ CLI, answer-builder, provider, network client, job runner, or production-store
 dependency. Output JSON is limited to explicit local artifacts in caller paths.
 """
 
-from iqs_scan import REPO_ROOT
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation.api import read_json, write_json
+
 from . import module_registry
 
 ROOT = REPO_ROOT

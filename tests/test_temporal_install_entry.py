@@ -27,7 +27,11 @@ from tempfile import TemporaryDirectory
 import pytest
 
 from iqs_scan.foundation.work_contract import API_PROTOCOL as WORK_CONTRACT_PROTOCOL
-from iqs_scan.foundation.work_contract import freshness_status, parse_utc, ttl_valid_until
+from iqs_scan.foundation.work_contract import (
+    freshness_status,
+    parse_utc,
+    ttl_valid_until,
+)
 from iqs_scan.workbench.iqs_temporal_vendor import (
     TimeSemanticsError,
     assess_reuse,

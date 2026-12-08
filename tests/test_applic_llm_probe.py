@@ -11,7 +11,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from iqs_scan.experiments import applic_llm_probe as probe  # noqa: E402
 
-
 CATALOG = {
     "modules": [
         {"id": "common", "title": "通用核心", "applies_when": "所有公司"},

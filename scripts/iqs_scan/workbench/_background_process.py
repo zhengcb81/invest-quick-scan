@@ -1,8 +1,7 @@
 """Native launch boundary for workbench-owned background processes."""
 
-from pathlib import Path
 import subprocess
-
+from pathlib import Path
 
 _WINDOWS_NO_CONSOLE = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

@@ -1,5 +1,6 @@
 """Add independently issued owner subject facts to new context2, never old originals."""
 import copy
+
 from . import query_contract as qc
 
 API_PROTOCOL = "iqs.subject-context-api/1.0.0"

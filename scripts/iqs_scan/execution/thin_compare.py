@@ -4,42 +4,48 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import shutil
 from pathlib import Path
 
 from iqs_scan.questions import api as question_sets
+
 from .thin_scan import default_basic_questions
 
-NAMES = {
-    "thin-scan-catl-2026-10-18": "宁德时代",
-    "thin-scan-000026-2026-10-18": "飞亚达",
-    "thin-scan-alphabet-2026-10-18": "Alphabet",
-    "thin-scan-vanke-2026-10-18": "万科",
-    "thin-scan-wanhua-2026-10-18": "万华化学",
-    "thin-scan-pingan-2026-10-18": "中国平安",
-    "thin-scan-amec-2026-10-18": "中微公司",
-    "thin-scan-microsoft-2026-10-18": "微软",
-    "thin-scan-moutai-2026-10-18": "贵州茅台",
-    "thin-scan-wuxi-2026-10-18": "药明康德",
-    "thin-scan-gree-2026-10-18": "格力电器",
-    "thin-scan-yili-2026-10-18": "伊利股份",
-}
+
+def _load_name_overrides(path: Path | None) -> dict[str, str]:
+    if path is None:
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(raw, dict) or not all(
+        isinstance(key, str) and isinstance(val, str) for key, val in raw.items()
+    ):
+        raise ValueError("names file must be a JSON object mapping slug to display name")
+    return dict(raw)
 
 
-def main() -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--out", type=Path, required=True)
-    args = parser.parse_args()
+    parser.add_argument("--date", default=os.environ.get("IQS_THIN_SCAN_DATE"),
+                        help="Optional run date suffix (matches thin-scan-*-<date>)")
+    parser.add_argument("--run-glob", default=os.environ.get("IQS_THIN_SCAN_GLOB"),
+                        help="Explicit glob pattern under --runs (default: thin-scan-* or thin-scan-*-<date>)")
+    parser.add_argument("--names-file", type=Path, default=None,
+                        help="Optional JSON mapping from run directory slug to display name")
+    args = parser.parse_args(argv)
+    pattern = args.run_glob or (f"thin-scan-*-{args.date}" if args.date else "thin-scan-*")
+    names = _load_name_overrides(args.names_file)
     args.out.mkdir(parents=True, exist_ok=True)
     companies = []
-    for directory in sorted(args.runs.glob("thin-scan-*-2026-10-18")):
+    for directory in sorted(args.runs.glob(pattern)):
         answers_path = directory / "answers.json"
         if not answers_path.is_file() or "-retest-" in directory.name:
             continue
         document = json.loads(answers_path.read_text(encoding="utf-8"))
         slug = directory.name
-        companies.append({"slug": slug, "name": NAMES.get(slug, document.get("company") or slug),
+        companies.append({"slug": slug, "name": names.get(slug, document.get("company") or slug),
                           "doc": document})
         target = args.out / slug
         target.mkdir(parents=True, exist_ok=True)

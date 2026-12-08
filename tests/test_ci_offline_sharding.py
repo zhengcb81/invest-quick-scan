@@ -2,11 +2,12 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
-from tools.anti_trick_gate_spec.evidence import coverage, test_records as read_test_records
+from tools.anti_trick_gate_spec.evidence import coverage
+from tools.anti_trick_gate_spec.evidence import test_records as read_test_records
 
 
 def test_real_shards_execute_the_complete_inventory_once(tmp_path):

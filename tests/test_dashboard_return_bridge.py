@@ -7,10 +7,10 @@ listed, same NFKC canonical name). Every other outcome is a named
 non-confirmation that keeps the readable payload intact. The bridge call is
 exercised with isolated owners. The Windows case uses real child processes.
 """
-from pathlib import Path
 import json
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -30,7 +30,6 @@ from iqs_scan.workbench.dashboard_return_bridge import (
     ReturnBridge,
     parse_return_scope,
 )
-
 
 AMEC_BUSINESS = 'ENT_a74f8604-6e43-482f-8e91-bdd4518d5eef'
 AMEC_BUSINESS_LISTING = 'LST_c1e34bdb-fd78-48d6-b2c5-da6eba4b44b0'

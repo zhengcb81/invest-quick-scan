@@ -1,10 +1,9 @@
 """Small, redacted diagnostics shared by the unknown-intent native E2E."""
 import json
 import os
-from pathlib import Path
 import re
 import traceback
-
+from pathlib import Path
 
 _FIELDS = frozenset(
     {

@@ -1,9 +1,9 @@
 """Real standalone temporal assessment against fixed C04 public reference values."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 

@@ -2,10 +2,12 @@
 import copy
 
 import pytest
-from iqs_scan.query import subject_dispatch_contract as dc
-from iqs_scan.query import query_contract as qc
 import test_vendor_http_identity_profile as profile_fixture
 from test_query_contract_v2 import SUBJECT
+
+from iqs_scan.query import query_contract as qc
+from iqs_scan.query import subject_dispatch_contract as dc
+
 
 @pytest.fixture(scope='module')
 def values():
@@ -71,6 +73,7 @@ def test_physical_attempt_mismatch_does_not_bind(values):
 
 def query_pair(values):
     import test_query_contract_v2 as old
+
     from iqs_scan.query import query_vendor_contract as vendor
     d,o,t=copy.deepcopy(values);request,response,owner=old.advanced_pair()
     request['schema_version']=response['schema_version']='2.6.0'
@@ -121,6 +124,7 @@ def test_facts_query_retains_native_vendor_observation_and_execution_binding(val
 
 def test_query26_keeps_legacy_observation_and_rejects_foreign_snapshot():
     from test_query_contract_v2 import advanced_pair, observation
+
     from iqs_scan.query import query_vendor_contract as vendor
 
     request, response, owner = advanced_pair()
@@ -226,8 +230,8 @@ def test_stockwiki_fixed_cli_preserves_long_explanation_and_extensions(values, t
     root = Path(__file__).resolve().parents[1]
     stockwiki = Path(os.environ.get("IQS_STOCKWIKI_ROOT", root.parent / "StockWiki"))
     monkeypatch.syspath_prepend(str(stockwiki))
-    from stockwiki.quick_scan_subject_authority import IqsSubjectContract
     from stockwiki.quick_scan_observations import ObservationImportError
+    from stockwiki.quick_scan_subject_authority import IqsSubjectContract
 
     _, observation, _ = copy.deepcopy(values)
     observation["answer"].update(

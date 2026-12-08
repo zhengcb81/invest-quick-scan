@@ -6,9 +6,9 @@ transactions in their own repositories.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
-import copy
 
 API_PROTOCOL = "iqs.exchange-contract-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({

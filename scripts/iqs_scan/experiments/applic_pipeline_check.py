@@ -12,12 +12,12 @@ Exit codes: 0 all agree, 2 disagreements found, 3 data error.
 from __future__ import annotations
 
 import argparse
-
-from ..foundation.api import record_operation_failure
 import hashlib
 import json
 import sys
 from pathlib import Path
+
+from ..foundation.api import record_operation_failure
 
 APPLICABLE = "applicable"
 

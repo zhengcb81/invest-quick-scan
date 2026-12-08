@@ -4,9 +4,9 @@ import copy
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -14,12 +14,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from iqs_scan.questions import question_sets as qs  # noqa: E402
-from iqs_scan.questions import frozen_release_projection as projection  # noqa: E402
-from iqs_scan.questions import api as questions_api  # noqa: E402
-from iqs_scan.questions import question_manifest  # noqa: E402
-from iqs_scan.questions import module_registry  # noqa: E402
 from iqs_scan.foundation.api import module_digest  # noqa: E402
+from iqs_scan.questions import api as questions_api  # noqa: E402
+from iqs_scan.questions import frozen_release_projection as projection  # noqa: E402
+from iqs_scan.questions import (  # noqa: E402
+    module_registry,
+    question_manifest,
+)
+from iqs_scan.questions import question_sets as qs  # noqa: E402
 
 
 def _canonical_sha256(value):

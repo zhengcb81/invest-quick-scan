@@ -1,15 +1,15 @@
 """C06 offline contract tests; StockWiki/StockQA runtime remains out of scope."""
 import copy
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
+import standard_answers as sa
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
 
-from iqs_scan.foundation import exchange_contract as ec
-import standard_answers as sa
 from iqs_scan.foundation import contract_validation as cv
+from iqs_scan.foundation import exchange_contract as ec
 
 ROOT = Path(__file__).resolve().parents[1]
 

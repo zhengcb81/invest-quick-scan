@@ -5,18 +5,17 @@ Companies/evidence are synthetic; no identity or financial golden claim.
 import copy
 import hashlib
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
 from iqs_scan.foundation import module_contract as mc
-from iqs_scan.questions import question_library
+from iqs_scan.questions import question_library, routing
 from iqs_scan.questions import question_sets as qs
-from iqs_scan.questions import routing
 from iqs_scan.tools import route_store_handoff as handoff
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -6,17 +6,20 @@ commits, hashes, authorization, test output, and owner-produced artifacts.
 
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
-from ..foundation.api import RuntimeArgumentParser
 import json
 import sys
 from pathlib import Path, PurePosixPath
 
 from jsonschema import Draft202012Validator
 
-from . import handoff_reference_check as references
+from iqs_scan import REPO_ROOT
 
+from ..foundation.api import (
+    DuplicateJsonKeyError,
+    RuntimeArgumentParser,
+    loads_strict_json,
+)
+from . import handoff_reference_check as references
 
 ROOT = REPO_ROOT
 LANE_DIR = ROOT / "docs" / "implementation" / "parallel-lanes"
@@ -24,17 +27,7 @@ MAX_INPUT_BYTES = 1_048_576
 SCOPE = "handoff_shape_and_declared_scope_only"
 
 
-class DuplicateKeyError(ValueError):
-    pass
-
-
-def _unique_pairs(pairs: list[tuple[str, object]]) -> dict:
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise DuplicateKeyError(key)
-        result[key] = value
-    return result
+DuplicateKeyError = DuplicateJsonKeyError
 
 
 def _outcome(package_id: str, code: str | None = None,
@@ -87,8 +80,8 @@ def validate_handoff(input_path: Path, package_id: str,
     if len(raw_catalog) > MAX_INPUT_BYTES:
         return _outcome(package_id, "catalog_too_large")
     try:
-        catalog = json.loads(raw_catalog.decode("utf-8"), object_pairs_hook=_unique_pairs)
-    except (UnicodeDecodeError, json.JSONDecodeError, DuplicateKeyError):
+        catalog = loads_strict_json(raw_catalog.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
         return _outcome(package_id, "catalog_invalid")
     entries = catalog.get("packages") if isinstance(catalog, dict) else None
     if not isinstance(entries, list):
@@ -117,10 +110,10 @@ def validate_handoff(input_path: Path, package_id: str,
     if len(raw) > MAX_INPUT_BYTES:
         return _outcome(package_id, "input_too_large")
     try:
-        report = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs)
+        report = loads_strict_json(raw.decode("utf-8"))
     except DuplicateKeyError:
         return _outcome(package_id, "duplicate_json_key")
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except (UnicodeDecodeError, ValueError):
         return _outcome(package_id, "invalid_json")
 
     schema = json.loads((LANE_DIR / "handoff.schema.json").read_text(encoding="utf-8"))

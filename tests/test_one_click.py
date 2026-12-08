@@ -1,19 +1,18 @@
 """Legacy reports use only explicit databases; all artifacts live in disposable roots."""
-from contextlib import closing
 import hashlib
 import json
-from pathlib import Path
 import os
 import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from iqs_scan.tools import one_click
-
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 

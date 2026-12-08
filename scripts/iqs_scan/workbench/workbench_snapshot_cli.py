@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from ..foundation.api import (
     RuntimeArgumentParser,
@@ -11,7 +11,6 @@ from ..foundation.api import (
     redact_diagnostic_text,
     run_cli_entrypoint,
 )
-
 from .dashboard_configuration import ProductError
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .workbench_snapshot import build_workbench_snapshot, write_workbench_snapshot

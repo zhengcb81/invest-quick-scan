@@ -2,18 +2,18 @@ import copy
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
 
-from iqs_scan.questions import question_sets as qs
 from iqs_scan.answers import standard_answers as sa
+from iqs_scan.questions import question_sets as qs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -86,10 +86,10 @@ def rehash(record):
 
 
 def test_released_fact_uses_original_answer_and_authority_contracts(tmp_path):
-    from iqs_scan.workbench import c06_authority
-    from iqs_scan.questions import frozen_release_projection
-    from iqs_scan.questions import module_registry
     import pytest
+
+    from iqs_scan.questions import frozen_release_projection, module_registry
+    from iqs_scan.workbench import c06_authority
 
     release_root = tmp_path / 'resources'
     release_copy = release_root / 'questions' / 'releases'

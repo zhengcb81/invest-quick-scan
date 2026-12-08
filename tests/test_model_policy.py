@@ -1,10 +1,10 @@
 """The editable template is configuration, never proof of a working provider."""
-import copy
 import contextlib
+import copy
 import io
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from jsonschema import ValidationError

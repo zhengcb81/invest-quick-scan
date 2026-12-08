@@ -1,5 +1,4 @@
 """Public thin launcher works without a user-configured PYTHONPATH."""
-from pathlib import Path
 import hashlib
 import json
 import os
@@ -9,6 +8,8 @@ import subprocess
 import sys
 import threading
 import urllib.request
+from pathlib import Path
+
 import pytest
 
 ROOT=Path(__file__).resolve().parents[1]

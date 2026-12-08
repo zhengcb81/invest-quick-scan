@@ -4,18 +4,23 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-from contextlib import contextmanager
-from pathlib import Path
+import os as os
 import re
 import threading
 import time
-import uuid
 from collections.abc import Callable
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Protocol
 
-
+from ..foundation.api import (
+    DEFAULT_SETTINGS,
+    atomic_write_bytes,
+    is_transient_windows_sharing_error,
+    loads_strict_json,
+)
 from .dashboard_job_catalog import read_job_catalog
+
 BATCH_PROTOCOL = "iqs.dashboard_batch_reference/1.0.0"
 BATCH_STATES = frozenset({
     "running", "draining", "paused", "blocked", "owner_ready",
@@ -27,7 +32,7 @@ _BATCH_ID = re.compile(r"batch-[a-f0-9]{32}")
 # One byte bound for both sides of the atomic record protocol. Synthetic
 # 5,000-scope engineering DTOs, including completed launch references, are
 # exercised below this limit; raw owner work/answer payloads never belong here.
-MAX_RECORD_BYTES = 16 * 1024 * 1024
+MAX_RECORD_BYTES = DEFAULT_SETTINGS.max_record_bytes
 
 
 class DashboardBatchError(ValueError):
@@ -43,25 +48,17 @@ def batch_digest(value):
 
 
 def read_batch_file(path):
-    def pairs(items):
-        value = {}
-        for key, item in items:
-            if key in value:
-                raise ValueError("duplicate_json_key")
-            value[key] = item
-        return value
     for attempt in range(8):
         try:
             raw = path.read_bytes()
             break
-        except PermissionError:
-            if attempt == 7:
+        except PermissionError as error:
+            if not is_transient_windows_sharing_error(error) or attempt == 7:
                 raise
             time.sleep(min(0.005 * 2 ** attempt, 0.04))
     if len(raw) > MAX_RECORD_BYTES:
         raise ValueError("batch_record_too_large")
-    return json.loads(raw.decode("utf-8"), object_pairs_hook=pairs,
-        parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite_json")))
+    return loads_strict_json(raw.decode("utf-8"))
 
 
 def write_batch_file(path, value):
@@ -70,24 +67,7 @@ def write_batch_file(path, value):
         # Reject before touching any persisted bytes. A record the reader cannot
         # restore must never replace the previous complete crash-recovery state.
         raise ValueError("batch_record_too_large")
-    pending = path.with_name(path.name + "." + uuid.uuid4().hex + ".pending")
-    try:
-        with pending.open("xb") as stream:
-            stream.write(raw)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Windows indexers/AV can briefly hold a reader without FILE_SHARE_DELETE.
-        # Retry only the same atomic rename; never repeat an execution call.
-        for attempt in range(8):
-            try:
-                os.replace(pending, path)
-                break
-            except PermissionError:
-                if attempt == 7:
-                    raise
-                time.sleep(min(0.005 * 2 ** attempt, 0.04))
-    finally:
-        pending.unlink(missing_ok=True)
+    atomic_write_bytes(path, raw, suffix=".pending")
 
 
 class BatchRecordsTransaction(Protocol):

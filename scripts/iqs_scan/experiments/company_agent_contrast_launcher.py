@@ -6,14 +6,14 @@ prepare_registration, then supplies its RAW SHA256 to every CLI invocation.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path, PurePosixPath
 import re
 import sys
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
 
 PROTOCOL = 'iqs.real-contrast-registration/1.1.0'
 LEGACY_PROTOCOL = 'iqs.real-contrast-registration/1.0.0'
@@ -321,9 +321,12 @@ def run_case(root, registration_path, expected_sha, case_id):
     assert_imports(root,r)
     from src.providers.llm_client import LLMClient
     from src.providers.llm_research_client import ResearchChatSession
-    from src.utils.quick_scan_work_store import QuickScanWorkStore
-    from src.utils.quick_scan_work_transport import bind_quick_scan_budget,bind_quick_scan_route
     from src.utils.http_client import http_client_manager
+    from src.utils.quick_scan_work_store import QuickScanWorkStore
+    from src.utils.quick_scan_work_transport import (
+        bind_quick_scan_budget,
+        bind_quick_scan_route,
+    )
     policy=docs['policy']; store=QuickScanWorkStore(native)
     def status():
         return store.get_quick_scan_budget_status(policy['policy_id'],include_isolation=True)

@@ -2,6 +2,7 @@
 import argparse
 import collections
 import json
+
 from . import batching_benchmark as b
 
 

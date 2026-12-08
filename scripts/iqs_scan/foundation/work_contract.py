@@ -5,11 +5,11 @@ StockWiki adapters remain responsible for executing these contracts.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
 import hashlib
 import json
 import logging
 import re
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Callable
 
 from ._schema_resources import _matches_identity_reference

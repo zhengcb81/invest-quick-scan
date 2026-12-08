@@ -8,10 +8,10 @@ reported as research_only, not failures.
 from __future__ import annotations
 
 import argparse
-from contextlib import closing
 import html
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 

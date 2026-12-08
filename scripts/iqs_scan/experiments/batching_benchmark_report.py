@@ -2,13 +2,12 @@
 import argparse
 import collections
 import json
+import re
 import statistics
 import tempfile
-import re
 from pathlib import Path
 
 from . import batching_benchmark as b
-
 
 # Explicit original pricing snapshot; adding a model must not reinterpret old runs.
 # The frozen values live in legacy_pricing_routes.json, not here: a rename must

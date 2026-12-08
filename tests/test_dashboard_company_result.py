@@ -4,7 +4,6 @@ Covers company result/history through IQS dispatch, HTTP and the public owner
 command, including an isolated synthetic StockWiki workspace when its source
 checkout is available. GET reads perform no business write.
 """
-from pathlib import Path
 import copy
 import http.client
 import http.server
@@ -13,17 +12,18 @@ import os
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+from test_dashboard_http import LoopbackServer
+
 from iqs_scan.workbench import dashboard_company_projection as projection
 from iqs_scan.workbench import dashboard_iqs_link as link
 from iqs_scan.workbench.dashboard_http import product_handler
 from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
-from test_dashboard_http import LoopbackServer
-
 
 RESULT_SNAPSHOT = {
     'result_id': 'cas_137748bc730fc0b965ea',

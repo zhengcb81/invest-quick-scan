@@ -2,13 +2,13 @@
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
-
-from test_owner_job_cli import call, product as _product_fixture
+from test_owner_job_cli import call
+from test_owner_job_cli import product as _product_fixture
 
 product = _product_fixture
 

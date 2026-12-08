@@ -5,12 +5,13 @@ import hashlib
 import json
 import logging
 import os
-from pathlib import Path
 import re
 import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
+from ..foundation.api import atomic_write_bytes
 from .dashboard_errors import DashboardExecutionError
 from .dashboard_json import decode_owner_json
 
@@ -117,6 +118,11 @@ def _immutable(path, raw, *, expected_digest=None):
             return
         if not derived:
             raise DashboardExecutionError('delivery_archive_changed','原封存包归档已变化，不能覆盖。',409)
+    if derived:
+        # This is a reproducible cache of already verified original bytes,
+        # not authority. Repair a legacy torn file at this exact address.
+        atomic_write_bytes(path, raw)
+        return
     temporary = None
     try:
         # Publish only complete bytes. A crash writing a cache must not leave a
@@ -126,16 +132,11 @@ def _immutable(path, raw, *, expected_digest=None):
             stream.write(raw)
             stream.flush()
             os.fsync(stream.fileno())
-        if derived:
-            # This is a reproducible cache of already verified original bytes,
-            # not authority. Repair a legacy torn file at this exact address.
-            os.replace(temporary, path)
-        else:
-            try:
-                os.link(temporary, path)
-            except FileExistsError as source_error:
-                if path.read_bytes()!=raw:
-                    raise DashboardExecutionError('delivery_archive_changed','原封存包归档已变化，不能覆盖。',409) from source_error
+        try:
+            os.link(temporary, path)
+        except FileExistsError as source_error:
+            if path.read_bytes()!=raw:
+                raise DashboardExecutionError('delivery_archive_changed','原封存包归档已变化，不能覆盖。',409) from source_error
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

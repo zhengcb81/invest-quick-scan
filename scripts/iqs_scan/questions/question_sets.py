@@ -3,34 +3,45 @@
 No network, LLM client, credentials, retries, financial downloads or forecasts.
 """
 
-from iqs_scan import REPO_ROOT
-from ..foundation.api import RuntimeArgumentParser
-from collections import Counter
-from datetime import date, datetime
 import hashlib
 import json
+from collections import Counter
+from datetime import date, datetime
 from pathlib import Path
 
 from jsonschema import ValidationError
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import validate_parsed_answer
+
+from ..foundation.api import RuntimeArgumentParser
 from . import module_registry
-from . import question_manifest as manifest_contract
 from . import question_library as library
+from . import question_manifest as manifest_contract
+from . import question_selection as _selection_contract
 from . import routing as route_engine
+from .question_fingerprints import question_fingerprint
 from .question_prompts import (
     ANSWER_RULE as ANSWER_RULE,
-    applied_contexts as applied_contexts,
-    render_question,
-    render_screening_question as _prompt_renderer,
-    renderer_rules_sha256 as _renderer_rules_sha256,
-    renderer_for_release,
+)
+from .question_prompts import (
     RENDERER_VERSION,
+    render_question,
+    renderer_for_release,
+)
+from .question_prompts import (
+    applied_contexts as applied_contexts,
+)
+from .question_prompts import (
+    render_screening_question as _prompt_renderer,
+)
+from .question_prompts import (
+    renderer_rules_sha256 as _renderer_rules_sha256,
+)
+from .question_prompts import (
     standard_prompt as standard_prompt,
 )
-from .question_fingerprints import question_fingerprint
-from . import question_selection as _selection_contract
 
 API_PROTOCOL = "iqs.question-composition-api/1.1.0"
 PUBLIC_API_EXPORTS = frozenset({

@@ -3,12 +3,12 @@
 from iqs_scan.foundation.module_contract import (
     API_PROTOCOL,
     PUBLIC_API_EXPORTS,
+    ROUTE_SCHEMA,
     canonical_bytes,
     core_construct_ids,
     digest,
     parse_version,
     question_definition_sha256,
-    ROUTE_SCHEMA,
     seal_release,
     seal_route_decision,
     unique_json_object,

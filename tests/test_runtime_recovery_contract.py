@@ -1,9 +1,9 @@
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,7 +13,6 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 from iqs_scan.workbench.dashboard_locks import control_lock  # noqa: E402
 from iqs_scan.workbench.dashboard_service import DashboardService  # noqa: E402
-
 
 PREVIEW = "prepare_" + "a" * 32
 PAYLOAD = {"preview_id": PREVIEW, "preview_token": "1" * 64}
@@ -332,7 +331,11 @@ def test_saved_scan_keeps_read_only_success_and_joinable_trace(tmp_path):
 
 
 def test_preparation_same_owner_worker_retains_native_job_attempt(tmp_path, monkeypatch):
-    from iqs_scan.foundation.api import child_feedback_environment, operation_scope, read_owned_operation_failure
+    from iqs_scan.foundation.api import (
+        child_feedback_environment,
+        operation_scope,
+        read_owned_operation_failure,
+    )
 
     monkeypatch.setenv("RESEARCH_FEEDBACK_RUN_ID", "whole-audit-run")
     monkeypatch.setenv("RESEARCH_FEEDBACK_ATTEMPT_ID", "audit-attempt")

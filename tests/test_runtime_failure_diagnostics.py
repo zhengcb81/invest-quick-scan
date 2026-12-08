@@ -2,16 +2,15 @@
 
 import io
 import json
-from pathlib import Path
 import sqlite3
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from iqs_scan.workbench import dashboard_execution, dashboard_prepare
 from iqs_scan.workbench.dashboard_delivery_jobs import DeliveryJobs
-
 
 SECRET = "sk-local-only-secret https://private.invalid/?token=never-log"
 

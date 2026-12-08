@@ -3,10 +3,13 @@
 import copy
 import re
 from datetime import date
+
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
-from . import query_contract as profiles
+
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import read_bundled_schema
+
+from . import query_contract as profiles
 
 SCHEMA=read_bundled_schema("quick_scan/query-pool.schema.json")
 VALIDATOR=Draft202012Validator(SCHEMA,format_checker=FormatChecker())

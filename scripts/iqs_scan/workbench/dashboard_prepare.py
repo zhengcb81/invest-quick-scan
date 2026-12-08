@@ -7,30 +7,37 @@ work queue. Explicit issuer-only apply uses the original owner bootstrap API.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import copy
-from ..foundation.api import record_operation_failure
-from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import logging
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import threading
-from typing import Any
 import uuid
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from iqs_scan import REPO_ROOT
 
 from ..foundation import api as contract_api
-from ..foundation.api import child_feedback_environment, operation_scope, own_child_operation_scope
-from .dashboard_json import decode_owner_json, owner_refusal
-from .dashboard_locks import control_lock, ControlBusyError
-from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
+from ..foundation.api import (
+    DEFAULT_SETTINGS,
+    IQSSettings,
+    child_feedback_environment,
+    loads_strict_json,
+    operation_scope,
+    own_child_operation_scope,
+    record_operation_failure,
+)
 from ._background_process import run_background
+from .dashboard_json import decode_owner_json, owner_refusal
+from .dashboard_locks import ControlBusyError, control_lock
+from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
 
 _LOGGER = logging.getLogger(__name__)
 validate_route_targets: Any = None
@@ -42,6 +49,7 @@ try:
     from iqs_scan.query.api import validate_route_targets
     from iqs_scan.questions import api as questions_api
     from iqs_scan.questions.api import create_question_config
+
     from . import c06_authority
 except ImportError as _schema_error:
     _LOGGER.debug("Optional schema preparation modules unavailable at import time", exc_info=True)
@@ -56,7 +64,6 @@ def _require_schema_dep(value: Any, name: str) -> Any:
     return value
 
 ROOT = REPO_ROOT
-DEFAULT_PACKAGE = "pkg_0151a1e3b23fe462476b1d7329211d8887a79c161eb765a1e64c7dcda1b60d9a"
 PROTOCOL = "iqs.dashboard-preparation/1.0.0"
 MAX_BYTES = None
 _OWNER_COMMAND = "stockwiki.quick_scan_prepare_cli"
@@ -95,15 +102,7 @@ def _read(path):
     raw = Path(path).read_bytes()
     if MAX_BYTES is not None and len(raw) > MAX_BYTES:
         raise DashboardPrepareError("input_too_large", "Preparation input exceeds its limit")
-    def pairs(items):
-        result = {}
-        for key, value in items:
-            if key in result:
-                raise ValueError("duplicate_json_key")
-            result[key] = value
-        return result
-    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=pairs,
-                      parse_constant=lambda _: (_ for _ in ()).throw(ValueError("nonfinite_json")))
+    return loads_strict_json(raw.decode("utf-8-sig"))
 
 
 def _new(path, value):
@@ -210,8 +209,8 @@ def _timeouts(config):
             or not 1 <= options['work_lease_seconds'] <= 86400):
         raise DashboardPrepareError('preparation_work_lease_invalid',
             'New work leases require 1–86400 integer seconds; existing leases are never renewed', 503)
-    worker = options.get("worker_timeout_seconds", 900)
-    native = options.get("native_timeout_seconds", 300)
+    worker = options.get("worker_timeout_seconds", DEFAULT_SETTINGS.prepare_worker_timeout_seconds)
+    native = options.get("native_timeout_seconds", DEFAULT_SETTINGS.prepare_native_timeout_seconds)
     if (type(worker) is not int or not 60 <= worker <= 3600 or
             type(native) is not int or not 30 <= native <= 900 or native > worker):
         raise DashboardPrepareError("preparation_timeouts_invalid",
@@ -478,7 +477,11 @@ class PrepareGateway:
     @operation_scope()
     def _worker(self, operation, payload):
         self._deployment()
-        timeout = 60 if operation == "snapshot" else _timeouts(self.config)[0]
+        timeout = (
+            DEFAULT_SETTINGS.prepare_snapshot_timeout_seconds
+            if operation == "snapshot"
+            else _timeouts(self.config)[0]
+        )
         try:
             completed = run_background([sys.executable, "-B", "-X", "utf8", str(ROOT / "scripts/dashboard_prepare.py"), "--worker"],
                 cwd=self.config["iqs_root"], env=_env(same_owner=True), input=_bytes({"operation": operation,
@@ -504,13 +507,33 @@ class PrepareGateway:
             raise DashboardPrepareError("owner_preparation_failed", "Original owner preparation process failed", 502)
         return response["data"]
 
+    def _resolve_module_package_id(self, *, required: bool = False) -> str | None:
+        explicit = self.options.get("module_package_id")
+        if isinstance(explicit, str) and explicit.strip():
+            return explicit.strip()
+        env_package = IQSSettings.read_env_optional_str("IQS_MODULE_PACKAGE_ID")
+        if env_package is not None:
+            return env_package
+        iqs_root = self.config.get("iqs_root")
+        if iqs_root and questions_api is not None:
+            resolved = questions_api.resolve_default_routing_package_id(root=Path(iqs_root))
+            if resolved is not None:
+                return resolved
+        if required:
+            raise DashboardPrepareError(
+                "module_package_id_required",
+                "Configure prepare.module_package_id or IQS_MODULE_PACKAGE_ID (or provide a verified routing release).",
+                409,
+            )
+        return None
+
     def status(self):
         try:
             self._deployment()
             owner_policy = _owner_prepare(self.config, 'policy', {})
             gaps = self._execution_gaps(owner_policy=owner_policy)
             return {"available": True, "bank_preview_available": True, "native_prepare_configured": not gaps,
-                    "gaps": gaps, "module_package_id": self.options.get("module_package_id", DEFAULT_PACKAGE),
+                    "gaps": gaps, "module_package_id": self._resolve_module_package_id(required=False),
                     "profiles": [{"profile_id": key, "entity_id": row.get("entity_id"), "label": row.get("label", key)}
                                  for key, row in self.options.get("routing_profiles", {}).items()],
                     "API_requests": 0, "dispatch_started": False}
@@ -646,7 +669,7 @@ class PrepareGateway:
                        "as_of": as_of, "security_id": route_security_id, "requested_mode": mode, "verified_facts": profile.get("verified_facts", [])}
         now, preview_id = _now(), "prepare_" + uuid.uuid4().hex
         directory = state / "candidates" / preview_id
-        package_id = self.options.get("module_package_id", DEFAULT_PACKAGE)
+        package_id = self._resolve_module_package_id(required=True)
         code_root = Path(self.config["iqs_root"])
         fact_ids = None
         if subset:

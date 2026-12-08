@@ -1,17 +1,17 @@
 """Behavior checks for routing, evidence handling and the real upstream file contract."""
-import copy
 import contextlib
+import copy
 import hashlib
 import importlib
 import io
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import pytest

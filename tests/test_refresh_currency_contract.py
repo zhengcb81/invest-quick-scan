@@ -1,8 +1,10 @@
 """Explicit currency dialect; synthetic protocol inputs, no execution."""
 import copy
+
 import pytest
+from test_refresh_contract import inputs, preview
+
 from iqs_scan.query import refresh_contract as refresh
-from test_refresh_contract import inputs,preview
 
 
 def test_explicit_new_refresh_retains_native_cny_without_conversion():

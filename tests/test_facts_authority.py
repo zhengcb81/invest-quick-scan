@@ -5,7 +5,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 RUN = {"run_id": "R1", "scan_id": "S1", "inputset_id": "I1",
        "task_mode": "native", "comparison_group_id": "G1"}

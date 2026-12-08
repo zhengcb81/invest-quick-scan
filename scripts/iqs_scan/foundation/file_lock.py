@@ -1,8 +1,8 @@
 """Short filesystem locks that the kernel releases on process death."""
 
-from contextlib import ExitStack, contextmanager
 import os
 import time
+from contextlib import ExitStack, contextmanager
 
 from .json_io import physical_path
 

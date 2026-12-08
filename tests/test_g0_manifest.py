@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-
 from iqs_scan.acceptance import g0_candidate_manifest as manifest
 
 ROOT = Path(__file__).resolve().parents[1]

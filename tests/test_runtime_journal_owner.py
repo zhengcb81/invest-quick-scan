@@ -1,14 +1,17 @@
 """Recover an IQS owner failure without its optional per-cause record."""
 
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from scripts.iqs_scan.foundation.api import operation_scope, read_owned_operation_failure, record_operation_failure
-
+from scripts.iqs_scan.foundation.api import (
+    operation_scope,
+    read_owned_operation_failure,
+    record_operation_failure,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = "deliveryjob_fixture"

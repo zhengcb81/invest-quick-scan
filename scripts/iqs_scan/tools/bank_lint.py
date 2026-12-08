@@ -6,11 +6,11 @@ version mixing, redundant type critical flags, and missing/current artifacts.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import json
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 CATALOG = ROOT / "questions/catalog.json"

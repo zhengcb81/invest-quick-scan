@@ -7,8 +7,13 @@ import subprocess
 import sys
 
 import pytest
-
-from test_view_launcher import ROOT, _dashboard_fixture, _env, _start_dashboard, _stop_dashboard
+from test_view_launcher import (
+    ROOT,
+    _dashboard_fixture,
+    _env,
+    _start_dashboard,
+    _stop_dashboard,
+)
 
 
 @pytest.fixture

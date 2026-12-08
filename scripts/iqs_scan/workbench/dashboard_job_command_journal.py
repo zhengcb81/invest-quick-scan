@@ -1,14 +1,21 @@
 """Own the existing command, idempotency and submission-lock files."""
 from __future__ import annotations
 
+import threading
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-import threading
 from typing import Protocol
 
 from .dashboard_errors import OwnerJobError
-from .dashboard_job_records import PROTOCOL, command_id_is_valid, digest, now, read_record, write_record
+from .dashboard_job_records import (
+    PROTOCOL,
+    command_id_is_valid,
+    digest,
+    now,
+    read_record,
+    write_record,
+)
 from .dashboard_locks import control_lock
 
 

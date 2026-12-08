@@ -2,16 +2,15 @@
 import hashlib
 import json
 import os
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
-
-import pytest
+from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from live_e2e_sandbox import IsolationError, LiveE2ESandbox
 
 ROOT = Path(__file__).resolve().parents[1]

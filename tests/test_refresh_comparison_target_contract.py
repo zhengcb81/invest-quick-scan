@@ -2,9 +2,10 @@
 
 
 import pytest
-from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import preview
 from test_refresh_owner_control_contract import controlled_inputs
+
+from iqs_scan.query import refresh_contract as refresh
 
 
 def targeted():

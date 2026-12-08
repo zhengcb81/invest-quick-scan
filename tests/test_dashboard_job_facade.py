@@ -4,16 +4,19 @@ Every dispatch in these tests goes through fakes that RECORD the call, so the
 tests double as the evidence that the façade only *delegates* to the existing
 execution chain (never wraps thin_scan, never fabricates bundles or budgets).
 """
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from iqs_scan.workbench.dashboard_job_facade import (OwnerJobError, OwnerJobFacade, RECOVERY_DURABLE,
-                                  RECOVERY_UNAVAILABLE)
-
 from iqs_scan.workbench.dashboard_job_catalog import NativeJobCatalog, NativeJobRef
+from iqs_scan.workbench.dashboard_job_facade import (
+    RECOVERY_DURABLE,
+    RECOVERY_UNAVAILABLE,
+    OwnerJobError,
+    OwnerJobFacade,
+)
 
 
 def catalog_for(records):

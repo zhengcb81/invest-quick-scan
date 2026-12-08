@@ -7,27 +7,33 @@ fetching their contents and must not be described as a live evidence reviewer.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import copy
-from datetime import date, datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import re
+from datetime import date, datetime, timezone
+from pathlib import Path
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as mc
+
 from . import module_registry as registry
 from . import stockqa_adapter
 from .routing_contract import (
     AXES as AXES,
-    PREDICATES as PREDICATES,
+)
+from .routing_contract import (
     BASE_SHARES,
-    STRATEGIC_SHARES,
+    FACT_KEYS,
     POSITION,
     RECOVERY_POSITIONS,
     SHARES,
-    FACT_KEYS,
+    STRATEGIC_SHARES,
+)
+from .routing_contract import (
+    PREDICATES as PREDICATES,
+)
+from .routing_contract import (
     validate_policy as validate_policy,
 )
 

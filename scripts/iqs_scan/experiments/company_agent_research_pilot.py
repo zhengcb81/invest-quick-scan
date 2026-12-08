@@ -5,17 +5,18 @@ its native budget. This experimental carrier is NOT ResearchRun or owner_runtime
 Run from a frozen config with --live; default only validates/prepares inputs.
 """
 from __future__ import annotations
+
 import argparse
 import copy
-from datetime import datetime, timezone
 import hashlib
 import importlib.util
 import json
 import logging
 import os
-from pathlib import Path
 import sys
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -256,13 +257,16 @@ def main():
     import_explicit_modules(root/"sources.json")
     sys.path.insert(0,config["iqs_scripts"])
     import standard_answers
-    from iqs_company_agent_lab.strategy import make_strategy
     from iqs_company_agent_lab.request_context import TOOL_PARAMETERS
+    from iqs_company_agent_lab.strategy import make_strategy
     from src.providers.llm_client import LLMClient
     from src.providers.llm_research_client import ResearchChatSession
-    from src.utils.quick_scan_work_store import QuickScanWorkStore
-    from src.utils.quick_scan_work_transport import bind_quick_scan_budget,bind_quick_scan_route
     from src.utils.http_client import http_client_manager
+    from src.utils.quick_scan_work_store import QuickScanWorkStore
+    from src.utils.quick_scan_work_transport import (
+        bind_quick_scan_budget,
+        bind_quick_scan_route,
+    )
     spec=importlib.util.spec_from_file_location("frozen_s0_measurement",config["pricing_module"]);pricing=importlib.util.module_from_spec(spec);spec.loader.exec_module(pricing)
     questions=load(root/"questions.json");board=load(root/"evidence-board.json");answer_schema=load(root/"answer-schema.json");metrics=load(root/"metrics.json")
     prefix=build_prefix(config,questions,board,answer_schema,metrics)
@@ -292,13 +296,19 @@ def main():
             client=LLMClient(key,"deepseek-flash","https://api.deepseek.com/chat/completions",provider_name="deepseek",timeout=180)
             sdk=ResearchChatSession(client,system_prefix=prefix,tools=tools,max_output_tokens=16384,session_input_tokens=240000,session_output_tokens=48000,wall_seconds=900)
             def validate(answer,question,cutoff):
-                from iqs_company_agent_lab.answers import iter_strings,REASONING_MARKER_PATTERNS
+                from iqs_company_agent_lab.answers import (
+                    REASONING_MARKER_PATTERNS,
+                    iter_strings,
+                )
                 if any(pattern.search(text) for text in iter_strings(answer) for pattern in REASONING_MARKER_PATTERNS):
                     raise ValueError("reasoning_leak")
                 return standard_answers.validate_content(answer,question,cutoff,answer_schema=answer_schema,metric_registry=metrics)
             def factory():return AnswerSink(questions,board["sources"],validate,board["cutoff"],diagnostic_feedback=bounded,max_answers=3 if bounded else 12)
             def leak_scan(value):
-                from iqs_company_agent_lab.answers import iter_strings,REASONING_MARKER_PATTERNS
+                from iqs_company_agent_lab.answers import (
+                    REASONING_MARKER_PATTERNS,
+                    iter_strings,
+                )
                 return any(pattern.search(text) for text in iter_strings(value) for pattern in REASONING_MARKER_PATTERNS)
             def clear():
                 status=store.get_quick_scan_budget_status(policy["policy_id"])

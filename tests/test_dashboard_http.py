@@ -1,6 +1,4 @@
 """Product HTTP boundary; ephemeral listener, no model calls or production writes."""
-from contextlib import contextmanager
-from pathlib import Path
 import hashlib
 import http.client
 import http.server
@@ -9,13 +7,15 @@ import socketserver
 import sys
 import threading
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from iqs_scan.workbench.dashboard_http import product_handler
-from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
 from iqs_scan.workbench.dashboard_owner import DashboardOwnerError
+from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
 
 
 class LoopbackServer(http.server.ThreadingHTTPServer):
@@ -648,6 +648,7 @@ def test_old_unbound_snapshot_refreshes_instead_of_crashing(tmp_path):
 def test_expired_snapshot_rebuilds_real_http_page_with_current_order_and_exact_selection(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from urllib.parse import urlencode
+
     from iqs_scan.workbench import dashboard_requests
 
     clock = [10.0]
@@ -1254,6 +1255,7 @@ def test_large_setup_still_obeys_registry_validation(tmp_path, monkeypatch):
 
 def test_setup_upload_deadline_and_native_document_depth(tmp_path, monkeypatch):
     import socket
+
     from iqs_scan.workbench import dashboard_http
 
     monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
@@ -1307,7 +1309,9 @@ def test_setup_rejects_invalid_json_before_replacing_the_revision(tmp_path, monk
 
 
 def test_empty_existing_setup_is_preserved_on_startup_reload_and_replace(tmp_path, monkeypatch):
-    from iqs_scan.workbench.dashboard_configuration_file import DashboardConfigurationFile
+    from iqs_scan.workbench.dashboard_configuration_file import (
+        DashboardConfigurationFile,
+    )
 
     monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
     monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
@@ -1338,6 +1342,7 @@ def test_empty_existing_setup_is_preserved_on_startup_reload_and_replace(tmp_pat
 @pytest.mark.parametrize("configured_seconds", [None, "10"])
 def test_setup_progress_uses_only_an_explicit_total_deadline(tmp_path, monkeypatch, configured_seconds):
     from types import SimpleNamespace
+
     from iqs_scan.workbench import dashboard_http
 
     monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)

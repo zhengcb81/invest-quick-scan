@@ -6,17 +6,16 @@ opens owner storage directly.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import hashlib
 import json
 import logging
-import os
+from datetime import datetime, timezone
 from pathlib import Path
-import tempfile
 from typing import Any
 
-from iqs_scan.foundation.api import read_json
+from iqs_scan.foundation.api import atomic_write_json, loads_strict_json, read_json
 from iqs_scan.questions.api import ALWAYS_APPLICABLE_DIAGNOSTICS, load_library
+
 from .dashboard_owner import OwnerGateway
 
 _LOGGER = logging.getLogger(__name__)
@@ -460,15 +459,7 @@ def load_workbench_snapshot(path: Path) -> dict[str, Any]:
     try:
         if not path.is_file() or path.stat().st_size > 64 * 1024 * 1024:
             return unavailable_workbench_snapshot("展示快照不存在或超过读取上限。")
-        def pairs(items):
-            out = {}
-            for key, value in items:
-                if key in out:
-                    raise ValueError("duplicate_json_key")
-                out[key] = value
-            return out
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=pairs,
-                          parse_constant=lambda value: (_ for _ in ()).throw(ValueError("nonfinite_json")))
+        data = loads_strict_json(path.read_text(encoding="utf-8"))
         if (not isinstance(data, dict) or data.get("protocol") != PROTOCOL
                 or not isinstance(data.get("availability"), dict)
                 or not isinstance(data.get("warnings"), list)
@@ -484,22 +475,4 @@ def load_workbench_snapshot(path: Path) -> dict[str, Any]:
 
 def write_workbench_snapshot(path: Path, snapshot: dict[str, Any]) -> None:
     """Atomically publish only the requested snapshot path."""
-    path = Path(path)
-    raw = (json.dumps(snapshot, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp_path = None
-    try:
-        with tempfile.NamedTemporaryFile(mode="wb", dir=path.parent,
-                                         prefix=f".{path.name}.", suffix=".tmp", delete=False) as handle:
-            temp_path = Path(handle.name)
-            handle.write(raw)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_path, path)
-        temp_path = None
-    finally:
-        if temp_path is not None:
-            try:
-                temp_path.unlink()
-            except FileNotFoundError:
-                pass
+    atomic_write_json(path, snapshot, ensure_ascii=False, indent=2)

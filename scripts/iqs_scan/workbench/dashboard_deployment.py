@@ -12,10 +12,10 @@ from ..execution.api import provider_credential_presence
 from .dashboard_batches import BatchGateway
 from .dashboard_configuration import ProductError
 from .dashboard_delivery_jobs import (
-    DeliveryJobs,
     LEGACY_DEPLOYMENT_PROFILE,
     PREVIOUS_DEPLOYMENT_PROFILE,
     STABLE_DEPLOYMENT_PROFILE,
+    DeliveryJobs,
     delivery_deployment_fingerprint,
 )
 from .dashboard_execution import ExecutionGateway

@@ -16,12 +16,21 @@ import sys
 import tempfile
 from pathlib import Path
 
+from test_query_capabilities_facts_wire import (
+    build_11,
+    capabilities_request,
+    owner_context,
+)
+from test_query_facts_contract import (
+    digest,
+    fact_observation,
+    fact_pair,
+    strict_pair,
+    three_counterparty_pair,
+)
+
 from iqs_scan.foundation import module_contract
 from iqs_scan.query import query_facts_contract as fc
-from test_query_facts_contract import (digest, fact_observation,
-                                       fact_pair, strict_pair,
-                                       three_counterparty_pair)
-from test_query_capabilities_facts_wire import build_11, capabilities_request, owner_context
 
 LAB_ROOT = Path(__file__).resolve().parents[1]
 CLI = LAB_ROOT / 'scripts' / 'query_contract_cli.py'

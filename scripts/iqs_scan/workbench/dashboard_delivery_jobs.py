@@ -1,27 +1,30 @@
 """Async delivery references over immutable original outbox packages, no LLM queue."""
 from __future__ import annotations
 
-from collections.abc import Callable
-from contextlib import contextmanager
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import copy
 import hashlib
 import json
 import logging
 import os
-from pathlib import Path
 import re
 import threading
 import time
 import uuid
+from collections.abc import Callable
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from ..foundation.api import (
-    operation_scope, read_owned_operation_failure, record_operation_failure, replace_after_readers_close,
+    operation_scope,
+    read_owned_operation_failure,
+    record_operation_failure,
+    replace_after_readers_close,
 )
 from .dashboard_job_catalog import read_job_catalog
-from .dashboard_locks import control_lock, ControlBusyError
+from .dashboard_locks import ControlBusyError, control_lock
 
 _LOGGER = logging.getLogger(__name__)
 

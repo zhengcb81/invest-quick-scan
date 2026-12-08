@@ -1,13 +1,17 @@
 """The Workbench's physical settings file and its compare-and-replace boundary."""
 
-from dataclasses import dataclass
 import hashlib
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
-import secrets
 
-from ..foundation.api import ControlBusyError, control_lock
+from ..foundation.api import (
+    ControlBusyError,
+    IQSSettings,
+    atomic_write_bytes,
+    control_lock,
+)
 from .dashboard_configuration import ProductError, validate_config
 from .dashboard_json import decode_owner_json
 
@@ -30,16 +34,15 @@ class ConfigurationRevision:
 class DashboardConfigurationFile:
     def __init__(self, path: Path):
         self.__path = path
-        setting = os.environ.get("IQS_DASHBOARD_SETUP_MAX_BYTES")
-        self.max_bytes = None
-        if setting is not None:
-            try:
-                self.max_bytes = int(setting)
-                if self.max_bytes <= 0:
-                    raise ValueError("nonpositive byte budget")
-            except ValueError as error:
-                raise ProductError("invalid_setup_byte_budget",
-                                   "IQS_DASHBOARD_SETUP_MAX_BYTES 必须为正整数字节数。") from error
+        try:
+            self.max_bytes = IQSSettings.read_env_optional_int(
+                "IQS_DASHBOARD_SETUP_MAX_BYTES", min_value=1,
+            )
+        except ValueError as error:
+            raise ProductError(
+                "invalid_setup_byte_budget",
+                "IQS_DASHBOARD_SETUP_MAX_BYTES 必须为正整数字节数。",
+            ) from error
 
     def _check_file_bytes(self, size):
         if self.max_bytes is not None and size > self.max_bytes:
@@ -83,12 +86,7 @@ class DashboardConfigurationFile:
                     raise ProductError(
                         "stale_setup", "连接配置已变化，请刷新重试；原准备不会重做。", 409,
                     )
-                temporary = self.__path.with_name(self.__path.name + "." + secrets.token_hex(8) + ".tmp")
-                try:
-                    temporary.write_bytes(committed.content)
-                    os.replace(temporary, self.__path)
-                finally:
-                    temporary.unlink(missing_ok=True)
+                atomic_write_bytes(self.__path, committed.content)
         except ControlBusyError as error:
             raise ProductError(
                 "setup_busy", "另一个服务正在保存连接，刷新后重试；原准备结果保留。", 409,

@@ -4,23 +4,31 @@ This is the domain contract consumed by answer construction. It intentionally
 does not import the question-set CLI or its normalizer.
 """
 
-from iqs_scan import REPO_ROOT
-
 import hashlib
 from pathlib import Path
 
 from jsonschema import Draft7Validator, FormatChecker
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as module_contract
+
 from . import module_registry
 from . import question_library as library
 from . import routing as route_engine
 from .question_fingerprints import question_fingerprint
 from .question_prompts import (
     render_question as render_question,
+)
+from .question_prompts import (
     render_screening_question as render_screening_question,
-    renderer_rules_sha256 as renderer_rules_sha256,
+)
+from .question_prompts import (
     renderer_for_release,
+)
+from .question_prompts import (
+    renderer_rules_sha256 as renderer_rules_sha256,
+)
+from .question_prompts import (
     standard_prompt as standard_prompt,
 )
 from .question_selection import (

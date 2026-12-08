@@ -4,9 +4,11 @@ import sys
 from pathlib import Path
 
 import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import inputs, policy, preview
+
+from iqs_scan.query import refresh_contract as refresh
 
 
 def targets():

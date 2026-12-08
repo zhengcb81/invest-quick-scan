@@ -1,17 +1,17 @@
 """Provider transport failures are safe to return and readable after exit."""
 
-from hashlib import sha256
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from http.client import IncompleteRead
 import io
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import threading
 import urllib.error
 import urllib.request
+from hashlib import sha256
+from http.client import IncompleteRead
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
 
@@ -19,7 +19,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from iqs_scan.providers.api import ask_model, post_json  # noqa: E402
-
 
 CANARY = "synthetic-provider-value-do-not-copy"
 URL = "https://provider.invalid/?private=" + CANARY

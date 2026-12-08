@@ -3,25 +3,24 @@
 This module does not create answers, attest identities, or make network calls.
 """
 
-from iqs_scan import REPO_ROOT
 import argparse
 import copy
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import sys
 import tempfile
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
+from iqs_scan import REPO_ROOT
+from iqs_scan.answers import api as answers
 from iqs_scan.foundation.api import observation_schema_for as schema_for
 from iqs_scan.query.api import attach_subject_context
 from iqs_scan.questions import api as module_registry
 from iqs_scan.questions import api as question_manifest
-from iqs_scan.answers import api as answers
-
 
 ROOT = REPO_ROOT
 CONTEXT_SCHEMA = 'stockqa.quick_scan_observation_context/1.0.0'

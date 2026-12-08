@@ -19,19 +19,24 @@ part of its bank, 2 = unusable.
 """
 from __future__ import annotations
 
+import json
+import os
+import sys
 from contextlib import suppress
 from dataclasses import dataclass
 from hashlib import sha256
-import json
-import os
 from pathlib import Path
-import sys
 from time import monotonic_ns
 from typing import Any, Callable
 
 from .. import REPO_ROOT
-from ..foundation.api import (RuntimeArgumentParser, operation_scope, operation_state_root,
-                              record_operation_checkpoint, record_operation_failure)
+from ..foundation.api import (
+    RuntimeArgumentParser,
+    operation_scope,
+    operation_state_root,
+    record_operation_checkpoint,
+    record_operation_failure,
+)
 
 append_feedback: Callable[..., Any] | None
 diagnose_feedback: Callable[..., Any] | None

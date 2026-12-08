@@ -8,9 +8,6 @@ with no budget-approval gate.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
-from ..foundation.api import RuntimeArgumentParser
 import hashlib
 import html
 import json
@@ -18,10 +15,18 @@ import os
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 
-from iqs_scan.foundation.api import operation_scope, record_operation_failure, run_cli_entrypoint  # noqa: E402
-from iqs_scan.questions import api as question_bank  # noqa: E402
+from iqs_scan import REPO_ROOT
+from iqs_scan.foundation.api import (  # noqa: E402
+    DEFAULT_SETTINGS,
+    operation_scope,
+    record_operation_failure,
+    run_cli_entrypoint,
+)
 from iqs_scan.providers import api as model_config  # noqa: E402
 from iqs_scan.providers import api as provider_transport  # noqa: E402
+from iqs_scan.questions import api as question_bank  # noqa: E402
+
+from ..foundation.api import RuntimeArgumentParser
 
 ROOT = REPO_ROOT
 USD_MICROS = 1_000_000
@@ -30,26 +35,26 @@ USD_MICROS = 1_000_000
 # 1300-1500 characters and the decisive numbers usually sit past the first third;
 # a 300-character window made every question look evidence-free. Bounded so one
 # oversized page still cannot dominate the prompt.
-SOURCE_SUMMARY_LIMIT = 1200
+SOURCE_SUMMARY_LIMIT = DEFAULT_SETTINGS.thin_scan_source_summary_limit
 # Retrieval width. The search API ranks by relevance but leans recent, so asking
 # for only 5 results yields almost exclusively the last few days: with an as_of of
 # 2026-10-18 that meant every source was post-cutoff and had to be dropped. Asking
 # for a wider pool and filtering afterwards surfaces older material that is still
 # on-topic (count=20 returned 2025-12 and 2026-H1 pages where count=5 returned only
 # the past week).
-SEARCH_POOL_SIZE = 20
+SEARCH_POOL_SIZE = DEFAULT_SETTINGS.thin_scan_search_pool_size
 # Sources actually handed to the model after cutoff filtering.
-SEARCH_SOURCES_USED = 5
+SEARCH_SOURCES_USED = DEFAULT_SETTINGS.thin_scan_search_sources_used
 # Total evidence budget across all sources in one prompt.
-SOURCE_TOTAL_LIMIT = 6000
+SOURCE_TOTAL_LIMIT = DEFAULT_SETTINGS.thin_scan_source_total_limit
 # Completion budgets. Reasoning models spend tokens on hidden reasoning before
 # emitting any content: deepseek-flash burned a full 2400-token budget on
 # reasoning_content and returned empty content with finish_reason=length, which
 # surfaced as model_not_json on every question. A 6000-token probe produced an
 # answer once but not reliably, so the bank budget is set well above the observed
 # reasoning length and the scan retries once with a larger budget if exhausted.
-BANK_MAX_TOKENS = 12000
-FLAT_MAX_TOKENS = 2000
+BANK_MAX_TOKENS = DEFAULT_SETTINGS.thin_scan_bank_max_tokens
+FLAT_MAX_TOKENS = DEFAULT_SETTINGS.thin_scan_flat_max_tokens
 
 
 def default_basic_questions(data_root: Path | None = None):
@@ -73,7 +78,12 @@ def search_with_status(provider: dict, query: str, count: int) -> tuple[list[dic
     key = os.environ.get(provider["key_env"], "")
     if not key:
         return [], "search_missing_credentials:" + provider["key_env"]
-    status, payload = post_json(provider["endpoint"], key, {"query": query, "count": count, "need_content": False}, 30)
+    status, payload = post_json(
+        provider["endpoint"],
+        key,
+        {"query": query, "count": count, "need_content": False},
+        DEFAULT_SETTINGS.thin_scan_search_timeout_seconds,
+    )
     if status == 0:
         marker = (payload or {}).get("error") if isinstance(payload, dict) else None
         return [], "search_timeout" if marker == "timeout" else "search_transport_error"

@@ -77,6 +77,7 @@ def test_archived_identity_audit_has_no_ticker_specific_evidence_bypass(tmp_path
     import json
     import sqlite3
     from contextlib import closing
+
     from scripts.verified_evidence_audit import main
     # Isolate the old pilot-payload path too: a missing archive must not pass
     # simply because this one ticker's identifier can be recomputed.

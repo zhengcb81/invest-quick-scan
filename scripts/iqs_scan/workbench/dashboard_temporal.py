@@ -4,11 +4,14 @@ The saved record is NOT current routing context. This sidecar cannot authorize
 reuse, renew TTL, issue receipts or change the original entity/refresh DTO.
 """
 from __future__ import annotations
+
 import hashlib
 import json
 
 from .iqs_temporal_vendor import (
-    TimeSemanticsError, explain_observation_clocks, load_observation_clock_policies,
+    TimeSemanticsError,
+    explain_observation_clocks,
+    load_observation_clock_policies,
 )
 
 PROTOCOL = "iqs.temporal_shadow/1.0.0"

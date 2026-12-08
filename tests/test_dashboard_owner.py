@@ -8,18 +8,22 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
-from iqs_scan.workbench.dashboard_owner import DashboardOwnerError, OwnerGateway, owner_environment
 from iqs_scan.workbench.dashboard_membership_request import (
     OWNER_PROTOCOL,
     apply_keyed_membership,
     membership_history,
     membership_request_read,
+)
+from iqs_scan.workbench.dashboard_owner import (
+    DashboardOwnerError,
+    OwnerGateway,
+    owner_environment,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -244,7 +248,7 @@ def test_saved_timeout_is_accepted_by_owner_deployment(tmp_path, timeout):
 
 @pytest.mark.parametrize('timeout', [0, 601, True, float('nan'), float('inf')])
 def test_timeout_bounds_agree_between_configuration_and_owner(tmp_path, timeout):
-    from iqs_scan.workbench.dashboard_service import validate_config, ProductError
+    from iqs_scan.workbench.dashboard_service import ProductError, validate_config
     code = tmp_path/'code'
     (code/'stockwiki').mkdir(parents=True)
     (code/'stockwiki/quick_scan_store.py').write_text('', encoding='utf8')

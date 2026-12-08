@@ -601,10 +601,11 @@ def test_facade_still_needs_its_combined_families(tmp_path):
 
 def test_published_entry_forwards_public_contracts_to_family_owners():
     sys.path.insert(0, str(SCRIPTS))
+    import jsonschema
+
     from iqs_scan.foundation import _domain_exports, analysis_subject_contract, api
     from iqs_scan.foundation import contract_validation as cv
     from iqs_scan.foundation import identity_contract as identity
-    import jsonschema
 
     assert cv.validate_entity is identity.validate_entity
     assert cv.validate_analysis_subject is analysis_subject_contract.validate_analysis_subject

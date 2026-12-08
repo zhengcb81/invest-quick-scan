@@ -1,25 +1,35 @@
 """Start the IQS-owned local workbench with the existing UI as static files."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import json
 import mimetypes
-from pathlib import Path, PurePosixPath
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+from iqs_scan import REPO_ROOT
+
 from ..foundation.api import (
-    RuntimeArgumentParser, operation_scope, record_operation_checkpoint, record_operation_failure,
-    redact_diagnostic_text, run_cli_entrypoint,
+    DEFAULT_SETTINGS,
+    IQSSettings,
+    RuntimeArgumentParser,
+    operation_scope,
+    record_operation_checkpoint,
+    record_operation_failure,
+    redact_diagnostic_text,
+    run_cli_entrypoint,
 )
 from ._background_process import run_background
 from .dashboard_configuration import ProductError
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .dashboard_http import product_handler
 from .dashboard_service import DashboardService
-from .workbench_snapshot import build_workbench_snapshot, load_workbench_snapshot, write_workbench_snapshot
+from .workbench_snapshot import (
+    build_workbench_snapshot,
+    load_workbench_snapshot,
+    write_workbench_snapshot,
+)
 
 ROOT = REPO_ROOT
 GENERATED = {"bank", "versions", "roster", "answers", "manifest"}
@@ -133,13 +143,25 @@ def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
     return StaticUIHandler
 
 
-def _main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iqs-question-bank-ui-lab"):
+def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
     parser = RuntimeArgumentParser(description="本机公司快扫工作台；浏览不调用模型，启动不运行测试。")
-    parser.add_argument("--ui-root", type=Path, default=default_ui_root, required=default_ui_root is None,
-                        help="UI源码仓，只读取 src/app 静态文件")
+    env_ui_root = IQSSettings.read_env_str("IQS_UI_ROOT")
+    resolved_default_ui_root = (
+        default_ui_root
+        if default_ui_root is not None
+        else (Path(env_ui_root) if env_ui_root else None)
+    )
+    try:
+        default_port = IQSSettings.read_env_int(
+            "IQS_WORKBENCH_PORT", DEFAULT_SETTINGS.workbench_port, min_value=0, max_value=65535,
+        )
+    except ValueError as error:
+        parser.error(str(error))
+    parser.add_argument("--ui-root", type=Path, default=resolved_default_ui_root,
+                        help="UI源码仓，只读取 src/app 静态文件；也可通过 IQS_UI_ROOT 指定")
     parser.add_argument("--data-root", type=Path, default=default_data_root,
                         required=default_data_root is None, help="IQS配置、题库与运行数据根目录")
-    parser.add_argument("--port", type=int, default=8765, help="本机端口；0 表示由系统分配")
+    parser.add_argument("--port", type=int, default=default_port, help="本机端口；0 表示由系统分配")
     parser.add_argument("--no-refresh", action="store_true", help="仅读取已有展示快照，不重新读取owner或写快照")
     parser.add_argument("--dashboard-config", type=Path, help="本机owner与执行配置；默认config/dashboard.local.json")
     parser.add_argument("--plan", action="store_true", help="显示启动范围，不读取owner、不写快照、不启动服务")
@@ -147,11 +169,14 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "i
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
 
+    if args.ui_root is None:
+        record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)
+        parser.exit(2, "UI static app is missing; provide --ui-root or set IQS_UI_ROOT with src/app/index.html.\n")
     ui_root, data_root = args.ui_root.resolve(), args.data_root.resolve()
     static_root = ui_root / "src" / "app"
     if not (static_root / "index.html").is_file():
         record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)
-        parser.exit(2, "UI static app is missing; provide --ui-root with src/app/index.html.\n")
+        parser.exit(2, "UI static app is missing; provide --ui-root or set IQS_UI_ROOT with src/app/index.html.\n")
     if not data_root.is_dir():
         record_operation_failure(None, "dashboard.startup", code="dashboard_data_root_missing", refusal=True)
         parser.exit(2, "Data root is missing; provide --data-root.\n")
@@ -227,7 +252,7 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "i
     return 0
 
 
-def main(argv=None, *, default_data_root=ROOT, default_ui_root=ROOT.parent / "iqs-question-bank-ui-lab") -> int:
+def main(argv=None, *, default_data_root=ROOT, default_ui_root=None) -> int:
     return run_cli_entrypoint(
         lambda: _main(argv, default_data_root=default_data_root, default_ui_root=default_ui_root),
         stage="iqs.workbench",

@@ -5,8 +5,8 @@ import re
 import subprocess
 import sys
 import textwrap
-from types import ModuleType, SimpleNamespace
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -17,8 +17,9 @@ ANSWERS = PACKAGE / 'answers'
 
 def test_capability_package_owns_code_and_legacy_import_resolves_to_it(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
-    from iqs_scan.foundation import api
     import module_contract
+
+    from iqs_scan.foundation import api
     from scripts import module_contract as qualified_legacy
 
     assert api.module_digest({'b': 2, 'a': 1}) == module_contract.digest({'a': 1, 'b': 2})
@@ -295,6 +296,7 @@ def test_company_composition_does_not_discover_peer_modules_by_file_layout():
 def test_owner_compatibility_module_uses_the_packaged_answer_semantics(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
     import answer_validation
+
     from iqs_scan.answers import api
     from iqs_scan.execution import shared_company_engine
 
@@ -330,6 +332,7 @@ def test_missing_owner_public_api_is_normalized_before_preflight_imports(monkeyp
 def test_missing_stockqa_runtime_facade_is_normalized(monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / 'scripts'))
     import builtins
+
     from iqs_scan.execution import shared_company_engine as engine
 
     original_import = builtins.__import__
@@ -520,7 +523,10 @@ else:
 def test_owner_api_version_negotiation_rejects_incompatible_releases(owner, version):
     import sys
     sys.path.insert(0, str(ROOT / 'scripts'))
-    from iqs_scan.execution.shared_company_ports import OwnerApiProtocolError, validate_owner_api_protocols
+    from iqs_scan.execution.shared_company_ports import (
+        OwnerApiProtocolError,
+        validate_owner_api_protocols,
+    )
     protocols = {**EXPECTED_OWNER_APIS, owner: version}
     with pytest.raises(OwnerApiProtocolError, match='owner_api_version_unsupported'):
         validate_owner_api_protocols(protocols)
@@ -920,7 +926,7 @@ def test_capability_source_uses_versioned_public_interfaces():
         if domain == 'foundation':
             # The diagnostic façade loads the schema provider lazily so cold
             # runtime recovery still works when the business schema stack fails.
-            from iqs_scan.foundation import api, _domain_exports
+            from iqs_scan.foundation import _domain_exports, api
 
             deferred = set(names) - exported
             assert deferred <= _defined_module_symbols(path.with_name('_domain_exports.py')), path

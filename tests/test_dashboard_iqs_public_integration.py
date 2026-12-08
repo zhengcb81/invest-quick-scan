@@ -3,27 +3,33 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import shutil
 import socket
-import sys
 import subprocess
+import sys
 import threading
 import time
 from contextlib import ExitStack
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
 import pytest
-
-from iqs_scan.workbench.dashboard_http import product_handler
-from iqs_scan.workbench.dashboard_service import DashboardService
 from test_dashboard_company_result import (
-    B03_STOCKWIKI_ROOT, Owner as AssessmentOwner, RESULT_SNAPSHOT, _seed_workspace, _serve,
+    B03_STOCKWIKI_ROOT,
+    RESULT_SNAPSHOT,
+    _seed_workspace,
+    _serve,
 )
-from iqs_scan.workbench.dashboard_company_projection import read_company_assessment
+from test_dashboard_company_result import (
+    Owner as AssessmentOwner,
+)
 from test_dashboard_entity_iqs_link import ENTITY_PAYLOAD
 from test_owner_job_cli import COMMAND as IQS_COMMAND
 from test_owner_job_cli import Execution as FakeExecution
+
+from iqs_scan.workbench.dashboard_company_projection import read_company_assessment
+from iqs_scan.workbench.dashboard_http import product_handler
+from iqs_scan.workbench.dashboard_service import DashboardService
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
@@ -273,8 +279,8 @@ def test_dashboard_m6_m8_real_browser_recovers_generated_command_id_without_resu
     pytest.importorskip("playwright.sync_api")
     pytest.importorskip("uvicorn")
     IqsQuickScanAdapter, IqsJobAdapter, CliResult, JsonHttpTransport, create_app = _dashboard_modules()
-    from playwright.sync_api import sync_playwright
     import uvicorn
+    from playwright.sync_api import sync_playwright
     dashboard_http = __import__("backend.dashboard.transport.http", fromlist=["ROOT"])
     dashboard_web_root = tmp_path / "dashboard-web-root"
     _build_dashboard_web(DASHBOARD, dashboard_web_root, tmp_path)

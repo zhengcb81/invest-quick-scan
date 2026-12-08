@@ -3,21 +3,20 @@ import copy
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
-
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
+from iqs_scan.answers import standard_answers as sa  # noqa: E402
 from iqs_scan.foundation import module_contract as mc  # noqa: E402
 from iqs_scan.questions import module_registry as registry  # noqa: E402
 from iqs_scan.questions import question_sets as qs  # noqa: E402
-from iqs_scan.answers import standard_answers as sa  # noqa: E402
 
 
 def test_checked_out_release_artifacts_keep_original_publisher_hashes():

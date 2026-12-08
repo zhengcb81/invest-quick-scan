@@ -9,7 +9,6 @@ import argparse
 import json
 from pathlib import Path
 
-
 from iqs_scan.answers import api as standard_answers
 
 

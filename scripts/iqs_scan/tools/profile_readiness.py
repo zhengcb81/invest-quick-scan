@@ -1,14 +1,14 @@
 """Read-only profile readiness: identity, owner route, observations per company."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import json
 import sqlite3
 from collections import Counter
 from contextlib import closing
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 DEFAULT_WS = ROOT / "workspace"

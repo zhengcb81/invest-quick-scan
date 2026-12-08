@@ -5,13 +5,13 @@ resolution here instead of inspecting validator module locations itself.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import copy
 import json
 from pathlib import Path
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.questions import api as questions_api
+
 from . import standard_answers
 
 API_PROTOCOL = "iqs.answer-validation-api/1.1.0"

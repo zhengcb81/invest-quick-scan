@@ -1,15 +1,19 @@
 """Product composition tests; original SDK correctness lives in native tests."""
-from pathlib import Path
 import json
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-from iqs_scan.workbench.dashboard_service import DashboardService, validate_config, ProductError
 from iqs_scan.workbench.dashboard_import_delivery import deliver_scope
+from iqs_scan.workbench.dashboard_service import (
+    DashboardService,
+    ProductError,
+    validate_config,
+)
 
 
 class Execution:
@@ -317,10 +321,11 @@ def test_http_preparation_deduplicates_and_cold_reads_its_failure_after_a_held_l
     """HTTP ingress plus the real job store, kernel lock, and original failure."""
     from http.server import BaseHTTPRequestHandler
 
+    from test_dashboard_http import LoopbackServer, call, write_headers
+
     from iqs_scan.workbench.dashboard_http import product_handler
     from iqs_scan.workbench.dashboard_jobs import DashboardJobError
     from iqs_scan.workbench.dashboard_locks import control_lock
-    from test_dashboard_http import LoopbackServer, call, write_headers
 
     class FailingOwner(Prepare):
         def __init__(self, config):
@@ -445,8 +450,9 @@ def test_async_append_before_any_execution_access_preserves_one_lazy_native_owne
 def test_compatible_registry_publications_share_active_lazy_runtime(tmp_path, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
-    from iqs_scan.workbench.dashboard_requests import DashboardRequest
     from test_dashboard_batches import FakeExecution
+
+    from iqs_scan.workbench.dashboard_requests import DashboardRequest
 
     held_reads = {
         "batches": threading.Event(),

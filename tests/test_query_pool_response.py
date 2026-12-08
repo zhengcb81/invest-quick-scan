@@ -3,12 +3,12 @@
 from copy import deepcopy
 
 import pytest
+from test_query_contract_v2 import SUBJECT, _query_cli, digest, observation
 
 from iqs_scan.foundation.api import canonical_bytes
 from iqs_scan.query import query_pool_contract as pool
-from iqs_scan.query.query_contract_cli import MAX_BYTES as MAX_TRANSPORT_BYTES
 from iqs_scan.query.query_contract import observation_variant_key
-from test_query_contract_v2 import SUBJECT, _query_cli, digest, observation
+from iqs_scan.query.query_contract_cli import MAX_BYTES as MAX_TRANSPORT_BYTES
 
 STORE = "POOL_PAGE_FIXTURE"
 DAY = "2026-10-09"

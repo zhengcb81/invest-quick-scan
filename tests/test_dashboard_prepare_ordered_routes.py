@@ -9,7 +9,6 @@ import pytest
 
 from iqs_scan.workbench import dashboard_prepare as prepare
 
-
 TARGETS = [
     {"provider": "provider-first", "model": "model-first", "route_id": "route-first",
      "provider_config_ref": "account-first", "quota_group": "quota-first"},

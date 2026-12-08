@@ -1,7 +1,7 @@
 """The workbench transport keeps Windows launches off the desktop."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import pytest
 

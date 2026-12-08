@@ -6,19 +6,18 @@ No network access or company data is involved.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
-from collections.abc import Mapping
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import tempfile
+from collections.abc import Mapping
+from pathlib import Path
 
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as contract
-from .routing_contract import validate_policy
 
+from .routing_contract import validate_policy
 
 ROOT = REPO_ROOT
 API_PROTOCOL = "iqs.question-registry-api/1.0.0"
@@ -89,19 +88,7 @@ def _safe_path(root: Path, reference: str) -> Path:
 
 
 def _atomic_json(path: Path, obj: dict) -> None:
-    native = _filesystem_path(path)
-    native.parent.mkdir(parents=True, exist_ok=True)
-    raw = json.dumps(obj, ensure_ascii=False, sort_keys=True, indent=2).encode("utf-8") + b"\n"
-    with tempfile.NamedTemporaryFile(dir=native.parent, prefix=".publish-", delete=False) as handle:
-        handle.write(raw)
-        handle.flush()
-        os.fsync(handle.fileno())
-        temp_path = Path(handle.name)
-    try:
-        os.replace(temp_path, native)
-    finally:
-        if temp_path.exists():
-            temp_path.unlink()
+    contract.atomic_write_json(path, obj, ensure_ascii=False, sort_keys=True, indent=2)
 
 
 def _write_immutable(path: Path, raw: bytes) -> None:
@@ -335,6 +322,28 @@ def load_current(*, root: Path = ROOT) -> tuple[dict, dict[str, dict], dict, dic
     if not isinstance(pointer, dict) or set(pointer) != {"package_id"}:
         raise ValueError("invalid current module package pointer")
     return load_package(pointer["package_id"], root=root)
+
+
+def resolve_default_routing_package_id(*, root: Path = ROOT) -> str | None:
+    """Resolve the active executable v2 routing package from verified release archives."""
+    root = Path(root)
+    current_path = _filesystem_path(root / "questions" / "releases" / "current.json")
+    if current_path.is_file():
+        package, _, release, _ = load_current(root=root)
+        if release.get("schema_version") == "2.0.0":
+            return str(package["package_id"])
+    candidates: list[tuple[tuple[int, int, int], bool, str]] = []
+    for package, _, release, _ in _historical_packages(root):
+        if release.get("schema_version") != "2.0.0" or not observation_ingest_ready(package):
+            continue
+        router_version = contract.parse_version(str(release["router_version"]))
+        # Prefer pure scored baseline packages when tied on router_version unless caller selects a fact-bank package.
+        prefers_baseline = FACT_BANK_RESOURCE not in package.get("format_resources", {})
+        candidates.append((router_version, prefers_baseline, str(package["package_id"])))
+    if not candidates:
+        return None
+    candidates.sort(reverse=True)
+    return candidates[0][2]
 
 
 def observation_ingest_ready(package: dict) -> bool:

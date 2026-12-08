@@ -139,6 +139,7 @@ def test_thin_scan_dry_run_binds_bank(tmp_path):
 
 def test_build_prompt_verifies_manifest_hash(tmp_path):
     import hashlib
+
     from iqs_scan.execution import thin_scan
 
     prompt = "[IQS_01] test prompt"
@@ -162,6 +163,7 @@ def test_build_prompt_verifies_manifest_hash(tmp_path):
 
 def test_normalize_bank_answer_reads_engine_schema():
     import json as _json
+
     from iqs_scan.execution import thin_scan
 
     raw = {

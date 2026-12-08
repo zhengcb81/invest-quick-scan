@@ -9,7 +9,6 @@ import uuid
 
 from .json_io import atomic_write_json, physical_path
 
-
 PREFIX = "iqs:process-log/"
 
 

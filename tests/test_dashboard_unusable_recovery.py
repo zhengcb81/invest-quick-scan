@@ -1,18 +1,19 @@
 """Explicit unusable-checkpoint subset; synthetic owned native state, no HTTP."""
 
 import copy
-from contextlib import closing
 import json
 import os
-from pathlib import Path
 import sys
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
+from test_dashboard_prepare import ENTITY
+from test_dashboard_prepare import original as _original_fixture
 
 from iqs_scan.workbench import dashboard_prepare as p
-from iqs_scan.workbench.dashboard_service import validate_config, ProductError
-from test_dashboard_prepare import original as _original_fixture, ENTITY
+from iqs_scan.workbench.dashboard_service import ProductError, validate_config
 
 original = _original_fixture
 
@@ -292,18 +293,18 @@ def _apply_recording_refusal(gateway, preview, base, stage):
 def _synthetic_response(store, bundle, qid, *, compact=False):
     """Original lifecycle APIs; known HTTP is a synthetic receipt, zero sockets."""
     from src.utils import quick_scan_subject_journal as sj
-    from src.utils.quick_scan_subject_owner import register
     from src.utils.quick_scan_c06_authority import load_c06_authority
-    from tests.unit.test_quick_scan_question_pack_store import _prepare, _receipt
+    from src.utils.quick_scan_subject_owner import register
     from tests.unit.test_quick_scan_observation_context import content
+    from tests.unit.test_quick_scan_question_pack_store import _prepare, _receipt
 
     authority = load_c06_authority(bundle["c06_authority"])
     context = authority["observation_context"]
     owner_config = json.loads(Path(bundle["owner_config"]).read_bytes())
     from stockwiki.paths import WorkspacePaths
-    from stockwiki.quick_scan_store import QuickScanStore
-    from stockwiki.quick_scan_routes import QuickScanRouteStore
     from stockwiki.quick_scan_route_validation import IqsRouteValidator
+    from stockwiki.quick_scan_routes import QuickScanRouteStore
+    from stockwiki.quick_scan_store import QuickScanStore
 
     paths = WorkspacePaths.from_root(Path(owner_config["stockwiki_workspace_root"]))
     routes = QuickScanRouteStore(
@@ -417,9 +418,9 @@ def _synthetic_response(store, bundle, qid, *, compact=False):
 
 def _deliver(store, wid, authority, routes, paths, base):
     from src.utils.quick_scan_delivery_seal import seal_result_delivery
+    from stockwiki.quick_scan_import import import_package
     from stockwiki.quick_scan_subject_authority import IqsSubjectContract
     from stockwiki.quick_scan_subject_dispatch import SubjectBoundObservationStore
-    from stockwiki.quick_scan_import import import_package
 
     assert seal_result_delivery(store, wid, authority=authority)["action"] == "sealed"
     delivery = store.get_result_delivery(wid)

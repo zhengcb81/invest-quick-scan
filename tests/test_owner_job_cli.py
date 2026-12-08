@@ -5,7 +5,6 @@ production state); the transport guards, envelope and routing are the real
 ones. CLI invocations run against this live origin and their exit codes and
 ``iqs-job/1`` envelopes are asserted verbatim.
 """
-from pathlib import Path
 import http.client
 import http.server
 import json
@@ -13,6 +12,7 @@ import socketserver
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 

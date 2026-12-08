@@ -1,7 +1,6 @@
 """Public Python operations owned by the execution capability."""
 
 from ..providers.api import credential_presence
-
 from .shared_company_engine import (
     SharedEngineInterrupted,
     SharedEngineRejected,

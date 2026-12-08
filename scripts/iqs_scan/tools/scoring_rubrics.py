@@ -6,19 +6,18 @@ level. It has no provider, database, mutable registry or active-release pointer.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import copy
-from datetime import datetime, timezone
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
-from iqs_scan.foundation.api import canonical_bytes, module_digest as digest
-
+from iqs_scan import REPO_ROOT
+from iqs_scan.foundation.api import canonical_bytes
+from iqs_scan.foundation.api import module_digest as digest
 
 ROOT = REPO_ROOT
 SCHEMA = json.loads((ROOT / "schemas/quick_scan/scoring-rubric.schema.json").read_text(encoding="utf-8"))

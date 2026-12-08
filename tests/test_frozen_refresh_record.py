@@ -1,15 +1,16 @@
 """Offline public validation of historical originals without replaying the planner."""
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
-from iqs_scan.query import refresh_contract as refresh
 from test_refresh_contract import inputs, preview
 from test_refresh_ordered_routes import ordered_inputs
+
+from iqs_scan.query import refresh_contract as refresh
 
 
 @pytest.mark.parametrize("version", ["1.0.0", "1.1.0", "1.6.0"])

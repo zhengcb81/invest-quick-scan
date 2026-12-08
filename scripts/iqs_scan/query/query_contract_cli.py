@@ -1,26 +1,40 @@
 """Fixed offline query validator; file paths are trusted process configuration."""
-from argparse import Namespace
 import json
-from pathlib import Path
 import types
+from argparse import Namespace
+from pathlib import Path
 
 from iqs_scan.foundation import api as module_contract
 
 from . import (
     query_capabilities_contract,
     query_capabilities_vendor_contract,
-    query_contract as contract,
-    query_facts_contract as facts,
     query_pool_assessment_contract,
     query_pool_contract,
     query_pool_scope_contract,
-    query_research_contract as research,
-    query_review_lead_contract as leads,
     query_vendor_contract,
+)
+from . import (
+    query_contract as contract,
+)
+from . import (
+    query_facts_contract as facts,
+)
+from . import (
+    query_research_contract as research,
+)
+from . import (
+    query_review_lead_contract as leads,
+)
+from . import (
     subject_dispatch_contract as subjects,
 )
 from ._contract_arguments import parse_query_args
-from .query_field_assessment import assess_originals, assess_pool_inputs, assess_vendor_originals
+from .query_field_assessment import (
+    assess_originals,
+    assess_pool_inputs,
+    assess_vendor_originals,
+)
 
 PROTOCOL='iqs.query_validation/1.0.0'
 MAX_BYTES=80*1024*1024

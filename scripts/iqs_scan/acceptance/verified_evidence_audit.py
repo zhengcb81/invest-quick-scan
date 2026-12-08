@@ -9,6 +9,7 @@ import unicodedata
 from contextlib import closing
 from pathlib import Path
 
+
 def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 

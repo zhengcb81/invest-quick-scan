@@ -3,32 +3,43 @@
 No network, model calls, production storage, scheduling or automatic evidence approval.
 """
 
-from iqs_scan import REPO_ROOT
 import argparse
 import copy
-from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import re
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
-from iqs_scan.questions.api import (
-    FACT_BANK_RESOURCE, fact_questions, load_library, load_package,
-    observation_ingest_ready, question_field_id, select_fact_questions,
-    validate_fact_bank, validate_manifest_metric_contract, validate_profile, valid_url,
-)
-from iqs_scan.questions.api import standard_prompt
-from iqs_scan.questions.api import question_fingerprint
+
+from iqs_scan import REPO_ROOT
 from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import (
     metric_coordinate,
-    observation_schema_for as schema_for,
     read_json,
     validate_metric_coordinates,
     write_json,
+)
+from iqs_scan.foundation.api import (
+    observation_schema_for as schema_for,
+)
+from iqs_scan.questions.api import (
+    FACT_BANK_RESOURCE,
+    fact_questions,
+    load_library,
+    load_package,
+    observation_ingest_ready,
+    question_field_id,
+    question_fingerprint,
+    select_fact_questions,
+    standard_prompt,
+    valid_url,
+    validate_fact_bank,
+    validate_manifest_metric_contract,
+    validate_profile,
 )
 
 ROOT = REPO_ROOT
@@ -466,8 +477,7 @@ def _saved_answers(manifest, answers, receipts, resources):
 
 
 def _read_replay_input(path):
-    value = json.loads(Path(path).read_text(encoding="utf-8-sig"),
-                       object_pairs_hook=module_contract.unique_json_object)
+    value = module_contract.loads_strict_json(Path(path).read_text(encoding="utf-8-sig"))
     if not isinstance(value, dict):
         raise ValueError("replay input must be a JSON object")
     module_contract.canonical_bytes(value)

@@ -3,28 +3,27 @@ from __future__ import annotations
 
 import hmac
 import json
-import math
-import os
 import time
 from urllib.parse import urlsplit
 
-from ..foundation.api import operation_scope
+from ..foundation.api import (
+    DEFAULT_SETTINGS,
+    IQSSettings,
+    loads_strict_json,
+    operation_scope,
+)
 
-MAX_BODY = 128 * 1024 * 1024
-_BODY_TIMEOUT = 10
+MAX_BODY = DEFAULT_SETTINGS.http_max_body_bytes
+_BODY_TIMEOUT = DEFAULT_SETTINGS.http_body_timeout_seconds
+_MAX_JSON_DEPTH = DEFAULT_SETTINGS.http_max_json_depth
 # A setup PUT carries the configuration plus a fixed SHA-256 revision and JSON keys.
 _SETUP_ENVELOPE_BYTES = len(json.dumps({"config": None, "revision_sha256": "0" * 64})) - len("null")
 
 
 def _max_body_bytes():
-    value = os.environ.get("IQS_DASHBOARD_MAX_BODY_BYTES")
-    if value is None:
-        return MAX_BODY
     try:
-        limit = int(value)
-        if limit < 1:
-            raise ValueError("expected a positive byte limit")
-        return limit
+        limit = IQSSettings.read_env_optional_int("IQS_DASHBOARD_MAX_BODY_BYTES", min_value=1)
+        return MAX_BODY if limit is None else limit
     except ValueError:
         return MAX_BODY
 
@@ -34,29 +33,12 @@ class _SetupUploadTimeout(TimeoutError):
 
 
 def _setup_upload_timeout():
-    value = os.environ.get("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS")
-    if value is None:
-        return None
     try:
-        seconds = float(value)
-        if not math.isfinite(seconds) or seconds <= 0:
-            raise ValueError("expected a finite positive duration")
-        return seconds
+        return IQSSettings.read_env_optional_float(
+            "IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS", strictly_positive=True,
+        )
     except ValueError as error:
         raise ValueError("IQS_DASHBOARD_SETUP_UPLOAD_TIMEOUT_SECONDS 必须为有限的正秒数。") from error
-
-
-def _json_constant(value):
-    raise ValueError('Non-finite JSON value')
-
-
-def _unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError('Duplicate JSON key')
-        result[key] = value
-    return result
 
 
 def product_handler(base_handler, service):
@@ -236,7 +218,7 @@ def product_handler(base_handler, service):
                 self._request_body_consumed = len(raw) == length
                 if len(raw) != length:
                     raise ValueError('incomplete body')
-                body = json.loads(raw.decode('utf-8'), parse_constant=_json_constant, object_pairs_hook=_unique_object)
+                body = loads_strict_json(raw.decode('utf-8'))
                 if not isinstance(body, dict):
                     raise ValueError('object required')
                 # Protect Python serializers from stack-overflowing payloads (>512 levels)
@@ -244,7 +226,7 @@ def product_handler(base_handler, service):
                 pending = [] if setup else [(body, 0)]
                 while pending:
                     value, depth = pending.pop()
-                    if depth > 512:
+                    if depth > _MAX_JSON_DEPTH:
                         raise ValueError('JSON recursion safety limit')
                     if isinstance(value, dict):
                         pending.extend((item, depth + 1) for item in value.values())

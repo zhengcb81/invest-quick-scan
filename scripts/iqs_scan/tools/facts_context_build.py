@@ -5,12 +5,12 @@ would need; it is not an owner authority, signature, or admission.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import json
 from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 PROTOCOL = "stockqa.quick_scan_observation_context/1.0.0"

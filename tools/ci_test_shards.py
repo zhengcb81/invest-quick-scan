@@ -23,7 +23,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if config.getoption("collectonly"):
         raise pytest.UsageError("collect the complete IQS inventory independently of execution shards")
 
-    own, rest = [], []
+    own: list[pytest.Item] = []
+    rest: list[pytest.Item] = []
     for item in items:
         digest = hashlib.sha256(item.nodeid.encode("utf-8")).digest()
         chosen = int.from_bytes(digest[:8], byteorder="big") % count

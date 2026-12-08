@@ -3,9 +3,14 @@
 import argparse
 import json
 from pathlib import Path
+
 from jsonschema import Draft202012Validator, ValidationError
 
-from ..foundation.api import read_bundled_schema, record_operation_failure, redact_diagnostic_text
+from ..foundation.api import (
+    read_bundled_schema,
+    record_operation_failure,
+    redact_diagnostic_text,
+)
 
 
 def validate_policy(policy):

@@ -5,6 +5,7 @@ import. Official-reference answers never enter model inputs; short search contex
 is disposable. Four thinking-enabled model routes, no retries after unknown send.
 """
 from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -18,6 +19,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from urllib.parse import urlsplit
+
 from . import batching_benchmark as b
 
 _LOGGER = logging.getLogger(__name__)

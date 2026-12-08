@@ -1,13 +1,12 @@
 """Build and verify the complete immutable file set for a G0 review candidate."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import argparse
 import hashlib
 import json
 from datetime import datetime, timezone
 
+from iqs_scan import REPO_ROOT
 
 ROOT = REPO_ROOT
 MANIFEST = ROOT / "docs/implementation/reviews/G0/candidate-snapshot.json"

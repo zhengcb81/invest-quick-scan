@@ -76,7 +76,8 @@
       "test_execution_reference_owner.py",
       "test_workbench_background_processes.py",
       "test_s6_installed_wheel_recovery.py",
-      "test_s6_store_write_guards.py"
+      "test_s6_store_write_guards.py",
+      "test_p4_hardening.py"
     ],
     "integration": [
       "test_acceptance_provider_entrypoints.py",

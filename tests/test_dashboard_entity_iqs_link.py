@@ -12,15 +12,13 @@ declaration for THAT entity (entity-scoped by construction), the return
 context is honoured and cross-scope returns still collapse to the plain
 fallback, and no owner write is performed.
 """
-from pathlib import Path
 import json
 import sys
-
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from iqs_scan.workbench import dashboard_iqs_link as link
 from iqs_scan.workbench.dashboard_service import DashboardService, ProductError
-
 
 ENTITY_PAYLOAD = {
     'entity': {
@@ -291,7 +289,7 @@ def test_entity_route_never_verifies_a_foreign_or_hash_return(tmp_path):
         'GET', '/api/product/entity?id=ENT_A&return=%23%2Fcompany%2FENT_OTHER%2Fquickscan')
     assert code == 200
     assert reply['data']['iqs_link']['return_to'] == link.FALLBACK_RETURN
-    assert len(RecordingBridge.instances) == before, 'no verifier may be constructed' 
+    assert len(RecordingBridge.instances) == before, 'no verifier may be constructed'
 
 
 def test_entity_route_collapses_a_cross_scope_return_without_a_bridge(tmp_path):

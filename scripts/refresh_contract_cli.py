@@ -4,7 +4,10 @@ __all__ = ["main"]
 
 
 if __name__ == "__main__":
-    from iqs_scan.foundation.cli_bootstrap import emit_redacted_traceback, run_cli_entrypoint
+    from iqs_scan.foundation.cli_bootstrap import (
+        emit_redacted_traceback,
+        run_cli_entrypoint,
+    )
     from iqs_scan.foundation.runtime_feedback import record_operation_failure
     from iqs_scan.query._contract_arguments import parse_refresh_args
 

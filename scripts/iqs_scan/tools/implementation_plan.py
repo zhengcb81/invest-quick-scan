@@ -1,18 +1,21 @@
 """Read-only task packets and structural checks; never run tasks or mark them done."""
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import json
-from pathlib import Path
-from typing import Any, TypeGuard
 import re
 import sys
+from pathlib import Path
 from time import monotonic_ns
+from typing import Any, TypeGuard
 
-from ..foundation.api import (RuntimeArgumentParser, operation_scope, record_operation_checkpoint,
-                              record_operation_failure)
+from iqs_scan import REPO_ROOT
 
+from ..foundation.api import (
+    RuntimeArgumentParser,
+    operation_scope,
+    record_operation_checkpoint,
+    record_operation_failure,
+)
 
 ROOT = REPO_ROOT
 DEFAULT_PLAN_DIR = ROOT / "docs" / "implementation"

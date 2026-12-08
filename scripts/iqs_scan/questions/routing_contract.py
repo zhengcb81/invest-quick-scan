@@ -1,5 +1,6 @@
 """Pure routing policy contract; independent of package storage and execution."""
 import re
+
 from iqs_scan.foundation import api as mc
 
 AXES = {"common": "common", "types": "type", "industries": "industry", "stages": "lifecycle",

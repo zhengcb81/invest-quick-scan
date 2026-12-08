@@ -29,6 +29,7 @@ def test_default_basic_coverage_includes_all_framework_questions():
 
 def test_default_basic_coverage_grows_from_library_without_a_fixed_limit(monkeypatch):
     import copy
+
     from iqs_scan.questions import api as questions
 
     catalog, original = questions.load_active_bank()

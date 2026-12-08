@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import re
 from functools import lru_cache
 from importlib.resources import files
 from importlib.resources.abc import Traversable
-import json
-import re
 from pathlib import Path, PurePosixPath
 
 

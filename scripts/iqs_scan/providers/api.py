@@ -4,8 +4,10 @@ from .model_config import (
     credential_presence,
     draft_routes,
     models,
-    search as search_providers,
     routes,
+)
+from .model_config import (
+    search as search_providers,
 )
 from .model_invocation import (
     ask_model,

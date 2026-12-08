@@ -13,10 +13,11 @@ import json
 import logging
 import os
 import tempfile
-import time
+import time as time
 from pathlib import Path
 from typing import Any
 
+from ..foundation.api import atomic_write_bytes, replace_after_readers_close
 from . import shared_company_ports
 
 _LOGGER = logging.getLogger(__name__)
@@ -270,12 +271,11 @@ def _validate_native_answer_sources(task, services, context, answer, question_id
 
 def _write_atomic(path, payload):
     """Same-directory replacement retains the last complete original record."""
-    from iqs_company_agent_lab.api import canonical_json
-    from iqs_company_agent_lab.api import scan_for_secret
+    from iqs_company_agent_lab.api import canonical_json, scan_for_secret
 
     raw = canonical_json(payload).encode("utf8")
     scan_for_secret(raw.decode("utf8"))
-    _publish_atomic(path, lambda temporary: temporary.write_bytes(raw))
+    atomic_write_bytes(path, raw, suffix=".pending")
 
 
 def _publish_atomic(path, write):
@@ -298,21 +298,11 @@ def _publish_atomic(path, write):
 
 
 def _replace_record(temporary, path):
-    # Windows indexers/virus scanners can briefly hold the old record without
-    # FILE_SHARE_DELETE. Retry only the same completed rename, never generation.
-    for attempt in range(7):
-        try:
-            os.replace(temporary, path)
-            return
-        except PermissionError as exc:
-            if getattr(exc, "winerror", None) not in {5, 32} or attempt == 6:
-                raise
-            time.sleep(0.01 * 2**attempt)
+    replace_after_readers_close(temporary, path)
 
 
 def _new_session(session_dir, task):
-    from iqs_company_agent_lab.api import ensure_safe_output_dir
-    from iqs_company_agent_lab.api import task_bundle
+    from iqs_company_agent_lab.api import ensure_safe_output_dir, task_bundle
 
     session_dir = Path(session_dir)
     ensure_safe_output_dir(session_dir)
@@ -322,8 +312,7 @@ def _new_session(session_dir, task):
 
 
 def _journal(session_dir, run_id, *, start_seq=-1, start_head=None):
-    from iqs_company_agent_lab.api import canonical_json
-    from iqs_company_agent_lab.api import create_durable_event_journal
+    from iqs_company_agent_lab.api import canonical_json, create_durable_event_journal
 
     def persist_events(events):
         raw = ("\n".join(canonical_json(row) for row in events) + "\n").encode("utf8")
@@ -337,9 +326,13 @@ def _journal(session_dir, run_id, *, start_seq=-1, start_head=None):
 def _pending_port(port, runner_ref, session_dir, history_journals=(), recover_intent=None,
                   replay_only=False):
     """Save original pending state before HTTP, without another execution loop."""
-    from iqs_company_agent_lab.api import canonical_json
-    from iqs_company_agent_lab.api import build_runner_checkpoint, write_checkpoint
-    from iqs_company_agent_lab.api import event_journal_projection, runner_event_projection
+    from iqs_company_agent_lab.api import (
+        build_runner_checkpoint,
+        canonical_json,
+        event_journal_projection,
+        runner_event_projection,
+        write_checkpoint,
+    )
 
     class CheckpointedPort:
         def _save(self, intent, receipt=None):
@@ -475,8 +468,11 @@ def _execute_with_port(task, services, port, *, output, session_dir, transport_o
     This is not the owner-admitting public entry point. No caller callback or
     Python factory is loaded by the CLI. The sole scheduling loop is Runner.
     """
-    from iqs_company_agent_lab.api import write_checkpoint
-    from iqs_company_agent_lab.api import RunnerPortCrashed, create_runner_port
+    from iqs_company_agent_lab.api import (
+        RunnerPortCrashed,
+        create_runner_port,
+        write_checkpoint,
+    )
 
     contract = _task_contract(task)
     session_dir = _new_session(session_dir, task)
@@ -559,10 +555,14 @@ def resume_shared_engine(
     normal dispatch, and never in replay_only mode. No lease is renewed here.
     """
     from iqs_agent_runtime_lab.api import create_runtime_port
-    from iqs_company_agent_lab.api import sha256_hex
-    from iqs_company_agent_lab.api import ensure_safe_output_dir
-    from iqs_company_agent_lab.api import RecoveryMismatch, load_verified_recovery, reconcile_saved_receipt
-    from iqs_company_agent_lab.api import continue_runner_port
+    from iqs_company_agent_lab.api import (
+        RecoveryMismatch,
+        continue_runner_port,
+        ensure_safe_output_dir,
+        load_verified_recovery,
+        reconcile_saved_receipt,
+        sha256_hex,
+    )
 
     config = preflight(task, services, session_config)
     if transport_origin not in {"stockqa_live", "scripted_wire"}:
@@ -788,8 +788,12 @@ def _verified_finalization_export(task, export_dir, answer_semantic_rules=()):
 def _native_final_answer(saved, question_id, expected_answer, *, evidence_board=None,
                          verified_source_urls=()):
     """Match the completed slot to safe original output, never caller text."""
-    from iqs_company_agent_lab.api import AnswerRejection, check_citation_closure, parse_answers_payload
-    from iqs_company_agent_lab.api import loads
+    from iqs_company_agent_lab.api import (
+        AnswerRejection,
+        check_citation_closure,
+        loads,
+        parse_answers_payload,
+    )
 
     payloads = []
     if saved.get("final_content"):

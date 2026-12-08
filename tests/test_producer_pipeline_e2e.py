@@ -7,16 +7,17 @@ and StockWiki runtimes are deliberately not simulated as if they were live.
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
+
+import standard_answers as sa
+from live_e2e_sandbox import LiveE2ESandbox
 
 from iqs_scan.foundation import contract_validation as cv
 from iqs_scan.foundation import exchange_contract as ec
-import standard_answers as sa
-from live_e2e_sandbox import LiveE2ESandbox
 
 ROOT = Path(__file__).resolve().parents[1]
 

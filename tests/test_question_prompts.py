@@ -2,18 +2,19 @@
 import ast
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import standard_answers as sa  # noqa: E402
+
+from iqs_scan.questions import module_registry  # noqa: E402
 from iqs_scan.questions import question_prompts as qp  # noqa: E402
 from iqs_scan.questions import question_sets as qs  # noqa: E402
-import standard_answers as sa  # noqa: E402
-from iqs_scan.questions import module_registry  # noqa: E402
 
 
 def imported_modules(path):

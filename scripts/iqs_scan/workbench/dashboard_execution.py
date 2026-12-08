@@ -6,36 +6,45 @@ The small local records below describe launched processes, not completed work.
 """
 from __future__ import annotations
 
-from iqs_scan import REPO_ROOT
-
 import hashlib
 import json
 import logging
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timezone
-from contextlib import contextmanager
 import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+
+from iqs_scan import REPO_ROOT
 
 from ..foundation.api import (
-    child_feedback_environment, operation_scope, physical_path, record_operation_failure,
-    redacted_output_lines, register_process_log,
+    DEFAULT_SETTINGS,
+    IQSSettings,
+    child_feedback_environment,
+    operation_scope,
+    physical_path,
+    record_operation_failure,
+    redacted_output_lines,
+    register_process_log,
 )
-from .dashboard_locks import control_lock, ControlBusyError
 from . import dashboard_delivery
+from ._background_process import run_background, start_background
 from .dashboard_errors import DashboardExecutionError
 from .dashboard_execution_references import (
-    ExecutionReferenceStore, STOPPED_PROCESS_EVIDENCE, execution_json_digest, read_execution_json,
+    STOPPED_PROCESS_EVIDENCE,
+    ExecutionReferenceStore,
+    execution_json_digest,
+    read_execution_json,
 )
 from .dashboard_execution_registry import ExecutionBundleRegistry
 from .dashboard_execution_runtime import ExecutionRuntime
 from .dashboard_json import decode_owner_json, owner_refusal
-from ._background_process import run_background, start_background
+from .dashboard_locks import ControlBusyError, control_lock
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -282,10 +291,15 @@ class ExecutionGateway:
 
     @operation_scope()
     def _call(self, command, root, runtime, *, input_value=None):
+        timeout = IQSSettings.read_env_float(
+            "IQS_EXECUTION_CALL_TIMEOUT_SECONDS",
+            DEFAULT_SETTINGS.execution_call_timeout_seconds,
+            strictly_positive=True,
+        )
         try:
             result = run_background(command, cwd=runtime, env=self._environment(root),
                 input=json.dumps(input_value) if input_value is not None else None,
-                capture_output=True, text=True, encoding="utf-8", timeout=130)
+                capture_output=True, text=True, encoding="utf-8", timeout=timeout)
             owner_code = owner_refusal(result.stderr) if result.returncode and not result.stdout.strip() else None
             output = {"error_code": owner_code} if owner_code else decode_owner_json(result.stdout)
         except (OSError, subprocess.TimeoutExpired, ValueError) as error:

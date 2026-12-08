@@ -1,8 +1,8 @@
 """Unit tests for the public StockQA result boundary adapter; no network or I/O."""
 import hashlib
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 from iqs_scan.foundation import module_contract as mc
 from iqs_scan.questions import stockqa_adapter

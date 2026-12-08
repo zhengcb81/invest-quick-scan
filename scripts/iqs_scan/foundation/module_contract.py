@@ -5,17 +5,17 @@ persist scan results. S05/S06 and the external owners implement those paths.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
 import copy
-from datetime import date, datetime, timezone
 import hashlib
-import json
+from collections.abc import Callable, Mapping
+from datetime import date, datetime, timezone
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-
 from ._schema_resources import read_schema_json
-from .canonical_json import canonical_bytes as canonical_bytes, digest, unique_json_object
+from .canonical_json import canonical_bytes as canonical_bytes
+from .canonical_json import digest, unique_json_object
+from .json_io import loads_strict_json
 
 API_PROTOCOL = "iqs.shared-contracts-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
@@ -386,7 +386,7 @@ def validate_release(release: dict, artifact_loader: Callable[[str], bytes]) -> 
             raise ValueError("module archive unavailable") from exc
         if not isinstance(raw, bytes) or hashlib.sha256(raw).hexdigest() != item["artifact_sha256"]:
             raise ValueError("module archive hash mismatch")
-        module = json.loads(raw, object_pairs_hook=_unique_object)
+        module = loads_strict_json(raw)
         if module_id != module.get("module_id") or item["version"] != module.get("version") or item["kind"] != module.get("kind"):
             raise ValueError("module archive identity/version mismatch")
         actual = {q["id"]: (q["rubric_version"], question_definition_sha256(q))
