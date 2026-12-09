@@ -145,6 +145,13 @@ def test_exact_json_wire_protocol_success_error_and_read_only_guards(tmp_path):
         assert body == b"Not found\n"
 
         # HEAD carries headers but no body.
+        head_request = Request(server.url + "generated/snapshot.json", method="HEAD")
+        with urlopen(head_request, timeout=20) as head_response:  # noqa: S310 - literal loopback
+            assert int(head_response.status) == 200
+            assert head_response.headers["Content-Type"] == "application/json; charset=utf-8"
+            assert head_response.read() == b""
+
+        # GET on the snapshot endpoint returns the exact workbench-snapshot protocol payload.
         status, headers, body = support.http_get(server.url + "generated/snapshot.json")
         assert status == 200
         snapshot = _envelope(body)

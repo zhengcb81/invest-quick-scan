@@ -3,15 +3,23 @@
 Every assertion crosses a genuine OS-process, kernel-lock or loopback boundary:
 
 * A. a real driver subprocess launches a hung child through the product's only
-  native spawn boundary, and the whole tree is hard-killed with zero residue;
-* B. one real process holds the product's kernel record lock while a second
-  real process submits with a tiny ``record_lock_timeout_seconds`` and must
-  settle a typed non-zero refusal against a terminal on-disk record;
+  native spawn boundary, which in turn spawns a real grandchild process, and
+  the whole 3-level tree (driver -> child -> grandchild) is hard-killed with
+  zero residue;
+* B. a new job starts on disk in ``preparing`` while a second real OS process
+  holds ``jobs.lock`` across the worker's ``apply()`` -> ``_register()`` /
+  ``_run_original()`` lock acquisition so ``record_lock_timeout_seconds``
+  genuinely times out; a fresh process reading ``jobs.get(job_id)`` observes
+  ``needs_original_inspection`` with a durable failure diagnostic, and once
+  the lock is released a fresh process settles it to a terminal state;
 * C. a real process persists one preparation record whose execution target is a
   real ``127.0.0.1`` stub, the process ends, and a brand-new isolated
   interpreter (``-I -B``) replays the same submit, attaches to the same job,
   and provably makes no new upstream request while the durable state tree stays
-  byte-identical.
+  byte-identical;
+* D. a slow/delayed worker from an earlier session wakes up AFTER a newer OS
+  process has already reconciled and settled the job record, and proves it
+  cannot overwrite or reopen the terminal record.
 
 Nothing here imports the product into the pytest process, patches the code
 under test, skips, or conditions on the platform: the only ``support.WINDOWS``
@@ -63,15 +71,42 @@ STALE_PAYLOAD = json.dumps({"preview_id": PREVIEW_ID, "preview_token": STALE_TOK
 # Real helper scripts written into tmp_path and run by fresh OS processes
 # ---------------------------------------------------------------------------
 
+_HUNG_GRANDCHILD = r'''\
+"""Stay alive as a real third-level descendant until hard-killed."""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+ready = Path(sys.argv[1])
+ready.write_text(
+    json.dumps({"grandchild_pid": os.getpid(), "parent_pid": os.getppid()}) + "\n",
+    encoding="utf-8", newline="\n",
+)
+while True:
+    time.sleep(0.5)
+'''
+
 _HUNG_CHILD = r'''\
-"""Block forever on a real loopback connection to the caller's stub listener."""
+"""Spawn a real grandchild and block forever on a loopback connection."""
 import socket
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 port = int(sys.argv[1])
 ready = Path(sys.argv[2])
+grandchild = Path(sys.argv[3])
+grandchild_ready = Path(sys.argv[4])
+
+subprocess.Popen(
+    [sys.executable, "-B", "-X", "utf8", str(grandchild), str(grandchild_ready)],
+    stdin=subprocess.DEVNULL,
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
+)
 
 sock = socket.create_connection(("127.0.0.1", port), timeout=10.0)
 # One complete request line and one header, but never the terminating blank
@@ -100,12 +135,17 @@ work = Path(sys.argv[1])
 port = sys.argv[2]
 child = work / "hung_child.py"
 child_ready = work / "child.ready"
+grandchild = work / "hung_grandchild.py"
+grandchild_ready = work / "grandchild.json"
 driver_ready = work / "driver.json"
 log_path = work / "child.log"
 
 with log_path.open("wb") as log:
     process = start_background(
-        [sys.executable, "-B", "-X", "utf8", str(child), port, str(child_ready)],
+        [
+            sys.executable, "-B", "-X", "utf8", str(child), port,
+            str(child_ready), str(grandchild), str(grandchild_ready),
+        ],
         stdin=subprocess.DEVNULL,
         stdout=log,
         stderr=subprocess.STDOUT,
@@ -231,6 +271,161 @@ print(json.dumps({"ok": True, "mode": mode, "attached": outcome["attached"],
                   "state": record["state"], "target": result.get("target"),
                   "confirmed_cost_micros": result.get("confirmed_cost_micros"),
                   "cost_state": result.get("cost_state"), "calls": calls}))
+'''
+
+_DELAYED_PREPARE_WORKER = r'''\
+"""Submit a new job whose apply() pauses on a marker before _register()."""
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+from iqs_scan.workbench.dashboard_jobs import PreparationJobs
+
+state_root = Path(sys.argv[1])
+payload = json.loads(sys.argv[2])
+entered_path = Path(sys.argv[3])
+proceed_path = Path(sys.argv[4])
+lock_timeout = float(sys.argv[5])
+owner_tag = sys.argv[6]
+
+calls = {"validated": 0, "applied": 0, "registered": 0}
+timing = {"resumed_at": 0.0}
+job_ref = {}
+
+
+class DelayedPreparer:
+    def validate_selection(self, incoming):
+        calls["validated"] += 1
+
+    def apply(self, incoming):
+        calls["applied"] += 1
+        job_id = "prepjob_" + incoming["preview_id"].removeprefix("prepare_")
+        entered_path.write_text(
+            json.dumps({
+                "pid": os.getpid(),
+                "session": job_ref["jobs"].session,
+                "job_id": job_id,
+            }) + "\n",
+            encoding="utf-8", newline="\n",
+        )
+        deadline = time.monotonic() + 60.0
+        while time.monotonic() < deadline and not proceed_path.is_file():
+            time.sleep(0.02)
+        timing["resumed_at"] = time.monotonic()
+        return {
+            "preview_id": incoming["preview_id"],
+            "owner": owner_tag,
+            "confirmed_cost_micros": 0,
+            "cost_state": "unknown",
+        }
+
+
+def registration(result):
+    calls["registered"] += 1
+    return {"registered_by": owner_tag, "owner": result["owner"]}
+
+
+jobs = PreparationJobs(
+    DelayedPreparer(), state_root, registration,
+    record_lock_timeout_seconds=lock_timeout,
+)
+job_ref["jobs"] = jobs
+outcome = jobs.submit(payload)
+job_id = outcome["job"]["job_id"]
+
+for thread in list(threading.enumerate()):
+    if thread is not threading.current_thread():
+        thread.join(timeout=30.0)
+
+elapsed_after_resume = (
+    round(time.monotonic() - timing["resumed_at"], 4) if timing["resumed_at"] else 0.0
+)
+final_view = jobs.get(job_id)
+print(json.dumps({
+    "ok": True,
+    "pid": os.getpid(),
+    "session": jobs.session,
+    "job_id": job_id,
+    "submit_state": outcome["job"]["state"],
+    "attached": outcome["attached"],
+    "final_state": final_view["state"],
+    "has_diagnostic": bool(final_view.get("failure_diagnostic")),
+    "elapsed_after_resume": elapsed_after_resume,
+    "calls": calls,
+}))
+'''
+
+_JOB_ACTION = r'''\
+"""Run get/abandon/reconcile on PreparationJobs from a fresh OS process."""
+import json
+import os
+import sys
+from pathlib import Path
+
+from iqs_scan.workbench.dashboard_jobs import DashboardJobError, PreparationJobs
+
+state_root = Path(sys.argv[1])
+job_id = sys.argv[2]
+action = sys.argv[3]
+owner_tag = sys.argv[4] if len(sys.argv) > 4 else "fresh-process"
+
+
+class ActionPreparer:
+    def validate_selection(self, incoming):
+        raise AssertionError("action process must not validate a new submission")
+
+    def apply(self, incoming):
+        raise AssertionError("action process must not re-apply")
+
+    def preparation(self, preview_id):
+        if action == "reconcile":
+            return {
+                "status": "prepared",
+                "result": {
+                    "preview_id": preview_id,
+                    "owner": owner_tag,
+                    "confirmed_cost_micros": 0,
+                    "cost_state": "unknown",
+                },
+            }
+        return {"status": "unknown"}
+
+
+def registration(result):
+    return {"registered_by": owner_tag, "owner": result["owner"]}
+
+
+jobs = PreparationJobs(
+    ActionPreparer(), state_root, registration, record_lock_timeout_seconds=0.05,
+)
+try:
+    if action == "get":
+        record = jobs.get(job_id)
+    elif action == "abandon":
+        record = jobs.abandon(job_id)
+    elif action == "reconcile":
+        record = jobs.reconcile(job_id)
+    else:
+        raise ValueError(f"unsupported action: {action}")
+except DashboardJobError as error:
+    print(json.dumps({
+        "ok": False,
+        "type": type(error).__name__,
+        "code": error.code,
+        "status": error.status,
+    }))
+    raise SystemExit(3)
+
+print(json.dumps({
+    "ok": True,
+    "pid": os.getpid(),
+    "session": jobs.session,
+    "action": action,
+    "record": record,
+}))
 '''
 
 _STAGE_B = r'''\
@@ -375,13 +570,15 @@ def _run_submit(worker: Path, state_root: Path, payload: str, mode: str, *,
 
 @pytest.mark.e2e_offline
 def test_hard_kill_of_a_hung_background_job_leaves_zero_residue(tmp_path):
-    """A real process tree blocked on the stub dies completely, leaving no survivor."""
+    """A real 3-level process tree (driver -> child -> grandchild) dies with zero residue."""
     work = tmp_path / "kill"
     work.mkdir()
     driver = _write_helper(work, "driver.py", _DRIVER)
     _write_helper(work, "hung_child.py", _HUNG_CHILD)
+    _write_helper(work, "hung_grandchild.py", _HUNG_GRANDCHILD)
     driver_ready = work / "driver.json"
     child_ready = work / "child.ready"
+    grandchild_ready = work / "grandchild.json"
     driver_log = work / "driver.log"
 
     with LocalLoopbackStub() as stub:
@@ -426,27 +623,46 @@ def test_hard_kill_of_a_hung_background_job_leaves_zero_residue(tmp_path):
                 ) from error
             assert _text(child_ready).strip() == "connected"
 
+            support.wait_until(
+                lambda: grandchild_ready.is_file(), timeout=HELPER_TIMEOUT_SECONDS,
+                interval=0.02, message="hung grandchild announced its real PID",
+            )
+            grandchild_info = json.loads(grandchild_ready.read_text(encoding="utf-8"))
+            grandchild_pid = int(grandchild_info["grandchild_pid"])
+            assert len({os.getpid(), real_driver_pid, child_pid, grandchild_pid}) == 4
+
+            def _child_tree():
+                pids = support.descendant_pids(child_pid)
+                return pids if grandchild_pid in pids else None
+
+            support.wait_until(
+                _child_tree, timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
+                message="grandchild is a live descendant of the hung child",
+            )
+
             def _driver_tree():
                 pids = support.descendant_pids(real_driver_pid)
-                return pids if child_pid in pids else None
+                return pids if {child_pid, grandchild_pid} <= pids else None
 
             driver_tree = support.wait_until(
                 _driver_tree, timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
-                message="the product's spawned child is a live descendant of the driver",
+                message="the product's spawned child and grandchild are live descendants of the driver",
             )
-            assert driver_tree >= {child_pid}, driver_tree
+            assert driver_tree >= {child_pid, grandchild_pid}, driver_tree
 
             def _observed_tree():
                 pids = support.descendant_pids(process.pid)
-                return pids if child_pid in pids else None
+                return pids if {child_pid, grandchild_pid} <= pids else None
 
             observed = support.wait_until(
                 _observed_tree, timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
-                message="Toolhelp32//proc enumeration sees the whole real tree",
+                message="Toolhelp32//proc enumeration sees the whole 3-level tree",
             )
-            assert observed >= {child_pid}, observed
+            assert observed >= {child_pid, grandchild_pid}, observed
             assert process.poll() is None, "the driver must still be alive as the tree root"
             assert _process_alive(real_driver_pid), "the driver interpreter must still be alive"
+            assert _process_alive(child_pid), "the hung child must still be alive"
+            assert _process_alive(grandchild_pid), "the hung grandchild must still be alive"
 
             survivors = support.kill_process_tree(process.pid)
             # Reap the root: on POSIX a killed child is only gone once its parent
@@ -458,15 +674,19 @@ def test_hard_kill_of_a_hung_background_job_leaves_zero_residue(tmp_path):
             support.wait_until(
                 lambda: not any(
                     _process_alive(pid)
-                    for pid in observed | driver_tree | {process.pid, real_driver_pid}
+                    for pid in (
+                        observed | driver_tree
+                        | {process.pid, real_driver_pid, child_pid, grandchild_pid}
+                    )
                 ),
                 timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
-                message="every observed descendant is dead",
+                message="every observed descendant (including grandchild) is dead",
             )
             assert survivors == set(), survivors
             assert support.descendant_pids(process.pid) == set()
             assert not _process_alive(real_driver_pid)
             assert not _process_alive(child_pid)
+            assert not _process_alive(grandchild_pid)
         finally:
             if process.poll() is None:
                 support.kill_process_tree(process.pid)
@@ -482,49 +702,76 @@ def test_hard_kill_of_a_hung_background_job_leaves_zero_residue(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# B. A record-lock timeout settles a typed refusal, never a `preparing` record
+# B. A record-lock timeout settles out of `preparing` with a durable diagnostic
 # ---------------------------------------------------------------------------
 
 @pytest.mark.e2e_offline
 def test_record_lock_timeout_settles_a_terminal_never_preparing_record(tmp_path):
-    """A second real process is refused in bounded time while the kernel lock is held."""
+    """A new preparing job whose worker hits record_lock_timeout_seconds leaves preparing."""
     state_root = tmp_path / "state"
     state_root.mkdir()
     work = tmp_path / "work"
     work.mkdir()
-    worker = _write_helper(work, "submit_worker.py", _SUBMIT_WORKER)
+    delayed_worker = _write_helper(work, "delayed_worker.py", _DELAYED_PREPARE_WORKER)
     holder = _write_helper(work, "lock_holder.py", _LOCK_HOLDER)
+    job_action = _write_helper(work, "job_action.py", _JOB_ACTION)
     record_path = state_root / f"{JOB_ID}.json"
 
-    seeded, _ = _run_submit(worker, state_root, PAYLOAD, "seed", cwd=work)
-    assert seeded.returncode == 0, support.stderr_text(seeded)[-2000:]
-    seed_report = support.machine_stdout(seeded, context="seed-submit")
-    assert seed_report["ok"] is True, seed_report
-    assert seed_report["attached"] is False
-    assert seed_report["job_id"] == JOB_ID
-    assert seed_report["state"] == "registered", seed_report
-    assert seed_report["API_requests"] == 0
-    assert seed_report["calls"] == {"validated": 1, "applied": 1, "fetches": 0}
-
-    record_before = record_path.read_bytes()
-    before = _strict_json(record_before.decode("utf-8"))
-    assert before["protocol"] == "iqs.preparation_job/1.0.0"
-    assert before["job_id"] == JOB_ID
-    assert before["state"] == "registered"
-    assert before["state"] not in ACTIVE_STATES
-
+    entered = work / "worker.entered"
+    proceed = work / "worker.proceed"
+    worker_log = work / "worker.log"
     ready = work / "holder.ready"
     release = work / "holder.release"
     holder_log = work / "holder.log"
-    with holder_log.open("wb") as stream:
-        lock_holder = subprocess.Popen(
-            [PYTHON, "-B", "-X", "utf8", str(holder), str(state_root), str(ready),
-             str(release)],
+    lock_timeout = 0.15
+
+    # 1. Start a real OS process that submits a brand-new job (starts in `preparing`)
+    #    and pauses inside apply() after submit() has released jobs.lock.
+    with worker_log.open("wb") as w_stream:
+        worker_proc = subprocess.Popen(
+            [
+                PYTHON, "-B", "-X", "utf8", str(delayed_worker), str(state_root),
+                PAYLOAD, str(entered), str(proceed), str(lock_timeout), "contended-worker",
+            ],
             cwd=str(work), env=support.clean_env(),
-            stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL, stdout=w_stream, stderr=subprocess.STDOUT,
             creationflags=support.CREATE_NO_WINDOW,
         )
+
+    lock_holder: subprocess.Popen[bytes] | None = None
     try:
+        try:
+            support.wait_until(
+                lambda: entered.is_file(), timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
+                message="new job worker entered apply() with record in preparing",
+            )
+        except AssertionError as error:
+            raise AssertionError(
+                f"{error}; worker log: {_text(worker_log)[-1500:]!r}"
+            ) from error
+
+        worker_info = json.loads(entered.read_text(encoding="utf-8"))
+        assert worker_info["job_id"] == JOB_ID
+        assert worker_info["pid"] != os.getpid()
+
+        # Verify the on-disk record really started in `preparing` (never pre-seeded).
+        initial_record = _strict_json(record_path.read_text(encoding="utf-8"))
+        assert initial_record["protocol"] == "iqs.preparation_job/1.0.0"
+        assert initial_record["job_id"] == JOB_ID
+        assert initial_record["state"] == "preparing"
+        assert initial_record["session"] == worker_info["session"]
+
+        # 2. A second real OS process acquires jobs.lock while the worker is in apply().
+        with holder_log.open("wb") as h_stream:
+            lock_holder = subprocess.Popen(
+                [
+                    PYTHON, "-B", "-X", "utf8", str(holder), str(state_root),
+                    str(ready), str(release),
+                ],
+                cwd=str(work), env=support.clean_env(),
+                stdin=subprocess.DEVNULL, stdout=h_stream, stderr=subprocess.STDOUT,
+                creationflags=support.CREATE_NO_WINDOW,
+            )
         try:
             support.wait_until(
                 lambda: ready.is_file(), timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
@@ -539,47 +786,82 @@ def test_record_lock_timeout_settles_a_terminal_never_preparing_record(tmp_path)
         assert held["pid"] != os.getpid()
         assert lock_holder.poll() is None, "the lock holder must be alive while it holds"
 
-        contended, elapsed_seconds = _run_submit(
-            worker, state_root, PAYLOAD, "contended", cwd=work,
+        # 3. Unblock apply() so _register() and _run_original() genuinely time out
+        #    against record_lock_timeout_seconds while jobs.lock is held.
+        proceed.write_text("go\n", encoding="utf-8", newline="\n")
+        worker_proc.wait(timeout=PROCESS_TIMEOUT_SECONDS)
+        assert worker_proc.returncode == 0, _text(worker_log)[-2000:]
+        worker_report = json.loads(_text(worker_log).strip().splitlines()[-1])
+        assert worker_report["ok"] is True, worker_report
+        assert worker_report["attached"] is False
+        assert worker_report["submit_state"] == "preparing"
+        assert worker_report["calls"] == {"validated": 1, "applied": 1, "registered": 0}
+        assert worker_report["elapsed_after_resume"] >= lock_timeout, worker_report
+        assert worker_report["final_state"] == "needs_original_inspection", worker_report
+        assert worker_report["has_diagnostic"] is True
+
+        # 4. While jobs.lock is STILL held, a fresh OS process calling jobs.get(job_id)
+        #    observes the job transitioned OUT of `preparing` with a durable diagnostic.
+        inspected = support.run_cli(
+            [PYTHON, "-B", "-X", "utf8", str(job_action), str(state_root), JOB_ID, "get"],
+            cwd=work, timeout=PROCESS_TIMEOUT_SECONDS,
         )
-        assert contended.returncode == 3, support.stderr_text(contended)[-2000:]
-        refused = support.machine_stdout(contended, context="contended-submit")
+        assert inspected.returncode == 0, support.stderr_text(inspected)[-2000:]
+        inspected_report = support.machine_stdout(inspected, context="fresh-get-under-lock")
+        assert inspected_report["ok"] is True, inspected_report
+        view = inspected_report["record"]
+        assert view["job_id"] == JOB_ID
+        assert view["state"] == "needs_original_inspection", view
+        assert view["state"] not in ACTIVE_STATES
+        assert view["state"] in TERMINAL_STATES
+        assert view["allowed_actions"] == ["reconcile", "abandon"]
+        diagnostic = view.get("failure_diagnostic")
+        assert isinstance(diagnostic, dict) and diagnostic.get("recorded") is True, view
+        assert diagnostic["observation"]["step_id"] == "prepare.apply"
+        assert diagnostic["observation"]["run_id"] == JOB_ID
+        assert diagnostic["observation"]["attempt_id"] == worker_info["session"]
+
+        # While the lock is still held, mutating via abandon() is refused cleanly (409).
+        blocked_abandon = support.run_cli(
+            [PYTHON, "-B", "-X", "utf8", str(job_action), str(state_root), JOB_ID, "abandon"],
+            cwd=work, timeout=PROCESS_TIMEOUT_SECONDS,
+        )
+        assert blocked_abandon.returncode == 3, support.stderr_text(blocked_abandon)[-2000:]
+        refused = support.machine_stdout(blocked_abandon, context="contended-abandon")
         assert refused["ok"] is False
         assert refused["type"] == "DashboardJobError"
         assert refused["code"] == "preparation_control_busy"
         assert refused["status"] == 409
-        assert refused["calls"] == {"validated": 0, "applied": 0, "fetches": 0}
-        assert refused["elapsed_seconds"] < 5.0
-        assert elapsed_seconds < HELPER_TIMEOUT_SECONDS
-
-        # The refused submit wrote nothing and left the durable record terminal.
-        after_contended = record_path.read_bytes()
-        assert after_contended == record_before
-        record = _strict_json(after_contended.decode("utf-8"))
-        assert record["state"] not in ACTIVE_STATES
-        assert record["state"] == "registered"
-        assert record["job_id"] == JOB_ID
     finally:
+        proceed.write_text("go\n", encoding="utf-8", newline="\n")
         release.write_text("release\n", encoding="utf-8", newline="\n")
-        if lock_holder.poll() is None:
+        if worker_proc.poll() is None:
+            support.kill_process_tree(worker_proc.pid)
+            worker_proc.wait(timeout=PROCESS_TIMEOUT_SECONDS)
+        if lock_holder is not None and lock_holder.poll() is None:
             try:
                 lock_holder.wait(timeout=PROCESS_TIMEOUT_SECONDS)
             except subprocess.TimeoutExpired:
                 support.kill_process_tree(lock_holder.pid)
                 lock_holder.wait(timeout=PROCESS_TIMEOUT_SECONDS)
-    assert lock_holder.returncode == 0, _text(holder_log)[-1500:]
+    assert lock_holder is not None and lock_holder.returncode == 0, _text(holder_log)[-1500:]
 
-    # With the kernel lock released, the same real submit succeeds again.
-    replayed, _ = _run_submit(worker, state_root, PAYLOAD, "replayed", cwd=work)
-    assert replayed.returncode == 0, support.stderr_text(replayed)[-2000:]
-    attached = support.machine_stdout(replayed, context="post-release-submit")
-    assert attached["ok"] is True, attached
-    assert attached["attached"] is True
-    assert attached["job_id"] == JOB_ID
-    assert attached["state"] == "registered"
-    assert attached["API_requests"] == 0
-    assert attached["calls"] == {"validated": 0, "applied": 0, "fetches": 0}
-    assert record_path.read_bytes() == record_before
+    # 5. Once the lock is released, a fresh process can settle/abandon the record cleanly.
+    abandoned = support.run_cli(
+        [PYTHON, "-B", "-X", "utf8", str(job_action), str(state_root), JOB_ID, "abandon"],
+        cwd=work, timeout=PROCESS_TIMEOUT_SECONDS,
+    )
+    assert abandoned.returncode == 0, support.stderr_text(abandoned)[-2000:]
+    abandoned_report = support.machine_stdout(abandoned, context="post-release-abandon")
+    assert abandoned_report["ok"] is True, abandoned_report
+    assert abandoned_report["record"]["job_id"] == JOB_ID
+    assert abandoned_report["record"]["state"] == "abandoned"
+    assert abandoned_report["record"]["allowed_actions"] == []
+
+    on_disk = _strict_json(record_path.read_text(encoding="utf-8"))
+    assert on_disk["job_id"] == JOB_ID
+    assert on_disk["state"] == "abandoned"
+    assert on_disk["state"] not in ACTIVE_STATES
 
 
 # ---------------------------------------------------------------------------
@@ -683,3 +965,114 @@ def test_cold_recovery_attaches_with_zero_external_requests(tmp_path):
         assert authoritative_after["preview_token"] == PREVIEW_TOKEN
         assert authoritative_after["state"] == "registered"
         assert stub.request_count == requests_after_stage_a
+
+
+# ---------------------------------------------------------------------------
+# D. Cross-process late child/worker isolation after newer process settles
+# ---------------------------------------------------------------------------
+
+@pytest.mark.e2e_offline
+def test_late_worker_cannot_overwrite_or_reopen_settled_record(tmp_path):
+    """A delayed worker from an earlier session cannot overwrite a settled terminal record."""
+    state_root = tmp_path / "state"
+    state_root.mkdir()
+    work = tmp_path / "work"
+    work.mkdir()
+    delayed_worker = _write_helper(work, "delayed_worker.py", _DELAYED_PREPARE_WORKER)
+    job_action = _write_helper(work, "job_action.py", _JOB_ACTION)
+    record_path = state_root / f"{JOB_ID}.json"
+
+    entered = work / "late.entered"
+    proceed = work / "late.proceed"
+    worker_log = work / "late.log"
+
+    # 1. Earlier session submits a new job and its worker stalls inside apply().
+    with worker_log.open("wb") as stream:
+        late_proc = subprocess.Popen(
+            [
+                PYTHON, "-B", "-X", "utf8", str(delayed_worker), str(state_root),
+                PAYLOAD, str(entered), str(proceed), "2.0", "late-worker",
+            ],
+            cwd=str(work), env=support.clean_env(),
+            stdin=subprocess.DEVNULL, stdout=stream, stderr=subprocess.STDOUT,
+            creationflags=support.CREATE_NO_WINDOW,
+        )
+
+    try:
+        try:
+            support.wait_until(
+                lambda: entered.is_file(), timeout=HELPER_TIMEOUT_SECONDS, interval=0.02,
+                message="earlier session worker entered apply()",
+            )
+        except AssertionError as error:
+            raise AssertionError(
+                f"{error}; late worker log: {_text(worker_log)[-1500:]!r}"
+            ) from error
+        late_info = json.loads(entered.read_text(encoding="utf-8"))
+        earlier_session = late_info["session"]
+        assert late_info["job_id"] == JOB_ID
+        assert late_info["pid"] != os.getpid()
+
+        initial = _strict_json(record_path.read_text(encoding="utf-8"))
+        assert initial["state"] == "preparing"
+        assert initial["session"] == earlier_session
+
+        # 2. A newer OS process reconciles and settles the job to `registered`
+        #    before the earlier session's slow worker wakes up.
+        reconciled = support.run_cli(
+            [
+                PYTHON, "-B", "-X", "utf8", str(job_action), str(state_root),
+                JOB_ID, "reconcile", "newer-reconciler",
+            ],
+            cwd=work, timeout=PROCESS_TIMEOUT_SECONDS,
+        )
+        assert reconciled.returncode == 0, support.stderr_text(reconciled)[-2000:]
+        reconcile_report = support.machine_stdout(reconciled, context="newer-reconcile")
+        assert reconcile_report["ok"] is True, reconcile_report
+        newer_session = reconcile_report["session"]
+        assert newer_session != earlier_session
+        settled = reconcile_report["record"]
+        assert settled["job_id"] == JOB_ID
+        assert settled["state"] == "registered"
+        assert settled["session"] == newer_session
+        assert settled["result"]["owner"] == "newer-reconciler"
+        assert settled["registration"]["registered_by"] == "newer-reconciler"
+
+        authoritative = record_path.read_bytes()
+
+        # 3. Wake up the earlier session's slow worker; it attempts _register()
+        #    with its own stale result and must neither invoke on_prepared nor
+        #    overwrite/reopen the settled terminal record.
+        proceed.write_text("wake\n", encoding="utf-8", newline="\n")
+        late_proc.wait(timeout=PROCESS_TIMEOUT_SECONDS)
+        assert late_proc.returncode == 0, _text(worker_log)[-2000:]
+        late_report = json.loads(_text(worker_log).strip().splitlines()[-1])
+        assert late_report["ok"] is True, late_report
+        assert late_report["session"] == earlier_session
+        assert late_report["calls"] == {"validated": 1, "applied": 1, "registered": 0}
+        assert late_report["final_state"] == "registered"
+
+        # 4. The durable terminal record stays byte-identical and intact.
+        assert record_path.read_bytes() == authoritative
+        after = _strict_json(record_path.read_text(encoding="utf-8"))
+        assert after["job_id"] == JOB_ID
+        assert after["state"] == "registered"
+        assert after["session"] == newer_session
+        assert after["result"]["owner"] == "newer-reconciler"
+        assert after["registration"]["registered_by"] == "newer-reconciler"
+
+        verified = support.run_cli(
+            [PYTHON, "-B", "-X", "utf8", str(job_action), str(state_root), JOB_ID, "get"],
+            cwd=work, timeout=PROCESS_TIMEOUT_SECONDS,
+        )
+        assert verified.returncode == 0, support.stderr_text(verified)[-2000:]
+        verified_report = support.machine_stdout(verified, context="post-late-worker-get")
+        assert verified_report["record"]["state"] == "registered"
+        assert verified_report["record"]["session"] == newer_session
+        assert verified_report["record"]["result"]["owner"] == "newer-reconciler"
+        assert verified_report["record"]["allowed_actions"] == []
+    finally:
+        proceed.write_text("wake\n", encoding="utf-8", newline="\n")
+        if late_proc.poll() is None:
+            support.kill_process_tree(late_proc.pid)
+            late_proc.wait(timeout=PROCESS_TIMEOUT_SECONDS)

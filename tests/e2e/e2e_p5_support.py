@@ -10,8 +10,9 @@ Every helper here crosses a genuine process or network boundary:
   a real Windows process tree through Toolhelp32 / ``TerminateProcess``.
 * :func:`http_get` performs a real TCP request against ``127.0.0.1``.
 
-Nothing in this module imports the product runtime into the test process, and
-no helper patches the code under test.
+No helper patches the code under test, and no test execution runs in-process
+(the only product import here is :class:`DashboardConfigurationFile` inside
+:func:`write_config`, used solely to validate fixture config files on disk).
 """
 from __future__ import annotations
 
