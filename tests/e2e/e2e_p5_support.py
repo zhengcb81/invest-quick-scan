@@ -247,7 +247,9 @@ def _win_process_table() -> dict[int, list[int]]:
         entry.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
         ok = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
         while ok:
-            table.setdefault(int(entry.th32ParentProcessID), []).append(int(entry.th32ProcessID))
+            exe_name = str(entry.szExeFile).lower()
+            if exe_name not in {"conhost.exe", "openconsole.exe", "console.exe"}:
+                table.setdefault(int(entry.th32ParentProcessID), []).append(int(entry.th32ProcessID))
             ok = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)
@@ -325,7 +327,14 @@ def kill_process_tree(pid: int, *, timeout: float = 15.0) -> set[int]:
             break
         # A survivor may still be mid-exit or may be a zombie whose parent has
         # not reaped it yet; keep signalling and re-check until the deadline.
-        if not WINDOWS:
+        if WINDOWS:
+            for target in sorted(survivors):
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(int(target))],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    creationflags=CREATE_NO_WINDOW, timeout=5.0, check=False,
+                )
+        else:
             for target in sorted(survivors):
                 try:
                     os.kill(target, 9)
