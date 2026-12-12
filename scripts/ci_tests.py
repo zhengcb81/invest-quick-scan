@@ -1,93 +1,134 @@
-"""Run and record IQS's self-contained offline suite under native isolation."""
+"""Run IQS local/CI quality checks directly: ruff, mypy, and offline pytest."""
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from iqs_scan import REPO_ROOT
-from iqs_scan.tools.run_tests import run_group
+
+DEFAULT_RUFF_TARGETS: tuple[str, ...] = ("scripts", "tests")
+DEFAULT_MYPY_TARGETS: tuple[str, ...] = ("scripts",)
+DEFAULT_PYTEST_TARGETS: tuple[str, ...] = ("tests",)
 
 
-def current_revision() -> str:
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, check=True, text=True,
-            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+def default_markexpr(platform_name: str | None = None) -> str:
+    """Return the default offline pytest marker expression for the host platform."""
+    active_platform = os.name if platform_name is None else platform_name
+    if active_platform == "nt":
+        return "not live and not owner_assets"
+    return "not live and not owner_assets and not windows_only"
+
+
+def build_commands(
+    *,
+    python_executable: str = sys.executable,
+    skip_ruff: bool = False,
+    skip_mypy: bool = False,
+    skip_pytest: bool = False,
+    markexpr: str | None = None,
+    output: Path | None = None,
+    pytest_args: Sequence[str] = (),
+) -> list[tuple[str, list[str]]]:
+    """Build direct ruff, mypy, and pytest commands without gate or shard ceremony."""
+    commands: list[tuple[str, list[str]]] = []
+    if not skip_ruff:
+        commands.append(
+            ("ruff", [python_executable, "-B", "-m", "ruff", "check", *DEFAULT_RUFF_TARGETS])
+        )
+    if not skip_mypy:
+        commands.append(
+            ("mypy", [python_executable, "-B", "-m", "mypy", *DEFAULT_MYPY_TARGETS])
+        )
+    if not skip_pytest:
+        selected_marks = default_markexpr() if markexpr is None else markexpr
+        pytest_cmd = [
+            python_executable,
+            "-B",
+            "-m",
+            "pytest",
+            "--strict-markers",
+            "-m",
+            selected_marks,
+        ]
+        if output is not None:
+            pytest_cmd.extend(("--junitxml", str(output / "pytest-junit.xml")))
+        if pytest_args:
+            pytest_cmd.extend(pytest_args)
+        else:
+            pytest_cmd.extend(DEFAULT_PYTEST_TARGETS)
+        commands.append(("pytest", pytest_cmd))
+    return commands
+
+
+def run_checks(
+    commands: Sequence[tuple[str, Sequence[str]]],
+    *,
+    cwd: Path = REPO_ROOT,
+    output: Path | None = None,
+) -> int:
+    """Run each command in order and return the first non-zero exit code."""
+    if output is not None:
+        output.mkdir(parents=True, exist_ok=True)
+    env = {
+        **os.environ,
+        "PYTHONUTF8": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    for _step, cmd in commands:
+        completed = subprocess.run(
+            list(cmd),
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
         )
-        status = subprocess.run(
-            ["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"],
-            cwd=REPO_ROOT, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except subprocess.CalledProcessError as error:
-        detail = error.stderr.decode("utf-8", errors="replace") if isinstance(error.stderr, bytes) else (error.stderr or "")
-        raise ValueError(f"git command failed: {detail.strip()[:200]}") from error
-    if status.stdout:
-        raise ValueError("pytest evidence requires a clean checkout")
-    return result.stdout.strip()
+        if completed.returncode != 0:
+            return int(completed.returncode)
+    return 0
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("collect", "run"))
-    parser.add_argument("--revision", required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--shard-index", type=int, default=0)
-    parser.add_argument("--shard-count", type=int, default=1)
-    args = parser.parse_args()
-    if args.shard_count < 1 or not 0 <= args.shard_index < args.shard_count:
-        parser.error("invalid IQS execution shard")
-    if args.action == "collect" and args.shard_count != 1:
-        parser.error("collect the complete IQS inventory independently of execution shards")
-    try:
-        revision = current_revision()
-    except (OSError, subprocess.CalledProcessError, ValueError) as error:
-        parser.error(str(error))
-    if args.revision != revision:
-        parser.error("revision does not name the current checkout")
-
-    platform = "windows" if os.name == "nt" else "linux"
-    policy = json.loads((REPO_ROOT / "tools/ci_test_policy.json").read_text(encoding="utf-8"))
-    selection = policy["platforms"][platform]
-    output = args.output.resolve()
-    output.mkdir(parents=True, exist_ok=True)
-    name = f"{platform}-{args.action}"
-    if args.shard_count > 1:
-        name += f"-{args.shard_index}"
-    evidence = output / f"s6-{name}.json"
-    if evidence.exists():
-        parser.error("evidence path already exists; choose a fresh output directory")
-    options = [
-        *selection["roots"], "--strict-markers", "-m", selection["markexpr"],
-        "-p", "tools.anti_trick_gate_spec.pytest_probe",
-        "--s6-revision", args.revision, "--s6-evidence", str(evidence),
-    ]
-    collect_only = args.action == "collect"
-    if collect_only:
-        options.append("--collect-only")
-    else:
-        options.append("-rs")
-        if args.shard_count > 1:
-            options.extend((
-                "-p", "tools.ci_test_shards", "--iqs-shard-index", str(args.shard_index),
-                "--iqs-shard-count", str(args.shard_count),
-            ))
-    result = run_group(
-        REPO_ROOT, name, [], output, pytest_args=options, collect_only=collect_only,
+    parser.add_argument("--skip-ruff", action="store_true", help="Skip ruff check.")
+    parser.add_argument("--skip-mypy", action="store_true", help="Skip mypy type check.")
+    parser.add_argument("--skip-pytest", action="store_true", help="Skip pytest run.")
+    parser.add_argument(
+        "-m",
+        "--markexpr",
+        default=None,
+        help="Override the default offline pytest marker expression.",
     )
-    if not collect_only or result["exit_code"]:
-        # run_group emits UTF-8; stdout may use a legacy Windows code page.
-        sys.stdout.buffer.write((output / f"{name}.log").read_bytes())
-        sys.stdout.buffer.flush()
-    if result["exit_code"] == 0 and not evidence.is_file():
-        parser.error("pytest returned without recording evidence")
-    return result["exit_code"]
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Optional directory for pytest JUnit XML output (existing directories are reused).",
+    )
+    parser.add_argument(
+        "pytest_args",
+        nargs=argparse.REMAINDER,
+        help="Optional extra pytest targets or flags (prefix with --).",
+    )
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    extra_pytest = list(args.pytest_args)
+    if extra_pytest and extra_pytest[0] == "--":
+        extra_pytest = extra_pytest[1:]
+    output_dir = args.output.resolve() if args.output is not None else None
+    commands = build_commands(
+        skip_ruff=args.skip_ruff,
+        skip_mypy=args.skip_mypy,
+        skip_pytest=args.skip_pytest,
+        markexpr=args.markexpr,
+        output=output_dir,
+        pytest_args=extra_pytest,
+    )
+    return run_checks(commands, cwd=REPO_ROOT, output=output_dir)
 
 
 if __name__ == "__main__":

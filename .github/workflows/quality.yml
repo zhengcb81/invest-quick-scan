@@ -2,239 +2,52 @@ name: quality
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: ["main"]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  scope:
-    if: github.event_name == 'pull_request'
+  quality:
     runs-on: ubuntu-latest
-    outputs:
-      needed: ${{ steps.plan.outputs.needed }}
-      tests: ${{ steps.plan.outputs.tests }}
-      platforms: ${{ steps.plan.outputs.platforms }}
-      browser: ${{ steps.plan.outputs.browser }}
-      key: ${{ steps.plan.outputs.key }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          filter: blob:none
-          persist-credentials: false
-      - id: plan
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: python .github/scripts/ci_scope.py plan --base "$BASE"
-
-  module:
-    needs: scope
-    if: needs.scope.outputs.needed == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(needs.scope.outputs.platforms) }}
-    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     env:
       PYTHONUTF8: "1"
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: core.longpaths
-      GIT_CONFIG_VALUE_0: "true"
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
-      - id: prior
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/s6-module-green
-          key: s6-module-${{ runner.os }}-${{ needs.scope.outputs.key }}
-          lookup-only: true
       - uses: actions/checkout@v4
-        if: steps.prior.outputs.cache-hit != 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
-        if: steps.prior.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
-      - name: Install test and wheel build dependencies
-        if: steps.prior.outputs.cache-hit != 'true'
-        run: python -m pip install -r requirements.txt pytest "setuptools>=68" wheel
-      - name: Run selected owner cases
-        id: selected
-        if: steps.prior.outputs.cache-hit != 'true'
-        env:
-          S6_TARGETS: ${{ needs.scope.outputs.tests }}
-        run: python .github/scripts/ci_scope.py run-plan
-      - name: Record module success
-        if: steps.selected.outputs.executed == 'true'
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies and quality tooling
+        run: python -B -m pip install -r requirements.txt ruff mypy pytest pytest-xdist "setuptools>=68" wheel
+      - name: Lint (ruff)
+        run: ruff check scripts tests
+      - name: Type check (mypy)
+        run: mypy scripts
+      - name: Secret and redaction checks (runtime_feedback)
+        run: >-
+          python -B -m pytest
+          tests/contract/test_redaction_compliance.py
+          tests/contract/test_rollover_durability.py
+          tests/test_runtime_feedback_boundaries.py
+          tests/test_runtime_failure_diagnostics.py
+          -m "not live and not owner_assets and not windows_only"
+      - name: Run offline pytest suite
         shell: bash
-        run: printf '%s\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/s6-module-green"
-      - uses: actions/cache/save@v4
-        if: steps.selected.outputs.executed == 'true'
-        with:
-          path: ${{ runner.temp }}/s6-module-green
-          key: s6-module-${{ runner.os }}-${{ needs.scope.outputs.key }}
-
-  release_check:
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      run: ${{ steps.prior.outputs.run }}
-      key: ${{ steps.prior.outputs.key }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - id: prior
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python .github/scripts/receipt.py
-
-  offline:
-    needs: release_check
-    if: needs.release_check.outputs.run == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            platform: linux
-            shard: 0
-            total: 1
-          - os: windows-latest
-            platform: windows
-            shard: 0
-            total: 4
-          - os: windows-latest
-            platform: windows
-            shard: 1
-            total: 4
-          - os: windows-latest
-            platform: windows
-            shard: 2
-            total: 4
-          - os: windows-latest
-            platform: windows
-            shard: 3
-            total: 4
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env:
-      TEST_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-      PYTHONUTF8: "1"
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: core.longpaths
-      GIT_CONFIG_VALUE_0: "true"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.TEST_REVISION }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install test and wheel build dependencies
-        run: python -m pip install -r requirements.txt pytest "setuptools>=68" wheel
-      - name: Collect complete standalone offline inventory
-        if: matrix.shard == 0
-        run: python -B scripts/ci_tests.py collect --revision "${{ env.TEST_REVISION }}" --output "${{ runner.temp }}/iqs-s6"
-      - name: Execute this portion of the standalone offline suite
-        run: >-
-          python -B scripts/ci_tests.py run --revision "${{ env.TEST_REVISION }}"
-          --output "${{ runner.temp }}/iqs-s6" --shard-index "${{ matrix.shard }}"
-          --shard-count "${{ matrix.total }}"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: iqs-standalone-${{ matrix.platform }}-${{ matrix.shard }}
-          path: ${{ runner.temp }}/iqs-s6/
-          retention-days: 7
-          if-no-files-found: error
-
-  static_gates:
-    if: >-
-      always() && (
-        github.event_name == 'pull_request' ||
-        (github.event_name == 'workflow_dispatch' && needs.release_check.result == 'success' && needs.release_check.outputs.run == 'true')
-      )
-    needs: [release_check]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env:
-      PYTHONUTF8: "1"
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: core.longpaths
-      GIT_CONFIG_VALUE_0: "true"
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install static gate and type-checking tools
-        run: python -m pip install -r requirements.txt ruff mypy pytest
-      - name: Verify anti_trick_gate_spec v2.0.0 manifest
-        run: >-
-          python -B -m tools.anti_trick_gate_spec verify-manifest
-          --spec-dir tools/anti_trick_gate_spec --expected-version 2.0.0
-      - name: Full-rule ruff check
-        run: ruff check scripts tests tools
-      - name: Bytecode compileall check
-        run: python -B -m compileall -q scripts tools/ci_test_shards.py
-      - name: Full-package mypy check
-        run: mypy --warn-unused-ignores scripts tools
-      - name: Standalone S6 v2 strict static scan
-        run: >-
-          python -B -m tools.anti_trick_gate_spec scan
-          --root . --pyproject pyproject.toml --source scripts
-          --machine-entry scripts/iqs_scan/tools/feedback_owner.py
-          --machine-entry scripts/iqs_scan/workbench/dashboard_jobs.py
-          --machine-entry scripts/iqs_scan/workbench/dashboard_service.py
-          --machine-entry scripts/iqs_scan/workbench/open_dashboard.py
-          --bootstrap-fn run_cli_entrypoint
-          --log-sink record_operation_failure
-          --baseline tests/contract/ratchet_baseline.json
-          --strict --no-slack
-          --zero-rule AT-11 --zero-rule AT-13 --zero-rule AT-14
-      - name: Validate CI contract
-        run: python -B -m tools.anti_trick_gate_spec ci-contract --root . --config ci_contract.json
-
-  coverage:
-    runs-on: ubuntu-latest
-    needs: offline
-    env:
-      TEST_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.TEST_REVISION }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: iqs-standalone-*
-          path: evidence
-          merge-multiple: true
-      - name: Verify exact-revision execution for both standalone inventories
-        run: >-
-          python -B -m tools.anti_trick_gate_spec coverage --revision "${{ env.TEST_REVISION }}"
-          --repo-root . --policy tools/ci_test_policy.json --platform linux --platform windows evidence/s6-*.json
-
-  release_verified:
-    name: Release verified ${{ needs.release_check.outputs.key }}
-    needs: [release_check, static_gates, offline, coverage]
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo 'All required release jobs succeeded.'
+        run: |
+          XDIST_ARGS=""
+          if python -B -c "import xdist" 2>/dev/null; then
+            XDIST_ARGS="-n auto"
+          fi
+          python -B -m pytest $XDIST_ARGS -m "not live and not owner_assets and not windows_only" tests

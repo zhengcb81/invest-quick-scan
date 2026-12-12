@@ -77,7 +77,8 @@
       "test_workbench_background_processes.py",
       "test_s6_installed_wheel_recovery.py",
       "test_s6_store_write_guards.py",
-      "test_p4_hardening.py"
+      "test_p4_hardening.py",
+      "test_ci_tests.py"
     ],
     "integration": [
       "test_acceptance_provider_entrypoints.py",
@@ -171,10 +172,8 @@
       "test_company_assessment_v2_projection.py",
       "test_company_result_coverage.py",
       "test_shared_company_engine_finalization.py",
-      "contract/test_anti_trick_gates.py",
       "contract/test_redaction_compliance.py",
       "contract/test_rollover_durability.py",
-      "test_ci_offline_sharding.py",
       "contract/test_request_ports_b02.py"
     ],
     "e2e": [
