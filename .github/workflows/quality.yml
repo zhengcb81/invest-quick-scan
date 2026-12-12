@@ -3,7 +3,7 @@ name: quality
 on:
   pull_request:
   push:
-    branches: ["main"]
+    branches: ["master", "main"]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
         run: mypy scripts
       - name: Secret and redaction checks (runtime_feedback)
         run: >-
-          python -B -m pytest
+          python -B -m pytest --strict-markers
           tests/contract/test_redaction_compliance.py
           tests/contract/test_rollover_durability.py
           tests/test_runtime_feedback_boundaries.py
@@ -50,4 +50,5 @@ jobs:
           if python -B -c "import xdist" 2>/dev/null; then
             XDIST_ARGS="-n auto"
           fi
-          python -B -m pytest $XDIST_ARGS -m "not live and not owner_assets and not windows_only" tests
+          python -B -m pytest $XDIST_ARGS --strict-markers --ignore=tests/e2e -m "not live and not owner_assets and not windows_only" tests
+          python -B -m pytest -q --strict-markers -m "not live and not owner_assets and not windows_only" tests/e2e
