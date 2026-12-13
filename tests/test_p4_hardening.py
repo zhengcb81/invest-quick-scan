@@ -343,6 +343,8 @@ def test_load_settings_reads_overrides_and_rejects_nonfinite_env():
     assert loaded.runtime_log_backup_count == 4
     assert loaded.record_lock_timeout_seconds == 2.5
 
+    assert DEFAULT_SETTINGS.record_lock_timeout_seconds == 10.0
+    assert DEFAULT_SETTINGS.http_body_timeout_seconds == 60.0
     for bad_env in (
         {"IQS_WORKBENCH_PORT": "true"},
         {"IQS_RECORD_LOCK_TIMEOUT_SECONDS": "nan"},

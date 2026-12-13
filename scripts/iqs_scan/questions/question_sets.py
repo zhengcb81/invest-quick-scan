@@ -5,6 +5,8 @@ No network, LLM client, credentials, retries, financial downloads or forecasts.
 
 import hashlib
 import json
+import logging
+import warnings
 from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
@@ -50,6 +52,7 @@ PUBLIC_API_EXPORTS = frozenset({
 })
 
 ROOT = REPO_ROOT
+_LOGGER = logging.getLogger(__name__)
 DIMENSIONS = {
     'business': '商业模式', 'moat': '竞争优势', 'execution': '执行组织',
     'financial': '财务质量', 'governance': '治理配置', 'resilience': '风险韧性',
@@ -260,10 +263,22 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
     historical_route = route_v2 and module_contract.parse_version(release['router_version']) < (2, 5, 0)
     required_diagnostics = {q['id'] for module_id in library.ALWAYS_APPLICABLE_DIAGNOSTICS
                             for q in modules[module_id]['questions']}
-    if not historical_route and not required_diagnostics <= {q['id'] for q in chosen}:
-        raise ValueError('new scan requires all basic diagnostics; refresh the frozen route with router 2.5 '
-                         'and retain non-meaningful questions as explicit not_applicable')
-    mandatory = (route_decision['dispatch_plan']['mandatory_question_ids'] if route_v2 else ())
+    drift_warnings = []
+    missing_diagnostics = sorted(required_diagnostics - {q['id'] for q in chosen})
+    if not historical_route and missing_diagnostics:
+        message = (
+            'route omits basic diagnostics (' + ', '.join(missing_diagnostics)
+            + '); proceeding without rigid router 2.5 lock'
+        )
+        warnings.warn(message, UserWarning, stacklevel=2)
+        _LOGGER.warning(message)
+        drift_warnings.append('basic_diagnostics_omitted_by_route')
+        historical_route = True
+    omitted_diagnostics = set(missing_diagnostics) if drift_warnings else set()
+    mandatory = tuple(
+        qid for qid in (route_decision['dispatch_plan']['mandatory_question_ids'] if route_v2 else ())
+        if qid not in omitted_diagnostics
+    )
     metric_reference = 'schemas/quick_scan/metric.schema.json'
     metric_schema = package['format_resources'][metric_reference]
     metric_contract_version = manifest_contract.metric_contract_version_for_schema(metric_schema)
@@ -366,7 +381,7 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         question_groups.append({'category': '非评分事实', 'questions': prompts[len(chosen):]})
     write_json(output_dir / 'questions.json', question_groups)
     write_json(output_dir / 'manifest.json', manifest)
-    return {
+    summary = {
         'question_count': len(manifest_questions),
         'modules': selected,
         'deferred_question_ids': [item['question_id'] for item in deferred],
@@ -374,6 +389,9 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         'module_package_id': package['package_id'],
         'output_dir': str(output_dir.resolve()),
     }
+    if drift_warnings:
+        summary['drift_warnings'] = drift_warnings
+    return summary
 
 
 def compose_from_route(route_decision, output_dir, *, now_utc, expected_route_decision_id,

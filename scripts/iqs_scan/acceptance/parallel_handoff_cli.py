@@ -23,7 +23,7 @@ from . import handoff_reference_check as references
 
 ROOT = REPO_ROOT
 LANE_DIR = ROOT / "docs" / "implementation" / "parallel-lanes"
-MAX_INPUT_BYTES = 1_048_576
+MAX_INPUT_BYTES: int | None = None
 SCOPE = "handoff_shape_and_declared_scope_only"
 
 
@@ -74,10 +74,10 @@ def validate_handoff(input_path: Path, package_id: str,
         return _outcome(package_id, "catalog_outside_package_directory")
     try:
         with selected.open("rb") as handle:
-            raw_catalog = handle.read(MAX_INPUT_BYTES + 1)
+            raw_catalog = handle.read() if MAX_INPUT_BYTES is None else handle.read(MAX_INPUT_BYTES + 1)
     except OSError:
         return _outcome(package_id, "catalog_unreadable")
-    if len(raw_catalog) > MAX_INPUT_BYTES:
+    if MAX_INPUT_BYTES is not None and len(raw_catalog) > MAX_INPUT_BYTES:
         return _outcome(package_id, "catalog_too_large")
     try:
         catalog = loads_strict_json(raw_catalog.decode("utf-8"))
@@ -107,7 +107,7 @@ def validate_handoff(input_path: Path, package_id: str,
         raw = input_path.read_bytes()
     except OSError:
         return _outcome(package_id, "input_unreadable")
-    if len(raw) > MAX_INPUT_BYTES:
+    if MAX_INPUT_BYTES is not None and len(raw) > MAX_INPUT_BYTES:
         return _outcome(package_id, "input_too_large")
     try:
         report = loads_strict_json(raw.decode("utf-8"))

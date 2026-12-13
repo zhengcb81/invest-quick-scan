@@ -20,7 +20,7 @@ SCHEMA_VERSION = "2.2.0"
 CLI_VERSION = "1.2.0"
 DEFAULT_WIRE_PROFILE = "stockwiki-g2b/1.0.0"
 WIRE_PROFILES = ("legacy", DEFAULT_WIRE_PROFILE, "stockwiki-g2b/1.1.0")
-MAX_INPUT_BYTES = 1_048_576
+MAX_INPUT_BYTES: int | None = None
 
 
 class _InputFailure(Exception):
@@ -78,10 +78,10 @@ def _response(
 def _read_request(path: str) -> dict[str, Any]:
     try:
         with Path(path).open("rb") as stream:
-            raw = stream.read(MAX_INPUT_BYTES + 1)
+            raw = stream.read() if MAX_INPUT_BYTES is None else stream.read(MAX_INPUT_BYTES + 1)
     except OSError as exc:
         raise _InputFailure("input_unreadable") from exc
-    if len(raw) > MAX_INPUT_BYTES:
+    if MAX_INPUT_BYTES is not None and len(raw) > MAX_INPUT_BYTES:
         raise _InputFailure("input_too_large")
     try:
         text = raw.decode("utf-8-sig")

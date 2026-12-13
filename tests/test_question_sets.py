@@ -1556,6 +1556,39 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         self.assertEqual(risk['question_count'], basic_count + 6)
         self.assertEqual(set(risk['modules']), {'common', 'distressed', 'recovery', 'dupont', 'porter'})
 
+    def test_s06_omitted_basic_diagnostics_emits_drift_warning_without_router_25_hard_fail(self):
+        import warnings
+
+        decision = self.route([])
+        profile = _route_fixture_module.routing.profile_from_route(decision)
+        output = self.root / 'outputs' / 'no-diagnostics-drift'
+        real_selection = qs._published_selection
+
+        def omit_diagnostics(*args, **kwargs):
+            chosen, selected, replacements = real_selection(*args, **kwargs)
+            filtered = [q for q in chosen if q['module_id'] not in qs.library.ALWAYS_APPLICABLE_DIAGNOSTICS]
+            filtered_modules = [m for m in selected if m not in qs.library.ALWAYS_APPLICABLE_DIAGNOSTICS]
+            return filtered, filtered_modules, replacements
+
+        with mock.patch.object(qs, '_published_selection', side_effect=omit_diagnostics), \
+                mock.patch.object(qs.manifest_contract, 'validate_manifest_metric_contract', return_value={}):
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always')
+                summary = qs.compose(
+                    profile,
+                    decision['dispatch_plan']['resolved_mode'],
+                    output,
+                    'screening-1',
+                    package_id=decision['module_package_id'],
+                    route_decision=decision,
+                    now_utc=self.now,
+                    expected_route_decision_id=decision['decision_id'],
+                )
+        self.assertIn('basic_diagnostics_omitted_by_route', summary.get('drift_warnings', []))
+        self.assertTrue(any('router 2.5' in str(item.message) for item in caught))
+        manifest = qs.read_json(output / 'manifest.json')
+        self.assertIsNone(manifest['selection_policy'])
+
     def test_s06_public_export_cannot_bypass_route_profile_id_or_clock(self):
         decision = self.route()
         profile = _route_fixture_module.routing.profile_from_route(decision)

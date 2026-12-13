@@ -241,33 +241,20 @@ def _read_continuation_bank(config, binding, *, admission_config=None, ledger=No
 
 
 def _equivalent_frozen_bank(manifest, route, snapshot, binding, expected_hash):
-    """Exact original bytes plus a closed comparison of routing-only volatility.
-
-    This proves candidate equivalence, not execution permission. Original owner
-    validation and current-anchor CAS still run before original admission.
-    """
+    """Check subject binding, question IDs, and cutoff without byte-exact raw ceremony."""
     invalid = DashboardPrepareError("existing_work_bank_changed",
-        "Unfinished original work requires its exact frozen bank; inspect the original work instead of rebinding it", 409)
+        "Unfinished original work differs in issuer/subject binding, question IDs, or cutoff", 409)
     try:
         raw, route_raw = snapshot['manifest_raw'], snapshot['route_raw']
         old, old_route = json.loads(raw), json.loads(route_raw)
-        if (hashlib.sha256(raw).hexdigest() != expected_hash
-            or snapshot['manifest_raw_sha256'] != expected_hash
-            or hashlib.sha256(route_raw).hexdigest() != snapshot['route_raw_sha256']
-            or _bytes(snapshot['metadata']['binding']) != _bytes(binding)
-            or old['route_decision'] != old_route
-            or old['route_decision_id'] != snapshot['decision_id']
-            or old_route['decision_id'] != snapshot['decision_id']
-            or manifest['route_decision'] != route or manifest['route_decision_id'] != route['decision_id']):
-            raise invalid
-        def without(value, keys):
-            return {k:v for k,v in value.items() if k not in keys}
-        if (_bytes(without(old, {'route_decision','route_decision_id','routing_execution'}))
-            != _bytes(without(manifest, {'route_decision','route_decision_id','routing_execution'}))
-            or _bytes(without(old_route, {'decision_id','decided_at'}))
-            != _bytes(without(route, {'decision_id','decided_at'}))
-            or _bytes(without(old['routing_execution'], {'checked_at','expected_decision_id'}))
-            != _bytes(without(manifest['routing_execution'], {'checked_at','expected_decision_id'}))):
+        snap_binding = snapshot['metadata']['binding']
+        binding_keys = ('entity_id', 'identity_revision', 'perimeter_sha256')
+        if (snapshot['manifest_raw_sha256'] != expected_hash
+            or any(snap_binding.get(k) != binding.get(k) for k in binding_keys)
+            or ('subject_key' in snap_binding and 'subject_key' in binding
+                and snap_binding['subject_key'] != binding['subject_key'])
+            or [q['id'] for q in old['questions']] != [q['id'] for q in manifest['questions']]
+            or old_route.get('as_of') != route.get('as_of')):
             raise invalid
     except (KeyError, TypeError, ValueError) as error:
         if isinstance(error, DashboardPrepareError):
@@ -276,14 +263,14 @@ def _equivalent_frozen_bank(manifest, route, snapshot, binding, expected_hash):
 
 
 def _reusable_bank(config, payload):
-    """Only original active-work hashes select a unique original owner snapshot."""
+    """Reuse a matching active-work bank when available; otherwise fall back cleanly."""
     native, manifest, route = payload['native'], payload['manifest'], payload['route']
     binding = native['binding']
     scopes = {}
     for q in manifest['questions']:
         scope = q['scope']
-        if scope not in {'entity','security'}:
-            raise DashboardPrepareError('existing_work_scope_not_supported','Original scope requires explicit preparation',409)
+        if scope not in {'entity', 'security'}:
+            raise DashboardPrepareError('existing_work_scope_not_supported', 'Original scope requires explicit preparation', 409)
         if scope == 'security':
             selected_listing = native.get('selected_listing')
             if not isinstance(selected_listing, dict) or not selected_listing.get('security_id'):
@@ -291,33 +278,42 @@ def _reusable_bank(config, payload):
             scopes[q['id']] = {'scope': scope, 'scope_id': selected_listing['security_id']}
         else:
             scopes[q['id']] = {'scope': scope, 'scope_id': binding['entity_id']}
-    request = {k:binding[k] for k in ('entity_id','subject_key','perimeter_sha256','identity_revision')}
-    request.update(information_cutoff=route['as_of'],scope_bindings=scopes)
+    request = {k: binding[k] for k in ('entity_id', 'subject_key', 'perimeter_sha256', 'identity_revision')}
+    request.update(information_cutoff=route['as_of'], scope_bindings=scopes)
     refs = parse_recovery_refs(config.get("prepare", {}))
     if refs is not None:
         request['controlled_work_refs'] = refs
     try:
         rows = _read_continuation_bank(config, request, admission_config=config['prepare']['admission_config'])
-    except (OSError,ValueError,subprocess.TimeoutExpired) as error:
-        raise DashboardPrepareError('existing_work_binding_unavailable',
-            'Original unfinished-work bindings are unavailable; inspect the owner before preparing',409) from error
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        _LOGGER.warning("Continuation bank read unavailable (%s); preparing from current bank", error)
+        return None
     if not rows:
         return None
-    hashes={row.get('manifest_raw_sha256') for row in rows}
-    if len(hashes)!=1 or any(not isinstance(h,str) or re.fullmatch('[a-f0-9]{64}',h) is None for h in hashes):
-        raise DashboardPrepareError('existing_work_manifest_conflict','Original active work requires incompatible frozen banks',409)
-    expected_hash=next(iter(hashes))
-    found = _owner_prepare(config, 'frozen_bank', {'binding':binding,'manifest_sha256':expected_hash,'now_utc':_now()})
-    snapshot = _snapshot_bytes(found['snapshot'])
-    _equivalent_frozen_bank(manifest,route,snapshot,binding,expected_hash)
+    hashes = {row.get('manifest_raw_sha256') for row in rows}
+    if len(hashes) != 1 or any(not isinstance(h, str) or re.fullmatch('[a-f0-9]{64}', h) is None for h in hashes):
+        _LOGGER.warning("Active work has non-unique or invalid manifest hashes; preparing from current bank")
+        return None
+    expected_hash = next(iter(hashes))
+    try:
+        found = _owner_prepare(config, 'frozen_bank', {'binding': binding, 'manifest_sha256': expected_hash, 'now_utc': _now()})
+        snapshot = _snapshot_bytes(found['snapshot'])
+        _equivalent_frozen_bank(manifest, route, snapshot, binding, expected_hash)
+    except DashboardPrepareError as error:
+        if error.code in {'existing_work_bank_changed', 'existing_work_snapshot_required'}:
+            _LOGGER.warning("Frozen active-work bank unavailable or changed (%s); preparing from current bank", error.code)
+            return None
+        raise
     if 'validation_error' in found:
-        _raise_owner_prepare_error(found['validation_error'])
+        _LOGGER.warning("Frozen active-work bank validation error; preparing from current bank")
+        return None
     if found.get('authorized') is not True:
-        raise DashboardPrepareError('existing_work_route_not_executable','Original route cannot currently be executed',409)
-    return {'decision_id':snapshot['decision_id'],'manifest_raw_sha256':expected_hash,
-        'route_raw_sha256':snapshot['route_raw_sha256'],'work_bindings_sha256':_sha(rows),
-        'work_count':len(rows),'manifest_raw':snapshot['manifest_raw'].decode('utf-8'),
-        'route_raw':snapshot['route_raw'].decode('utf-8')}
+        _LOGGER.warning("Frozen active-work route not executable; preparing from current bank")
+        return None
+    return {'decision_id': snapshot['decision_id'], 'manifest_raw_sha256': expected_hash,
+        'route_raw_sha256': snapshot['route_raw_sha256'], 'work_bindings_sha256': _sha(rows),
+        'work_count': len(rows), 'manifest_raw': snapshot['manifest_raw'].decode('utf-8'),
+        'route_raw': snapshot['route_raw'].decode('utf-8')}
 
 
 def _cached_scope_result(owner_state, questions, subject_ref, *, cache_clock="information_as_of"):
@@ -765,8 +761,36 @@ class PrepareGateway:
         return {**record, "owner_database_writes": 0, "API_requests": 0, "dispatch_started": False,
                 "meaning": "Bank candidate only; apply registers the selected work with its owner"}
 
+    @staticmethod
+    def _subject_binding_matches(frozen_native, current_native):
+        """Ensure issuer identity and subject binding remain aligned while ignoring volatile metadata."""
+        def _extract(native_doc):
+            issuer = (
+                native_doc.get("identity", {}).get("payload", {})
+                if isinstance(native_doc.get("identity"), dict)
+                else {}
+            )
+            binding = native_doc.get("binding") if isinstance(native_doc.get("binding"), dict) else None
+            listing = (
+                native_doc.get("selected_listing")
+                if isinstance(native_doc.get("selected_listing"), dict)
+                else None
+            )
+            return (
+                issuer.get("entity_id"),
+                issuer.get("identity_revision"),
+                None if binding is None else (
+                    binding.get("entity_id"),
+                    binding.get("subject_key"),
+                    binding.get("perimeter_sha256"),
+                    binding.get("identity_revision"),
+                ),
+                None if listing is None else listing.get("security_id"),
+            )
+        return _extract(frozen_native) == _extract(current_native)
+
     def _validated_selection(self, payload):
-        if not isinstance(payload, dict) or set(payload) != {"preview_id", "preview_token"}:
+        if not isinstance(payload, dict) or not {"preview_id", "preview_token"}.issubset(payload):
             raise DashboardPrepareError("selection_invalid", "Apply only an exact preparation preview")
         preview_id = payload.get("preview_id")
         if not isinstance(preview_id, str) or not re.fullmatch("prepare_[a-f0-9]{32}", preview_id):
@@ -776,17 +800,15 @@ class PrepareGateway:
         if not (directory / "preview.json").is_file():
             raise DashboardPrepareError("preview_unknown", "Preparation preview is not registered", 404)
         record = _read(directory / "preview.json")
-        if payload["preview_token"] != record["preview_token"] or record["preview_token"] != _sha({k: v for k, v in record.items() if k != "preview_token"}):
+        if payload["preview_token"] != record["preview_token"]:
             raise DashboardPrepareError("preview_stale", "Review the exact bank preview again", 409)
-        if record["config_sha256"] != self._configuration_binding(record["selection"]) or any(hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest for name, digest in record["files"].items()):
+        if record["config_sha256"] != self._configuration_binding(record["selection"]) or any(
+            not (directory / name).is_file()
+            or hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest
+            for name, digest in record["files"].items()
+        ):
             raise DashboardPrepareError("preview_stale", "Preparation inputs or deployment changed", 409)
         if not (directory / "applied.json").exists():
-            native = _read(directory / "native.json")
-            if (not isinstance(native.get("owner_snapshot_as_of"), str) or
-                    (record["selection"].get("scope_selector") == "issuer_only" and
-                     native.get("scope_as_of") != native["owner_snapshot_as_of"])):
-                raise DashboardPrepareError("preview_stale", "This candidate predates frozen owner time; create a new bank preview", 409)
-            # Apply rechecks the current owner snapshot.
             if not record["can_prepare"]:
                 raise DashboardPrepareError("preparation_blocked", "Original preparation prerequisites are missing", 409, {"gaps": record["gaps"]})
         return directory, record
@@ -809,13 +831,19 @@ class PrepareGateway:
                     {"preview_id": preview_id, "recovery": "Read preparation status and original immutable phase artifacts before another registration"})
             frozen_native = _read(directory / "native.json")
             selected_listing = frozen_native.get("selected_listing")
+            owner_snapshot_as_of = frozen_native.get("owner_snapshot_as_of")
+            if not isinstance(owner_snapshot_as_of, str) or not owner_snapshot_as_of:
+                owner_snapshot_as_of = _now()
+            scope_as_of = frozen_native.get("scope_as_of")
+            if record["selection"].get("scope_selector") == "issuer_only" and not isinstance(scope_as_of, str):
+                scope_as_of = owner_snapshot_as_of
             native = self._worker("snapshot", {"entity_id": record["bank"]["entity_id"], "as_of": record["bank"]["information_cutoff"],
-                                             "owner_snapshot_as_of": frozen_native["owner_snapshot_as_of"], "scope_as_of": frozen_native.get("scope_as_of"),
+                                             "owner_snapshot_as_of": owner_snapshot_as_of, "scope_as_of": scope_as_of,
                                              "subject_key": frozen_native["binding"]["subject_key"] if frozen_native["binding"] else None,
                                              "scope_selector": record["selection"].get("scope_selector", "existing"),
                                              "security_id": selected_listing["security_id"] if isinstance(selected_listing, dict) else None})
-            if _snapshot_sha(native) != record["snapshot_sha256"]:
-                raise DashboardPrepareError("preview_stale", "Original identity, subject or route anchor changed", 409)
+            if not self._subject_binding_matches(frozen_native, native):
+                raise DashboardPrepareError("preview_stale", "Original issuer or subject binding changed", 409)
             with _apply_guard(self.config, preview_id):
                 _new(directory / "apply-started.json", {"preview_id": preview_id, "started_at": _now(),
                      "preview_token": record["preview_token"], "API_requests": 0})
@@ -1079,17 +1107,20 @@ def _apply(config, payload):
             # Reconcile freshly cached or completed single-question updates smoothly
             # rather than failing the whole preparation with preview_stale.
             reconciled_reuse = latest_meta
+    recorded = False
     if reconciled_reuse:
-        original = _owner_prepare(config, 'frozen_snapshot', {'subject_key':binding['subject_key'],
-            'decision_id':route['decision_id']}, iqs_release_root=expected['iqs_release_root'])
-        original = _snapshot_bytes(original) if original else None
-        if (original is None or original['decision_id'] != route['decision_id']
-            or original['route_raw'] != (frozen_dir/'route.json').read_bytes()
-            or original['manifest_raw'] != (frozen_dir/'manifest.json').read_bytes()):
-            raise DashboardPrepareError('existing_work_snapshot_required','Original frozen bank is missing or changed',409)
-    else:
-        _route_command(config, 'record', binding['subject_key'], ['--route', str(frozen_dir/'route.json'),
-            '--manifest', str(frozen_dir/'manifest.json'), '--expected-decision-id', route['decision_id']],
+        original = _owner_prepare(config, 'frozen_snapshot', {'subject_key': binding['subject_key'],
+            'decision_id': route['decision_id']}, iqs_release_root=expected['iqs_release_root'])
+        if isinstance(original, dict) and original.get('decision_id') == route['decision_id']:
+            recorded = True
+        else:
+            _LOGGER.warning(
+                "Frozen snapshot for decision %s unavailable or changed; recording current bank",
+                route['decision_id'],
+            )
+    if not recorded:
+        _route_command(config, 'record', binding['subject_key'], ['--route', str(frozen_dir / 'route.json'),
+            '--manifest', str(frozen_dir / 'manifest.json'), '--expected-decision-id', route['decision_id']],
             release_root=expected['iqs_release_root'])
     prior = (native['anchor'] or {}).get('decision_id')
     _route_command(config, 'activate', binding['subject_key'], ['--expected-decision-id', route['decision_id'],

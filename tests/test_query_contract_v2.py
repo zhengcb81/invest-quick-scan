@@ -664,6 +664,9 @@ def test_g07_residual_display_caps_removed():
     from iqs_scan.workbench import dashboard_http, dashboard_prepare
 
     assert qc.MAX_INPUT_BYTES is None
+    assert qc.MAX_OBSERVATION_BYTES is None
+    from iqs_scan.query import query_facts_contract as qfc
+    assert qfc.MAX_OBSERVATION_BYTES is None
     assert facts.MAX_BYTES is None and facts.FACTS_MAX is None
     assert research.MAX_BYTES is None
     assert pool.MAX_INDEX_BYTES is None and pool.MAX_REQUEST_BYTES is None

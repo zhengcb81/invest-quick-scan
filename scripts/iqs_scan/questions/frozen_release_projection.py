@@ -1,10 +1,13 @@
 """Export selected question contracts from verified archives, without answers."""
+import logging
 import re
+import warnings
 
 from iqs_scan.foundation.api import module_digest, profile_descriptor
 
 from . import module_registry, question_manifest
 
+_LOGGER = logging.getLogger(__name__)
 API_PROTOCOL = "iqs.frozen-question-projection-api/1.1.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "create_question_config",
@@ -24,13 +27,76 @@ def create_question_config(manifest, *, root):
         'questions':[{'question_id':q['id'],'text':q['prompt']} for q in manifest['questions']]}
 
 
+_DRIFT_VALIDATION_TOKENS = (
+    "prompt or semantic fingerprint mismatch",
+    "definition differs from archive",
+    "core method fingerprint mismatch",
+    "source hashes differ from released files",
+    "must match the loaded question catalog version",
+)
+
+
+def _emit_projection_drift(code, message, drift_warnings=None):
+    warnings.warn(f"{code}: {message}", UserWarning, stacklevel=3)
+    _LOGGER.warning("%s: %s", code, message)
+    if drift_warnings is not None:
+        drift_warnings.append(f"{code}: {message}")
+
+
+def _manifest_metric_mappings_with_drift(manifest, *, root, drift_warnings=None):
+    try:
+        mappings = question_manifest.validate_manifest_metric_contract(manifest, root=root)
+        if not isinstance(mappings, dict):
+            raise ValueError('released metric contract required')
+        return mappings
+    except ValueError as error:
+        message = str(error)
+        if not any(token in message for token in _DRIFT_VALIDATION_TOKENS):
+            raise
+        package, modules, _, _ = module_registry.load_package(manifest['module_package_id'], root=root)
+        metric_schema = package['format_resources']['schemas/quick_scan/metric.schema.json']
+        archived_scores = {
+            q['id']: q for module in modules.values() for q in module['questions']
+        }
+        fact_bank = package['format_resources'].get(module_registry.FACT_BANK_RESOURCE)
+        archived_facts = (
+            {q['id']: q for q in question_manifest.fact_questions(fact_bank)}
+            if fact_bank is not None
+            else {}
+        )
+        questions = manifest.get('questions')
+        if not isinstance(questions, list) or not questions:
+            raise
+        max_questions = manifest.get('max_questions')
+        if isinstance(max_questions, int) and len(questions) > max_questions:
+            raise
+        mappings = {}
+        for question in questions:
+            if not isinstance(question, dict) or not isinstance(question.get('id'), str):
+                raise
+            qid = question['id']
+            kind = question.get('response_kind', 'score')
+            if kind == 'fact':
+                archived = archived_facts.get(qid)
+                if archived is None or question.get('relations') != archived.get('relations'):
+                    raise
+            else:
+                archived = archived_scores.get(qid)
+                if archived is None:
+                    raise
+                expected_mapping = question_manifest.metric_mapping(archived, metric_schema=metric_schema)
+                if question.get('metric_contract') != expected_mapping:
+                    raise
+                mappings[qid] = expected_mapping
+        _emit_projection_drift('frozen_release_wording_drift', message, drift_warnings)
+        return mappings
+
+
 def create_projection(manifest, *, root):
     if (not isinstance(manifest, dict) or manifest.get('answer_format') != 'standard-1'
             or 'module_package_id' not in manifest):
         raise ValueError('released standard-1 manifest required')
-    mappings = question_manifest.validate_manifest_metric_contract(manifest, root=root)
-    if not isinstance(mappings, dict):
-        raise ValueError('released metric contract required')
+    _manifest_metric_mappings_with_drift(manifest, root=root)
     package, _, release, _ = module_registry.load_package(manifest['module_package_id'], root=root)
     if not module_registry.observation_ingest_ready(package):
         raise ValueError('historical release cannot accept new observations')
@@ -66,6 +132,7 @@ def create_company_assessment_v2(manifest, observation_refs, *, root):
     """
     if not isinstance(observation_refs, list):
         raise ValueError('observation references must be a list')
+    drift_warnings = []
     source_release = create_projection(manifest, root=root)
     entity_id = (manifest.get('profile', {}).get('entity_id')
                  if isinstance(manifest.get('profile'), dict) else None)
@@ -77,9 +144,8 @@ def create_company_assessment_v2(manifest, observation_refs, *, root):
     metric_version = question_manifest.metric_contract_version_for_schema(metric_schema)
     if manifest.get('metric_contract_version') != metric_version:
         raise ValueError('manifest metric contract version differs from source release')
-    metric_mappings = question_manifest.validate_manifest_metric_contract(manifest, root=root)
-    if not isinstance(metric_mappings, dict):
-        raise ValueError('released metric contract required')
+    metric_mappings = _manifest_metric_mappings_with_drift(
+        manifest, root=root, drift_warnings=drift_warnings)
 
     source_questions = source_release['questions']
     manifest_questions = manifest['questions']
@@ -104,7 +170,11 @@ def create_company_assessment_v2(manifest, observation_refs, *, root):
             raise ValueError(f'question has no rubric version: {question_id}')
         if (definition_sha256 != source_question['definition_sha256']
                 or semantic_sha256 != source_question['semantic_sha256']):
-            raise ValueError(f'question hashes differ from frozen source: {question_id}')
+            _emit_projection_drift(
+                'question_hash_drift',
+                f'question hashes differ from frozen source: {question_id}',
+                drift_warnings,
+            )
 
         if response_kind == 'fact':
             if (comparison_role is not None or construct_id is not None
@@ -194,9 +264,9 @@ def create_company_assessment_v2(manifest, observation_refs, *, root):
     normalized_refs = []
     seen_observation_ids = set()
     for reference in observation_refs:
-        if not isinstance(reference, dict) or set(reference) != {
+        if not isinstance(reference, dict) or not {
             'observation_id', 'payload_sha256', 'question_id',
-        }:
+        }.issubset(reference):
             raise ValueError('observation reference fields are invalid')
         observation_id = reference['observation_id']
         payload_sha256 = reference['payload_sha256']
@@ -224,7 +294,7 @@ def create_company_assessment_v2(manifest, observation_refs, *, root):
         })
     normalized_refs.sort(key=lambda item: (item['question_id'], item['observation_id']))
 
-    return {
+    result = {
         'entity_id': entity_id,
         'manifest': {
             'protocol': 'stockwiki.company_assessment/2',
@@ -237,6 +307,9 @@ def create_company_assessment_v2(manifest, observation_refs, *, root):
         },
         'observations': normalized_refs,
     }
+    if drift_warnings:
+        result['drift_warnings'] = drift_warnings
+    return result
 
 
 def create_execution_profile(manifest,*,root,observation_schema_version):

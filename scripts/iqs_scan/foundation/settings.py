@@ -157,10 +157,10 @@ class IQSSettings:
     prepare_snapshot_timeout_seconds: int = 60
     prepare_worker_timeout_seconds: int = 900
     prepare_native_timeout_seconds: int = 300
-    record_lock_timeout_seconds: float = 1.0
+    record_lock_timeout_seconds: float = 10.0
 
     http_max_body_bytes: int = 128 * 1024 * 1024
-    http_body_timeout_seconds: float = 10.0
+    http_body_timeout_seconds: float = 60.0
     http_setup_upload_timeout_seconds: float | None = None
     http_max_json_depth: int = 512
     max_record_bytes: int = 16 * 1024 * 1024

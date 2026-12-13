@@ -31,7 +31,7 @@ SIGNATURE_FIELDS = ("schema_version", "cohort", "minimum_check_level", "dimensio
                     "quality_min_coverage", "quality_weights", "core_basket", "critical_extensions")
 AXIS_FIELDS = ("question_definition_sha256", "question_semantic_sha256", "scope", "scope_basis",
                "period_start", "period_end", "period_basis", "provider", "model", "model_config_sha256")
-MAX_INPUT_BYTES = 1024 * 1024
+MAX_INPUT_BYTES: int | None = None
 
 
 def _validate(value, name):
@@ -141,8 +141,8 @@ def validate_upgrade(old, new):
 
 def _read_bound_json(path, expected_sha256):
     with Path(path).open("rb") as handle:
-        data = handle.read(MAX_INPUT_BYTES + 1)
-    if len(data) > MAX_INPUT_BYTES or hashlib.sha256(data).hexdigest() != expected_sha256:
+        data = handle.read() if MAX_INPUT_BYTES is None else handle.read(MAX_INPUT_BYTES + 1)
+    if (MAX_INPUT_BYTES is not None and len(data) > MAX_INPUT_BYTES) or hashlib.sha256(data).hexdigest() != expected_sha256:
         raise ValueError("input size or pinned byte hash mismatch")
 
     def unique(pairs):

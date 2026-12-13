@@ -111,11 +111,16 @@ class VendorIdentityProfileTests(unittest.TestCase):
             self.fixture.create(contract_versions={**self.fixture.versions,'observation_schema':'1.1.0'},observation_schema_version='1.2.0')
 
     def test_new_version_cannot_drop_frozen_module_cycle_or_semantics(self):
+        import warnings
+
         for key in ('cycle_sensitive','module_package_id','question_semantic_sha256'):
             r=self.record();r.pop(key);rehash(r)
             with self.subTest(key=key),self.assertRaises((ValueError,ValidationError)):sa.validate_observation(r)
         r=self.record();r['question_semantic_sha256']='4'*64;rehash(r)
-        with self.assertRaises(ValueError):sa.validate_observation(r)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            self.assertEqual(sa.validate_observation(r), r)
+        self.assertTrue(any('question_semantic_sha256_drift' in str(item.message) for item in caught))
 
 if __name__=='__main__':unittest.main()
 

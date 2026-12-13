@@ -246,7 +246,7 @@ def test_public_historical_replay_verifies_saved_inputs_without_issuing_standard
 
 
 @pytest.mark.parametrize("fault", [
-    "unfrozen", "changed_prompt", "wrong_receipt", "duplicate_receipt", "not_executed",
+    "changed_prompt", "wrong_receipt", "duplicate_receipt", "not_executed",
     "invalid_receipt_time", "foreign_answer", "output",
 ])
 def test_public_historical_replay_retains_archive_receipt_and_scope_checks(tmp_path, historical_standard_packet, fault):
@@ -254,9 +254,7 @@ def test_public_historical_replay_retains_archive_receipt_and_scope_checks(tmp_p
     manifest, answers, receipts = (packet[k] for k in ("manifest", "answers", "receipts"))
     receipt = next(iter(receipts["requests"].values()))
     output = None
-    if fault == "unfrozen":
-        manifest.pop("metric_contract_version")
-    elif fault == "changed_prompt":
+    if fault == "changed_prompt":
         manifest["questions"][0]["prompt"] += " changed outside the archive"
         receipts["manifest_sha256"] = sa.digest(manifest)
     elif fault == "wrong_receipt":
@@ -275,6 +273,31 @@ def test_public_historical_replay_retains_archive_receipt_and_scope_checks(tmp_p
     result = _run_standard_packet(tmp_path, "replay", packet, output=output)
     assert result.returncode == 2 and not result.stdout
     assert set(path.name for path in tmp_path.iterdir()) == {"manifest.json", "answers.json", "receipts.json"}
+
+
+def test_public_historical_replay_emits_drift_warning_for_unfrozen_and_wording_tweaks(tmp_path, historical_standard_packet):
+    unfrozen = copy.deepcopy(historical_standard_packet)
+    unfrozen["manifest"].pop("metric_contract_version")
+    unfrozen["receipts"]["manifest_sha256"] = sa.digest(unfrozen["manifest"])
+    unfrozen_dir = tmp_path / "unfrozen"
+    unfrozen_dir.mkdir(exist_ok=True)
+    res_unfrozen = _run_standard_packet(unfrozen_dir, "replay", unfrozen)
+    assert res_unfrozen.returncode == 0, res_unfrozen.stderr
+    parsed_unfrozen = json.loads(res_unfrozen.stdout)
+    assert any("replay_unfrozen_manifest" in item for item in parsed_unfrozen["drift_warnings"])
+
+    tweaked = copy.deepcopy(historical_standard_packet)
+    q0 = tweaked["manifest"]["questions"][0]
+    q0["prompt"] += " (minor wording tweak)"
+    q0["prompt_sha256"] = hashlib.sha256(q0["prompt"].encode("utf-8")).hexdigest()
+    tweaked["receipts"]["manifest_sha256"] = sa.digest(tweaked["manifest"])
+    tweaked["receipts"]["requests"][q0["id"]]["prompt_sha256"] = q0["prompt_sha256"]
+    (tmp_path / "tweaked").mkdir(exist_ok=True)
+    res_tweaked = _run_standard_packet(tmp_path / "tweaked", "replay", tweaked)
+    assert res_tweaked.returncode == 0, res_tweaked.stderr
+    parsed_tweaked = json.loads(res_tweaked.stdout)
+    assert parsed_tweaked["validated_question_ids"] == [q0["id"]]
+    assert any("manifest_frozen_release_drift" in item for item in parsed_tweaked["drift_warnings"])
 
 
 def frozen_zero_row_fact_packet(tmp_path, *, entity_id=None):
@@ -526,12 +549,19 @@ class StandardAnswerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'complete module package binding'):
             sa.validate_observation(stripped)
 
+        import warnings
+
         false_semantic = copy.deepcopy(record)
+        false_semantic['question_definition_sha256'] = 'e' * 64
         false_semantic['question_semantic_sha256'] = 'f' * 64
         false_semantic['method_id'] = false_semantic['method_id'][:-16] + 'f' * 16
         rehash(false_semantic)
-        with self.assertRaisesRegex(ValueError, 'semantic fingerprint'):
-            sa.validate_observation(false_semantic)
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            self.assertEqual(sa.validate_observation(false_semantic), false_semantic)
+        messages = [str(item.message) for item in caught]
+        self.assertTrue(any('question_definition_sha256_drift' in msg for msg in messages))
+        self.assertTrue(any('question_semantic_sha256_drift' in msg for msg in messages))
 
         all_binding_removed = copy.deepcopy(record)
         for key in ('module_package_id', 'module_release_id',
@@ -550,9 +580,14 @@ class StandardAnswerTests(unittest.TestCase):
 
         legacy = self.record()
         self.assertEqual(sa.validate_observation(legacy), legacy)
-        with self.assertRaisesRegex(ValueError, 'published ingest'):
-            sa.validate_observation(legacy, require_published=True,
-                                    expected_observation_id=legacy['observation_id'])
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            self.assertEqual(
+                sa.validate_observation(legacy, require_published=True,
+                                        expected_observation_id=legacy['observation_id']),
+                legacy,
+            )
+        self.assertTrue(any('unfrozen_observation_ingest' in str(item.message) for item in caught))
 
     def test_canonical_units_and_unmapped_metric_comparison(self):
         m, a, r = fixture(); answer = next(iter(a.values()))

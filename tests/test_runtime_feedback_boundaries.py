@@ -152,7 +152,7 @@ def test_original_preparation_failure_survives_a_busy_job_control_lock(tmp_path,
 
     preparer = Preparer()
     jobs = PreparationJobs(preparer, tmp_path / "jobs", lambda result: pytest.fail("unexpected registration"),
-                           diagnostic_root=diagnostics)
+                           diagnostic_root=diagnostics, record_lock_timeout_seconds=0.5)
     record = {"job_id": "prepjob_" + "a" * 32, "session": "fixture-session", "state": "preparing"}
     with control_lock(jobs.state_root / "jobs.lock"):
         worker = Thread(target=jobs._run, args=(jobs.state_root / "original.json", record, {}))

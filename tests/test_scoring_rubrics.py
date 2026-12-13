@@ -377,6 +377,20 @@ class ScoringRubricTests(unittest.TestCase):
         self.assertEqual(loaded, sr.seal_rubric(self.body))
         self.assertEqual(loaded["calibration_sample_refs"], [])
 
+    def test_large_pinned_input_above_1mib_is_accepted_when_uncapped(self):
+        self.assertIsNone(sr.MAX_INPUT_BYTES)
+        rubric = sr.seal_rubric(self.body)
+        padded = mc.canonical_bytes(rubric) + (b" " * (1024 * 1024 + 64))
+        with tempfile.TemporaryDirectory(prefix="iqs-v02-large-") as temp:
+            path = Path(temp) / "large-rubric.json"
+            path.write_bytes(padded)
+            loaded = sr.load_rubric(
+                path,
+                expected_sha256=hashlib.sha256(padded).hexdigest(),
+                expected_release_id=rubric["rubric_release_id"],
+            )
+            self.assertEqual(loaded, rubric)
+
     def test_pinned_archive_bytes_survive_windows_git_checkout(self):
         folder = ROOT / "questions/scoring-rubrics"
         source = next(folder.glob("rubrel_*.json"))

@@ -241,6 +241,16 @@ class ParallelHandoffCliTests(unittest.TestCase):
                     self.assertEqual(answer["errors"][0]["code"], "catalog_invalid")
                     self.assertNotIn("SENTINEL", json.dumps(answer))
 
+    def test_large_handoff_above_1mib_is_accepted_when_uncapped(self):
+        from iqs_scan.acceptance import parallel_handoff_cli
+
+        self.assertIsNone(parallel_handoff_cli.MAX_INPUT_BYTES)
+        payload = json.dumps(_report(), ensure_ascii=False) + (" " * (1_048_576 + 64))
+        with tempfile.TemporaryDirectory(prefix="iqs-handoff-large-") as temp:
+            code, answer = self.run_cli(Path(temp), payload)
+        self.assertEqual(code, 0)
+        self.assertEqual(answer["status"], "valid")
+
 
 if __name__ == "__main__":
     unittest.main()

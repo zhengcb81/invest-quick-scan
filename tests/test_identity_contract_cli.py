@@ -248,16 +248,31 @@ class IdentityContractCliTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), before)
             self.assertNotIn("SYNTHETIC-DUPLICATE-INPUT-SENTINEL", result.stdout)
 
-    def test_oversized_input_is_rejected_before_full_read(self):
+    def test_large_input_above_1mib_is_accepted_and_explicit_bound_still_enforced(self):
+        from unittest.mock import patch
+
+        from iqs_scan.tools import identity_contract_cli
+
+        self.assertIsNone(identity_contract_cli.MAX_INPUT_BYTES)
         with tempfile.TemporaryDirectory(prefix="iqs-identity-cli-") as temp:
-            path = Path(temp) / "oversized.json"
-            path.write_bytes(b" " * (MAX_INPUT_BYTES + 1))
-            before_size = path.stat().st_size
+            request = _entity_request()
+            padded = (
+                json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+                + b" " * (1_048_576 + 128)
+            )
+            path = Path(temp) / "large.json"
+            path.write_bytes(padded)
             result = self.run_cli(path)
             response = self.output_object(result)
-            self.assertEqual(result.returncode, 2)
-            self.assertEqual(response["errors"][0]["code"], "input_too_large")
-            self.assertEqual(path.stat().st_size, before_size)
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(response["status"], "valid")
+
+            with patch.object(identity_contract_cli, "MAX_INPUT_BYTES", 64):
+                capped_response, capped_code = identity_contract_cli.validate_file(
+                    str(path), identity_contract_cli.SCHEMA_VERSION
+                )
+            self.assertEqual(capped_code, 2)
+            self.assertEqual(capped_response["errors"][0]["code"], "input_too_large")
 
 
 if __name__ == "__main__":

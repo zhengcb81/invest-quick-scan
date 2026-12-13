@@ -40,7 +40,7 @@ CAPABILITIES_PROTOCOL='iqs.facts_contract_capabilities/1.0.0'
 CAPABILITIES_FEATURES=('full_response_validation_v1',
     'paged_response_projection_v1','export_response_validation_v1')
 MAX_BYTES=None
-MAX_OBSERVATION_BYTES=512*1024
+MAX_OBSERVATION_BYTES=None
 PAGE_SIZE_DEFAULT=50
 PAGE_SIZE_MAX=100
 FACTS_MAX=None

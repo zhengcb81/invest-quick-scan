@@ -406,6 +406,29 @@ def test_v2_fact_question_uses_information_only_and_no_score_construct(tmp_path)
         "definition_sha256": fact["definition_sha256"],
         "semantic_sha256": fact["semantic_sha256"],
     }
+
+
+def test_v2_projection_emits_drift_warning_for_wording_tweak_and_accepts_additive_refs(tmp_path):
+    import warnings
+
+    manifest, root = _manifest(tmp_path)
+    manifest["questions"][0]["prompt"] += " (wording clarification)"
+    manifest["questions"][0]["definition_sha256"] = "e" * 64
+    manifest["questions"][0]["semantic_sha256"] = "f" * 64
+    refs = _refs(manifest)[:1]
+    refs[0]["additive_ref_meta"] = {"source": "audit"}
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = projection.create_company_assessment_v2(manifest, refs, root=root)
+    assert result["entity_id"] == manifest["profile"]["entity_id"]
+    assert result["observations"][0]["question_id"] == manifest["questions"][0]["id"]
+    assert any("frozen_release_wording_drift" in str(item.message) for item in caught)
+    assert result.get("drift_warnings")
+
+    unknown_ref = [{**refs[0], "question_id": "UNKNOWN_QUESTION_ID"}]
+    with pytest.raises(ValueError, match="unknown frozen question"):
+        projection.create_company_assessment_v2(manifest, unknown_ref, root=root)
     assert questions_api.create_company_assessment_v2 is projection.create_company_assessment_v2
     assert "create_company_assessment_v2" in questions_api.__all__
     assert questions_api.metric_contract_version_for_schema is question_manifest.metric_contract_version_for_schema

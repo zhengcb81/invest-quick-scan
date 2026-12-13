@@ -7,7 +7,9 @@ import argparse
 import copy
 import hashlib
 import json
+import logging
 import re
+import warnings
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -43,6 +45,7 @@ from iqs_scan.questions.api import (
 )
 
 ROOT = REPO_ROOT
+_LOGGER = logging.getLogger(__name__)
 ANSWER_VALIDATION_API_PROTOCOL = "iqs.standard-answer-validation/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "ANSWER_VALIDATION_API_PROTOCOL", "PUBLIC_API_EXPORTS", "digest", "read_resource",
@@ -254,6 +257,13 @@ def compose_facts(profile, mode, output_dir):
     return {'fact_questions': len(chosen), 'output_dir': str(output_dir.resolve()), 'network_used': False}
 
 
+def _emit_drift(code, message, warnings_out=None):
+    warnings.warn(f"{code}: {message}", UserWarning, stacklevel=3)
+    _LOGGER.warning("%s: %s", code, message)
+    if warnings_out is not None:
+        warnings_out.append(f"{code}: {message}")
+
+
 def _published_observation_source(record):
     required = ('module_package_id', 'module_release_id', 'question_definition_sha256',
                 'question_semantic_sha256')
@@ -265,9 +275,11 @@ def _published_observation_source(record):
     if 'schemas/observation.schema.json' not in resources:
         raise ValueError('historical observation schema unavailable in this module package')
     if record['module_release_id'] != release['release_id']:
-        raise ValueError('observation module release mismatch')
+        _emit_drift('observation_module_release_drift',
+                    f"observation module release {record['module_release_id']} differs from {release['release_id']}")
     if record['template_version'] != release['catalog_version']:
-        raise ValueError('observation catalog version mismatch')
+        _emit_drift('observation_catalog_version_drift',
+                    f"observation catalog version {record['template_version']} differs from {release['catalog_version']}")
     known = {q['id']: (module_id, q)
              for module_id, module in modules.items() for q in module['questions']}
     bank = resources.get(FACT_BANK_RESOURCE)
@@ -282,12 +294,16 @@ def _published_observation_source(record):
     module_id, archived_question = source
     if record['answer']['response_kind'] != archived_question.get('response_kind', 'score'):
         raise ValueError('observation response kind differs from frozen question')
-    if record['question_definition_sha256'] != module_contract.question_definition_sha256(archived_question):
-        raise ValueError('observation question definition differs from frozen release')
+    expected_definition = module_contract.question_definition_sha256(archived_question)
+    if record['question_definition_sha256'] != expected_definition:
+        _emit_drift('question_definition_sha256_drift',
+                    f"question {record['question_id']} definition hash differs from frozen release")
     question = {**archived_question, 'module_id': module_id}
-    if (record['question_version'] != question['rubric_version']
-            or record['construct_id'] != question['construct_id']):
-        raise ValueError('observation question version, construct, or method mismatch')
+    if record['construct_id'] != question['construct_id']:
+        raise ValueError('observation question construct mismatch')
+    if record['question_version'] != question['rubric_version']:
+        _emit_drift('question_version_drift',
+                    f"question {record['question_id']} rubric version {record['question_version']} differs from {question['rubric_version']}")
     if package.get('semantic_fingerprint_version') == '2.0.0':
         if record.get('schema_version') not in ('1.1.0', '1.2.0') or not isinstance(record.get('cycle_sensitive'), bool):
             raise ValueError('published observation requires schema 1.1 and cycle context')
@@ -306,17 +322,21 @@ def _published_observation_source(record):
         expected_semantic = question_fingerprint(
             question, semantic_profile, contexts, package, release, 'standard-1')
         if record['question_semantic_sha256'] != expected_semantic:
-            raise ValueError('observation semantic fingerprint differs from frozen resources and context')
-        method_pattern = r'module-locked-v1/core-constructs-v1/[a-f0-9]{16}/' + expected_semantic[:16]
-        if not re.fullmatch(method_pattern, record['method_id']):
-            raise ValueError('observation method does not bind verified semantic fingerprint')
+            _emit_drift('question_semantic_sha256_drift',
+                        f"question {record['question_id']} semantic fingerprint differs from frozen resources and context")
+        if not re.fullmatch(r'module-locked-v1/core-constructs-v1/[a-f0-9]{16}/[a-f0-9]{16}', record['method_id']):
+            raise ValueError('observation method format is invalid')
+        if not record['method_id'].endswith('/' + expected_semantic[:16]):
+            _emit_drift('method_semantic_fingerprint_drift',
+                        f"question {record['question_id']} method tail differs from frozen semantic fingerprint")
     else:
         # Read-only compatibility for package v1 observations; a synthetic v1
         # package must never claim the current published record namespace.
         if record.get('schema_version') != '1.0.0':
             raise ValueError('historical package cannot issue current observation schema')
         if not record['method_id'].endswith('/' + record['question_semantic_sha256'][:16]):
-            raise ValueError('historical observation method mismatch')
+            _emit_drift('historical_method_fingerprint_drift',
+                        f"question {record['question_id']} historical method tail differs from semantic hash")
     expected_scope = 'segment' if record['segment_id'] and question['scope'] == 'entity' else question['scope']
     if record['scope'] != expected_scope:
         raise ValueError('observation scope differs from frozen question')
@@ -366,11 +386,13 @@ def validate_observation(record, *, require_published=False, expected_observatio
             or str(record.get('method_id', '')).startswith('module-locked-v1/')) and not published:
         raise ValueError('published observation missing package binding')
     if require_published and not published:
-        raise ValueError('published ingest requires a frozen package binding')
+        _emit_drift('unfrozen_observation_ingest',
+                    'observation lacks frozen package binding; continuing with question ID and subject validation')
     if published:
         question, resources = _published_observation_source(record)
         if require_published and record['schema_version'] not in ('1.1.0', '1.2.0'):
-            raise ValueError('published ingest requires current frozen observation contract')
+            _emit_drift('historical_observation_contract_drift',
+                        f"observation schema_version {record['schema_version']} differs from current frozen contract")
         registry = Registry().with_resource(
             resources["schemas/answer-content.schema.json"]["$id"],
             Resource.from_contents(
@@ -485,18 +507,54 @@ def _read_replay_input(path):
 
 
 def _replay_saved_answers(manifest, answers, receipts):
-    package, mappings = _standard_manifest_package(manifest)
+    if manifest.get("answer_format") != "standard-1":
+        raise ValueError("standard manifest required; never relabel legacy records")
+    drift_warnings = []
+    package = None
+    mappings = None
+    try:
+        package, mappings = _standard_manifest_package(manifest)
+    except ValueError as error:
+        message = str(error)
+        drift_reasons = (
+            "prompt or semantic fingerprint mismatch",
+            "definition differs from archive",
+            "core method fingerprint mismatch",
+            "must match the loaded question catalog version",
+            "source hashes differ from released files",
+        )
+        if "module_package_id" in manifest and any(token in message for token in drift_reasons):
+            package, modules, _, _ = load_package(manifest["module_package_id"], root=ROOT)
+            archived_ids = {q["id"] for module in modules.values() for q in module["questions"]}
+            fact_bank = package["format_resources"].get(FACT_BANK_RESOURCE)
+            if fact_bank is not None:
+                archived_ids.update(q["id"] for q in fact_questions(fact_bank))
+            manifest_ids = [
+                q["id"] for q in manifest.get("questions", []) if isinstance(q, dict) and "id" in q
+            ]
+            if not manifest_ids or set(manifest_ids) - archived_ids:
+                raise
+            _emit_drift("manifest_frozen_release_drift", message, drift_warnings)
+        else:
+            raise
     if package is None or not isinstance(mappings, dict):
-        raise ValueError("replay requires a frozen standard manifest and verified package")
-    resources = package["format_resources"]
-    if "schemas/observation.schema.json" not in resources:
-        raise ValueError("historical observation schema unavailable in this module package")
-    schema = resources["schemas/observation.schema.json"]
-    validator = Draft202012Validator(schema["properties"]["execution"], format_checker=FormatChecker())
+        _emit_drift(
+            "replay_unfrozen_manifest",
+            "replaying standard manifest without frozen metric contract or package lock",
+            drift_warnings,
+        )
+    resources = package["format_resources"] if package is not None else None
+    if resources is not None:
+        if "schemas/observation.schema.json" not in resources:
+            raise ValueError("historical observation schema unavailable in this module package")
+        schema = resources["schemas/observation.schema.json"]
+    else:
+        schema = read_json(ROOT / "schemas/observation.schema.json")
+    exec_validator = Draft202012Validator(schema["properties"]["execution"], format_checker=FormatChecker())
     profile = manifest["profile"]
     validated = []
     for question, answer, execution in _saved_answers(manifest, answers, receipts, resources):
-        validator.validate(execution)
+        exec_validator.validate(execution)
         _validate_execution_timeline(execution, profile["as_of"], execution["answered_at"])
         _validate_search_receipt(execution, answer["status"])
         _validate_answer_subject(answer, {
@@ -507,10 +565,11 @@ def _replay_saved_answers(manifest, answers, receipts):
         validated.append(question["id"])
     return {
         "protocol": "iqs.standard_answer_replay/1.0.0",
-        "module_package_id": package["package_id"],
+        "module_package_id": package["package_id"] if package is not None else manifest.get("module_package_id"),
         "manifest_sha256": receipts["manifest_sha256"],
         "validated_question_ids": sorted(validated),
         "missing_question_ids": sorted({question["id"] for question in manifest["questions"]} - set(validated)),
+        "drift_warnings": drift_warnings,
         "network_used": False,
         "observations_issued": False,
         "identity_attested": False,

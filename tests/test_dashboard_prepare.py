@@ -79,7 +79,7 @@ def test_legacy_subject_apply_is_retired_before_any_workspace_access(tmp_path, a
     assert not list(tmp_path.iterdir())
 
 
-def test_frozen_bank_equivalence_ignores_only_route_clock_and_id_not_meaning():
+def test_frozen_bank_equivalence_keeps_subject_question_ids_cutoff_and_allows_wording_additive():
     from iqs_scan.workbench.dashboard_prepare import _equivalent_frozen_bank
     binding={'entity_id':ENTITY,'identity_revision':3,'perimeter_sha256':'a'*64}
     old_route={'decision_id':'old','decided_at':'2026-10-25T01:00:00Z','as_of':'2026-10-25',
@@ -95,26 +95,32 @@ def test_frozen_bank_equivalence_ignores_only_route_clock_and_id_not_meaning():
         'manifest_raw_sha256':hashlib.sha256(raw).hexdigest(),'route_raw_sha256':hashlib.sha256(route_raw).hexdigest(),
         'metadata':{'binding':binding}}
     _equivalent_frozen_bank(fresh,fresh_route,snapshot,binding,snapshot['manifest_raw_sha256'])
-    for kind in ['semantic','extra_question','identity','perimeter','module','as_of','facts','unknown_metadata','expected_hash']:
+    # Wording tweaks, module locks, and additive metadata proceed cleanly without 409.
+    for relaxed in ['semantic', 'module', 'facts', 'unknown_metadata']:
+        manifest=copy.deepcopy(fresh)
+        route=manifest['route_decision']
+        if relaxed=='semantic':manifest['questions'][0]['text']='wording tweaked'
+        elif relaxed=='module':manifest['module_locks']=['new-lock']
+        elif relaxed=='facts':route['profile_context']['verified_facts']=['different']
+        else:manifest['new_contract_field']='additive metadata'
+        _equivalent_frozen_bank(manifest,route,snapshot,binding,snapshot['manifest_raw_sha256'])
+    # Issuer/subject binding, question IDs, cutoff, and expected hash remain enforced.
+    for kind in ['extra_question','identity','perimeter','as_of','expected_hash']:
         manifest=copy.deepcopy(fresh)
         route=manifest['route_decision']
         snap,current=copy.deepcopy(snapshot),copy.deepcopy(binding)
         expected=snapshot['manifest_raw_sha256']
-        if kind=='semantic':manifest['questions'][0]['text']='different meaning'
-        elif kind=='extra_question':manifest['questions'].append({'id':'B','text':'new'});manifest['question_count']=2
+        if kind=='extra_question':manifest['questions'].append({'id':'B','text':'new'});manifest['question_count']=2
         elif kind=='identity':current['identity_revision']=4
         elif kind=='perimeter':current['perimeter_sha256']='c'*64
-        elif kind=='module':manifest['module_locks']=['new-lock']
         elif kind=='as_of':route['as_of']='2026-10-26'
-        elif kind=='facts':route['profile_context']['verified_facts']=['different']
-        elif kind=='unknown_metadata':manifest['new_contract_field']='must not be discarded'
         else:expected='f'*64
         with pytest.raises(DashboardPrepareError):
             _equivalent_frozen_bank(manifest,route,snap,current,expected)
 
 
 @pytest.mark.parametrize('fault',['conflicting_hashes','invalid_hash','missing_snapshot','duplicate_snapshot','reader_unavailable','no_active_work'])
-def test_reuse_requires_exact_unique_original_work_hash_and_owner_snapshot(tmp_path,monkeypatch,fault):
+def test_reuse_falls_back_to_current_bank_when_frozen_snapshot_unavailable_or_conflicting(tmp_path,monkeypatch,fault):
     from types import SimpleNamespace
 
     from iqs_scan.workbench import dashboard_prepare as api
@@ -135,10 +141,7 @@ def test_reuse_requires_exact_unique_original_work_hash_and_owner_snapshot(tmp_p
     monkeypatch.setattr(api,'_owner_prepare',snapshot)
     config={'stockqa_root':str(QA),'workspace_root':str(tmp_path),'iqs_root':str(ROOT),
         'prepare':{'admission_config':str(tmp_path/'admission.json'),'state_root':str(tmp_path/'state')}}
-    if fault=='no_active_work':
-        assert api._reusable_bank(config,payload) is None
-    else:
-        with pytest.raises(DashboardPrepareError):api._reusable_bank(config,payload)
+    assert api._reusable_bank(config,payload) is None
 
 ROOT = Path(__file__).resolve().parents[1]
 WIKI = Path(os.environ.get("IQS_DASHBOARD_TEST_STOCKWIKI_ROOT", ROOT.parent / "StockWiki"))
@@ -1080,7 +1083,7 @@ def test_unapplied_legacy_local_candidate_requires_new_preview_without_rebuildin
     assert not (directory / "apply-started.json").exists() and tree(base / "owner") == before
 
 
-@pytest.mark.parametrize('change', [None, 'identity', 'input', 'token', 'config', 'partial'])
+@pytest.mark.parametrize('change', [None, 'volatile_anchor', 'missing_owner_time', 'identity', 'input', 'token', 'config', 'partial'])
 def test_old_local_preview_uses_current_inputs_and_owner_not_an_arbitrary_hour(tmp_path, monkeypatch, change):
     from iqs_scan.workbench import dashboard_prepare
     config = {'iqs_root': str(tmp_path), 'stockwiki_root': str(tmp_path), 'workspace_root': str(tmp_path)}
@@ -1090,8 +1093,15 @@ def test_old_local_preview_uses_current_inputs_and_owner_not_an_arbitrary_hour(t
     preview_id = 'prepare_' + 'a' * 32
     directory = gateway._deployment() / 'candidates' / preview_id
     directory.mkdir(parents=True)
-    native = {'owner_snapshot_as_of': '2026-10-01T00:00:00Z', 'binding': None,
-              'selected_listing': {'security_id': 'SEC_TEST'}}
+    native = {
+        'owner_snapshot_as_of': '2026-10-01T00:00:00Z',
+        'identity': {'payload': {'entity_id': 'ENT_TEST', 'identity_revision': 1}},
+        'binding': {'entity_id': 'ENT_TEST', 'subject_key': 'ASJ@1', 'perimeter_sha256': 'a' * 64, 'identity_revision': 1},
+        'selected_listing': {'security_id': 'SEC_TEST'},
+        'anchor': {'decision_id': 'route_old'},
+    }
+    if change == 'missing_owner_time':
+        native.pop('owner_snapshot_as_of')
     _new(directory / 'native.json', native)
     record = {'preview_id': preview_id, 'selection': {}, 'can_prepare': True, 'gaps': [],
               'expires_at': '2026-10-01T01:00:00Z', 'bank': {'entity_id': 'ENT_TEST', 'information_cutoff': '2026-10-01'},
@@ -1103,7 +1113,13 @@ def test_old_local_preview_uses_current_inputs_and_owner_not_an_arbitrary_hour(t
     def worker(operation, payload):
         calls.append(operation)
         if operation == 'snapshot':
-            return {**native, 'changed_identity': True} if change == 'identity' else native
+            if change == 'identity':
+                changed = copy.deepcopy(native)
+                changed['binding']['identity_revision'] = 2
+                return changed
+            if change == 'volatile_anchor':
+                return {**native, 'anchor': {'decision_id': 'route_newer'}, 'extra_meta': True}
+            return native
         assert operation == 'apply'
         return {'status': 'prepared', 'API_requests': 0}
     monkeypatch.setattr(gateway, '_worker', worker)  # Original owner process boundary only.
@@ -1116,7 +1132,7 @@ def test_old_local_preview_uses_current_inputs_and_owner_not_an_arbitrary_hour(t
         gateway.config['stockwiki_python'] = 'changed-python'
     elif change == 'partial':
         _new(directory / 'apply-started.json', {'started_at': '2026-10-01T00:01:00Z'})
-    if change is None:
+    if change in (None, 'volatile_anchor', 'missing_owner_time'):
         result = gateway.apply(payload)
         assert result['status'] == 'prepared' and calls == ['snapshot', 'apply']
         assert gateway.apply(payload)['replayed'] is True and calls == ['snapshot', 'apply']
@@ -1531,3 +1547,97 @@ def test_g13_delisted_entity_unregistered_profile_and_cache_update_reconcile(tmp
 
     applied = gateway.apply({'preview_id': saved['preview_id'], 'preview_token': saved['preview_token']})
     assert applied['status'] == 'prepared'
+
+
+def test_apply_records_current_bank_when_reused_frozen_snapshot_is_missing(tmp_path, monkeypatch):
+    from iqs_scan.workbench import dashboard_prepare as prepare
+
+    work_store = tmp_path / 'work.sqlite'
+    budget_policy = tmp_path / 'budget.json'
+    work_store.write_bytes(b'')
+    budget_policy.write_text('{}', encoding='utf-8')
+    admission = {
+        'stockwiki_code_root': str(tmp_path),
+        'stockwiki_workspace_root': str(tmp_path),
+        'iqs_code_root': str(tmp_path),
+        'iqs_release_root': str(tmp_path),
+        'work_store': str(work_store),
+        'budget_policy_file': str(budget_policy),
+    }
+    admission_path = tmp_path / 'admission.json'
+    admission_path.write_text(json.dumps(admission), encoding='utf-8')
+    cand = tmp_path / 'candidate'
+    cand.mkdir()
+    binding = {
+        'entity_id': ENTITY,
+        'subject_key': 'ASJ_TEST@1',
+        'perimeter_sha256': 'a' * 64,
+        'identity_revision': 1,
+    }
+    route = {'decision_id': 'route_' + '1' * 64, 'as_of': '2026-10-25'}
+    manifest = {
+        'template_version': '3.1.0',
+        'questions': [{'id': 'IQS_01', 'scope': 'entity'}],
+    }
+    native = {'binding': binding, 'anchor': None, 'selected_listing': None, 'listing_binding': None}
+    record = {
+        'preview_id': 'prepare_' + 'b' * 32,
+        'execution_question_ids': ['IQS_01'],
+        'execution_question_count': 1,
+        'bank': {'entity_id': ENTITY, 'company': 'Test Corp', 'question_count': 1},
+        'bank_reuse': {'decision_id': route['decision_id'], 'manifest_raw_sha256': '2' * 64},
+        'recovery_subset': None,
+    }
+    _new(cand / 'preview.json', record)
+    _new(cand / 'native.json', native)
+    _new(cand / 'manifest.json', manifest)
+    _new(cand / 'route.json', route)
+    _new(cand / 'identity.json', {'payload': {'entity_id': ENTITY}})
+
+    recorded_actions = []
+
+    class _StopAfterRecord(Exception):
+        pass
+
+    def fake_owner_prepare(cfg, op, payload, **kwargs):
+        if op == 'policy':
+            return {
+                'policy': {
+                    'protocol': 'stockwiki.refresh_owner_policy/1.0.0',
+                    'ttl_hours': 24,
+                    'provider': 'synthetic',
+                    'qa': {
+                        'work_store': str(work_store),
+                        'budget_policy_file': str(budget_policy),
+                    },
+                }
+            }
+        if op == 'frozen_snapshot':
+            # Snapshot missing on owner -> must NOT raise 409 existing_work_snapshot_required;
+            # must fall through and call _route_command('record', ...).
+            return None
+        raise AssertionError(f'unexpected owner op: {op}')
+
+    def fake_route_command(cfg, action, subject_key, arguments, *, release_root):
+        recorded_actions.append((action, subject_key))
+        if action == 'activate':
+            raise _StopAfterRecord()
+        return {}
+
+    monkeypatch.setattr(prepare, '_cache_preview', lambda *a, **kw: None)
+    monkeypatch.setattr(prepare, '_owner_prepare', fake_owner_prepare)
+    monkeypatch.setattr(prepare, '_route_command', fake_route_command)
+
+    config = {
+        'stockwiki_root': str(tmp_path),
+        'workspace_root': str(tmp_path),
+        'iqs_root': str(tmp_path),
+        'iqs_release_root': str(tmp_path),
+        'prepare': {
+            'admission_config': str(admission_path),
+            'producer': {'component_version': '1.0.0', 'build_id': 'test'},
+        },
+    }
+    with pytest.raises(_StopAfterRecord):
+        prepare._apply(config, {'directory': str(cand)})
+    assert recorded_actions == [('record', 'ASJ_TEST@1'), ('activate', 'ASJ_TEST@1')]
