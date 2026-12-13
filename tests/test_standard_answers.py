@@ -298,6 +298,94 @@ def test_public_historical_replay_emits_drift_warning_for_unfrozen_and_wording_t
     parsed_tweaked = json.loads(res_tweaked.stdout)
     assert parsed_tweaked["validated_question_ids"] == [q0["id"]]
     assert any("manifest_frozen_release_drift" in item for item in parsed_tweaked["drift_warnings"])
+    assert not any("replay_unfrozen_manifest" in item for item in parsed_tweaked["drift_warnings"])
+
+
+@pytest.mark.parametrize("mode", ["drifted_package", "unfrozen_no_package"])
+@pytest.mark.parametrize("tamper", ["duplicate_id", "scope_flip", "kind_flip", "metric_contract", "metric_version"])
+def test_replay_rejects_structural_and_contract_tampering_on_drifted_and_unfrozen_manifests(
+    tmp_path, historical_standard_packet, mode, tamper
+):
+    packet = copy.deepcopy(historical_standard_packet)
+    manifest = packet["manifest"]
+    q0 = manifest["questions"][0]
+    if mode == "drifted_package":
+        q0["prompt"] += " (wording tweak)"
+        q0["prompt_sha256"] = hashlib.sha256(q0["prompt"].encode("utf-8")).hexdigest()
+        packet["receipts"]["requests"][q0["id"]]["prompt_sha256"] = q0["prompt_sha256"]
+    else:
+        manifest.pop("module_package_id")
+        if tamper not in {"metric_contract", "metric_version"}:
+            manifest.pop("metric_contract_version", None)
+
+    if tamper == "duplicate_id":
+        manifest["questions"].append(copy.deepcopy(q0))
+    elif tamper == "scope_flip":
+        q0["scope"] = "security" if q0["scope"] == "entity" else "entity"
+    elif tamper == "kind_flip":
+        q0["response_kind"] = "fact"
+    elif tamper == "metric_contract":
+        q0["metric_contract"] = {**q0["metric_contract"], "aggregation_role": "diagnostic_only"}
+    elif tamper == "metric_version":
+        manifest["metric_contract_version"] = "9.9.9"
+
+    packet["receipts"]["manifest_sha256"] = sa.digest(manifest)
+    run_dir = tmp_path / f"{mode}_{tamper}"
+    run_dir.mkdir(exist_ok=True)
+    res = _run_standard_packet(run_dir, "replay", packet)
+    assert res.returncode == 2 and not res.stdout
+
+
+def test_replay_rejects_tampered_fact_relations_on_drifted_and_unfrozen_manifests(tmp_path):
+    manifest, answers, receipt = frozen_zero_row_fact_packet(tmp_path)
+    for mode in ("drifted_package", "unfrozen"):
+        m = copy.deepcopy(manifest)
+        r = copy.deepcopy(receipt)
+        fact = next(q for q in m["questions"] if q["id"] == "FACT_10")
+        if mode == "drifted_package":
+            fact["prompt"] += " (wording tweak)"
+            fact["prompt_sha256"] = hashlib.sha256(fact["prompt"].encode("utf-8")).hexdigest()
+            r["requests"]["FACT_10"]["prompt_sha256"] = fact["prompt_sha256"]
+        else:
+            m.pop("module_package_id")
+            m.pop("metric_contract_version", None)
+        fact["relations"] = ["invented_relation"]
+        r["manifest_sha256"] = sa.digest(m)
+        run_dir = tmp_path / f"fact_{mode}"
+        run_dir.mkdir(exist_ok=True)
+        res = _run_standard_packet(run_dir, "replay", {"manifest": m, "answers": answers, "receipts": r})
+        assert res.returncode == 2 and not res.stdout
+
+
+def test_unfrozen_observation_ingest_enforces_scope_and_construct_id():
+    import warnings
+
+    manifest, answers, receipt = fixture(fact=False)
+    record = sa.build_observations(manifest, answers, receipt)["observations"][0]
+    assert "module_package_id" not in record
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        validated = sa.validate_observation(
+            record, require_published=True, expected_observation_id=record["observation_id"]
+        )
+    assert validated["observation_id"] == record["observation_id"]
+    assert any("unfrozen_observation_ingest" in str(item.message) for item in caught)
+
+    bad_scope = copy.deepcopy(record)
+    bad_scope["scope"] = "security"
+    bad_scope["security_id"] = "SEC_WRONG"
+    bad_scope["observation_id"] = "obs_" + sa.digest({k: v for k, v in bad_scope.items() if k != "observation_id"})
+    with pytest.raises(ValueError, match="scope differs"):
+        sa.validate_observation(bad_scope, require_published=True, expected_observation_id=bad_scope["observation_id"])
+
+    bad_construct = copy.deepcopy(record)
+    bad_construct["construct_id"] = "WRONG_CONSTRUCT"
+    bad_construct["observation_id"] = "obs_" + sa.digest({k: v for k, v in bad_construct.items() if k != "observation_id"})
+    with pytest.raises(ValueError, match="construct mismatch"):
+        sa.validate_observation(
+            bad_construct, require_published=True, expected_observation_id=bad_construct["observation_id"]
+        )
 
 
 def frozen_zero_row_fact_packet(tmp_path, *, entity_id=None):

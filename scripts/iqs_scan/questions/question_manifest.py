@@ -281,6 +281,14 @@ def validate_published_manifest(manifest, *, root):
             route_decision, root=root, now_utc=execution['checked_at'],
             expected_decision_id=execution['expected_decision_id'])
         mandatory = route_decision['dispatch_plan']['mandatory_question_ids']
+        if selection_policy is None:
+            required_diagnostics = {
+                q['id'] for mid in library.ALWAYS_APPLICABLE_DIAGNOSTICS
+                for q in modules[mid]['questions']
+            }
+            omitted_diagnostics = required_diagnostics - {q['id'] for q in expected}
+            if omitted_diagnostics:
+                mandatory = tuple(qid for qid in mandatory if qid not in omitted_diagnostics)
     elif 'routing_execution' in manifest:
         raise ValueError('legacy manifest cannot claim v2 routing execution')
     budget_policy = manifest.get('budget_policy')

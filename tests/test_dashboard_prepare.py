@@ -1074,6 +1074,13 @@ def test_unapplied_legacy_local_candidate_requires_new_preview_without_rebuildin
     record["preview_token"] = _sha({key: value for key, value in record.items() if key != "preview_token"})
     (directory / "preview.json").write_text(json.dumps(record), encoding="utf-8")
     before = tree(base / "owner")
+    # Non-bootstrap legacy candidate without owner_snapshot_as_of stays selectable.
+    validated = gateway.validate_selection({key: record[key] for key in ("preview_id", "preview_token")})
+    assert validated["valid"] is True and tree(base / "owner") == before
+    # Issuer-only bootstrap candidate missing scope_as_of is rejected before apply starts.
+    record["selection"] = {**record["selection"], "scope_selector": "issuer_only"}
+    record["preview_token"] = _sha({key: value for key, value in record.items() if key != "preview_token"})
+    (directory / "preview.json").write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(DashboardPrepareError) as error:
         gateway.validate_selection({key: record[key] for key in ("preview_id", "preview_token")})
     assert error.value.code == "preview_stale"
@@ -1641,3 +1648,374 @@ def test_apply_records_current_bank_when_reused_frozen_snapshot_is_missing(tmp_p
     with pytest.raises(_StopAfterRecord):
         prepare._apply(config, {'directory': str(cand)})
     assert recorded_actions == [('record', 'ASJ_TEST@1'), ('activate', 'ASJ_TEST@1')]
+
+
+def test_validated_selection_rejects_tampered_preview_json_and_path_traversal(tmp_path, monkeypatch):
+    from iqs_scan.workbench import dashboard_prepare as prepare
+
+    config = {'iqs_root': str(tmp_path), 'stockwiki_root': str(tmp_path), 'workspace_root': str(tmp_path)}
+    gateway = PrepareGateway(config)
+    monkeypatch.setattr(prepare, '_owner_prepare', lambda *a, **kw: {
+        'path': str(tmp_path / 'config/quick_scan_refresh.json'), 'sha256': None, 'policy': None})
+    preview_id = 'prepare_' + 'c' * 32
+    directory = gateway._deployment() / 'candidates' / preview_id
+    directory.mkdir(parents=True)
+    native = {
+        'owner_snapshot_as_of': '2026-10-01T00:00:00Z',
+        'identity': {'payload': {'entity_id': ENTITY, 'identity_revision': 1, 'identity_state': 'active'}},
+        'binding': {'entity_id': ENTITY, 'subject_key': 'ASJ@1', 'perimeter_sha256': 'a' * 64, 'identity_revision': 1},
+    }
+    _new(directory / 'native.json', native)
+    base_record = {
+        'preview_id': preview_id,
+        'selection': {},
+        'can_prepare': False,
+        'gaps': ['missing_prereq'],
+        'bank': {'entity_id': ENTITY, 'information_cutoff': '2026-10-01'},
+        'config_sha256': gateway._configuration_binding({}),
+        'files': {'native.json': hashlib.sha256((directory / 'native.json').read_bytes()).hexdigest()},
+    }
+    base_record['preview_token'] = _sha(base_record)
+    # Tamper preview.json (flip can_prepare=True without changing preview_token) -> must fail 409 preview_stale.
+    tampered = {**base_record, 'can_prepare': True}
+    (directory / 'preview.json').write_text(json.dumps(tampered), encoding='utf-8')
+    with pytest.raises(DashboardPrepareError) as err:
+        gateway.validate_selection({'preview_id': preview_id, 'preview_token': base_record['preview_token']})
+    assert err.value.code == 'preview_stale'
+
+    # Path traversal in record["files"] even with matching preview_token and sha256 -> must fail 409 preview_stale.
+    outside = directory.parent / 'outside.txt'
+    outside.write_text('escape', encoding='utf-8')
+    traversal_record = {
+        **base_record,
+        'can_prepare': True,
+        'files': {
+            'native.json': hashlib.sha256((directory / 'native.json').read_bytes()).hexdigest(),
+            '../outside.txt': hashlib.sha256(outside.read_bytes()).hexdigest(),
+        },
+    }
+    traversal_record.pop('preview_token')
+    traversal_record['preview_token'] = _sha(traversal_record)
+    (directory / 'preview.json').write_text(json.dumps(traversal_record), encoding='utf-8')
+    with pytest.raises(DashboardPrepareError) as err:
+        gateway.validate_selection({'preview_id': preview_id, 'preview_token': traversal_record['preview_token']})
+    assert err.value.code == 'preview_stale'
+
+
+def test_subject_binding_matches_enforces_all_identity_listing_and_bootstrap_fields():
+    base = {
+        'identity': {'payload': {'entity_id': ENTITY, 'identity_revision': 1, 'identity_state': 'active'}},
+        'binding': {
+            'entity_id': ENTITY, 'subject_key': 'ASJ@1', 'analysis_subject_id': 'ASJ_1',
+            'analysis_subject_revision': 1, 'perimeter_sha256': 'a' * 64,
+            'identity_revision': 1, 'route_identity_ref': 'ref_1',
+        },
+        'selected_listing': {'security_id': 'SEC_1', 'listing_id': 'LST_1', 'listing_status': 'active'},
+        'listing_binding': {'entity_id': ENTITY, 'identity_revision': 1, 'listing_id': 'LST_1', 'security_id': 'SEC_1'},
+        'bootstrap': {'subject_key': 'ASJ@1', 'preview_sha256': 'b' * 64},
+        'anchor': {'decision_id': 'route_old'},
+    }
+    assert PrepareGateway._subject_binding_matches(base, {**base, 'anchor': {'decision_id': 'route_new'}})
+    assert not PrepareGateway._subject_binding_matches(base, 'not-a-dict')
+    assert not PrepareGateway._subject_binding_matches(base, {**base, 'identity': {'payload': 'bad'}})
+    assert not PrepareGateway._subject_binding_matches(
+        base, {**base, 'identity': {'payload': {'entity_id': '  ', 'identity_revision': 1, 'identity_state': 'active'}}}
+    )
+    mutations = [
+        lambda d: d['identity']['payload'].__setitem__('identity_state', 'delisted'),
+        lambda d: d['binding'].__setitem__('analysis_subject_id', 'ASJ_2'),
+        lambda d: d['binding'].__setitem__('analysis_subject_revision', 2),
+        lambda d: d['binding'].__setitem__('route_identity_ref', 'ref_2'),
+        lambda d: d['selected_listing'].__setitem__('listing_id', 'LST_2'),
+        lambda d: d['selected_listing'].__setitem__('listing_status', 'suspended'),
+        lambda d: d['listing_binding'].__setitem__('listing_id', 'LST_2'),
+        lambda d: d['bootstrap'].__setitem__('preview_sha256', 'c' * 64),
+    ]
+    for mutate in mutations:
+        altered = copy.deepcopy(base)
+        mutate(altered)
+        assert not PrepareGateway._subject_binding_matches(base, altered)
+
+
+def test_apply_passes_live_moved_anchor_into_real_apply_activate(tmp_path, monkeypatch):
+    from iqs_scan.workbench import dashboard_prepare as prepare
+
+    work_store = tmp_path / 'work.sqlite'
+    budget_policy = tmp_path / 'budget.json'
+    work_store.write_bytes(b'')
+    budget_policy.write_text('{}', encoding='utf-8')
+    admission = {
+        'stockwiki_code_root': str(tmp_path),
+        'stockwiki_workspace_root': str(tmp_path),
+        'iqs_code_root': str(tmp_path),
+        'iqs_release_root': str(tmp_path),
+        'work_store': str(work_store),
+        'budget_policy_file': str(budget_policy),
+    }
+    admission_path = tmp_path / 'admission.json'
+    admission_path.write_text(json.dumps(admission), encoding='utf-8')
+    config = {
+        'stockwiki_root': str(tmp_path),
+        'workspace_root': str(tmp_path),
+        'iqs_root': str(tmp_path),
+        'iqs_release_root': str(tmp_path),
+        'prepare': {
+            'admission_config': str(admission_path),
+            'producer': {'component_version': '1.0.0', 'build_id': 'test'},
+        },
+    }
+    gateway = PrepareGateway(config)
+    monkeypatch.setattr(prepare, '_cache_preview', lambda *a, **kw: None)
+    policy_reply = {
+        'path': str(tmp_path / 'config/quick_scan_refresh.json'),
+        'sha256': None,
+        'policy': {
+            'protocol': 'stockwiki.refresh_owner_policy/1.0.0',
+            'ttl_hours': 24,
+            'provider': 'synthetic',
+            'qa': {'work_store': str(work_store), 'budget_policy_file': str(budget_policy)},
+        },
+    }
+    monkeypatch.setattr(prepare, '_owner_prepare', lambda cfg, op, pl, **kw: policy_reply if op == 'policy' else None)
+
+    preview_id = 'prepare_' + 'd' * 32
+    cand = gateway._deployment() / 'candidates' / preview_id
+    cand.mkdir(parents=True)
+    binding = {'entity_id': ENTITY, 'subject_key': 'ASJ@1', 'perimeter_sha256': 'a' * 64, 'identity_revision': 1}
+    frozen_native = {
+        'owner_snapshot_as_of': '2026-10-01T00:00:00Z',
+        'identity': {'payload': {'entity_id': ENTITY, 'identity_revision': 1, 'identity_state': 'active'}},
+        'binding': binding,
+        'selected_listing': None,
+        'listing_binding': None,
+        'anchor': {'decision_id': 'route_' + '1' * 64},
+    }
+    route = {'decision_id': 'route_' + '3' * 64, 'as_of': '2026-10-25'}
+    manifest = {'template_version': '3.1.0', 'questions': [{'id': 'IQS_01', 'scope': 'entity'}]}
+    _new(cand / 'native.json', frozen_native)
+    _new(cand / 'route.json', route)
+    _new(cand / 'manifest.json', manifest)
+    _new(cand / 'identity.json', frozen_native['identity'])
+    record = {
+        'preview_id': preview_id,
+        'selection': {},
+        'can_prepare': True,
+        'gaps': [],
+        'execution_question_ids': ['IQS_01'],
+        'execution_question_count': 1,
+        'bank': {'entity_id': ENTITY, 'company': 'Test Corp', 'information_cutoff': '2026-10-25', 'question_count': 1},
+        'config_sha256': gateway._configuration_binding({}),
+        'files': {'native.json': hashlib.sha256((cand / 'native.json').read_bytes()).hexdigest()},
+        'recovery_subset': None,
+    }
+    record['preview_token'] = _sha(record)
+    _new(cand / 'preview.json', record)
+
+    activate_args = []
+
+    class _StopAfterActivate(Exception):
+        pass
+
+    def fake_route_command(cfg, action, subject_key, arguments, *, release_root):
+        if action == 'activate':
+            activate_args.extend(arguments)
+            raise _StopAfterActivate()
+        return {}
+
+    monkeypatch.setattr(prepare, '_route_command', fake_route_command)
+
+    def real_apply_worker(operation, pl):
+        if operation == 'snapshot':
+            return {**frozen_native, 'anchor': {'decision_id': 'route_' + '2' * 64}}
+        assert operation == 'apply'
+        return prepare._apply(config, pl)
+
+    monkeypatch.setattr(gateway, '_worker', real_apply_worker)
+    with pytest.raises(_StopAfterActivate):
+        gateway.apply({'preview_id': preview_id, 'preview_token': record['preview_token']})
+    assert '--expected-current-decision-id' in activate_args
+    idx = activate_args.index('--expected-current-decision-id')
+    assert activate_args[idx + 1] == 'route_' + '2' * 64
+
+
+def test_legacy_issuer_only_candidate_missing_scope_as_of_rejected_without_keyerror(tmp_path, monkeypatch):
+    from iqs_scan.workbench import dashboard_prepare as prepare
+
+    work_store = tmp_path / 'work.sqlite'
+    budget_policy = tmp_path / 'budget.json'
+    work_store.write_bytes(b'')
+    budget_policy.write_text('{}', encoding='utf-8')
+    admission = {
+        'stockwiki_code_root': str(tmp_path),
+        'stockwiki_workspace_root': str(tmp_path),
+        'iqs_code_root': str(tmp_path),
+        'iqs_release_root': str(tmp_path),
+        'work_store': str(work_store),
+        'budget_policy_file': str(budget_policy),
+    }
+    admission_path = tmp_path / 'admission.json'
+    admission_path.write_text(json.dumps(admission), encoding='utf-8')
+    config = {
+        'stockwiki_root': str(tmp_path),
+        'workspace_root': str(tmp_path),
+        'iqs_root': str(tmp_path),
+        'iqs_release_root': str(tmp_path),
+        'prepare': {'admission_config': str(admission_path)},
+    }
+    gateway = PrepareGateway(config)
+    policy_reply = {
+        'path': str(tmp_path / 'config/quick_scan_refresh.json'),
+        'sha256': None,
+        'policy': {
+            'protocol': 'stockwiki.refresh_owner_policy/1.0.0',
+            'ttl_hours': 24,
+            'provider': 'synthetic',
+            'qa': {'work_store': str(work_store), 'budget_policy_file': str(budget_policy)},
+        },
+    }
+    monkeypatch.setattr(prepare, '_owner_prepare', lambda cfg, op, pl, **kw: policy_reply if op == 'policy' else None)
+    monkeypatch.setattr(prepare, '_cache_preview', lambda *a, **kw: None)
+
+    preview_id = 'prepare_' + 'e' * 32
+    cand = gateway._deployment() / 'candidates' / preview_id
+    cand.mkdir(parents=True)
+    native = {
+        'identity': {'payload': {'entity_id': ENTITY, 'identity_revision': 1}},
+        'binding': None,
+        'bootstrap': {'subject_key': 'ASJ@1', 'preview_sha256': 'a' * 64},
+    }
+    _new(cand / 'native.json', native)
+    _new(cand / 'manifest.json', {'template_version': '3.1.0', 'questions': [{'id': 'IQS_01', 'scope': 'entity'}]})
+    _new(cand / 'route.json', {'decision_id': 'route_' + '1' * 64, 'as_of': '2026-10-25'})
+    record = {
+        'preview_id': preview_id,
+        'selection': {'scope_selector': 'issuer_only'},
+        'can_prepare': True,
+        'gaps': [],
+        'execution_question_ids': ['IQS_01'],
+        'bank': {'entity_id': ENTITY, 'information_cutoff': '2026-10-25', 'question_count': 1},
+        'config_sha256': gateway._configuration_binding({'scope_selector': 'issuer_only'}),
+        'files': {'native.json': hashlib.sha256((cand / 'native.json').read_bytes()).hexdigest()},
+        'recovery_subset': None,
+    }
+    record['preview_token'] = _sha(record)
+    _new(cand / 'preview.json', record)
+
+    with pytest.raises(DashboardPrepareError) as err:
+        gateway.validate_selection({'preview_id': preview_id, 'preview_token': record['preview_token']})
+    assert err.value.code == 'preview_stale'
+    with pytest.raises(DashboardPrepareError) as err:
+        gateway.apply({'preview_id': preview_id, 'preview_token': record['preview_token']})
+    assert err.value.code == 'preview_stale'
+    assert not (cand / 'apply-started.json').exists()
+
+    # Direct _apply call must also raise preview_stale, never KeyError('scope_as_of').
+    with pytest.raises(DashboardPrepareError) as err:
+        prepare._apply(config, {'directory': str(cand)})
+    assert err.value.code == 'preview_stale'
+
+
+def test_equivalent_frozen_bank_and_apply_verify_raw_hash_subject_key_scope_and_kind(tmp_path, monkeypatch):
+    from iqs_scan.workbench import dashboard_prepare as prepare
+
+    binding = {'entity_id': ENTITY, 'subject_key': 'ASJ@1', 'perimeter_sha256': 'a' * 64, 'identity_revision': 1}
+    manifest = {'questions': [{'id': 'IQS_01', 'scope': 'entity', 'response_kind': 'score'}]}
+    route = {'decision_id': 'route_' + '1' * 64, 'as_of': '2026-10-25'}
+    raw = json.dumps(manifest).encode('utf-8')
+    route_raw = json.dumps(route).encode('utf-8')
+    expected_hash = hashlib.sha256(raw).hexdigest()
+    good_snapshot = {
+        'decision_id': route['decision_id'],
+        'manifest_raw': raw,
+        'route_raw': route_raw,
+        'manifest_raw_sha256': expected_hash,
+        'metadata': {'binding': dict(binding)},
+    }
+    prepare._equivalent_frozen_bank(manifest, route, good_snapshot, binding, expected_hash)
+
+    # 1. Raw bytes hash mismatch even when manifest_raw_sha256 matches expected_hash.
+    tampered_bytes = {**good_snapshot, 'manifest_raw': b'{"questions":[{"id":"IQS_01","scope":"entity"}]}'}
+    with pytest.raises(DashboardPrepareError) as err:
+        prepare._equivalent_frozen_bank(manifest, route, tampered_bytes, binding, expected_hash)
+    assert err.value.code == 'existing_work_bank_changed'
+
+    # 2. Asymmetric missing subject_key.
+    no_subject_key = {**good_snapshot, 'metadata': {'binding': {k: v for k, v in binding.items() if k != 'subject_key'}}}
+    with pytest.raises(DashboardPrepareError):
+        prepare._equivalent_frozen_bank(manifest, route, no_subject_key, binding, expected_hash)
+
+    # 3. Empty entity_id or empty as_of.
+    with pytest.raises(DashboardPrepareError):
+        prepare._equivalent_frozen_bank(manifest, {**route, 'as_of': ''}, good_snapshot, binding, expected_hash)
+
+    # 4. Scope flip (entity -> security) or response_kind flip (score -> fact).
+    for flipped in (
+        {'questions': [{'id': 'IQS_01', 'scope': 'security', 'response_kind': 'score'}]},
+        {'questions': [{'id': 'IQS_01', 'scope': 'entity', 'response_kind': 'fact'}]},
+    ):
+        with pytest.raises(DashboardPrepareError):
+            prepare._equivalent_frozen_bank(flipped, route, good_snapshot, binding, expected_hash)
+
+    # 5. In _apply, a frozen_snapshot with matching decision_id but mismatched scope/as_of must NOT skip record.
+    work_store = tmp_path / 'work.sqlite'
+    budget_policy = tmp_path / 'budget.json'
+    work_store.write_bytes(b'')
+    budget_policy.write_text('{}', encoding='utf-8')
+    admission = {
+        'stockwiki_code_root': str(tmp_path), 'stockwiki_workspace_root': str(tmp_path),
+        'iqs_code_root': str(tmp_path), 'iqs_release_root': str(tmp_path),
+        'work_store': str(work_store), 'budget_policy_file': str(budget_policy),
+    }
+    admission_path = tmp_path / 'admission.json'
+    admission_path.write_text(json.dumps(admission), encoding='utf-8')
+    cand = tmp_path / 'cand'
+    cand.mkdir()
+    _new(cand / 'manifest.json', {**manifest, 'template_version': '3.1.0'})
+    _new(cand / 'route.json', route)
+    _new(cand / 'native.json', {'binding': binding, 'anchor': None, 'selected_listing': None, 'listing_binding': None})
+    _new(cand / 'identity.json', {'payload': {'entity_id': ENTITY}})
+    _new(cand / 'preview.json', {
+        'preview_id': 'prepare_' + 'f' * 32, 'execution_question_ids': ['IQS_01'],
+        'bank': {'entity_id': ENTITY, 'company': 'Test Corp', 'question_count': 1},
+        'bank_reuse': {'decision_id': route['decision_id'], 'manifest_raw_sha256': expected_hash},
+        'recovery_subset': None,
+    })
+
+    mismatched_manifest = json.dumps({'questions': [{'id': 'IQS_01', 'scope': 'security', 'response_kind': 'score'}]})
+    mismatched_snapshot = {
+        'decision_id': route['decision_id'],
+        'manifest_raw': mismatched_manifest,
+        'route_raw': json.dumps(route),
+        'manifest_raw_sha256': hashlib.sha256(mismatched_manifest.encode('utf-8')).hexdigest(),
+        'metadata': {'binding': dict(binding)},
+    }
+    actions = []
+
+    class _StopAfterActivate(Exception):
+        pass
+
+    def fake_owner(cfg, op, pl, **kw):
+        if op == 'policy':
+            return {'policy': {'protocol': 'stockwiki.refresh_owner_policy/1.0.0', 'ttl_hours': 24,
+                               'provider': 'synthetic', 'qa': {'work_store': str(work_store), 'budget_policy_file': str(budget_policy)}}}
+        if op == 'frozen_snapshot':
+            return mismatched_snapshot
+        raise AssertionError(op)
+
+    def fake_route(cfg, action, subject_key, arguments, *, release_root):
+        actions.append(action)
+        if action == 'activate':
+            raise _StopAfterActivate()
+        return {}
+
+    monkeypatch.setattr(prepare, '_cache_preview', lambda *a, **kw: None)
+    monkeypatch.setattr(prepare, '_owner_prepare', fake_owner)
+    monkeypatch.setattr(prepare, '_route_command', fake_route)
+    cfg = {
+        'stockwiki_root': str(tmp_path), 'workspace_root': str(tmp_path),
+        'iqs_root': str(tmp_path), 'iqs_release_root': str(tmp_path),
+        'prepare': {'admission_config': str(admission_path), 'producer': {'component_version': '1.0.0', 'build_id': 't'}},
+    }
+    with pytest.raises(_StopAfterActivate):
+        prepare._apply(cfg, {'directory': str(cand)})
+    assert actions == ['record', 'activate']

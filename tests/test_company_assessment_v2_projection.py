@@ -423,8 +423,12 @@ def test_v2_projection_emits_drift_warning_for_wording_tweak_and_accepts_additiv
         result = projection.create_company_assessment_v2(manifest, refs, root=root)
     assert result["entity_id"] == manifest["profile"]["entity_id"]
     assert result["observations"][0]["question_id"] == manifest["questions"][0]["id"]
-    assert any("frozen_release_wording_drift" in str(item.message) for item in caught)
-    assert result.get("drift_warnings")
+    wording_warns = [str(item.message) for item in caught if "frozen_release_wording_drift" in str(item.message)]
+    hash_warns = [str(item.message) for item in caught if "question_hash_drift" in str(item.message)]
+    assert len(wording_warns) == 1
+    assert len(hash_warns) == 1 and manifest["questions"][0]["id"] in hash_warns[0]
+    assert any("frozen_release_wording_drift" in item for item in result.get("drift_warnings", []))
+    assert any("question_hash_drift" in item for item in result.get("drift_warnings", []))
 
     unknown_ref = [{**refs[0], "question_id": "UNKNOWN_QUESTION_ID"}]
     with pytest.raises(ValueError, match="unknown frozen question"):
@@ -433,6 +437,98 @@ def test_v2_projection_emits_drift_warning_for_wording_tweak_and_accepts_additiv
     assert "create_company_assessment_v2" in questions_api.__all__
     assert questions_api.metric_contract_version_for_schema is question_manifest.metric_contract_version_for_schema
     assert "metric_contract_version_for_schema" in questions_api.__all__
+
+
+@pytest.mark.parametrize(
+    "tamper",
+    [
+        "duplicate_id",
+        "bad_kind",
+        "bad_metric_version",
+        "scope_flip",
+        "field_id_change",
+        "construct_change",
+        "comparison_role_change",
+        "rubric_version_change",
+        "missing_definition_sha",
+        "malformed_semantic_sha",
+    ],
+)
+def test_v2_projection_drift_recovery_enforces_structural_invariants(tmp_path, tamper):
+    manifest, root = _manifest(tmp_path)
+    q0 = manifest["questions"][0]
+    q0["prompt"] += " (wording clarification)"
+    if tamper == "duplicate_id":
+        manifest["questions"].append(copy.deepcopy(q0))
+    elif tamper == "bad_kind":
+        q0["response_kind"] = "unknown"
+    elif tamper == "bad_metric_version":
+        manifest["metric_contract_version"] = "9.9.9"
+    elif tamper == "scope_flip":
+        q0["scope"] = "security" if q0["scope"] == "entity" else "entity"
+    elif tamper == "field_id_change":
+        q0["metric_id"] = "tampered.metric"
+    elif tamper == "construct_change":
+        q0["construct_id"] = "TAMPERED_CONSTRUCT"
+    elif tamper == "comparison_role_change":
+        q0["comparison_role"] = "diagnostic"
+    elif tamper == "rubric_version_change":
+        q0["rubric_version"] = "9.9.9"
+    elif tamper == "missing_definition_sha":
+        q0.pop("definition_sha256")
+    elif tamper == "malformed_semantic_sha":
+        q0["semantic_sha256"] = "not-a-sha256"
+
+    with pytest.raises(ValueError):
+        projection.create_company_assessment_v2(manifest, [], root=root)
+
+
+def test_v2_projection_drift_recovery_rejects_fact_metric_contract_and_relations_tamper(tmp_path):
+    profile = {
+        **qs.read_json(ROOT / "examples/profile.json"),
+        "entity_id": "ENT_FACT_DRIFT",
+        "as_of": "2026-11-14",
+    }
+    run_dir = tmp_path / "fact-run"
+    release_root = tmp_path / "fact-resources"
+    release_dir = release_root / "questions" / "releases"
+    shutil.copytree(ROOT / "questions" / "releases",
+                    "\\\\?\\" + str(release_dir) if os.name == "nt" else release_dir)
+    baseline = release_root / "schemas" / "quick_scan" / "module-legacy-baseline.json"
+    baseline.parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / "schemas" / "quick_scan" / "module-legacy-baseline.json", baseline)
+    old_package_id = "pkg_ca11c5c3340cfd45b9dd3babd7f9c0ea60df82c6a489e3a46eb5a2a80fed561e"
+    package, _, _, _ = module_registry.load_package(old_package_id, root=release_root)
+    body = {key: value for key, value in package.items() if key != "package_id"}
+    bank = qs.read_json(ROOT / "questions" / "facts.json")
+    body["format_resources"] = {
+        **body["format_resources"],
+        "questions/facts.json": bank,
+        "schemas/quick_scan/metric.schema.json": qs.read_json(
+            ROOT / "schemas" / "quick_scan" / "metric.schema.json"),
+    }
+    fact_package_id = "pkg_" + module_digest(body)
+    package_path = release_dir / "packages" / f"{fact_package_id}.json"
+    _native_path(package_path).parent.mkdir(parents=True, exist_ok=True)
+    _native_path(package_path).write_text(
+        json.dumps({**body, "package_id": fact_package_id}, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    with patch.object(qs, "ROOT", release_root):
+        qs.compose(profile, "full", run_dir, "standard-1",
+                   package_id=fact_package_id, fact_question_ids=["FACT_10"])
+    base_manifest = qs.read_json(run_dir / "manifest.json")
+
+    for tamper in ("fact_metric_contract", "fact_relations"):
+        m = copy.deepcopy(base_manifest)
+        fact = next(q for q in m["questions"] if q["id"] == "FACT_10")
+        fact["prompt"] += " (wording clarification)"
+        if tamper == "fact_metric_contract":
+            fact["metric_contract"] = {"question_id": "FACT_10"}
+        else:
+            fact["relations"] = ["invented_relation"]
+        with pytest.raises(ValueError):
+            projection.create_company_assessment_v2(m, [], root=release_root)
 
 
 @pytest.mark.parametrize("bad_refs", [

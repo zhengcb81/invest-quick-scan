@@ -31,6 +31,7 @@ from .question_library import (
 from .question_manifest import (
     fact_questions,
     metric_contract_version_for_schema,
+    metric_mapping,
     question_field_id,
     select_fact_questions,
     validate_manifest_metric_contract,
@@ -76,6 +77,7 @@ __all__ = (
     "load_library",
     "load_package",
     "metric_contract_version_for_schema",
+    "metric_mapping",
     "observation_ingest_ready",
     "question_field_id",
     "question_fingerprint",

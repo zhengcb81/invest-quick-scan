@@ -33,6 +33,8 @@ from iqs_scan.questions.api import (
     fact_questions,
     load_library,
     load_package,
+    metric_contract_version_for_schema,
+    metric_mapping,
     observation_ingest_ready,
     question_field_id,
     question_fingerprint,
@@ -408,7 +410,7 @@ def validate_observation(record, *, require_published=False, expected_observatio
             raise ValueError('partial module package binding in legacy observation')
         validator('observation.schema.json').validate(record)
         if record['answer']['response_kind'] == 'fact':
-            known = {q['id']: {**q, 'response_kind': 'fact'} for q in read_json(ROOT / 'questions/facts.json')['questions']}
+            known = {q['id']: q for q in fact_questions(read_json(ROOT / 'questions/facts.json'))}
         else:
             _, modules = load_library(root=ROOT)
             known = {q['id']: q for module in modules.values() for q in module['questions']}
@@ -416,6 +418,12 @@ def validate_observation(record, *, require_published=False, expected_observatio
         resources = None
     if not question or record['field_id'] != question.get('field_id', question.get('metric_id')):
         raise ValueError('unknown or mismatched field identity')
+    if not published:
+        expected_scope = 'segment' if record['segment_id'] and question['scope'] == 'entity' else question['scope']
+        if record['scope'] != expected_scope:
+            raise ValueError('observation scope differs from question definition')
+        if 'construct_id' in question and record.get('construct_id') != question.get('construct_id'):
+            raise ValueError('observation question construct mismatch')
     _validate_answer_subject(record["answer"], record)
     validate_content(record['answer'], question, record['information_cutoff'],
                      answer_schema=resources['schemas/answer-content.schema.json'] if resources else None,
@@ -506,6 +514,91 @@ def _read_replay_input(path):
     return value
 
 
+def _validate_replay_manifest_questions(manifest, *, package=None, modules=None, require_metric_version=None):
+    questions = manifest.get("questions")
+    if not isinstance(questions, list) or not questions:
+        raise ValueError("manifest requires a non-empty questions list")
+    max_questions = manifest.get("max_questions")
+    if type(max_questions) is int and len(questions) > max_questions:
+        raise ValueError("manifest question count exceeds max_questions")
+    if package is not None:
+        archived_scores = {
+            q["id"]: q for module in modules.values() for q in module["questions"]
+        }
+        fact_bank = package["format_resources"].get(FACT_BANK_RESOURCE)
+        archived_facts = (
+            {q["id"]: q for q in fact_questions(fact_bank)}
+            if fact_bank is not None
+            else {}
+        )
+        metric_schema = package["format_resources"]["schemas/quick_scan/metric.schema.json"]
+        expected_metric_version = metric_contract_version_for_schema(metric_schema)
+        check_metrics = True if require_metric_version is None else bool(require_metric_version)
+        if check_metrics and manifest.get("metric_contract_version") != expected_metric_version:
+            raise ValueError("metric contract version differs from the frozen schema")
+    else:
+        _, live_modules = load_library(root=ROOT)
+        archived_scores = {
+            q["id"]: q for module in live_modules.values() for q in module["questions"]
+        }
+        archived_facts = {
+            q["id"]: q for q in fact_questions(read_json(ROOT / "questions/facts.json"))
+        }
+        metric_schema = read_json(ROOT / "schemas/quick_scan/metric.schema.json")
+        expected_metric_version = metric_contract_version_for_schema(metric_schema)
+        check_metrics = "metric_contract_version" in manifest if require_metric_version is None else bool(require_metric_version)
+        if check_metrics and manifest.get("metric_contract_version") != expected_metric_version:
+            raise ValueError("metric contract version differs from the active schema")
+
+    seen = set()
+    mappings = {}
+    score_ids = []
+    for question in questions:
+        if not isinstance(question, dict):
+            raise ValueError("manifest question must be an object")
+        qid = question.get("id")
+        if not isinstance(qid, str) or not qid or qid in seen:
+            raise ValueError(f"duplicate or invalid manifest question identity: {qid}")
+        seen.add(qid)
+        kind = question.get("response_kind", "score")
+        if kind not in ("score", "fact"):
+            raise ValueError(f"unsupported manifest response kind: {qid}")
+        if kind == "fact":
+            archived = archived_facts.get(qid)
+            if archived is None:
+                raise ValueError(f"manifest contains unknown fact question: {qid}")
+            if question.get("scope") != archived.get("scope"):
+                raise ValueError(f"manifest fact question scope mismatch: {qid}")
+            if question.get("relations") != archived.get("relations"):
+                raise ValueError(f"manifest fact question relations mismatch: {qid}")
+            if "metric_contract" in question and question["metric_contract"] is not None:
+                raise ValueError(f"fact question cannot carry metric_contract: {qid}")
+        else:
+            archived = archived_scores.get(qid)
+            if archived is None:
+                raise ValueError(f"manifest contains unknown score question: {qid}")
+            if question.get("scope") != archived.get("scope"):
+                raise ValueError(f"manifest question scope mismatch: {qid}")
+            if question_field_id(question) != question_field_id(archived):
+                raise ValueError(f"manifest question field identity mismatch: {qid}")
+            score_ids.append(qid)
+            if check_metrics or "metric_contract" in question:
+                expected_mapping = metric_mapping(archived, metric_schema=metric_schema)
+                if question.get("metric_contract") != expected_mapping:
+                    raise ValueError(f"manifest metric contract mismatch: {qid}")
+                mappings[qid] = expected_mapping
+
+    if check_metrics:
+        raw_mappings = manifest.get("question_metric_mappings")
+        if raw_mappings is not None:
+            if (not isinstance(raw_mappings, list)
+                    or [item.get("question_id") if isinstance(item, dict) else None for item in raw_mappings] != score_ids
+                    or any(item != mappings[qid] for item, qid in zip(raw_mappings, score_ids, strict=True))):
+                raise ValueError("manifest question_metric_mappings differs from archived contract")
+        return mappings
+    return None
+
+
 def _replay_saved_answers(manifest, answers, receipts):
     if manifest.get("answer_format") != "standard-1":
         raise ValueError("standard manifest required; never relabel legacy records")
@@ -525,19 +618,24 @@ def _replay_saved_answers(manifest, answers, receipts):
         )
         if "module_package_id" in manifest and any(token in message for token in drift_reasons):
             package, modules, _, _ = load_package(manifest["module_package_id"], root=ROOT)
-            archived_ids = {q["id"] for module in modules.values() for q in module["questions"]}
-            fact_bank = package["format_resources"].get(FACT_BANK_RESOURCE)
-            if fact_bank is not None:
-                archived_ids.update(q["id"] for q in fact_questions(fact_bank))
-            manifest_ids = [
-                q["id"] for q in manifest.get("questions", []) if isinstance(q, dict) and "id" in q
-            ]
-            if not manifest_ids or set(manifest_ids) - archived_ids:
-                raise
+            mappings = _validate_replay_manifest_questions(
+                manifest, package=package, modules=modules, require_metric_version=True
+            )
+            _emit_drift("manifest_frozen_release_drift", message, drift_warnings)
+        elif "module_package_id" not in manifest and any(token in message for token in drift_reasons):
+            mappings = _validate_replay_manifest_questions(manifest)
             _emit_drift("manifest_frozen_release_drift", message, drift_warnings)
         else:
             raise
     if package is None or not isinstance(mappings, dict):
+        if package is not None:
+            _, loaded_modules, _, _ = load_package(manifest["module_package_id"], root=ROOT)
+            _validate_replay_manifest_questions(
+                manifest, package=package, modules=loaded_modules,
+                require_metric_version="metric_contract_version" in manifest,
+            )
+        elif mappings is None:
+            _validate_replay_manifest_questions(manifest)
         _emit_drift(
             "replay_unfrozen_manifest",
             "replaying standard manifest without frozen metric contract or package lock",

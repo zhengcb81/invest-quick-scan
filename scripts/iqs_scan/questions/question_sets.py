@@ -287,7 +287,9 @@ def compose(profile, mode, output_dir, answer_format='legacy', *, package_id=Non
         if answer_format != 'standard-1':
             raise ValueError('fact questions require standard-1')
         facts = manifest_contract.archived_facts(package, profile, mode, fact_question_ids)
-    chosen, deferred = _apply_question_budget(chosen, max_questions, mandatory, reserved=len(facts))
+    chosen, deferred = _apply_question_budget(
+        chosen, max_questions, mandatory, protect_basic=not historical_route, reserved=len(facts)
+    )
     metric_mappings = [
         manifest_contract.metric_mapping(q, metric_schema=metric_schema, root=source_root) for q in chosen
     ]

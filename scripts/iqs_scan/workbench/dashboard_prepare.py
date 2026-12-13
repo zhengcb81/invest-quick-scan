@@ -241,20 +241,42 @@ def _read_continuation_bank(config, binding, *, admission_config=None, ledger=No
 
 
 def _equivalent_frozen_bank(manifest, route, snapshot, binding, expected_hash):
-    """Check subject binding, question IDs, and cutoff without byte-exact raw ceremony."""
-    invalid = DashboardPrepareError("existing_work_bank_changed",
-        "Unfinished original work differs in issuer/subject binding, question IDs, or cutoff", 409)
+    """Check raw hash integrity, subject binding, question contract, and cutoff."""
+    invalid = DashboardPrepareError(
+        "existing_work_bank_changed",
+        "Unfinished original work differs in issuer/subject binding, question contract, or cutoff",
+        409,
+    )
     try:
         raw, route_raw = snapshot['manifest_raw'], snapshot['route_raw']
+        if (not isinstance(raw, (bytes, bytearray))
+                or not isinstance(route_raw, (bytes, bytearray))
+                or not isinstance(expected_hash, str)
+                or hashlib.sha256(raw).hexdigest() != expected_hash
+                or snapshot.get('manifest_raw_sha256') != expected_hash):
+            raise invalid
         old, old_route = json.loads(raw), json.loads(route_raw)
         snap_binding = snapshot['metadata']['binding']
+        if not isinstance(snap_binding, dict) or not isinstance(binding, dict):
+            raise invalid
+        entity_id = binding.get('entity_id')
+        as_of = route.get('as_of')
+        if (not isinstance(entity_id, str) or not entity_id.strip()
+                or not isinstance(as_of, str) or not as_of.strip()):
+            raise invalid
         binding_keys = ('entity_id', 'identity_revision', 'perimeter_sha256')
-        if (snapshot['manifest_raw_sha256'] != expected_hash
-            or any(snap_binding.get(k) != binding.get(k) for k in binding_keys)
-            or ('subject_key' in snap_binding and 'subject_key' in binding
-                and snap_binding['subject_key'] != binding['subject_key'])
-            or [q['id'] for q in old['questions']] != [q['id'] for q in manifest['questions']]
-            or old_route.get('as_of') != route.get('as_of')):
+        if (any(snap_binding.get(k) != binding.get(k) for k in binding_keys)
+                or snap_binding.get('subject_key') != binding.get('subject_key')):
+            raise invalid
+        old_questions = [
+            (q['id'], q.get('scope'), q.get('response_kind', 'score'))
+            for q in old['questions']
+        ]
+        new_questions = [
+            (q['id'], q.get('scope'), q.get('response_kind', 'score'))
+            for q in manifest['questions']
+        ]
+        if not old_questions or old_questions != new_questions or old_route.get('as_of') != as_of:
             raise invalid
     except (KeyError, TypeError, ValueError) as error:
         if isinstance(error, DashboardPrepareError):
@@ -763,31 +785,61 @@ class PrepareGateway:
 
     @staticmethod
     def _subject_binding_matches(frozen_native, current_native):
-        """Ensure issuer identity and subject binding remain aligned while ignoring volatile metadata."""
+        """Ensure issuer identity, subject binding, listing, and bootstrap stay aligned."""
+        if not isinstance(frozen_native, dict) or not isinstance(current_native, dict):
+            return False
+
         def _extract(native_doc):
-            issuer = (
-                native_doc.get("identity", {}).get("payload", {})
-                if isinstance(native_doc.get("identity"), dict)
-                else {}
-            )
-            binding = native_doc.get("binding") if isinstance(native_doc.get("binding"), dict) else None
-            listing = (
-                native_doc.get("selected_listing")
-                if isinstance(native_doc.get("selected_listing"), dict)
-                else None
-            )
+            identity = native_doc.get("identity")
+            issuer = identity.get("payload") if isinstance(identity, dict) else None
+            if not isinstance(issuer, dict):
+                return None
+            entity_id = issuer.get("entity_id")
+            if not isinstance(entity_id, str) or not entity_id.strip():
+                return None
+            binding = native_doc.get("binding")
+            if binding is not None and not isinstance(binding, dict):
+                return None
+            listing = native_doc.get("selected_listing")
+            if listing is not None and not isinstance(listing, dict):
+                return None
+            listing_binding = native_doc.get("listing_binding")
+            if listing_binding is not None and not isinstance(listing_binding, dict):
+                return None
+            bootstrap = native_doc.get("bootstrap")
+            if bootstrap is not None and not isinstance(bootstrap, dict):
+                return None
             return (
-                issuer.get("entity_id"),
-                issuer.get("identity_revision"),
+                (entity_id, issuer.get("identity_revision"), issuer.get("identity_state")),
                 None if binding is None else (
                     binding.get("entity_id"),
                     binding.get("subject_key"),
+                    binding.get("analysis_subject_id"),
+                    binding.get("analysis_subject_revision"),
                     binding.get("perimeter_sha256"),
                     binding.get("identity_revision"),
+                    binding.get("route_identity_ref"),
                 ),
-                None if listing is None else listing.get("security_id"),
+                None if listing is None else (
+                    listing.get("security_id"),
+                    listing.get("listing_id"),
+                    listing.get("listing_status"),
+                ),
+                None if listing_binding is None else (
+                    listing_binding.get("entity_id"),
+                    listing_binding.get("identity_revision"),
+                    listing_binding.get("listing_id"),
+                    listing_binding.get("security_id"),
+                ),
+                None if bootstrap is None else (
+                    bootstrap.get("subject_key"),
+                    bootstrap.get("preview_sha256"),
+                ),
             )
-        return _extract(frozen_native) == _extract(current_native)
+
+        left = _extract(frozen_native)
+        right = _extract(current_native)
+        return left is not None and left == right
 
     def _validated_selection(self, payload):
         if not isinstance(payload, dict) or not {"preview_id", "preview_token"}.issubset(payload):
@@ -800,15 +852,42 @@ class PrepareGateway:
         if not (directory / "preview.json").is_file():
             raise DashboardPrepareError("preview_unknown", "Preparation preview is not registered", 404)
         record = _read(directory / "preview.json")
-        if payload["preview_token"] != record["preview_token"]:
+        if (payload["preview_token"] != record.get("preview_token")
+                or record.get("preview_token") != _sha({k: v for k, v in record.items() if k != "preview_token"})):
             raise DashboardPrepareError("preview_stale", "Review the exact bank preview again", 409)
-        if record["config_sha256"] != self._configuration_binding(record["selection"]) or any(
-            not (directory / name).is_file()
-            or hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest
-            for name, digest in record["files"].items()
-        ):
+        if (not isinstance(record.get("files"), dict)
+                or record.get("config_sha256") != self._configuration_binding(record["selection"])):
             raise DashboardPrepareError("preview_stale", "Preparation inputs or deployment changed", 409)
+        resolved_dir = directory.resolve()
+        for name, digest in record["files"].items():
+            if not isinstance(name, str) or not name or not isinstance(digest, str):
+                raise DashboardPrepareError("preview_stale", "Preparation inputs or deployment changed", 409)
+            candidate_path = directory / name
+            if candidate_path.is_symlink() or any(
+                parent.is_symlink()
+                for parent in candidate_path.parents
+                if parent != directory and directory in parent.parents
+            ):
+                raise DashboardPrepareError("preview_stale", "Preparation inputs or deployment changed", 409)
+            try:
+                resolved_file = candidate_path.resolve(strict=True)
+            except OSError:
+                raise DashboardPrepareError("preview_stale", "Preparation inputs or deployment changed", 409) from None
+            if (resolved_file == resolved_dir
+                    or not resolved_file.is_relative_to(resolved_dir)
+                    or not resolved_file.is_file()
+                    or hashlib.sha256(resolved_file.read_bytes()).hexdigest() != digest):
+                raise DashboardPrepareError("preview_stale", "Preparation inputs or deployment changed", 409)
         if not (directory / "applied.json").exists():
+            native = _read(directory / "native.json")
+            if (record["selection"].get("scope_selector") == "issuer_only" or native.get("bootstrap")) and (
+                not isinstance(native.get("scope_as_of"), str) or not native["scope_as_of"].strip()
+            ):
+                raise DashboardPrepareError(
+                    "preview_stale",
+                    "Issuer-only bootstrap candidate requires frozen scope_as_of; create a new bank preview",
+                    409,
+                )
             if not record["can_prepare"]:
                 raise DashboardPrepareError("preparation_blocked", "Original preparation prerequisites are missing", 409, {"gaps": record["gaps"]})
         return directory, record
@@ -832,11 +911,9 @@ class PrepareGateway:
             frozen_native = _read(directory / "native.json")
             selected_listing = frozen_native.get("selected_listing")
             owner_snapshot_as_of = frozen_native.get("owner_snapshot_as_of")
-            if not isinstance(owner_snapshot_as_of, str) or not owner_snapshot_as_of:
+            if not isinstance(owner_snapshot_as_of, str) or not owner_snapshot_as_of.strip():
                 owner_snapshot_as_of = _now()
             scope_as_of = frozen_native.get("scope_as_of")
-            if record["selection"].get("scope_selector") == "issuer_only" and not isinstance(scope_as_of, str):
-                scope_as_of = owner_snapshot_as_of
             native = self._worker("snapshot", {"entity_id": record["bank"]["entity_id"], "as_of": record["bank"]["information_cutoff"],
                                              "owner_snapshot_as_of": owner_snapshot_as_of, "scope_as_of": scope_as_of,
                                              "subject_key": frozen_native["binding"]["subject_key"] if frozen_native["binding"] else None,
@@ -844,11 +921,21 @@ class PrepareGateway:
                                              "security_id": selected_listing["security_id"] if isinstance(selected_listing, dict) else None})
             if not self._subject_binding_matches(frozen_native, native):
                 raise DashboardPrepareError("preview_stale", "Original issuer or subject binding changed", 409)
+            current_anchor = native.get("anchor")
+            current_anchor_decision_id = (
+                current_anchor.get("decision_id") if isinstance(current_anchor, dict) else None
+            )
             with _apply_guard(self.config, preview_id):
                 _new(directory / "apply-started.json", {"preview_id": preview_id, "started_at": _now(),
                      "preview_token": record["preview_token"], "API_requests": 0})
                 try:
-                    result = self._worker("apply", {"directory": str(directory)})
+                    result = self._worker(
+                        "apply",
+                        {
+                            "directory": str(directory),
+                            "current_anchor_decision_id": current_anchor_decision_id,
+                        },
+                    )
                 except DashboardPrepareError as error:
                     _new(directory / "apply-error.json", {"failed_at": _now(), "code": error.code,
                         "details": error.details, "completed_phases": _phase_artifacts(directory),
@@ -1069,9 +1156,16 @@ def _apply(config, payload):
     binding = native["binding"]
     frozen_dir = directory
     if native.get("bootstrap"):
-        applied = _owner_prepare(config, 'bootstrap_apply', {'entity_id':record['bank']['entity_id'],
-            'scope_as_of':native['scope_as_of'], 'authorization_reference':options.get('authorization_reference', ''),
-            'expected_preview_sha256':native['bootstrap']['preview_sha256']}, iqs_release_root=expected['iqs_release_root'])
+        scope_as_of = native.get("scope_as_of")
+        if not isinstance(scope_as_of, str) or not scope_as_of.strip():
+            raise DashboardPrepareError(
+                "preview_stale",
+                "Issuer-only bootstrap candidate requires frozen scope_as_of; create a new bank preview",
+                409,
+            )
+        applied = _owner_prepare(config, 'bootstrap_apply', {'entity_id': record['bank']['entity_id'],
+            'scope_as_of': scope_as_of, 'authorization_reference': options.get('authorization_reference', ''),
+            'expected_preview_sha256': native['bootstrap']['preview_sha256']}, iqs_release_root=expected['iqs_release_root'])
         bootstrap, binding = applied['bootstrap'], applied['binding']
         if binding.get('entity_id') != record['bank']['entity_id'] or binding.get('subject_key') != bootstrap.get('subject_key'):
             raise DashboardPrepareError('native_response_invalid','Original issuer bootstrap did not return the selected subject',502)
@@ -1112,7 +1206,20 @@ def _apply(config, payload):
         original = _owner_prepare(config, 'frozen_snapshot', {'subject_key': binding['subject_key'],
             'decision_id': route['decision_id']}, iqs_release_root=expected['iqs_release_root'])
         if isinstance(original, dict) and original.get('decision_id') == route['decision_id']:
-            recorded = True
+            try:
+                original_snapshot = _snapshot_bytes(original)
+                expected_hash = (
+                    reconciled_reuse.get('manifest_raw_sha256')
+                    if isinstance(reconciled_reuse, dict) and isinstance(reconciled_reuse.get('manifest_raw_sha256'), str)
+                    else original_snapshot.get('manifest_raw_sha256')
+                )
+                _equivalent_frozen_bank(manifest, route, original_snapshot, binding, expected_hash)
+                recorded = True
+            except DashboardPrepareError as error:
+                _LOGGER.warning(
+                    "Frozen snapshot for decision %s did not match current bank (%s); recording current bank",
+                    route['decision_id'], error.code,
+                )
         else:
             _LOGGER.warning(
                 "Frozen snapshot for decision %s unavailable or changed; recording current bank",
@@ -1122,7 +1229,10 @@ def _apply(config, payload):
         _route_command(config, 'record', binding['subject_key'], ['--route', str(frozen_dir / 'route.json'),
             '--manifest', str(frozen_dir / 'manifest.json'), '--expected-decision-id', route['decision_id']],
             release_root=expected['iqs_release_root'])
-    prior = (native['anchor'] or {}).get('decision_id')
+    if "current_anchor_decision_id" in payload:
+        prior = payload["current_anchor_decision_id"]
+    else:
+        prior = (native.get('anchor') or {}).get('decision_id')
     _route_command(config, 'activate', binding['subject_key'], ['--expected-decision-id', route['decision_id'],
         '--now-utc', _now(), *(['--expected-current-decision-id', prior] if prior else ['--expect-no-current'])],
         release_root=expected['iqs_release_root'])
