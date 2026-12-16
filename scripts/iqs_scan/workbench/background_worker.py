@@ -112,17 +112,13 @@ _STOPPED_PROCESS_EVIDENCE = frozenset({
     "absent",
     "original_pid_reused",
 })
+# Only states where an interactive dashboard thread is actively executing I/O.
 _ACTIVE_PREP_JOB_STATES = frozenset({
     "preparing",
     "registration_in_progress",
-    "needs_original_inspection",
-    "owner_prepared",
-    "registration_pending",
 })
 _ACTIVE_DELIVERY_JOB_STATES = frozenset({
     "running",
-    "partial",
-    "needs_original_inspection",
 })
 _SAFE_CODE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
 _WINDOWS_SID_RE = re.compile(r"S-1-[0-9-]+")
@@ -360,9 +356,10 @@ def read_exportable_delivery_scopes(
     Returns ``None`` only when ``work.sqlite`` does not exist or lacks the
     ``work_item`` table (allowing mock/in-memory callers without a SQLite DB to
     fall back to gateway inspection). Otherwise returns the exact set of scopes
-    having ``work_item.status = 'result_ready'`` whose delivery is either absent
-    or in ``('ready', 'send_uncertain')`` — strictly excluding ``'rejected'``,
-    ``'blocked'``, ``'conflict'``, and ``'delivered'`` rows.
+    having ``work_item.status = 'result_ready'`` and a sealed exportable
+    ``quick_scan_result_delivery.state IN ('ready', 'send_uncertain')`` —
+    strictly excluding unsealed, ``'rejected'``, ``'blocked'``, ``'conflict'``,
+    and ``'delivered'`` rows so Step A never loops returning ``pending``.
     """
     if not work_db_path:
         return None
@@ -384,9 +381,9 @@ def read_exportable_delivery_scopes(
             rows = conn.execute(
                 "SELECT DISTINCT w.entity_id, w.scope, w.scope_id "
                 "FROM work_item w "
-                "LEFT JOIN quick_scan_result_delivery d ON d.work_item_id = w.work_item_id "
+                "INNER JOIN quick_scan_result_delivery d ON d.work_item_id = w.work_item_id "
                 "WHERE w.status = 'result_ready' "
-                "AND (d.work_item_id IS NULL OR d.state IN ('ready', 'send_uncertain'))"
+                "AND d.state IN ('ready', 'send_uncertain')"
             ).fetchall()
         else:
             rows = conn.execute(
@@ -459,7 +456,7 @@ def _scan_active_job_files(
             found.append({"job_id": path.stem, "state": "needs_original_inspection"})
             continue
         state = str(doc.get("state") or "")
-        if state in active_states:
+        if state in active_states and not doc.get("finished_at"):
             found.append({
                 "job_id": str(doc.get("job_id") or path.stem),
                 "state": state,
@@ -1389,7 +1386,7 @@ def run_iqs_background_tick(
                             all_bundle_delivered = True
                             any_failed = False
 
-                            for bundle_id in bundle_ids:
+                            for bundle_index, bundle_id in enumerate(bundle_ids):
                                 rem = eff_tick_seconds - (monotonic_fn() - started_mono)
                                 if rem <= 0:
                                     timed_out = True
@@ -1481,6 +1478,8 @@ def run_iqs_background_tick(
                                             except Exception:
                                                 all_bundle_delivered = False
                                         else:
+                                            all_bundle_delivered = False
+                                        if bundle_index + 1 < len(bundle_ids):
                                             all_bundle_delivered = False
                                         break
 

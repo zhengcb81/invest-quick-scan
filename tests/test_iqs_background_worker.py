@@ -910,7 +910,8 @@ def test_p1_1_o1_sqlite_prefilter_partial_bundles_and_tick_status_on_failed_deli
     work_db = _create_delivery_work_db(
         tmp_path / "work.sqlite",
         work_items=[
-            # Unsealed result_ready (no delivery row yet) -> exportable
+            # Unsealed result_ready (no delivery row yet) -> EXCLUDED from Step A
+            # (Step D seals via zero-cost readonly_recovery without pending loops!)
             ("wi-1", "ENT_01", "entity", "ENT_01", "result_ready"),
             # Partial bundle: result_ready (ready) + failed sibling -> exportable!
             ("wi-2a", "ENT_02", "entity", "ENT_02", "result_ready"),
@@ -934,12 +935,11 @@ def test_p1_1_o1_sqlite_prefilter_partial_bundles_and_tick_status_on_failed_deli
     )
     scopes = bw.read_exportable_delivery_scopes(work_db)
     assert scopes == {
-        ("ENT_01", "entity", "ENT_01"),
         ("ENT_02", "entity", "ENT_02"),
         ("ENT_03", "entity", "ENT_03"),
     }
 
-    # Build 70 registered bundles; only the 3 exportable scopes should trigger execution.preview!
+    # Build 70 registered bundles; only the 2 sealed exportable scopes should trigger execution.preview!
     bundles: dict[str, Any] = {}
     for idx in range(1, 71):
         eid = f"ENT_{idx:02d}"
@@ -998,8 +998,8 @@ def test_p1_1_o1_sqlite_prefilter_partial_bundles_and_tick_status_on_failed_deli
         deliver_fn=fake_deliver,
         spend_reader=lambda *_a, **_k: 0,
     )
-    assert previewed == ["bundle-01", "bundle-02", "bundle-03"]
-    assert delivered == ["bundle-01", "bundle-02", "bundle-03"]
+    assert previewed == ["bundle-02", "bundle-03"]
+    assert delivered == ["bundle-02", "bundle-03"]
     assert res["status"] == "completed"
 
     # When pending deliveries all fail (delivered=False) and cap is reached,
@@ -1015,7 +1015,7 @@ def test_p1_1_o1_sqlite_prefilter_partial_bundles_and_tick_status_on_failed_deli
         deliver_fn=lambda _bid, **_k: {"status": "pending"},
         spend_reader=lambda *_a, **_k: 1_500_000,
     )
-    assert len(res_capped["pending_deliveries"]) == 3
+    assert len(res_capped["pending_deliveries"]) == 2
     assert all(item["delivered"] is False for item in res_capped["pending_deliveries"])
     assert res_capped["stop_reason"] == "daily_budget_cap_reached"
     assert res_capped["status"] == "daily_budget_cap_reached"
@@ -1562,3 +1562,205 @@ def test_p2_4_status_cooldown_active_jobs_and_dynamic_windows_xml(tmp_path: Path
     root_long = xml_et.fromstring(xml_long)
     assert "--tick-seconds 3600" in (root_long.findtext("t:Actions/t:Exec/t:Arguments", namespaces=_TASK_NS) or "")
     assert root_long.findtext("t:Settings/t:ExecutionTimeLimit", namespaces=_TASK_NS) == "PT85M"
+
+
+# ---------------------------------------------------------------------------
+# 10. Round 2 Re-Audit Regression Tests (P0-NEW-1, P2-NEW-2)
+# ---------------------------------------------------------------------------
+def test_p0_new_1_finished_historical_prep_and_delivery_jobs_do_not_block(tmp_path: Path):
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    prep_dir = state_root / "preparation-jobs"
+    deliv_dir = state_root / "delivery-jobs"
+    prep_dir.mkdir(parents=True)
+    deliv_dir.mkdir(parents=True)
+
+    # Historical/finished prep & delivery jobs MUST NOT cause dashboard_busy
+    (prep_dir / "prepjob_hist_inspect.json").write_text(
+        json.dumps({"job_id": "prepjob_hist_inspect", "state": "needs_original_inspection", "finished_at": "2026-12-10T01:00:00Z"}),
+        encoding="utf-8",
+    )
+    (prep_dir / "prepjob_hist_pending.json").write_text(
+        json.dumps({"job_id": "prepjob_hist_pending", "state": "registration_pending", "finished_at": "2026-12-10T02:00:00Z"}),
+        encoding="utf-8",
+    )
+    (prep_dir / "prepjob_hist_owner.json").write_text(
+        json.dumps({"job_id": "prepjob_hist_owner", "state": "owner_prepared"}),
+        encoding="utf-8",
+    )
+    (prep_dir / "prepjob_done_preparing.json").write_text(
+        json.dumps({"job_id": "prepjob_done_preparing", "state": "preparing", "finished_at": "2026-12-10T03:00:00Z"}),
+        encoding="utf-8",
+    )
+    (deliv_dir / "deliveryjob_hist_partial.json").write_text(
+        json.dumps({"job_id": "deliveryjob_hist_partial", "state": "partial", "finished_at": "2026-12-10T04:00:00Z"}),
+        encoding="utf-8",
+    )
+    (deliv_dir / "deliveryjob_hist_inspect.json").write_text(
+        json.dumps({"job_id": "deliveryjob_hist_inspect", "state": "needs_original_inspection", "finished_at": "2026-12-10T05:00:00Z"}),
+        encoding="utf-8",
+    )
+    (deliv_dir / "deliveryjob_done_running.json").write_text(
+        json.dumps({"job_id": "deliveryjob_done_running", "state": "running", "finished_at": "2026-12-10T06:00:00Z"}),
+        encoding="utf-8",
+    )
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": []}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    status = bw.read_iqs_background_status(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert status["active_preparation_jobs"] == []
+    assert status["active_delivery_jobs"] == []
+
+    tick = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert tick["status"] == "queue_empty"
+
+    # Truly active states without finished_at STILL block as dashboard_busy
+    (prep_dir / "prepjob_live.json").write_text(
+        json.dumps({"job_id": "prepjob_live", "state": "registration_in_progress"}),
+        encoding="utf-8",
+    )
+    busy_prep = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert busy_prep["status"] == "dashboard_busy"
+    assert busy_prep["active_preparation_jobs"] == 1
+    assert busy_prep["active_delivery_jobs"] == 0
+    (prep_dir / "prepjob_live.json").unlink()
+
+    (deliv_dir / "deliveryjob_live.json").write_text(
+        json.dumps({"job_id": "deliveryjob_live", "state": "running"}),
+        encoding="utf-8",
+    )
+    busy_deliv = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert busy_deliv["status"] == "dashboard_busy"
+    assert busy_deliv["active_preparation_jobs"] == 0
+    assert busy_deliv["active_delivery_jobs"] == 1
+    (deliv_dir / "deliveryjob_live.json").unlink()
+
+    # Corrupt/unreadable JSON job file STILL fails closed as dashboard_busy
+    (deliv_dir / "deliveryjob_corrupt.json").write_text("{corrupt", encoding="utf-8")
+    busy_corrupt = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert busy_corrupt["status"] == "dashboard_busy"
+    assert busy_corrupt["active_delivery_jobs"] == 1
+
+
+def test_p2_new_2_multi_bundle_timeout_after_first_bundle_drain_reports_delivered_false(tmp_path: Path):
+    config_path, _ = _write_dashboard_config(tmp_path)
+    b1_doc = _synthetic_execution_bundle(tmp_path, "ENT_DUAL", "bundle-dual-entity")
+    b2_doc = _synthetic_execution_bundle(tmp_path, "ENT_DUAL", "bundle-dual-security")
+    delivered: list[str] = []
+    started: list[str] = []
+    clock = [100.0]
+
+    def fake_mono() -> float:
+        return clock[0]
+
+    def fake_sleep(seconds: float) -> None:
+        clock[0] += seconds
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": [{"entity_id": "ENT_DUAL", "membership_status": "active"}]}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, _p): return {"preview_id": "prepare_" + "e" * 32, "preview_token": "t", "can_apply": True, "gaps": []}
+        def apply(self, _p):
+            return {
+                "status": "prepared",
+                "execution_bundles": [
+                    {"bundle_id": "bundle-dual-entity", "execution_bundle": b1_doc},
+                    {"bundle_id": "bundle-dual-security", "execution_bundle": b2_doc},
+                ],
+            }
+
+    class FakeExecution:
+        def __init__(self, cfg):
+            self.bundles = dict(cfg.get("execution_bundles") or {})
+            self.paused = False
+        def replace_registered_bundles(self, bundles): self.bundles = dict(bundles)
+        def preview(self, p, **_k): return {"bundle_id": p["bundle_id"], "can_start": True, "readonly_recovery": False}
+        def start(self, p):
+            started.append(p["bundle_id"])
+            return {"status": "started", "run": {"run_id": "run-dual-1", "bundle_id": p["bundle_id"], "process_state": "running"}}
+        def control(self, run_id, action):
+            if action == "pause":
+                self.paused = True
+            return {"state": "draining"}
+        def tasks(self, *, run_ids=None, **_k):
+            if run_ids == ["run-dual-1"]:
+                state = "process_exited" if self.paused else "running"
+                return {"tasks": [{"run_id": "run-dual-1", "bundle_id": "bundle-dual-entity", "process_state": state, "exit_code": 0 if self.paused else None}]}
+            return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        tick_seconds=6.0,
+        min_company_remaining_seconds=1.0,
+        poll_interval_seconds=3.0,
+        drain_grace_seconds=10.0,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        prepare_factory=FakePrepare,
+        batch_factory=FakeBatch,
+        deliver_fn=lambda bid, **_k: (delivered.append(bid) or {"status": "delivered"}),
+        spend_reader=lambda *_a, **_k: 0,
+        monotonic_fn=fake_mono,
+        sleep_fn=fake_sleep,
+    )
+    assert started == ["bundle-dual-entity"]
+    assert delivered == ["bundle-dual-entity"]
+    assert res["stop_reason"] == "tick_time_budget_reached"
+    assert res["status"] == "tick_time_budget_reached"
+    assert len(res["companies"]) == 1
+    assert res["companies"][0]["status"] == "timed_out"
+    assert res["companies"][0]["delivered"] is False
