@@ -14,8 +14,26 @@ PUBLIC_API_EXPORTS = frozenset({
 
 def ask_model(provider: dict, prompt: str, max_tokens: int = 1200, *, transport=None) -> dict:
     key = os.environ.get(provider["key_env"], "")
-    body = {"model": provider["model"], "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0, "max_tokens": max_tokens}
+    if not key:
+        return {"error": "model_missing_credentials:" + provider["key_env"]}
+    body: dict = {
+        "model": provider["model"],
+        "messages": [{"role": "user", "content": prompt}],
+        "temperature": 0,
+        "max_tokens": max_tokens,
+    }
+    reasoning_effort = provider.get("reasoning_effort")
+    if isinstance(reasoning_effort, str) and reasoning_effort.strip():
+        body["reasoning_effort"] = reasoning_effort.strip()
+    thinking = provider.get("thinking")
+    if isinstance(thinking, str) and thinking.strip():
+        body["thinking"] = {"type": thinking.strip()}
+    elif isinstance(thinking, dict) and thinking:
+        body["thinking"] = dict(thinking)
+    elif thinking is False:
+        body["thinking"] = {"type": "disabled"}
+    elif thinking is True:
+        body["thinking"] = {"type": "enabled"}
     status, payload = (transport or post_json)(provider["endpoint"], key, body, 90)
     if status == 0:
         marker = (payload or {}).get("error") if isinstance(payload, dict) else None

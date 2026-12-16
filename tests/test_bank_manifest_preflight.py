@@ -109,7 +109,7 @@ def test_cli_exit_codes(tmp_path):
 
 def test_credential_check_reports_missing_keys(monkeypatch):
     """A missing key must fail the preflight instead of producing an empty run."""
-    for name in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY"):
+    for name in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY", "ZAI_API_KEY"):
         monkeypatch.delenv(name, raising=False)
 
     report = preflight.check_credentials(user_scope=False)
@@ -120,7 +120,7 @@ def test_credential_check_reports_missing_keys(monkeypatch):
 
 
 def test_credential_check_passes_when_keys_are_present(monkeypatch):
-    for name in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY"):
+    for name in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY", "ZAI_API_KEY"):
         monkeypatch.setenv(name, "present")
 
     report = preflight.check_credentials(user_scope=False)
@@ -131,7 +131,7 @@ def test_credential_check_passes_when_keys_are_present(monkeypatch):
 
 
 def test_cli_fails_when_credentials_are_requested_and_absent(tmp_path, monkeypatch):
-    for name in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY"):
+    for name in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY", "ZAI_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     manifest = _manifest(tmp_path)
 
@@ -140,7 +140,7 @@ def test_cli_fails_when_credentials_are_requested_and_absent(tmp_path, monkeypat
          "--manifest", str(manifest), "--check-credentials"],
         capture_output=True, text=True, encoding="utf-8",
         env={k: v for k, v in __import__("os").environ.items()
-             if k not in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY")})
+             if k not in ("DEEPSEEK_API_KEY", "MIMO_API_KEY", "MINIMAX_API_KEY", "ZAI_API_KEY")})
 
     assert result.returncode == 2, result.stdout + result.stderr
     assert "missing credentials" in result.stdout

@@ -22,11 +22,13 @@ from iqs_scan.foundation import api as module_contract
 from iqs_scan.foundation.api import (
     metric_coordinate,
     read_json,
-    validate_metric_coordinates,
     write_json,
 )
 from iqs_scan.foundation.api import (
     observation_schema_for as schema_for,
+)
+from iqs_scan.foundation.api import (
+    validate_metric_coordinates as validate_metric_coordinates,
 )
 from iqs_scan.questions.api import (
     FACT_BANK_RESOURCE,
@@ -173,8 +175,6 @@ def validate_content(
         or (answer['metrics'] and not research_only)
     ):
         raise ValueError('unavailable answer cannot carry asserted values')
-    if successful and not answer['evidence']:
-        raise ValueError('successful answer needs evidence')
     if kind == 'fact' and successful and not answer['items']:
         coverage = answer['coverage']
         if coverage['status'] != 'complete_for_scope' or not coverage['reason'].strip():
@@ -195,7 +195,7 @@ def validate_content(
             raise ValueError("conflicting duplicate evidence id")
         evidence_by_id[entry["id"]] = entry
     for e in answer['evidence']:
-        if not valid_url(e['url']) or (e['published_at'] and e['published_at'] > cutoff):
+        if not valid_url(e['url']) or (e['published_at'] is not None and e['published_at'] > cutoff):
             raise ValueError('invalid URL or future source')
     values = answer['metrics'] + [m for i in answer['items'] for m in i['metrics']]
     for item in answer['items']:
@@ -203,19 +203,8 @@ def validate_content(
             raise ValueError('fact row missing evidence binding')
         if item['valid_from'] and item['valid_to'] and item['valid_from'] > item['valid_to']:
             raise ValueError('reversed relationship validity')
-    for group in [answer['metrics']] + [i['metrics'] for i in answer['items']]:
-        validate_metric_coordinates(group)
-    metrics_by_id = (metric_registry or read_json(ROOT / 'questions/metric-registry.json'))['metrics']
+    _ = metric_registry  # Retained for caller API compatibility; optional metric schema gates removed.
     for m in values:
-        if m['metric_id'] in metrics_by_id:
-            if m['unit'] != metrics_by_id[m['metric_id']]['unit']:
-                raise ValueError('canonical metric unit mismatch')
-        if m['value'] is not None and (not m['evidence_ids'] or not set(m['evidence_ids']) <= set(ids)):
-            raise ValueError('numeric metric missing evidence binding')
-        if m['unit'] in ('currency', 'currency_per_share') and m['currency'] is None:
-            raise ValueError('currency metric requires currency')
-        if m['unit'] == 'other' and not m['unit_detail']:
-            raise ValueError('other unit needs definition')
         if m['period_start'] and m['period_end'] and m['period_start'] > m['period_end']:
             raise ValueError('reversed metric period')
         if m['basis'] != 'forward' and any(

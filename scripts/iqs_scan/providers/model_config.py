@@ -52,8 +52,9 @@ def models() -> list[dict]:
 
 
 def _models(document: dict) -> list[dict]:
-    return [
-        {
+    rows = []
+    for item in sorted(document["models"], key=lambda m: m.get("priority", 999)):
+        row = {
             "id": item["id"],
             "provider": item.get("provider", ""),
             "model": item["model"],
@@ -64,8 +65,12 @@ def _models(document: dict) -> list[dict]:
             "cache_rate": item.get("cache_rate"),
             "priority": item.get("priority", 999),
         }
-        for item in sorted(document["models"], key=lambda m: m.get("priority", 999))
-    ]
+        if item.get("reasoning_effort") is not None:
+            row["reasoning_effort"] = item["reasoning_effort"]
+        if item.get("thinking") is not None:
+            row["thinking"] = item["thinking"]
+        rows.append(row)
+    return rows
 
 
 def search() -> list[dict]:
@@ -107,8 +112,9 @@ def get(model_id: str) -> dict:
 
 def routes() -> dict:
     """Keyed view over models() for callers that address a route by id."""
-    return {
-        item["id"]: {
+    result = {}
+    for item in models():
+        entry = {
             "model": item["model"],
             "key_env": item["key_env"],
             "endpoint": item["endpoint"],
@@ -116,5 +122,9 @@ def routes() -> dict:
             "output_rate": item["output_rate"],
             "cache_rate": item["cache_rate"],
         }
-        for item in models()
-    }
+        if "reasoning_effort" in item:
+            entry["reasoning_effort"] = item["reasoning_effort"]
+        if "thinking" in item:
+            entry["thinking"] = item["thinking"]
+        result[item["id"]] = entry
+    return result

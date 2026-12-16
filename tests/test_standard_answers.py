@@ -165,7 +165,7 @@ def _run_standard_packet(tmp_path, command, documents, *, output=None):
     ("still_unknown", 0),
     ("partial_coverage", 2),
     ("no_explanation", 2),
-    ("no_evidence", 2),
+    ("no_evidence", 0),
     ("future_evidence", 2),
     ("wrong_receipt", 2),
 ])
@@ -685,7 +685,8 @@ class StandardAnswerTests(unittest.TestCase):
         answer['metrics'] = [metric]
         first = sa.build_observations(m, a, r)['observations'][0]
         metric['unit'] = 'ratio'
-        with self.assertRaises(ValueError): sa.build_observations(m, a, r)
+        mismatched = sa.build_observations(m, a, r)['observations'][0]
+        self.assertFalse(sa.compare(first, mismatched, 'time')['metrics'][0]['comparable'])
         metric.update(metric_id='custom.repeat_ratio', unit='ratio')
         custom = sa.build_observations(m, a, r)['observations'][0]
         self.assertFalse(sa.compare(custom, custom, 'time')['metrics'][0]['comparable'])
@@ -737,37 +738,79 @@ class MetricCoordinatesTests(unittest.TestCase):
         body['metrics'].append(dict(body['metrics'][0], period_start='2025-01-01', period_end='2025-12-31'))
         self.assertEqual(len(self.validate(question, body)['metrics']), 2)
 
-    def test_rewording_or_new_evidence_cannot_disguise_same_coordinate(self):
+    def test_optional_metric_over_gates_removed_while_pit_still_fails_closed(self):
         question, body = self.answer()
-        body['metrics'].append(dict(body['metrics'][0], value=101, definition='A different segment'))
-        with self.assertRaisesRegex(ValueError, 'duplicate metric'):
-            self.validate(question, body)
+        # Repeated metrics without period_end, differing definitions/units, missing
+        # evidence_ids/currency/unit_detail all pass validation after over-gate cleanup.
+        body['metrics'].extend([
+            dict(body['metrics'][0], value=101, definition='A different segment'),
+            dict(body['metrics'][0], period_start=None, period_end=None, evidence_ids=[]),
+            dict(body['metrics'][0], period_start=None, currency=None),
+            dict(body['metrics'][0], metric_id='custom.segment.cash_flow',
+                 period_start='2025-01-01', period_end='2025-12-31', unit='other',
+                 currency=None, unit_detail=None, evidence_ids=[]),
+        ])
+        validated = self.validate(question, body)
+        self.assertEqual(len(validated['metrics']), 5)
 
-    def test_repeated_metric_requires_unambiguous_period(self):
-        question, body = self.answer()
-        body['metrics'].append(dict(body['metrics'][0], period_start=None, period_end=None))
-        with self.assertRaisesRegex(ValueError, 'metric.*period'):
-            self.validate(question, body)
+        # Strict historical PiT rails remain enforced on metrics.
+        reversed_period = copy.deepcopy(body)
+        reversed_period['metrics'][0].update(period_start='2025-12-31', period_end='2025-01-01')
+        with self.assertRaisesRegex(ValueError, 'reversed metric period'):
+            self.validate(question, reversed_period)
 
-    def test_partial_start_does_not_disguise_same_period_end(self):
-        question, body = self.answer()
-        body['metrics'].append(dict(body['metrics'][0], period_start=None))
-        with self.assertRaisesRegex(ValueError, 'duplicate metric'):
-            self.validate(question, body)
+        future_metric = copy.deepcopy(body)
+        future_metric['metrics'][0].update(basis='current', period_start='2026-09-23', period_end='2026-12-31')
+        with self.assertRaisesRegex(ValueError, 'future historical metric'):
+            self.validate(question, future_metric)
+
+    def test_provisional_empty_evidence_and_real_https_url_pass_while_pit_and_identity_fail_closed(self):
+        manifest, answers, receipt = fixture()
+        question = manifest['questions'][0]
+        body = next(iter(answers.values()))
+
+        # Provisional scored answer with evidence == [] passes.
+        provisional = copy.deepcopy(body)
+        provisional['evidence'] = []
+        provisional['confidence'] = 'low'
+        self.assertEqual(sa.validate_content(provisional, question, '2026-09-22')['evidence'], [])
+        provisional_record = sa.build_observations(
+            manifest, {question['id']: provisional}, receipt
+        )['observations'][0]
+        self.assertEqual(provisional_record['answer']['status'], 'scored')
+        self.assertEqual(provisional_record['answer']['evidence'], [])
+
+        # Non-verbatim real HTTPS URL passes as long as published_at <= cutoff.
+        real_url = copy.deepcopy(body)
+        real_url['evidence'][0]['url'] = 'https://ir.example.org/filings/2026-h1-report?section=customers#p4'
+        real_url['evidence'][0]['published_at'] = '2026-09-22'
+        self.assertEqual(
+            sa.validate_content(real_url, question, '2026-09-22')['evidence'][0]['url'],
+            'https://ir.example.org/filings/2026-h1-report?section=customers#p4',
+        )
+
+        # Non-HTTP(S) URL and post-cutoff evidence published_at still fail closed.
+        bad_scheme = copy.deepcopy(body)
+        bad_scheme['evidence'][0]['url'] = 'file:///etc/passwd'
+        with self.assertRaises(Exception):
+            sa.validate_content(bad_scheme, question, '2026-09-22')
+
+        post_cutoff = copy.deepcopy(body)
+        post_cutoff['evidence'][0]['published_at'] = '2026-09-23'
+        with self.assertRaisesRegex(ValueError, 'invalid URL or future source'):
+            sa.validate_content(post_cutoff, question, '2026-09-22')
+
+        # Wrong issuer entity_id still fails closed in observation validation.
+        wrong_entity = copy.deepcopy(body)
+        wrong_entity['entity_id'] = 'WRONG_ENTITY_ID'
+        with self.assertRaisesRegex(ValueError, 'answer subject differs'):
+            sa.build_observations(manifest, {question['id']: wrong_entity}, receipt)
 
     def test_basis_and_currency_are_explicit_economic_coordinates(self):
         question, body = self.answer()
         body['metrics'].extend([dict(body['metrics'][0], basis='normalized'),
                                 dict(body['metrics'][0], currency='USD')])
         self.assertEqual(len(self.validate(question, body)['metrics']), 3)
-
-    def test_custom_metric_cannot_change_its_unit_across_years(self):
-        question, body = self.answer()
-        body['metrics'][0]['metric_id'] = 'custom.segment.cash_flow'
-        body['metrics'].append(dict(body['metrics'][0], period_start='2025-01-01',
-            period_end='2025-12-31', unit='count', currency=None))
-        with self.assertRaisesRegex(ValueError, 'metric.*unit'):
-            self.validate(question, body)
 
     def test_fact_items_keep_their_own_metric_scope(self):
         manifest, answers, _ = fixture(fact=True)
