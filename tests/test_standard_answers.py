@@ -789,11 +789,24 @@ class MetricCoordinatesTests(unittest.TestCase):
             'https://ir.example.org/filings/2026-h1-report?section=customers#p4',
         )
 
-        # Non-HTTP(S) URL and post-cutoff evidence published_at still fail closed.
-        bad_scheme = copy.deepcopy(body)
-        bad_scheme['evidence'][0]['url'] = 'file:///etc/passwd'
-        with self.assertRaises(Exception):
-            sa.validate_content(bad_scheme, question, '2026-09-22')
+        # Non-HTTP(S) URL, credential-bearing URLs, and post-cutoff evidence still fail closed.
+        for bad_url in (
+            'file:///etc/passwd',
+            'https://user:pass@ir.example.org/report',
+            'https://user@ir.example.org/report',
+            'https://ir.example.org/report?api_key=test-leak',
+            'https://ir.example.org/report?access_token=test-leak',
+            'https://ir.example.org/report?token=test-leak',
+            'https://ir.example.org/report?secret=test-leak',
+            'https://ir.example.org/report?password=test-leak',
+            'https://ir.example.org/report?authorization=test-leak',
+            'https://ir.example.org/report?key=test-leak',
+            'https://ir.example.org/report?APIKEY=test-leak',
+        ):
+            bad_link = copy.deepcopy(body)
+            bad_link['evidence'][0]['url'] = bad_url
+            with self.subTest(bad_url=bad_url), self.assertRaises(Exception):
+                sa.validate_content(bad_link, question, '2026-09-22')
 
         post_cutoff = copy.deepcopy(body)
         post_cutoff['evidence'][0]['published_at'] = '2026-09-23'

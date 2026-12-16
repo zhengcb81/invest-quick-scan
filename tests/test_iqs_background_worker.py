@@ -24,31 +24,60 @@ from iqs_scan.workbench.dashboard_locks import control_lock  # noqa: E402
 _TASK_NS = {"t": "http://schemas.microsoft.com/windows/2004/02/mit/task"}
 
 
-def _create_work_db(path: Path, rows: list[tuple[Any, ...]]) -> Path:
+def _create_work_db(
+    path: Path,
+    rows: list[tuple[Any, ...]],
+    *,
+    include_currency: bool = True,
+) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
     try:
-        conn.execute(
-            """
-            CREATE TABLE quick_scan_budget_attempt (
-                budget_attempt_id TEXT PRIMARY KEY,
-                status TEXT NOT NULL,
-                reserved_cost_micros INTEGER NOT NULL,
-                actual_cost_micros INTEGER,
-                created_at REAL NOT NULL,
-                send_intent_at REAL
+        if include_currency:
+            conn.execute(
+                """
+                CREATE TABLE quick_scan_budget_attempt (
+                    budget_attempt_id TEXT PRIMARY KEY,
+                    currency TEXT NOT NULL DEFAULT 'USD',
+                    status TEXT NOT NULL,
+                    reserved_cost_micros INTEGER NOT NULL,
+                    actual_cost_micros INTEGER,
+                    created_at REAL NOT NULL,
+                    send_intent_at REAL
+                )
+                """
             )
-            """
-        )
-        conn.executemany(
-            """
-            INSERT INTO quick_scan_budget_attempt (
-                budget_attempt_id, status, reserved_cost_micros,
-                actual_cost_micros, created_at, send_intent_at
-            ) VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            rows,
-        )
+            conn.executemany(
+                """
+                INSERT INTO quick_scan_budget_attempt (
+                    budget_attempt_id, currency, status, reserved_cost_micros,
+                    actual_cost_micros, created_at, send_intent_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
+        else:
+            conn.execute(
+                """
+                CREATE TABLE quick_scan_budget_attempt (
+                    budget_attempt_id TEXT PRIMARY KEY,
+                    status TEXT NOT NULL,
+                    reserved_cost_micros INTEGER NOT NULL,
+                    actual_cost_micros INTEGER,
+                    created_at REAL NOT NULL,
+                    send_intent_at REAL
+                )
+                """
+            )
+            conn.executemany(
+                """
+                INSERT INTO quick_scan_budget_attempt (
+                    budget_attempt_id, status, reserved_cost_micros,
+                    actual_cost_micros, created_at, send_intent_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                rows,
+            )
         conn.commit()
     finally:
         conn.close()
@@ -131,23 +160,39 @@ def test_read_work_db_daily_utc_spend_utc_cutoff_statuses_and_chinese_path(tmp_p
         db_path,
         [
             # Before UTC midnight -> excluded
-            ("a_old_settled", "settled", 900_000, 500_000, midnight - 60, midnight - 10),
+            ("a_old_settled", "USD", "settled", 900_000, 500_000, midnight - 60, midnight - 10),
             # Exact UTC midnight settled -> uses actual_cost_micros
-            ("a_settled", "settled", 800_000, 125_000, midnight, midnight),
-            # Reserved/in_flight/uncertain/outcome_uncertain/response_unpriced -> uses reserved_cost_micros
-            ("a_reserved", "reserved", 200_000, None, midnight + 10, None),  # COALESCE fallback to created_at
-            ("a_inflight", "in_flight", 150_000, None, midnight - 100, midnight + 5),  # send_intent_at wins
-            ("a_uncertain", "uncertain", 75_000, None, midnight + 20, midnight + 20),
-            ("a_outcome_uncertain", "outcome_uncertain", 50_000, None, midnight + 30, midnight + 30),
-            ("a_unpriced", "response_unpriced", 100_000, None, midnight + 40, midnight + 40),
+            ("a_settled", "USD", "settled", 800_000, 125_000, midnight, midnight),
+            # Reserved/in_flight/uncertain/outcome_uncertain/response_unpriced/failure_unpriced -> uses reserved_cost_micros
+            ("a_reserved", "USD", "reserved", 200_000, None, midnight + 10, None),  # COALESCE fallback to created_at
+            ("a_inflight", "USD", "in_flight", 150_000, None, midnight - 100, midnight + 5),  # send_intent_at wins
+            ("a_uncertain", "USD", "uncertain", 75_000, None, midnight + 20, midnight + 20),
+            ("a_outcome_uncertain", "USD", "outcome_uncertain", 50_000, None, midnight + 30, midnight + 30),
+            ("a_unpriced", "USD", "response_unpriced", 100_000, None, midnight + 40, midnight + 40),
+            ("a_fail_unpriced", "USD", "failure_unpriced", 77_000, None, midnight + 45, midnight + 45),
+            # Non-USD row -> excluded from USD budget cap
+            ("a_cny_settled", "CNY", "settled", 500_000, 500_000, midnight + 48, midnight + 48),
             # Ignored statuses -> contribute 0
-            ("a_failed", "failed", 999_000, None, midnight + 50, midnight + 50),
-            ("a_released", "released", 888_000, None, midnight + 60, midnight + 60),
-            ("a_fail_unpriced", "failure_unpriced", 777_000, None, midnight + 70, midnight + 70),
+            ("a_failed", "USD", "failed", 999_000, None, midnight + 50, midnight + 50),
+            ("a_released", "USD", "released", 888_000, None, midnight + 60, midnight + 60),
         ],
     )
     total = bw.read_work_db_daily_utc_spend_micros(db_path, now_epoch=now_dt.timestamp())
-    assert total == 125_000 + 200_000 + 150_000 + 75_000 + 50_000 + 100_000
+    assert total == 125_000 + 200_000 + 150_000 + 75_000 + 50_000 + 100_000 + 77_000
+
+
+def test_read_work_db_daily_utc_spend_fails_closed_on_corrupt_db_and_zero_on_empty_db(tmp_path: Path):
+    # Empty fresh SQLite DB without quick_scan_budget_attempt table -> cleanly returns 0
+    empty_db = tmp_path / "empty.sqlite"
+    conn = sqlite3.connect(empty_db)
+    conn.close()
+    assert bw.read_work_db_daily_utc_spend_micros(empty_db) == 0
+
+    # Corrupt existing work.sqlite -> MUST fail closed (raise sqlite3.Error), never return 0!
+    corrupt_db = tmp_path / "corrupt.sqlite"
+    corrupt_db.write_bytes(b"not a valid sqlite database file")
+    with pytest.raises(sqlite3.Error):
+        bw.read_work_db_daily_utc_spend_micros(corrupt_db)
 
 
 def test_resolve_work_db_path_from_deployment_json_and_runtime_parent(tmp_path: Path):
@@ -815,3 +860,705 @@ def test_models_json_unified_three_tier_flash_order_and_transport_forwarding(mon
     assert captured[2][1] == "test-mimo-key"
     assert captured[2][2]["thinking"] == {"type": "disabled"}
     assert "reasoning_effort" not in captured[2][2]
+
+
+# ---------------------------------------------------------------------------
+# 9. Round 1 Audit Regression Tests (P1-1..P1-6, P2-1, P2-2, P2-4)
+# ---------------------------------------------------------------------------
+def _create_delivery_work_db(
+    path: Path,
+    work_items: list[tuple[str, str, str, str, str]],
+    deliveries: list[tuple[str, str]],
+) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute(
+            """
+            CREATE TABLE work_item (
+                work_item_id TEXT PRIMARY KEY,
+                entity_id TEXT NOT NULL,
+                scope TEXT NOT NULL,
+                scope_id TEXT NOT NULL,
+                status TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE quick_scan_result_delivery (
+                work_item_id TEXT UNIQUE NOT NULL,
+                state TEXT NOT NULL
+            )
+            """
+        )
+        conn.executemany(
+            "INSERT INTO work_item (work_item_id, entity_id, scope, scope_id, status) VALUES (?, ?, ?, ?, ?)",
+            work_items,
+        )
+        conn.executemany(
+            "INSERT INTO quick_scan_result_delivery (work_item_id, state) VALUES (?, ?)",
+            deliveries,
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return path
+
+
+def test_p1_1_o1_sqlite_prefilter_partial_bundles_and_tick_status_on_failed_delivery(tmp_path: Path):
+    work_db = _create_delivery_work_db(
+        tmp_path / "work.sqlite",
+        work_items=[
+            # Unsealed result_ready (no delivery row yet) -> exportable
+            ("wi-1", "ENT_01", "entity", "ENT_01", "result_ready"),
+            # Partial bundle: result_ready (ready) + failed sibling -> exportable!
+            ("wi-2a", "ENT_02", "entity", "ENT_02", "result_ready"),
+            ("wi-2b", "ENT_02", "entity", "ENT_02", "failed"),
+            # send_uncertain -> exportable
+            ("wi-3", "ENT_03", "entity", "ENT_03", "result_ready"),
+            # Rejected delivery -> MUST BE EXCLUDED (never loop forever!)
+            ("wi-4", "ENT_04", "entity", "ENT_04", "result_ready"),
+            # Blocked delivery -> MUST BE EXCLUDED
+            ("wi-5", "ENT_05", "entity", "ENT_05", "result_ready"),
+            # Already delivered -> MUST BE EXCLUDED
+            ("wi-6", "ENT_06", "entity", "ENT_06", "delivered"),
+        ],
+        deliveries=[
+            ("wi-2a", "ready"),
+            ("wi-3", "send_uncertain"),
+            ("wi-4", "rejected"),
+            ("wi-5", "blocked"),
+            ("wi-6", "delivered"),
+        ],
+    )
+    scopes = bw.read_exportable_delivery_scopes(work_db)
+    assert scopes == {
+        ("ENT_01", "entity", "ENT_01"),
+        ("ENT_02", "entity", "ENT_02"),
+        ("ENT_03", "entity", "ENT_03"),
+    }
+
+    # Build 70 registered bundles; only the 3 exportable scopes should trigger execution.preview!
+    bundles: dict[str, Any] = {}
+    for idx in range(1, 71):
+        eid = f"ENT_{idx:02d}"
+        bid = f"bundle-{idx:02d}"
+        doc = _synthetic_execution_bundle(tmp_path, eid, bid)
+        doc["scope"] = "entity"
+        doc["scope_id"] = eid
+        bundles[bid] = doc
+
+    config_path, _ = _write_dashboard_config(tmp_path, execution_bundles=bundles)
+    previewed: list[str] = []
+    delivered: list[str] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": []}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+        def preview(self, payload, *, read_only=False):
+            bid = payload["bundle_id"]
+            previewed.append(bid)
+            if bid == "bundle-02":
+                # Partial bundle with failed sibling still delivers!
+                return {
+                    "bundle_id": bid,
+                    "inspection": {
+                        "work_items": [
+                            {"question_id": "Q1", "status": "result_ready"},
+                            {"question_id": "Q2", "status": "failed"},
+                        ]
+                    },
+                }
+            return {
+                "bundle_id": bid,
+                "inspection": {"work_items": [{"question_id": "Q1", "status": "result_ready"}]},
+            }
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    def fake_deliver(bundle_id, **_k):
+        delivered.append(bundle_id)
+        return {"status": "delivered"}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        work_db_path=work_db,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        deliver_fn=fake_deliver,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert previewed == ["bundle-01", "bundle-02", "bundle-03"]
+    assert delivered == ["bundle-01", "bundle-02", "bundle-03"]
+    assert res["status"] == "completed"
+
+    # When pending deliveries all fail (delivered=False) and cap is reached,
+    # tick_status MUST stay daily_budget_cap_reached (not falsely "completed").
+    res_capped = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=1.00,
+        work_db_path=work_db,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        deliver_fn=lambda _bid, **_k: {"status": "pending"},
+        spend_reader=lambda *_a, **_k: 1_500_000,
+    )
+    assert len(res_capped["pending_deliveries"]) == 3
+    assert all(item["delivered"] is False for item in res_capped["pending_deliveries"])
+    assert res_capped["stop_reason"] == "daily_budget_cap_reached"
+    assert res_capped["status"] == "daily_budget_cap_reached"
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "readonly_recovery_seals_first",
+        "nonzero_exit_still_best_effort_delivers",
+        "needs_original_inspection_fails",
+        "delivery_pending_not_completed",
+        "already_all_delivered_skips_start_and_deliver",
+    ],
+)
+def test_p1_2_execution_sealing_best_effort_delivery_and_failure_states(tmp_path: Path, scenario: str):
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    new_bundle_id = "bundle-p12-1"
+    new_bundle_doc = _synthetic_execution_bundle(tmp_path, "ENT_X", new_bundle_id)
+    events: list[str] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": [{"entity_id": "ENT_X", "membership_status": "active"}]}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, _p):
+            return {"preview_id": "prepare_" + "b" * 32, "preview_token": "tok", "can_apply": True, "gaps": []}
+        def apply(self, _p):
+            return {
+                "status": "prepared",
+                "execution_bundles": [{"bundle_id": new_bundle_id, "execution_bundle": new_bundle_doc}],
+            }
+
+    class FakeExecution:
+        def __init__(self, cfg):
+            self.bundles = dict(cfg.get("execution_bundles") or {})
+        def replace_registered_bundles(self, bundles):
+            self.bundles = dict(bundles)
+        def tasks(self, **_k):
+            return {"tasks": []}
+        def preview(self, payload, *, read_only=False):
+            events.append("preview")
+            if scenario == "readonly_recovery_seals_first":
+                return {
+                    "bundle_id": payload["bundle_id"],
+                    "can_start": True,
+                    "readonly_recovery": True,
+                    "inspection": {"work_items": [{"question_id": "Q1", "status": "result_ready"}]},
+                }
+            if scenario == "already_all_delivered_skips_start_and_deliver":
+                return {
+                    "bundle_id": payload["bundle_id"],
+                    "can_start": True,
+                    "readonly_recovery": True,
+                    "inspection": {"work_items": [{"question_id": "Q1", "status": "delivered"}]},
+                }
+            return {"bundle_id": payload["bundle_id"], "can_start": True, "readonly_recovery": False}
+        def start(self, payload):
+            events.append("start")
+            if scenario == "nonzero_exit_still_best_effort_delivers":
+                return {"status": "started", "run": {"run_id": "r1", "bundle_id": payload["bundle_id"], "process_state": "process_exited", "exit_code": 2}}
+            if scenario == "needs_original_inspection_fails":
+                return {"status": "attached", "run": {"run_id": "r1", "bundle_id": payload["bundle_id"], "process_state": "needs_original_inspection"}}
+            return {"status": "started", "run": {"run_id": "r1", "bundle_id": payload["bundle_id"], "process_state": "process_exited", "exit_code": 0}}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    def fake_deliver(bundle_id, **_k):
+        events.append("deliver")
+        if scenario == "delivery_pending_not_completed":
+            return {"status": "pending"}
+        return {"status": "delivered"}
+
+    now_dt = datetime(2026, 12, 16, 10, 0, 0, tzinfo=timezone.utc)
+    res = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        prepare_factory=FakePrepare,
+        batch_factory=FakeBatch,
+        deliver_fn=fake_deliver,
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now_dt,
+    )
+    comp = res["companies"][0]
+    if scenario == "readonly_recovery_seals_first":
+        assert events == ["preview", "start", "deliver"]
+        assert comp["status"] == "completed"
+        assert comp["delivered"] is True
+    elif scenario == "nonzero_exit_still_best_effort_delivers":
+        assert events == ["preview", "start", "deliver"]
+        assert comp["status"] == "failed"
+        assert comp["error_code"] == "child_exit_2"
+        assert comp["delivered"] is False
+    elif scenario == "needs_original_inspection_fails":
+        assert events == ["preview", "start"]
+        assert comp["status"] == "failed"
+        assert comp["error_code"] == "needs_original_inspection"
+        assert comp["delivered"] is False
+    elif scenario == "delivery_pending_not_completed":
+        assert events == ["preview", "start", "deliver"]
+        assert comp["status"] == "delivery_pending"
+        assert comp["delivered"] is False
+        assert "ENT_X" in bw.cooled_down_entities(state_root, now_utc=now_dt, cooldown_days=3)
+    elif scenario == "already_all_delivered_skips_start_and_deliver":
+        assert events == ["preview"]
+        assert comp["status"] == "completed"
+        assert comp["delivered"] is True
+
+
+def test_p1_3_candidate_terminal_statuses_default_36_and_cached_does_not_starve(tmp_path: Path):
+    assert bw.DEFAULT_TARGET_QUESTIONS == 36
+    # 36 fields mixing scored, answered, insufficient_evidence, not_applicable, ambiguous -> COMPLETE
+    all_36_fields: dict[str, dict[str, str]] = {}
+    terminal_statuses = ["scored", "answered", "insufficient_evidence", "not_applicable", "ambiguous"]
+    for i in range(36):
+        all_36_fields[f"q{i+1}"] = {"status": terminal_statuses[i % len(terminal_statuses)]}
+
+    class SearchOwner:
+        def __init__(self, _cfg=None): pass
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": "ENT_COMPLETE_MIXED", "membership_status": "active"},
+                    {"entity_id": "ENT_A_CACHED", "membership_status": "active"},
+                    {"entity_id": "ENT_B_REAL", "membership_status": "active"},
+                ]
+            }
+        def coverage(self):
+            return {"total_entities": 3, "by_field": {}}
+        def search(self, _q, *, limit=100, offset=0, snapshot=None):
+            return {
+                "rows": [
+                    {"entity_id": "ENT_COMPLETE_MIXED", "score_fields": all_36_fields},
+                ],
+                "next_offset": None,
+            }
+
+    sel = bw.select_background_candidates(SearchOwner(), universe_id="U1")
+    assert sel["scanned_complete"] == 1
+    assert sel["incomplete_count"] == 0
+    assert sel["unscanned_count"] == 2
+    assert sel["eligible_entity_ids"] == ["ENT_A_CACHED", "ENT_B_REAL"]
+
+    # Now verify in a live tick that ENT_A_CACHED returning status=="cached" does NOT
+    # consume max_companies=1, so ENT_B_REAL still executes in the same tick, AND
+    # ENT_A_CACHED is skipped on the subsequent tick via recently_cached_entities.
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    b_doc = _synthetic_execution_bundle(tmp_path, "ENT_B_REAL", "bundle-b")
+    prepared_entities: list[str] = []
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, req):
+            eid = req["entity_id"]
+            prepared_entities.append(eid)
+            return {"preview_id": f"prepare_{eid}", "preview_token": eid, "can_apply": True, "gaps": []}
+        def apply(self, req):
+            if req["preview_token"] == "ENT_A_CACHED":
+                return {"status": "cached", "execution_bundles": []}
+            return {"status": "prepared", "execution_bundles": [{"bundle_id": "bundle-b", "execution_bundle": b_doc}]}
+
+    class FakeExecution:
+        def __init__(self, cfg): self.bundles = dict(cfg.get("execution_bundles") or {})
+        def replace_registered_bundles(self, bundles): self.bundles = dict(bundles)
+        def tasks(self, **_k): return {"tasks": []}
+        def preview(self, p, **_k): return {"bundle_id": p["bundle_id"], "can_start": True, "readonly_recovery": False}
+        def start(self, p): return {"status": "started", "run": {"run_id": "rb", "bundle_id": p["bundle_id"], "process_state": "process_exited", "exit_code": 0}}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    now_dt = datetime(2026, 12, 16, 11, 0, 0, tzinfo=timezone.utc)
+    tick1 = bw.run_iqs_background_tick(
+        config_path,
+        max_companies=1,
+        iqs_root=tmp_path,
+        owner_factory=SearchOwner,
+        execution_factory=FakeExecution,
+        prepare_factory=FakePrepare,
+        batch_factory=FakeBatch,
+        deliver_fn=lambda _bid, **_k: {"status": "delivered"},
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now_dt,
+    )
+    assert prepared_entities == ["ENT_A_CACHED", "ENT_B_REAL"]
+    assert [(c["entity_id"], c["status"]) for c in tick1["companies"]] == [
+        ("ENT_A_CACHED", "cached"),
+        ("ENT_B_REAL", "completed"),
+    ]
+    assert "ENT_A_CACHED" in bw.recently_cached_entities(state_root, now_utc=now_dt, cooldown_days=3)
+
+    # Second tick dry-run skips ENT_A_CACHED automatically
+    tick2_dry = bw.run_iqs_background_tick(
+        config_path,
+        dry_run=True,
+        iqs_root=tmp_path,
+        owner_factory=SearchOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now_dt + bw.timedelta(hours=1),
+    )
+    assert tick2_dry["entity_ids"] == ["ENT_B_REAL"]
+
+
+def test_p1_4_tick_timeout_pauses_drains_and_delivers_cleanly(tmp_path: Path):
+    config_path, _ = _write_dashboard_config(tmp_path)
+    b_doc = _synthetic_execution_bundle(tmp_path, "ENT_SLOW", "bundle-slow")
+    controls: list[tuple[str, str]] = []
+    delivered: list[str] = []
+    clock = [100.0]
+
+    def fake_mono() -> float:
+        return clock[0]
+
+    def fake_sleep(seconds: float) -> None:
+        clock[0] += seconds
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": [{"entity_id": "ENT_SLOW", "membership_status": "active"}]}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, _p): return {"preview_id": "prepare_" + "c" * 32, "preview_token": "t", "can_apply": True, "gaps": []}
+        def apply(self, _p): return {"status": "prepared", "execution_bundles": [{"bundle_id": "bundle-slow", "execution_bundle": b_doc}]}
+
+    class FakeExecution:
+        def __init__(self, cfg):
+            self.bundles = dict(cfg.get("execution_bundles") or {})
+            self.paused = False
+        def replace_registered_bundles(self, bundles): self.bundles = dict(bundles)
+        def preview(self, p, **_k): return {"bundle_id": p["bundle_id"], "can_start": True, "readonly_recovery": False}
+        def start(self, p):
+            return {"status": "started", "run": {"run_id": "run-slow", "bundle_id": p["bundle_id"], "process_state": "running"}}
+        def control(self, run_id, action):
+            controls.append((run_id, action))
+            if action == "pause":
+                self.paused = True
+            return {"state": "draining"}
+        def tasks(self, *, run_ids=None, **_k):
+            if run_ids == ["run-slow"]:
+                state = "process_exited" if self.paused else "running"
+                return {"tasks": [{"run_id": "run-slow", "bundle_id": "bundle-slow", "process_state": state, "exit_code": 0 if self.paused else None}]}
+            return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        tick_seconds=6.0,
+        min_company_remaining_seconds=1.0,
+        poll_interval_seconds=3.0,
+        drain_grace_seconds=10.0,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        prepare_factory=FakePrepare,
+        batch_factory=FakeBatch,
+        deliver_fn=lambda bid, **_k: (delivered.append(bid) or {"status": "delivered"}),
+        spend_reader=lambda *_a, **_k: 0,
+        monotonic_fn=fake_mono,
+        sleep_fn=fake_sleep,
+    )
+    assert controls == [("run-slow", "pause")]
+    assert delivered == ["bundle-slow"]
+    assert res["stop_reason"] == "tick_time_budget_reached"
+    assert res["status"] == "tick_time_budget_reached"
+    assert res["companies"][0]["status"] == "timed_out"
+    assert res["companies"][0]["delivered"] is True
+
+
+def test_p1_5_unknown_stop_evidence_fails_closed_and_batch_list_paginates(tmp_path: Path):
+    config_path, _ = _write_dashboard_config(tmp_path)
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": []}
+        def coverage(self): return {"by_entity": {}}
+
+    class UnknownEvidenceExecution:
+        def __init__(self, _cfg): pass
+        def active_references(self):
+            return {"tasks": [{"run_id": "run-unk", "bundle_id": "b1", "entity_id": "E1", "process_state": "needs_original_inspection", "pid": 4321}]}
+        def process_stop_evidence(self, _task):
+            return "unknown"
+
+    class AbsentEvidenceExecution:
+        def __init__(self, _cfg): pass
+        def active_references(self):
+            return {"tasks": [{"run_id": "run-dead", "bundle_id": "b1", "entity_id": "E1", "process_state": "needs_original_inspection", "pid": 4321}]}
+        def process_stop_evidence(self, _task):
+            return "absent"
+
+    class EmptyBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    # "unknown" stop evidence MUST fail closed as dashboard_busy
+    res_unknown = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=UnknownEvidenceExecution,
+        batch_factory=EmptyBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert res_unknown["status"] == "dashboard_busy"
+
+    # "absent" stop evidence is in STOPPED_PROCESS_EVIDENCE -> NOT busy
+    res_absent = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=AbsentEvidenceExecution,
+        batch_factory=EmptyBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert res_absent["status"] == "queue_empty"
+
+    # Paginated batch_gateway.list() catches an active batch on page 2 (index 105 > 50/100)
+    all_batches = [{"batch_id": f"batch-{i:03d}", "state": "completed"} for i in range(110)]
+    all_batches[105] = {"batch_id": "batch-105", "state": "running"}
+    seen_offsets: list[int] = []
+
+    class PaginatedBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, *, limit=50, offset=0):
+            seen_offsets.append(offset)
+            return {"batches": all_batches[offset:offset + limit], "total": len(all_batches)}
+
+    res_page2 = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=AbsentEvidenceExecution,
+        batch_factory=PaginatedBatch,
+        spend_reader=lambda *_a, **_k: 0,
+    )
+    assert seen_offsets == [0, 100]
+    assert res_page2["status"] == "dashboard_busy"
+    assert res_page2["active_batches"] == 1
+
+
+def test_p1_6_prepare_company_handles_multi_subject_selection():
+    calls: list[dict[str, Any]] = []
+
+    class MultiSubjectPrepare:
+        def bank_preview(self, req):
+            calls.append(dict(req))
+            if "subject_key" not in req:
+                return {
+                    "can_apply": False,
+                    "gaps": ["subject_selection_required"],
+                    "available_subjects": [
+                        {"analysis_subject_id": "subj_old", "analysis_subject_revision": 1, "status": "active"},
+                        {"analysis_subject_id": "subj_best", "analysis_subject_revision": 3, "status": "active"},
+                        {"analysis_subject_id": "subj_archived", "analysis_subject_revision": 9, "status": "retired"},
+                    ],
+                }
+            return {
+                "preview_id": "prepare_" + "d" * 32,
+                "preview_token": "tok-subj",
+                "can_apply": True,
+                "gaps": [],
+            }
+        def apply(self, req):
+            return {"status": "prepared", "preview_token": req["preview_token"]}
+
+    preview, applied = bw._prepare_company(
+        MultiSubjectPrepare(),
+        entity_id="ENT_AMEC",
+        as_of="2026-12-16",
+        mode="quick",
+    )
+    assert preview["can_apply"] is True
+    assert applied == {"status": "prepared", "preview_token": "tok-subj"}
+    assert len(calls) == 2
+    assert calls[1]["subject_key"] == "subj_best@3"
+    assert "scope_selector" not in calls[1]
+
+
+def test_p2_1_current_windows_user_sid_handles_gbk_bytes_and_empty_stdout(monkeypatch):
+    monkeypatch.setattr(bw.os, "name", "nt")
+
+    class FakeProc:
+        def __init__(self, returncode: int, stdout: bytes | None):
+            self.returncode = returncode
+            self.stdout = stdout
+
+    # Raw non-UTF8 GBK Chinese username bytes + valid SID
+    monkeypatch.setattr(
+        bw.subprocess,
+        "run",
+        lambda *_a, **_k: FakeProc(0, b'"\xd6\xd0\xce\xc4\\user","S-1-5-21-1234-5678-1001"\r\n'),
+    )
+    assert bw._current_windows_user_sid() == "S-1-5-21-1234-5678-1001"
+
+    # Empty / None stdout returns None without AttributeError or UnicodeDecodeError
+    monkeypatch.setattr(bw.subprocess, "run", lambda *_a, **_k: FakeProc(0, b""))
+    assert bw._current_windows_user_sid() is None
+    monkeypatch.setattr(bw.subprocess, "run", lambda *_a, **_k: FakeProc(0, None))
+    assert bw._current_windows_user_sid() is None
+
+
+def test_p2_2_reasoning_controls_reject_conflict_and_invalid_values(tmp_path: Path, monkeypatch):
+    with pytest.raises(ValueError, match="conflicting reasoning_effort and thinking"):
+        model_config.validate_reasoning_controls("low", "disabled")
+    with pytest.raises(ValueError, match="unsupported reasoning_effort"):
+        model_config.validate_reasoning_controls("turbo", None)
+    with pytest.raises(ValueError, match="unsupported thinking"):
+        model_config.validate_reasoning_controls(None, "maybe")
+
+    bad_cfg = tmp_path / "models.json"
+    bad_cfg.write_text(
+        json.dumps({
+            "models": [{
+                "id": "bad",
+                "model": "bad-1",
+                "endpoint": "https://example.invalid/v1/chat/completions",
+                "api_key_env": "TEST_BAD_KEY",
+                "reasoning_effort": "low",
+                "thinking": "disabled",
+            }],
+            "search": [{
+                "id": "search-1",
+                "endpoint": "https://example.invalid/v1/search",
+                "api_key_env": "TEST_SEARCH_KEY",
+            }],
+        }),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="conflicting reasoning_effort and thinking"):
+        model_config.load(bad_cfg)
+
+    monkeypatch.setenv("TEST_BAD_KEY", "test-bad-key")
+    with pytest.raises(ValueError, match="conflicting reasoning_effort and thinking"):
+        model_invocation.ask_model(
+            {
+                "id": "bad",
+                "model": "bad-1",
+                "endpoint": "https://example.invalid/v1/chat/completions",
+                "key_env": "TEST_BAD_KEY",
+                "reasoning_effort": "low",
+                "thinking": "disabled",
+            },
+            "hello",
+            transport=lambda *_a: (200, {}),
+        )
+
+
+def test_p2_4_status_cooldown_active_jobs_and_dynamic_windows_xml(tmp_path: Path):
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    prep_dir = state_root / "preparation-jobs"
+    deliv_dir = state_root / "delivery-jobs"
+    prep_dir.mkdir(parents=True)
+    deliv_dir.mkdir(parents=True)
+    (prep_dir / "prepjob_active.json").write_text(
+        json.dumps({"job_id": "prepjob_active", "state": "preparing"}), encoding="utf-8"
+    )
+    (deliv_dir / "deliveryjob_corrupt.json").write_text("{corrupt json", encoding="utf-8")
+
+    now_dt = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
+    (state_root / "iqs-background-runs.jsonl").write_text(
+        json.dumps({
+            "finished_at": "2026-12-16T08:00:00Z",
+            "companies": [{"entity_id": "ENT_COOLED", "status": "failed"}],
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {"members": [{"entity_id": "ENT_COOLED", "membership_status": "active"}]}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    status = bw.read_iqs_background_status(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now_dt,
+    )
+    assert status["cooled_down_count"] == 1
+    assert len(status["active_preparation_jobs"]) == 1
+    assert status["active_preparation_jobs"][0]["state"] == "preparing"
+    assert len(status["active_delivery_jobs"]) == 1
+    assert status["active_delivery_jobs"][0]["state"] == "needs_original_inspection"
+
+    busy = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now_dt,
+    )
+    assert busy["status"] == "dashboard_busy"
+    assert busy["active_preparation_jobs"] == 1
+    assert busy["active_delivery_jobs"] == 1
+
+    # Fractional tick_seconds preserves 0.5 (never truncates to 0) & scales ExecutionTimeLimit dynamically
+    xml_frac = bw.render_windows_task_xml(
+        script_path=tmp_path / "worker.py",
+        dashboard_config_path=config_path,
+        python_executable=tmp_path / "python.exe",
+        tick_seconds=0.5,
+        start_boundary="2026-12-16T10:00:00",
+    )
+    root_frac = xml_et.fromstring(xml_frac)
+    assert "--tick-seconds 0.5" in (root_frac.findtext("t:Actions/t:Exec/t:Arguments", namespaces=_TASK_NS) or "")
+    assert root_frac.findtext("t:Settings/t:ExecutionTimeLimit", namespaces=_TASK_NS) == "PT45M"
+
+    xml_long = bw.render_windows_task_xml(
+        script_path=tmp_path / "worker.py",
+        dashboard_config_path=config_path,
+        python_executable=tmp_path / "python.exe",
+        tick_seconds=3600.0,
+        start_boundary="2026-12-16T10:00:00",
+    )
+    root_long = xml_et.fromstring(xml_long)
+    assert "--tick-seconds 3600" in (root_long.findtext("t:Actions/t:Exec/t:Arguments", namespaces=_TASK_NS) or "")
+    assert root_long.findtext("t:Settings/t:ExecutionTimeLimit", namespaces=_TASK_NS) == "PT85M"

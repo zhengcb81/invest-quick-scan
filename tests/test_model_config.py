@@ -23,11 +23,18 @@ def test_minimax_model_is_canonical_and_single_sourced():
 
 def test_routes_preserve_existing_models_and_rates():
     routes = model_config.routes()
-    assert set(routes) == {"minimax", "mimo", "mimo_pro", "deepseek"}
+    assert set(routes) == {"minimax", "glm", "mimo", "mimo_pro", "deepseek"}
     assert routes["deepseek"]["model"] == "deepseek-flash"
     assert routes["deepseek"]["endpoint"] == "https://api.deepseek.com/chat/completions"
     assert routes["minimax"]["key_env"] == "MINIMAX_API_KEY"
     assert routes["minimax"]["input_rate"] == 0.6
+    assert routes["minimax"]["reasoning_effort"] == "low"
+    assert routes["glm"]["model"] == "glm-5.3-flash"
+    assert routes["glm"]["endpoint"] == "https://api.z.ai/api/coding/paas/v4/chat/completions"
+    assert routes["glm"]["key_env"] == "ZAI_API_KEY"
+    assert routes["glm"]["reasoning_effort"] == "low"
+    assert routes["mimo"]["model"] == "mimo-v2.6-flash"
+    assert routes["mimo"]["thinking"] == "disabled"
     assert routes["mimo_pro"]["model"] == "mimo-v2.6-pro"
 
 

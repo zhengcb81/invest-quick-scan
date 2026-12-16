@@ -13,6 +13,7 @@ import warnings
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
@@ -57,6 +58,30 @@ PUBLIC_API_EXPORTS = frozenset({
     "question_field_id", "observation_metadata", "metric_coordinate",
     "validate_metric_coordinates",
 })
+
+
+_SENSITIVE_URL_QUERY_KEYS = frozenset({
+    "api_key",
+    "apikey",
+    "token",
+    "access_token",
+    "secret",
+    "password",
+    "authorization",
+    "key",
+})
+
+
+def _valid_public_evidence_url(value):
+    if not valid_url(value):
+        return False
+    parsed = urlsplit(value)
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    for query_key, _ in parse_qsl(parsed.query, keep_blank_values=True):
+        if query_key.strip().lower() in _SENSITIVE_URL_QUERY_KEYS:
+            return False
+    return True
 
 
 def digest(value):
@@ -195,7 +220,7 @@ def validate_content(
             raise ValueError("conflicting duplicate evidence id")
         evidence_by_id[entry["id"]] = entry
     for e in answer['evidence']:
-        if not valid_url(e['url']) or (e['published_at'] is not None and e['published_at'] > cutoff):
+        if not _valid_public_evidence_url(e['url']) or (e['published_at'] is not None and e['published_at'] > cutoff):
             raise ValueError('invalid URL or future source')
     values = answer['metrics'] + [m for i in answer['items'] for m in i['metrics']]
     for item in answer['items']:

@@ -13,6 +13,31 @@ API_PROTOCOL = "iqs.model-route-config-api/1.0.0"
 PUBLIC_API_EXPORTS = frozenset({
     "API_PROTOCOL", "PUBLIC_API_EXPORTS", "load", "models", "search", "get", "routes", "credential_presence", "draft_routes",
 })
+ALLOWED_REASONING_EFFORTS = frozenset({"none", "minimal", "low", "medium", "high"})
+ALLOWED_THINKING_STRINGS = frozenset({"disabled", "enabled"})
+
+
+def validate_reasoning_controls(reasoning_effort, thinking) -> None:
+    """Validate optional reasoning/thinking controls and reject conflicting pairs."""
+    if reasoning_effort is not None:
+        if not isinstance(reasoning_effort, str) or reasoning_effort not in ALLOWED_REASONING_EFFORTS:
+            raise ValueError(f"unsupported reasoning_effort: {reasoning_effort!r}")
+    if thinking is not None:
+        if isinstance(thinking, bool):
+            pass
+        elif isinstance(thinking, str) and thinking in ALLOWED_THINKING_STRINGS:
+            pass
+        elif (
+            isinstance(thinking, dict)
+            and set(thinking) == {"type"}
+            and isinstance(thinking.get("type"), str)
+            and thinking["type"] in ALLOWED_THINKING_STRINGS
+        ):
+            pass
+        else:
+            raise ValueError(f"unsupported thinking control: {thinking!r}")
+    if reasoning_effort is not None and thinking is not None:
+        raise ValueError("conflicting reasoning_effort and thinking controls")
 
 
 def load(path: Path | None = None) -> dict:
@@ -28,6 +53,8 @@ def load(path: Path | None = None) -> dict:
     ids = [m["id"] for m in models]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate model id")
+    for item in models:
+        validate_reasoning_controls(item.get("reasoning_effort"), item.get("thinking"))
     return document
 
 

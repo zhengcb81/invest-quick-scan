@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 
+from .model_config import validate_reasoning_controls
 from .provider_transport import post_json
 
 API_PROTOCOL = "iqs.model-invocation-api/1.0.0"
@@ -13,6 +14,9 @@ PUBLIC_API_EXPORTS = frozenset({
 
 
 def ask_model(provider: dict, prompt: str, max_tokens: int = 1200, *, transport=None) -> dict:
+    reasoning_effort = provider.get("reasoning_effort")
+    thinking = provider.get("thinking")
+    validate_reasoning_controls(reasoning_effort, thinking)
     key = os.environ.get(provider["key_env"], "")
     if not key:
         return {"error": "model_missing_credentials:" + provider["key_env"]}
@@ -22,18 +26,17 @@ def ask_model(provider: dict, prompt: str, max_tokens: int = 1200, *, transport=
         "temperature": 0,
         "max_tokens": max_tokens,
     }
-    reasoning_effort = provider.get("reasoning_effort")
-    if isinstance(reasoning_effort, str) and reasoning_effort.strip():
-        body["reasoning_effort"] = reasoning_effort.strip()
-    thinking = provider.get("thinking")
-    if isinstance(thinking, str) and thinking.strip():
-        body["thinking"] = {"type": thinking.strip()}
-    elif isinstance(thinking, dict) and thinking:
-        body["thinking"] = dict(thinking)
-    elif thinking is False:
-        body["thinking"] = {"type": "disabled"}
-    elif thinking is True:
-        body["thinking"] = {"type": "enabled"}
+    if reasoning_effort is not None:
+        body["reasoning_effort"] = reasoning_effort
+    if thinking is not None:
+        if isinstance(thinking, str):
+            body["thinking"] = {"type": thinking}
+        elif isinstance(thinking, dict):
+            body["thinking"] = dict(thinking)
+        elif thinking is False:
+            body["thinking"] = {"type": "disabled"}
+        elif thinking is True:
+            body["thinking"] = {"type": "enabled"}
     status, payload = (transport or post_json)(provider["endpoint"], key, body, 90)
     if status == 0:
         marker = (payload or {}).get("error") if isinstance(payload, dict) else None
