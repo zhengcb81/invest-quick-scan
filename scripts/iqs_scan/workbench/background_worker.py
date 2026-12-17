@@ -1526,7 +1526,7 @@ def run_iqs_background_tick(
                                         any_failed = True
                                         error_code = f"child_exit_{exit_code}"
                                         all_bundle_delivered = False
-                                        break
+                                        continue
 
                                 delivery = deliver(
                                     bundle_id,

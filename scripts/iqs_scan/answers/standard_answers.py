@@ -102,11 +102,16 @@ def visible_answer_schema(schema):
     # transport's byte ceiling bounds resources; these must not discard a paid
     # answer. Identifier bounds, types, enums and financial coordinates remain.
     prose = {"summary", "unit_detail", "definition", "description", "claim",
-             "counterevidence", "reason", "title", "name", "segment"}
+             "counterevidence", "reason", "title", "name", "segment",
+             "watch_triggers", "missing_fields"}
 
     def relax(node, field=None):
         if isinstance(node, dict):
-            if field == "items":
+            schema_type = node.get("type")
+            is_array = schema_type == "array" or (
+                isinstance(schema_type, list) and "array" in schema_type
+            )
+            if is_array:
                 node.pop("maxItems", None)
             if field in prose:
                 node.pop("maxLength", None)
