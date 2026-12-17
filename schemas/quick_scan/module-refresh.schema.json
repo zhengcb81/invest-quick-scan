@@ -114,6 +114,12 @@
       "type": "integer",
       "minimum": 1
     },
+    "cache_clock": {
+      "enum": [
+        "information_as_of",
+        "successful_scan"
+      ]
+    },
     "now": {
       "type": "string",
       "format": "date-time"
@@ -208,6 +214,45 @@
           "next_retry_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "cache_clock": {
+            "enum": [
+              "information_as_of",
+              "successful_scan"
+            ]
+          },
+          "cache_started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cache_valid_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "information_as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
