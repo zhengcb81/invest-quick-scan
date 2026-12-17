@@ -1764,3 +1764,505 @@ def test_p2_new_2_multi_bundle_timeout_after_first_bundle_drain_reports_delivere
     assert len(res["companies"]) == 1
     assert res["companies"][0]["status"] == "timed_out"
     assert res["companies"][0]["delivered"] is False
+
+
+# ---------------------------------------------------------------------------
+# 10. 90-day TTL freshness, question-bank upgrade detection & multi-stage queue
+# ---------------------------------------------------------------------------
+_FACT_PKG_ID = "pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129"
+
+
+def _create_observations_db(path: Path, rows: list[tuple[str, str, str, str, dict[str, Any]]]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path)
+    try:
+        conn.execute(
+            """
+            CREATE TABLE quick_scan_observation (
+                observation_id TEXT PRIMARY KEY,
+                entity_id TEXT NOT NULL,
+                question_id TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                answer_status TEXT NOT NULL,
+                payload_json TEXT NOT NULL
+            )
+            """
+        )
+        conn.executemany(
+            """
+            INSERT INTO quick_scan_observation (
+                observation_id, entity_id, question_id, observed_at, answer_status, payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    f"obs_{idx}_{eid}_{qid}",
+                    eid,
+                    qid,
+                    obs_at,
+                    status,
+                    json.dumps(payload, ensure_ascii=False),
+                )
+                for idx, (eid, qid, obs_at, status, payload) in enumerate(rows)
+            ],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return path
+
+
+def _sample_routing_profile(entity_id: str, *, industry: str = "materials") -> dict[str, Any]:
+    return {
+        "entity_id": entity_id,
+        "label": f"Synthetic {entity_id}",
+        "verified_facts": [
+            {
+                "module_id": "operating",
+                "confidence": "high",
+                "evidence_type": "operating_economics",
+                "rationale": "Operating manufacturer",
+                "sources": [
+                    {
+                        "title": "Filing",
+                        "url": "https://example.invalid/operating",
+                        "published_at": "2026-12-01",
+                        "entity_id": entity_id,
+                        "claim": "operating",
+                    }
+                ],
+            },
+            {
+                "module_id": industry,
+                "confidence": "high",
+                "evidence_type": "business_activity",
+                "materiality": {"revenue_share": 0.8},
+                "rationale": f"Primary {industry} business",
+                "sources": [
+                    {
+                        "title": "Filing",
+                        "url": f"https://example.invalid/{industry}",
+                        "published_at": "2026-12-01",
+                        "entity_id": entity_id,
+                        "claim": industry,
+                    }
+                ],
+            },
+            {
+                "module_id": "mature",
+                "confidence": "high",
+                "evidence_type": "lifecycle_mature",
+                "rationale": "Mature issuer",
+                "sources": [
+                    {
+                        "title": "Filing",
+                        "url": "https://example.invalid/mature",
+                        "published_at": "2026-12-01",
+                        "entity_id": entity_id,
+                        "claim": "mature",
+                    }
+                ],
+            },
+        ],
+    }
+
+
+def _obs_rows_for_questions(
+    entity_id: str,
+    hashes: dict[str, tuple[str, str]],
+    *,
+    observed_at: str,
+    pkg_id: str,
+    release_id: str,
+    override_hashes: dict[str, tuple[str, str]] | None = None,
+    override_times: dict[str, str] | None = None,
+    skip_qids: set[str] | None = None,
+) -> list[tuple[str, str, str, str, dict[str, Any]]]:
+    rows: list[tuple[str, str, str, str, dict[str, Any]]] = []
+    for qid, (def_sha, sem_sha) in hashes.items():
+        if skip_qids and qid in skip_qids:
+            continue
+        if override_hashes and qid in override_hashes:
+            def_sha, sem_sha = override_hashes[qid]
+        ts = override_times.get(qid, observed_at) if override_times else observed_at
+        rows.append((
+            entity_id,
+            qid,
+            ts,
+            "scored" if not qid.startswith("FACT_") else "answered",
+            {
+                "module_package_id": pkg_id,
+                "module_release_id": release_id,
+                "question_definition_sha256": def_sha,
+                "question_semantic_sha256": sem_sha,
+            },
+        ))
+    return rows
+
+
+def test_ttl_90d_expiry_and_question_bank_upgrade_detection(tmp_path: Path):
+    catalog = bw.load_active_question_bank_catalog(ROOT, module_package_id=_FACT_PKG_ID)
+    assert catalog is not None
+    assert len(catalog["basic_question_ids"]) == 36
+    assert catalog["has_fact_bank"] is True
+    assert len(catalog["general_fact_ids"]) == 24
+
+    now = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
+    fresh_ts = "2026-09-20T12:00:00Z"     # 88 days ago -> FRESH within 90d (2160h)
+    expired_ts = "2026-09-16T12:00:00Z"   # 92 days ago -> EXPIRED (>90d)
+    recent_ts = "2026-12-16T12:00:00Z"    # 1 day ago
+
+    rows: list[tuple[str, str, str, str, dict[str, Any]]] = []
+    # ENT_FRESH: 36/36 scanned 88 days ago with current hashes -> COMPLETE
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_FRESH",
+            catalog["basic_hashes"],
+            observed_at=fresh_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        )
+    )
+    # ENT_EXPIRED_ALL: 36/36 scanned 92 days ago -> stale_or_upgraded, full bank refresh (question_ids=None)
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_EXPIRED_ALL",
+            catalog["basic_hashes"],
+            observed_at=expired_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        )
+    )
+    # ENT_UPGRADED_2Q: 36/36 scanned 1 day ago, but IQS_01 def_sha & PORTER_02 sem_sha changed -> re-queue ONLY 2q
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_UPGRADED_2Q",
+            catalog["basic_hashes"],
+            observed_at=recent_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+            override_hashes={
+                "IQS_01": ("old_def_sha", catalog["basic_hashes"]["IQS_01"][1]),
+                "PORTER_02": (catalog["basic_hashes"]["PORTER_02"][0], "old_sem_sha"),
+            },
+        )
+    )
+    # ENT_PARTIAL_EXPIRED: 34 fresh + 2 expired -> re-queue ONLY those 2q
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_PARTIAL_EXPIRED",
+            catalog["basic_hashes"],
+            observed_at=recent_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+            override_times={"IQS_05": expired_ts, "DUPONT_01": expired_ts},
+        )
+    )
+
+    obs_db = _create_observations_db(tmp_path / "scan_observations.sqlite", rows)
+    loaded = bw.read_latest_entity_observations(obs_db)
+    assert loaded is not None
+
+    class FakeOwner:
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": eid, "membership_status": "active"}
+                    for eid in ("ENT_FRESH", "ENT_EXPIRED_ALL", "ENT_UPGRADED_2Q", "ENT_PARTIAL_EXPIRED")
+                ]
+            }
+
+        def coverage(self):
+            return {}
+
+    selection = bw.select_background_candidates(
+        FakeOwner(),
+        universe_id="UNI_TEST",
+        stage="basic",
+        ttl_hours=2160,
+        now_utc=now,
+        observations_by_entity=loaded,
+        question_catalog=catalog,
+    )
+    assert selection["active_stage"] == "basic"
+    assert selection["scanned_complete"] == 1
+    assert selection["stale_or_upgraded_count"] == 3
+    assert selection["eligible_entity_ids"] == ["ENT_EXPIRED_ALL", "ENT_PARTIAL_EXPIRED", "ENT_UPGRADED_2Q"]
+
+    plans = {p["entity_id"]: p for p in selection["eligible_plans"]}
+    assert plans["ENT_EXPIRED_ALL"]["question_ids"] is None  # all 36 expired -> full basic
+    assert plans["ENT_EXPIRED_ALL"]["expired_count"] == 36
+    assert set(plans["ENT_PARTIAL_EXPIRED"]["question_ids"]) == {"IQS_05", "DUPONT_01"}
+    assert plans["ENT_PARTIAL_EXPIRED"]["expired_count"] == 2
+    assert set(plans["ENT_UPGRADED_2Q"]["question_ids"]) == {"IQS_01", "PORTER_02"}
+    assert plans["ENT_UPGRADED_2Q"]["upgraded_count"] == 2
+
+
+def test_multistage_auto_progression_basic_to_specialized_to_facts_to_complete(tmp_path: Path):
+    catalog = bw.load_active_question_bank_catalog(ROOT, module_package_id=_FACT_PKG_ID)
+    assert catalog is not None
+    now = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
+    fresh_ts = "2026-12-16T12:00:00Z"
+
+    routing_profiles = {
+        "prof_alpha": _sample_routing_profile("ENT_ALPHA", industry="materials"),
+    }
+    spec_alpha = bw._resolve_entity_profile_spec(
+        "ENT_ALPHA", "prof_alpha", routing_profiles["prof_alpha"], catalog
+    )
+    assert spec_alpha is not None
+    assert len(spec_alpha["specialized_question_ids"]) == 12
+    assert len(spec_alpha["fact_ids"]) == 27  # 24 general + OPERATING + MATERIALS + MATURE
+
+    class FakeOwner:
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": "ENT_ALPHA", "membership_status": "active"},
+                    {"entity_id": "ENT_BETA", "membership_status": "active"},
+                ]
+            }
+
+        def coverage(self):
+            return {}
+
+    # Phase 1: ENT_BETA missing basic -> auto stays in Stage 1 (basic)
+    rows_p1 = _obs_rows_for_questions(
+        "ENT_ALPHA",
+        catalog["basic_hashes"],
+        observed_at=fresh_ts,
+        pkg_id=catalog["module_package_id"],
+        release_id=catalog["module_release_id"],
+    )
+    obs_p1 = bw.read_latest_entity_observations(_create_observations_db(tmp_path / "p1.sqlite", rows_p1))
+    sel1 = bw.select_background_candidates(
+        FakeOwner(),
+        universe_id="UNI_TEST",
+        stage="auto",
+        ttl_hours=2160,
+        now_utc=now,
+        observations_by_entity=obs_p1,
+        question_catalog=catalog,
+        routing_profiles=routing_profiles,
+    )
+    assert sel1["active_stage"] == "basic"
+    assert sel1["eligible_entity_ids"] == ["ENT_BETA"]
+    assert sel1["stages"]["basic"]["complete_count"] == 1
+    assert sel1["stages"]["specialized"]["applicable_entities"] == 1
+    assert sel1["stages"]["facts"]["applicable_entities"] == 2
+
+    # Phase 2: Both complete fresh basic -> auto advances to Stage 2 (specialized) for ENT_ALPHA
+    rows_p2 = [
+        *rows_p1,
+        *_obs_rows_for_questions(
+            "ENT_BETA",
+            catalog["basic_hashes"],
+            observed_at=fresh_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        ),
+    ]
+    obs_p2 = bw.read_latest_entity_observations(_create_observations_db(tmp_path / "p2.sqlite", rows_p2))
+    sel2 = bw.select_background_candidates(
+        FakeOwner(),
+        universe_id="UNI_TEST",
+        stage="auto",
+        ttl_hours=2160,
+        now_utc=now,
+        observations_by_entity=obs_p2,
+        question_catalog=catalog,
+        routing_profiles=routing_profiles,
+    )
+    assert sel2["active_stage"] == "specialized"
+    assert sel2["eligible_entity_ids"] == ["ENT_ALPHA"]
+    plan2 = sel2["eligible_plans"][0]
+    assert plan2["mode"] == "full"
+    assert plan2["profile_id"] == "prof_alpha"
+    assert len(plan2["question_ids"]) == 12
+    assert all(not q.startswith(("IQS_", "DUPONT_", "PORTER_")) for q in plan2["question_ids"])
+
+    # Phase 3: ENT_ALPHA also completes fresh specialized -> auto advances to Stage 3 (facts), chunked to 15
+    rows_p3 = [
+        *rows_p2,
+        *_obs_rows_for_questions(
+            "ENT_ALPHA",
+            spec_alpha["specialized_hashes"],
+            observed_at=fresh_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        ),
+    ]
+    obs_p3 = bw.read_latest_entity_observations(_create_observations_db(tmp_path / "p3.sqlite", rows_p3))
+    sel3 = bw.select_background_candidates(
+        FakeOwner(),
+        universe_id="UNI_TEST",
+        stage="auto",
+        ttl_hours=2160,
+        facts_batch_size=15,
+        now_utc=now,
+        observations_by_entity=obs_p3,
+        question_catalog=catalog,
+        routing_profiles=routing_profiles,
+    )
+    assert sel3["active_stage"] == "facts"
+    assert sel3["eligible_entity_ids"] == ["ENT_ALPHA", "ENT_BETA"]
+    plans3 = {p["entity_id"]: p for p in sel3["eligible_plans"]}
+    assert plans3["ENT_ALPHA"]["mode"] == "full"
+    assert plans3["ENT_ALPHA"]["profile_id"] == "prof_alpha"
+    assert plans3["ENT_ALPHA"]["question_ids"] == spec_alpha["fact_ids"][:15]
+    assert plans3["ENT_BETA"]["mode"] == "full"
+    assert plans3["ENT_BETA"]["profile_id"] is None
+    assert plans3["ENT_BETA"]["question_ids"] == catalog["general_fact_ids"][:15]
+
+    # Phase 4: Both complete fresh facts -> active_stage == "complete", 0 eligible
+    rows_p4 = [
+        *rows_p3,
+        *_obs_rows_for_questions(
+            "ENT_ALPHA",
+            spec_alpha["fact_hashes"],
+            observed_at=fresh_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        ),
+        *_obs_rows_for_questions(
+            "ENT_BETA",
+            catalog["general_fact_hashes"],
+            observed_at=fresh_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        ),
+    ]
+    obs_p4 = bw.read_latest_entity_observations(_create_observations_db(tmp_path / "p4.sqlite", rows_p4))
+    sel4 = bw.select_background_candidates(
+        FakeOwner(),
+        universe_id="UNI_TEST",
+        stage="auto",
+        ttl_hours=2160,
+        now_utc=now,
+        observations_by_entity=obs_p4,
+        question_catalog=catalog,
+        routing_profiles=routing_profiles,
+    )
+    assert sel4["active_stage"] == "complete"
+    assert sel4["eligible_entity_ids"] == []
+    assert sel4["stages"]["basic"]["complete_count"] == 2
+    assert sel4["stages"]["specialized"]["complete_count"] == 1
+    assert sel4["stages"]["facts"]["complete_count"] == 2
+
+
+def test_stage_scoped_cooldown_and_release_invalidated_cached_skip(tmp_path: Path):
+    state_root = tmp_path / "state"
+    state_root.mkdir(parents=True)
+    now = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
+    history = [
+        {
+            "finished_at": "2026-12-16T12:00:00Z",
+            "active_stage": "basic",
+            "module_release_id": "modrel_old",
+            "companies": [
+                {"entity_id": "ENT_A", "stage": "basic", "status": "failed"},
+                {"entity_id": "ENT_B", "stage": "basic", "status": "cached", "module_release_id": "modrel_old"},
+            ],
+        }
+    ]
+    (state_root / "iqs-background-runs.jsonl").write_text(
+        "\n".join(json.dumps(h) for h in history) + "\n", encoding="utf-8"
+    )
+    # Cooldown in basic does NOT block specialized or facts!
+    assert bw.cooled_down_entities(state_root, now_utc=now, stage="basic") == {"ENT_A"}
+    assert bw.cooled_down_entities(state_root, now_utc=now, stage="specialized") == set()
+    assert bw.cooled_down_entities(state_root, now_utc=now, stage="facts") == set()
+
+    # Cached skip applies under same release, but invalidates when bank upgrades to modrel_new!
+    assert bw.recently_cached_entities(
+        state_root, now_utc=now, stage="basic", active_release_id="modrel_old"
+    ) == {"ENT_B"}
+    assert bw.recently_cached_entities(
+        state_root, now_utc=now, stage="basic", active_release_id="modrel_new"
+    ) == set()
+    assert bw.recently_cached_entities(
+        state_root, now_utc=now, stage="specialized", active_release_id="modrel_old"
+    ) == set()
+
+
+def test_tick_reads_owner_ttl_and_forwards_profile_and_subset_for_specialized(tmp_path: Path):
+    catalog = bw.load_active_question_bank_catalog(ROOT, module_package_id=_FACT_PKG_ID)
+    assert catalog is not None
+    now = datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
+    fresh_ts = "2026-12-16T12:00:00Z"
+
+    routing_profiles = {
+        "prof_ent1": _sample_routing_profile("ENT_1", industry="semiconductors"),
+    }
+    config_path, state_root = _write_dashboard_config(
+        tmp_path,
+        prepare_extra={
+            "module_package_id": _FACT_PKG_ID,
+            "routing_profiles": routing_profiles,
+        },
+    )
+    # Write 90-day policy (2160h) under owner-workspace/config/quick_scan_refresh.json
+    ws_root = tmp_path / "workspace"
+    (ws_root / "config").mkdir(parents=True, exist_ok=True)
+    (ws_root / "config" / "quick_scan_refresh.json").write_text(
+        json.dumps({"ttl_hours": 2160}), encoding="utf-8"
+    )
+    obs_db = ws_root / "data" / "quick_scan" / "scan_observations.sqlite"
+    _create_observations_db(
+        obs_db,
+        _obs_rows_for_questions(
+            "ENT_1",
+            catalog["basic_hashes"],
+            observed_at=fresh_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        ),
+    )
+
+    seen_requests: list[dict[str, Any]] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {"members": [{"entity_id": "ENT_1", "membership_status": "active"}]}
+        def coverage(self):
+            return {}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, req):
+            seen_requests.append(dict(req))
+            return {"preview_id": "prepare_" + "a" * 32, "preview_token": "tok", "can_apply": True, "gaps": []}
+        def apply(self, _req):
+            return {"status": "cached"}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        iqs_root=ROOT,
+        owner_factory=FakeOwner,
+        prepare_factory=FakePrepare,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now,
+    )
+    assert res["ttl_hours"] == 2160
+    assert res["active_stage"] == "specialized"
+    assert len(seen_requests) == 1
+    req = seen_requests[0]
+    assert req["entity_id"] == "ENT_1"
+    assert req["mode"] == "full"
+    assert req["profile_id"] == "prof_ent1"
+    assert len(req["question_ids"]) == 12
+    assert res["companies"][0]["stage"] == "specialized"
+    assert res["companies"][0]["profile_id"] == "prof_ent1"
+    assert res["companies"][0]["requested_question_count"] == 12
+    _assert_no_paths_or_secrets(res, forbidden_tokens=[str(tmp_path), str(ROOT)])

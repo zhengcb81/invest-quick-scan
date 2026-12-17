@@ -33,7 +33,11 @@ from xml.etree import ElementTree as xml_et
 
 from iqs_scan import REPO_ROOT
 
+from ..foundation import module_contract as _module_contract
 from ..foundation.api import atomic_write_json
+from ..questions import api as _questions_api
+from ..questions import module_registry as _module_registry
+from ..questions import question_sets as _question_sets
 from .dashboard_batches import BatchGateway
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .dashboard_execution import ExecutionGateway
@@ -45,18 +49,27 @@ from .dashboard_service import DashboardService
 
 __all__ = [
     "CLEAN_EXIT_STATUSES",
+    "DEFAULT_FACTS_BATCH_SIZE",
+    "DEFAULT_STAGE",
     "DEFAULT_TARGET_QUESTIONS",
+    "DEFAULT_TTL_HOURS",
     "DEFAULT_WINDOWS_TASK_NAME",
     "REPORT_SCHEMA_VERSION",
+    "STAGE_ORDER",
     "STATUS_SCHEMA_VERSION",
+    "VALID_STAGES",
     "cooled_down_entities",
     "install_windows_task",
+    "load_active_question_bank_catalog",
     "main",
     "read_exportable_delivery_scopes",
     "read_iqs_background_status",
+    "read_latest_entity_observations",
+    "read_owner_refresh_ttl_hours",
     "read_work_db_daily_utc_spend_micros",
     "recently_cached_entities",
     "render_windows_task_xml",
+    "resolve_observations_db_path",
     "resolve_work_db_path",
     "run_iqs_background_tick",
     "select_background_candidates",
@@ -69,6 +82,11 @@ STATUS_SCHEMA_VERSION = "iqs-bg-worker-status/1"
 REPORT_SCHEMA_VERSION = "iqs-bg-worker-report/1"
 DEFAULT_WINDOWS_TASK_NAME = r"\InvestQuickScan-Background-Worker"
 DEFAULT_TARGET_QUESTIONS = 36
+DEFAULT_TTL_HOURS = 2160
+DEFAULT_STAGE = "auto"
+STAGE_ORDER = ("basic", "specialized", "facts")
+VALID_STAGES = ("auto", *STAGE_ORDER)
+DEFAULT_FACTS_BATCH_SIZE = 30
 USD_MICROS = 1_000_000
 
 CLEAN_EXIT_STATUSES = frozenset({
@@ -277,6 +295,429 @@ def resolve_work_db_path(config: Mapping[str, Any]) -> Path | None:
         if candidate.is_file():
             return candidate
     return runtime_candidates[0] if runtime_candidates else None
+
+
+def resolve_observations_db_path(config: Mapping[str, Any]) -> Path | None:
+    """Locate StockWiki's ``scan_observations.sqlite`` without creating files."""
+    raw_ws = config.get("workspace_root")
+    if isinstance(raw_ws, str) and raw_ws.strip():
+        return Path(raw_ws.strip()) / "data" / "quick_scan" / "scan_observations.sqlite"
+    return None
+
+
+def read_owner_refresh_ttl_hours(
+    config: Mapping[str, Any],
+    *,
+    default_ttl_hours: int = DEFAULT_TTL_HOURS,
+) -> int:
+    """Read ``ttl_hours`` from ``owner-workspace/config/quick_scan_refresh.json``."""
+    _positive_int(default_ttl_hours, "default_ttl_hours")
+    raw_ws = config.get("workspace_root")
+    if isinstance(raw_ws, str) and raw_ws.strip():
+        policy = _read_json_if_file(Path(raw_ws.strip()) / "config" / "quick_scan_refresh.json")
+        if policy is not None:
+            raw_ttl = policy.get("ttl_hours")
+            if isinstance(raw_ttl, int) and not isinstance(raw_ttl, bool) and raw_ttl > 0:
+                return raw_ttl
+    return default_ttl_hours
+
+
+def read_latest_entity_observations(
+    obs_db_path: Path | str | None,
+) -> dict[str, dict[str, dict[str, Any]]] | None:
+    """Read the latest terminal observation per ``(entity_id, question_id)`` strictly read-only.
+
+    Returns ``None`` cleanly when ``scan_observations.sqlite`` does not exist or
+    lacks ``quick_scan_observation`` so synthetic/in-memory callers fall back to
+    ``owner.coverage()`` / ``owner.search()``.
+    """
+    if not obs_db_path:
+        return None
+    path = Path(obs_db_path)
+    if not path.is_file():
+        return None
+    placeholders = ",".join("?" for _ in _COMPLETED_FIELD_STATUSES)
+    conn = _open_readonly_sqlite(path)
+    with contextlib.closing(conn):
+        has_table = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
+        ).fetchone()
+        if has_table is None:
+            return None
+        rows = conn.execute(
+            "SELECT entity_id, question_id, observed_at, answer_status, payload_json "
+            "FROM quick_scan_observation "
+            f"WHERE answer_status IN ({placeholders})",
+            sorted(_COMPLETED_FIELD_STATUSES),
+        ).fetchall()
+
+    latest: dict[str, dict[str, dict[str, Any]]] = {}
+    for entity_id, question_id, observed_raw, answer_status, payload_raw in rows:
+        if not isinstance(entity_id, str) or not entity_id or not isinstance(question_id, str) or not question_id:
+            continue
+        obs_dt = _parse_utc_timestamp(observed_raw)
+        if obs_dt is None:
+            continue
+        entity_map = latest.setdefault(entity_id, {})
+        prev = entity_map.get(question_id)
+        if prev is not None and prev["observed_at"] >= obs_dt:
+            continue
+        def_sha: str | None = None
+        sem_sha: str | None = None
+        pkg_id: str | None = None
+        rel_id: str | None = None
+        if isinstance(payload_raw, str) and payload_raw:
+            try:
+                payload = json.loads(payload_raw)
+            except ValueError:
+                payload = None
+            if isinstance(payload, Mapping):
+                raw_def = payload.get("question_definition_sha256")
+                raw_sem = payload.get("question_semantic_sha256")
+                raw_pkg = payload.get("module_package_id")
+                raw_rel = payload.get("module_release_id")
+                def_sha = raw_def if isinstance(raw_def, str) and raw_def else None
+                sem_sha = raw_sem if isinstance(raw_sem, str) and raw_sem else None
+                pkg_id = raw_pkg if isinstance(raw_pkg, str) and raw_pkg else None
+                rel_id = raw_rel if isinstance(raw_rel, str) and raw_rel else None
+        entity_map[question_id] = {
+            "observed_at": obs_dt,
+            "answer_status": str(answer_status),
+            "definition_sha256": def_sha,
+            "semantic_sha256": sem_sha,
+            "module_package_id": pkg_id,
+            "module_release_id": rel_id,
+        }
+    return latest
+
+
+def _default_basic_profile() -> dict[str, Any]:
+    return {
+        "company_type": None,
+        "industry_modules": [],
+        "stage": None,
+        "business_subtype": None,
+        "cycle_sensitive": None,
+        "overlays": [],
+        "diagnostic_modules": ["dupont", "porter"],
+        "investment_lenses": [],
+    }
+
+
+def load_active_question_bank_catalog(
+    iqs_root: Path | str,
+    *,
+    module_package_id: str | None = None,
+) -> dict[str, Any] | None:
+    """Load the active immutable question bank package and precompute canonical hashes.
+
+    Returns ``None`` cleanly when ``iqs_root`` has no published releases (e.g. a
+    synthetic temporary test workspace).
+    """
+    root = Path(iqs_root)
+    resolved_pkg = (
+        module_package_id.strip()
+        if isinstance(module_package_id, str) and module_package_id.strip()
+        else None
+    )
+    if resolved_pkg is None:
+        env_pkg = os.environ.get("IQS_MODULE_PACKAGE_ID", "").strip()
+        resolved_pkg = env_pkg or None
+    if resolved_pkg is None:
+        try:
+            resolved_pkg = _questions_api.resolve_default_routing_package_id(root=root)
+        except Exception:
+            _LOGGER.debug("Active routing package resolution unavailable under %s", root, exc_info=True)
+            return None
+    if not resolved_pkg:
+        return None
+    try:
+        package, modules, release, contexts = _module_registry.load_package(resolved_pkg, root=root)
+    except Exception:
+        _LOGGER.debug("Failed to load active question package %s", resolved_pkg, exc_info=True)
+        return None
+
+    basic_profile = _default_basic_profile()
+    basic_question_ids: list[str] = []
+    basic_hashes: dict[str, tuple[str, str]] = {}
+    for mod_id in ("common", "dupont", "porter"):
+        mod = modules.get(mod_id)
+        if not isinstance(mod, Mapping):
+            continue
+        for raw_q in sorted(mod.get("questions") or (), key=lambda item: str(item.get("id") or "")):
+            qid = raw_q.get("id")
+            if not isinstance(qid, str) or not qid:
+                continue
+            basic_question_ids.append(qid)
+            def_sha = _module_contract.question_definition_sha256(raw_q)
+            sem_sha = _question_sets.question_fingerprint(
+                {**raw_q, "module_id": mod_id},
+                basic_profile,
+                contexts,
+                package,
+                release,
+                "standard-1",
+            )
+            basic_hashes[qid] = (def_sha, sem_sha)
+
+    fact_bank = package.get("format_resources", {}).get(_module_registry.FACT_BANK_RESOURCE)
+    has_fact_bank = isinstance(fact_bank, Mapping) and bool(fact_bank.get("questions"))
+    general_fact_ids: list[str] = []
+    general_fact_hashes: dict[str, tuple[str, str]] = {}
+    if has_fact_bank:
+        general_selected = _question_sets.manifest_contract.select_fact_questions(
+            fact_bank, basic_profile, "full"
+        )
+        for fq in general_selected:
+            fid = fq.get("id")
+            if not isinstance(fid, str) or not fid:
+                continue
+            general_fact_ids.append(fid)
+            def_sha = _module_contract.question_definition_sha256(fq)
+            sem_sha = _question_sets.question_fingerprint(
+                fq, basic_profile, contexts, package, release, "standard-1"
+            )
+            general_fact_hashes[fid] = (def_sha, sem_sha)
+
+    return {
+        "module_package_id": str(package.get("package_id") or resolved_pkg),
+        "module_release_id": str(release.get("release_id") or package.get("release_id") or ""),
+        "package": package,
+        "modules": modules,
+        "release": release,
+        "contexts": contexts,
+        "basic_question_ids": basic_question_ids,
+        "basic_hashes": basic_hashes,
+        "fact_bank": fact_bank if has_fact_bank else None,
+        "has_fact_bank": has_fact_bank,
+        "general_fact_ids": general_fact_ids,
+        "general_fact_hashes": general_fact_hashes,
+    }
+
+
+def _resolve_entity_profile_spec(
+    entity_id: str,
+    profile_id: str,
+    profile_entry: Mapping[str, Any],
+    catalog: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """Derive specialized modules, profile context, and canonical question hashes in-memory."""
+    verified_facts = profile_entry.get("verified_facts")
+    if not isinstance(verified_facts, list) or not verified_facts:
+        return None
+    modules = catalog.get("modules")
+    if not isinstance(modules, Mapping):
+        return None
+    package = catalog["package"]
+    release = catalog["release"]
+    contexts = catalog["contexts"]
+
+    company_type: str | None = None
+    industry_modules: list[str] = []
+    stage: str | None = None
+    overlays: list[str] = []
+    diagnostics: set[str] = {"dupont", "porter"}
+    cycle_sensitive: bool | None = None
+    cycle_position = "unknown"
+    recovery_review = False
+    business_subtype: str | None = None
+
+    for fact in verified_facts:
+        if not isinstance(fact, Mapping):
+            continue
+        mid = fact.get("module_id")
+        if not isinstance(mid, str) or mid not in modules:
+            continue
+        conf = fact.get("confidence")
+        if conf not in {"high", "medium"}:
+            continue
+        kind = modules[mid].get("kind")
+        if kind == "types" and company_type is None:
+            company_type = mid
+        elif kind == "industries" and mid not in industry_modules:
+            industry_modules.append(mid)
+        elif kind == "stages":
+            if mid == "cyclical":
+                cycle_sensitive = True
+                raw_pos = fact.get("cycle_position")
+                if isinstance(raw_pos, str) and raw_pos:
+                    cycle_position = raw_pos
+            elif stage is None:
+                stage = mid
+        elif kind == "overlays" and mid not in overlays:
+            overlays.append(mid)
+        elif kind == "diagnostics":
+            diagnostics.add(mid)
+            if mid == "recovery":
+                recovery_review = True
+        if fact.get("evidence_type") == "business_cycle":
+            cycle_sensitive = True
+            raw_pos = fact.get("cycle_position")
+            if isinstance(raw_pos, str) and raw_pos:
+                cycle_position = raw_pos
+        raw_sub = fact.get("business_subtype")
+        if isinstance(raw_sub, str) and raw_sub.strip() and business_subtype is None:
+            business_subtype = raw_sub.strip()
+
+    industry_modules.sort()
+    overlays.sort()
+    # Router v2.5 only resolves specialized modules when type + stage are present
+    # (and operating/pre_revenue companies also require at least one industry module).
+    if company_type is None or stage is None:
+        return None
+    if company_type in {"operating", "pre_revenue"} and not industry_modules:
+        return None
+
+    # Mirror routing.py recovery_trigger rule (distressed / turnaround / declining / cycle downturn-trough-recovery).
+    if (
+        stage in {"turnaround", "declining"}
+        or "distressed" in overlays
+        or (cycle_sensitive and cycle_position in {"downturn", "trough", "recovery"})
+    ):
+        if "recovery" in modules:
+            diagnostics.add("recovery")
+            recovery_review = True
+
+    profile_context = {
+        "company_type": company_type,
+        "industry_modules": industry_modules,
+        "stage": stage,
+        "business_subtype": business_subtype,
+        "cycle_sensitive": cycle_sensitive,
+        "recovery_review": recovery_review,
+        "overlays": overlays,
+        "diagnostic_modules": sorted(diagnostics),
+        "investment_lenses": [],
+    }
+    specialized_module_ids: list[str] = [company_type, *industry_modules, stage]
+    if cycle_sensitive and "cyclical" in modules and "cyclical" not in specialized_module_ids:
+        specialized_module_ids.append("cyclical")
+    specialized_module_ids.extend(overlays)
+    for diag_id in sorted(diagnostics - {"dupont", "porter"}):
+        if diag_id in modules:
+            specialized_module_ids.append(diag_id)
+
+    specialized_qids: list[str] = []
+    specialized_hashes: dict[str, tuple[str, str]] = {}
+    for mod_id in specialized_module_ids:
+        mod = modules.get(mod_id)
+        if not isinstance(mod, Mapping):
+            continue
+        for raw_q in sorted(mod.get("questions") or (), key=lambda item: str(item.get("id") or "")):
+            qid = raw_q.get("id")
+            if not isinstance(qid, str) or not qid or qid in specialized_hashes:
+                continue
+            specialized_qids.append(qid)
+            def_sha = _module_contract.question_definition_sha256(raw_q)
+            sem_sha = _question_sets.question_fingerprint(
+                {**raw_q, "module_id": mod_id},
+                profile_context,
+                contexts,
+                package,
+                release,
+                "standard-1",
+            )
+            specialized_hashes[qid] = (def_sha, sem_sha)
+
+    fact_ids: list[str] = []
+    fact_hashes: dict[str, tuple[str, str]] = {}
+    fact_bank = catalog.get("fact_bank")
+    if isinstance(fact_bank, Mapping) and fact_bank.get("questions"):
+        selected_facts = _question_sets.manifest_contract.select_fact_questions(
+            fact_bank, profile_context, "full"
+        )
+        for fq in selected_facts:
+            fid = fq.get("id")
+            if not isinstance(fid, str) or not fid:
+                continue
+            fact_ids.append(fid)
+            def_sha = _module_contract.question_definition_sha256(fq)
+            sem_sha = _question_sets.question_fingerprint(
+                fq, profile_context, contexts, package, release, "standard-1"
+            )
+            fact_hashes[fid] = (def_sha, sem_sha)
+
+    return {
+        "entity_id": entity_id,
+        "profile_id": profile_id,
+        "profile_context": profile_context,
+        "specialized_module_ids": specialized_module_ids,
+        "specialized_question_ids": specialized_qids,
+        "specialized_hashes": specialized_hashes,
+        "fact_ids": fact_ids,
+        "fact_hashes": fact_hashes,
+    }
+
+
+def _index_entity_routing_profiles(
+    routing_profiles: Mapping[str, Any] | None,
+) -> dict[str, tuple[str, Mapping[str, Any]]]:
+    indexed: dict[str, tuple[str, Mapping[str, Any]]] = {}
+    if not isinstance(routing_profiles, Mapping):
+        return indexed
+    for profile_id in sorted(routing_profiles):
+        entry = routing_profiles[profile_id]
+        if not isinstance(profile_id, str) or not profile_id.strip() or not isinstance(entry, Mapping):
+            continue
+        eid = entry.get("entity_id")
+        if isinstance(eid, str) and eid.strip() and eid not in indexed:
+            indexed[eid] = (profile_id, entry)
+    return indexed
+
+
+def _evaluate_question_freshness(
+    question_ids: Sequence[str],
+    entity_obs: Mapping[str, Mapping[str, Any]] | None,
+    *,
+    expected_hashes: Mapping[str, tuple[str, str]] | None,
+    cutoff_utc: datetime,
+) -> dict[str, Any]:
+    """Classify each target question as fresh, missing, expired (>TTL), or upgraded (bank hash mismatch)."""
+    obs_map = entity_obs or {}
+    fresh: list[str] = []
+    missing: list[str] = []
+    expired: list[str] = []
+    upgraded: list[str] = []
+    needed: list[str] = []
+    for qid in question_ids:
+        obs = obs_map.get(qid)
+        if obs is None:
+            missing.append(qid)
+            needed.append(qid)
+            continue
+        exp = expected_hashes.get(qid) if expected_hashes is not None else None
+        if exp is not None:
+            exp_def, exp_sem = exp
+            obs_def = obs.get("definition_sha256")
+            obs_sem = obs.get("semantic_sha256")
+            if (obs_def and obs_def != exp_def) or (obs_sem and obs_sem != exp_sem):
+                upgraded.append(qid)
+                needed.append(qid)
+                continue
+        obs_dt = obs.get("observed_at")
+        if not isinstance(obs_dt, datetime) or obs_dt < cutoff_utc:
+            expired.append(qid)
+            needed.append(qid)
+            continue
+        fresh.append(qid)
+
+    if not needed:
+        bucket = "complete"
+    elif not fresh and not expired and not upgraded:
+        bucket = "unscanned"
+    elif missing:
+        bucket = "incomplete"
+    else:
+        bucket = "stale_or_upgraded"
+
+    return {
+        "bucket": bucket,
+        "fresh": fresh,
+        "missing": missing,
+        "expired": expired,
+        "upgraded": upgraded,
+        "needed": needed,
+    }
 
 
 def _open_readonly_sqlite(path: Path) -> sqlite3.Connection:
@@ -587,6 +1028,7 @@ def cooled_down_entities(
     *,
     now_utc: datetime | None = None,
     cooldown_days: int = 3,
+    stage: str | None = None,
 ) -> set[str]:
     """Return entity IDs cooled down due to recent hard failures in observability logs."""
     _nonnegative_int(cooldown_days, "cooldown_days")
@@ -599,6 +1041,7 @@ def cooled_down_entities(
     latest_success: dict[str, datetime] = {}
     for tick in _read_tick_history(state_root):
         tick_ts = _parse_utc_timestamp(tick.get("finished_at") or tick.get("started_at"))
+        tick_stage = tick.get("active_stage") if isinstance(tick.get("active_stage"), str) else "basic"
         companies = tick.get("companies")
         if not isinstance(companies, list):
             continue
@@ -607,6 +1050,9 @@ def cooled_down_entities(
                 continue
             entity_id = entry.get("entity_id")
             if not isinstance(entity_id, str) or not entity_id.strip():
+                continue
+            entry_stage = entry.get("stage") if isinstance(entry.get("stage"), str) else tick_stage
+            if stage is not None and entry_stage != stage:
                 continue
             entry_ts = _parse_utc_timestamp(entry.get("finished_at")) or tick_ts
             if entry_ts is None:
@@ -636,6 +1082,8 @@ def recently_cached_entities(
     *,
     now_utc: datetime | None = None,
     cooldown_days: int = 3,
+    stage: str | None = None,
+    active_release_id: str | None = None,
 ) -> set[str]:
     """Return entity IDs recently confirmed all-cached so they do not starve later ticks."""
     _nonnegative_int(cooldown_days, "cooldown_days")
@@ -647,6 +1095,8 @@ def recently_cached_entities(
     latest_cached: dict[str, datetime] = {}
     for tick in _read_tick_history(state_root):
         tick_ts = _parse_utc_timestamp(tick.get("finished_at") or tick.get("started_at"))
+        tick_stage = tick.get("active_stage") if isinstance(tick.get("active_stage"), str) else "basic"
+        tick_release = tick.get("module_release_id") if isinstance(tick.get("module_release_id"), str) else None
         companies = tick.get("companies")
         if not isinstance(companies, list):
             continue
@@ -657,6 +1107,12 @@ def recently_cached_entities(
             if not isinstance(entity_id, str) or not entity_id.strip():
                 continue
             if str(entry.get("status") or "") != "cached":
+                continue
+            entry_stage = entry.get("stage") if isinstance(entry.get("stage"), str) else tick_stage
+            if stage is not None and entry_stage != stage:
+                continue
+            entry_release = entry.get("module_release_id") if isinstance(entry.get("module_release_id"), str) else tick_release
+            if active_release_id and entry_release and entry_release != active_release_id:
                 continue
             entry_ts = _parse_utc_timestamp(entry.get("finished_at")) or tick_ts
             if entry_ts is None:
@@ -782,11 +1238,35 @@ def select_background_candidates(
     universe_id: str,
     cooled_down: set[str] | frozenset[str] = frozenset(),
     recently_cached: set[str] | frozenset[str] = frozenset(),
+    cooled_down_by_stage: Mapping[str, set[str] | frozenset[str]] | None = None,
+    recently_cached_by_stage: Mapping[str, set[str] | frozenset[str]] | None = None,
     target_questions: int = DEFAULT_TARGET_QUESTIONS,
+    stage: str = DEFAULT_STAGE,
+    ttl_hours: int = DEFAULT_TTL_HOURS,
+    facts_batch_size: int = DEFAULT_FACTS_BATCH_SIZE,
+    now_utc: datetime | None = None,
+    observations_by_entity: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
+    question_catalog: Mapping[str, Any] | None = None,
+    routing_profiles: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Deterministically rank incomplete/unscanned active universe entities."""
+    """Deterministically rank universe entities across basic -> specialized -> facts stages.
+
+    When ``observations_by_entity`` (read-only from ``scan_observations.sqlite``)
+    and ``question_catalog`` (active published bank) are supplied, each question
+    is fresh ONLY if its latest terminal observation is within ``ttl_hours`` (90
+    days by default) AND its ``question_definition_sha256`` /
+    ``question_semantic_sha256`` match the active bank. In ``stage="auto"``, the
+    worker completes ``basic`` (36q) across all active entities first, then
+    automatically progresses to ``specialized`` (routed industry/type/stage
+    modules) and ``facts`` (structured ``FACT_*`` bank), while automatically
+    re-queuing any entity whose answers expire (>90 days) or whose bank upgrades.
+    """
+    if stage not in VALID_STAGES:
+        raise ValueError(f"stage must be one of {VALID_STAGES}")
+    _positive_int(ttl_hours, "ttl_hours")
+    _positive_int(facts_batch_size, "facts_batch_size")
+
     universe_reply = owner.universe_list(universe_id) or {}
-    coverage_reply = owner.coverage() or {}
     raw_members = universe_reply.get("members") or []
     active_members: dict[str, Mapping[str, Any]] = {}
     for member in raw_members:
@@ -800,54 +1280,303 @@ def select_background_candidates(
             continue
         active_members.setdefault(entity_id, member)
 
-    per_entity = _extract_entity_coverage_map(
-        owner,
-        coverage_reply if isinstance(coverage_reply, Mapping) else {},
-        default_target_questions=target_questions,
-    )
+    sorted_entity_ids = sorted(active_members)
+    reference_utc = now_utc or _utc_now()
+    cutoff_utc = reference_utc - timedelta(hours=ttl_hours)
 
-    unscanned: list[str] = []
-    incomplete: list[str] = []
-    complete_ids: list[str] = []
-    for entity_id in sorted(active_members):
-        info = per_entity.get(entity_id)
-        if info is None:
-            member = active_members[entity_id]
-            scored_m = member.get("completed_questions", member.get("scored_questions", 0))
-            obs_m = member.get("observation_count", scored_m)
-            target_m = member.get("target_questions", target_questions)
-            info = {
-                "scored_questions": int(scored_m) if isinstance(scored_m, int) and not isinstance(scored_m, bool) else 0,
-                "observation_count": int(obs_m) if isinstance(obs_m, int) and not isinstance(obs_m, bool) else 0,
-                "target_questions": int(target_m) if isinstance(target_m, int) and not isinstance(target_m, bool) and target_m > 0 else target_questions,
-                "complete": member.get("complete") if isinstance(member.get("complete"), bool) else None,
+    def _stage_cooled(stage_name: str) -> set[str] | frozenset[str]:
+        if cooled_down_by_stage is not None:
+            return cooled_down_by_stage.get(stage_name, frozenset())
+        return cooled_down
+
+    def _stage_cached(stage_name: str) -> set[str] | frozenset[str]:
+        if recently_cached_by_stage is not None:
+            return recently_cached_by_stage.get(stage_name, frozenset())
+        return recently_cached
+
+    # Legacy fallback when scan_observations.sqlite is absent (synthetic unit tests).
+    if observations_by_entity is None or question_catalog is None:
+        coverage_reply = owner.coverage() or {}
+        per_entity = _extract_entity_coverage_map(
+            owner,
+            coverage_reply if isinstance(coverage_reply, Mapping) else {},
+            default_target_questions=target_questions,
+        )
+        unscanned: list[str] = []
+        incomplete: list[str] = []
+        complete_ids: list[str] = []
+        for entity_id in sorted_entity_ids:
+            info = per_entity.get(entity_id)
+            if info is None:
+                member = active_members[entity_id]
+                scored_m = member.get("completed_questions", member.get("scored_questions", 0))
+                obs_m = member.get("observation_count", scored_m)
+                target_m = member.get("target_questions", target_questions)
+                info = {
+                    "scored_questions": int(scored_m) if isinstance(scored_m, int) and not isinstance(scored_m, bool) else 0,
+                    "observation_count": int(obs_m) if isinstance(obs_m, int) and not isinstance(obs_m, bool) else 0,
+                    "target_questions": int(target_m) if isinstance(target_m, int) and not isinstance(target_m, bool) and target_m > 0 else target_questions,
+                    "complete": member.get("complete") if isinstance(member.get("complete"), bool) else None,
+                }
+            obs_count = info["observation_count"]
+            scored_count = info["scored_questions"]
+            target = info["target_questions"]
+            explicit_complete = info["complete"]
+
+            if explicit_complete is True or (explicit_complete is not False and obs_count > 0 and scored_count >= target):
+                complete_ids.append(entity_id)
+            elif obs_count == 0 and scored_count == 0:
+                unscanned.append(entity_id)
+            else:
+                incomplete.append(entity_id)
+
+        basic_cooled = _stage_cooled("basic")
+        basic_cached = _stage_cached("basic")
+        ordered_pending = [*unscanned, *incomplete]
+        cooled_pending = [eid for eid in ordered_pending if eid in basic_cooled]
+        eligible = [
+            entity_id
+            for entity_id in ordered_pending
+            if entity_id not in basic_cooled and entity_id not in basic_cached
+        ]
+        eligible_plans = [
+            {
+                "entity_id": eid,
+                "stage": "basic",
+                "mode": None,
+                "profile_id": None,
+                "question_ids": None,
+                "reason": "unscanned" if eid in unscanned else "incomplete",
+                "missing_count": target_questions,
+                "expired_count": 0,
+                "upgraded_count": 0,
             }
-        obs_count = info["observation_count"]
-        scored_count = info["scored_questions"]
-        target = info["target_questions"]
-        explicit_complete = info["complete"]
+            for eid in eligible
+        ]
+        basic_summary = {
+            "applicable_entities": len(sorted_entity_ids),
+            "complete_count": len(complete_ids),
+            "unscanned_count": len(unscanned),
+            "incomplete_count": len(incomplete),
+            "stale_or_upgraded_count": 0,
+            "cooled_down_count": len(cooled_pending),
+            "eligible_count": len(eligible),
+        }
+        empty_stage = {
+            "applicable_entities": 0,
+            "complete_count": 0,
+            "unscanned_count": 0,
+            "incomplete_count": 0,
+            "stale_or_upgraded_count": 0,
+            "cooled_down_count": 0,
+            "eligible_count": 0,
+        }
+        return {
+            "universe_total": len(active_members),
+            "scanned_complete": len(complete_ids),
+            "incomplete_count": len(incomplete),
+            "unscanned_count": len(unscanned),
+            "stale_or_upgraded_count": 0,
+            "cooled_down_count": len(cooled_pending),
+            "eligible_entity_ids": eligible,
+            "eligible_plans": eligible_plans,
+            "active_stage": "basic" if eligible else "complete",
+            "requested_stage": stage,
+            "ttl_hours": ttl_hours,
+            "module_package_id": None,
+            "module_release_id": None,
+            "stages": {
+                "basic": basic_summary,
+                "specialized": dict(empty_stage),
+                "facts": dict(empty_stage),
+            },
+        }
 
-        if explicit_complete is True or (explicit_complete is not False and obs_count > 0 and scored_count >= target):
-            complete_ids.append(entity_id)
-        elif obs_count == 0 and scored_count == 0:
-            unscanned.append(entity_id)
-        else:
-            incomplete.append(entity_id)
+    # --- Full observation-backed 90-day TTL + bank-upgrade + multi-stage planner ---
+    basic_qids: list[str] = list(question_catalog.get("basic_question_ids") or ())
+    basic_hashes: Mapping[str, tuple[str, str]] = question_catalog.get("basic_hashes") or {}
+    has_fact_bank = bool(question_catalog.get("has_fact_bank"))
+    general_fact_ids: list[str] = list(question_catalog.get("general_fact_ids") or ())
+    general_fact_hashes: Mapping[str, tuple[str, str]] = question_catalog.get("general_fact_hashes") or {}
 
-    ordered_pending = [*unscanned, *incomplete]
-    cooled_pending = [eid for eid in ordered_pending if eid in cooled_down]
-    eligible = [
-        entity_id
-        for entity_id in ordered_pending
-        if entity_id not in cooled_down and entity_id not in recently_cached
-    ]
+    profile_index = _index_entity_routing_profiles(routing_profiles)
+    profile_specs: dict[str, dict[str, Any]] = {}
+    for entity_id in sorted_entity_ids:
+        pair = profile_index.get(entity_id)
+        if pair is None:
+            continue
+        spec = _resolve_entity_profile_spec(entity_id, pair[0], pair[1], question_catalog)
+        if spec is not None:
+            profile_specs[entity_id] = spec
+
+    def _build_stage_plan(stage_name: str) -> dict[str, Any]:
+        stage_cooled = _stage_cooled(stage_name)
+        stage_cached = _stage_cached(stage_name)
+        unscanned_plans: list[dict[str, Any]] = []
+        incomplete_plans: list[dict[str, Any]] = []
+        stale_plans: list[dict[str, Any]] = []
+        complete_count = 0
+        applicable_count = 0
+
+        for entity_id in sorted_entity_ids:
+            entity_obs = observations_by_entity.get(entity_id)
+            spec = profile_specs.get(entity_id)
+
+            if stage_name == "basic":
+                if not basic_qids:
+                    continue
+                applicable_count += 1
+                ev = _evaluate_question_freshness(
+                    basic_qids,
+                    entity_obs,
+                    expected_hashes=basic_hashes,
+                    cutoff_utc=cutoff_utc,
+                )
+                if ev["bucket"] == "complete":
+                    complete_count += 1
+                    continue
+                needed_ids = ev["needed"]
+                # Pass full bank (question_ids=None) when all basic questions are needed,
+                # and exact subset when only missing/expired/upgraded questions are needed.
+                subset_ids: list[str] | None = (
+                    None if len(needed_ids) == len(basic_qids) else list(needed_ids)
+                )
+                plan = {
+                    "entity_id": entity_id,
+                    "stage": "basic",
+                    "mode": "quick",
+                    "profile_id": None,
+                    "question_ids": subset_ids,
+                    "reason": ev["bucket"],
+                    "missing_count": len(ev["missing"]),
+                    "expired_count": len(ev["expired"]),
+                    "upgraded_count": len(ev["upgraded"]),
+                }
+            elif stage_name == "specialized":
+                if spec is None or not spec["specialized_question_ids"]:
+                    continue
+                applicable_count += 1
+                ev = _evaluate_question_freshness(
+                    spec["specialized_question_ids"],
+                    entity_obs,
+                    expected_hashes=spec["specialized_hashes"],
+                    cutoff_utc=cutoff_utc,
+                )
+                if ev["bucket"] == "complete":
+                    complete_count += 1
+                    continue
+                plan = {
+                    "entity_id": entity_id,
+                    "stage": "specialized",
+                    "mode": "full",
+                    "profile_id": spec["profile_id"],
+                    "question_ids": list(ev["needed"]),
+                    "reason": ev["bucket"],
+                    "missing_count": len(ev["missing"]),
+                    "expired_count": len(ev["expired"]),
+                    "upgraded_count": len(ev["upgraded"]),
+                }
+            else:  # facts
+                if not has_fact_bank:
+                    continue
+                if spec is not None and spec["fact_ids"]:
+                    target_facts = spec["fact_ids"]
+                    target_fact_hashes = spec["fact_hashes"]
+                    fact_mode = "full"
+                    fact_profile_id: str | None = spec["profile_id"]
+                else:
+                    target_facts = general_fact_ids
+                    target_fact_hashes = general_fact_hashes
+                    fact_mode = "full"
+                    fact_profile_id = None
+                if not target_facts:
+                    continue
+                applicable_count += 1
+                ev = _evaluate_question_freshness(
+                    target_facts,
+                    entity_obs,
+                    expected_hashes=target_fact_hashes,
+                    cutoff_utc=cutoff_utc,
+                )
+                if ev["bucket"] == "complete":
+                    complete_count += 1
+                    continue
+                # Preserve exact archived fact-bank order and chunk to bounded batch size.
+                needed_set = set(ev["needed"])
+                ordered_needed_facts = [fid for fid in target_facts if fid in needed_set]
+                plan = {
+                    "entity_id": entity_id,
+                    "stage": "facts",
+                    "mode": fact_mode,
+                    "profile_id": fact_profile_id,
+                    "question_ids": ordered_needed_facts[:facts_batch_size],
+                    "reason": ev["bucket"],
+                    "missing_count": len(ev["missing"]),
+                    "expired_count": len(ev["expired"]),
+                    "upgraded_count": len(ev["upgraded"]),
+                }
+
+            if ev["bucket"] == "unscanned":
+                unscanned_plans.append(plan)
+            elif ev["bucket"] == "incomplete":
+                incomplete_plans.append(plan)
+            else:
+                stale_plans.append(plan)
+
+        ordered_plans = [*unscanned_plans, *incomplete_plans, *stale_plans]
+        cooled_pending = [p["entity_id"] for p in ordered_plans if p["entity_id"] in stage_cooled]
+        eligible_plans = [
+            p
+            for p in ordered_plans
+            if p["entity_id"] not in stage_cooled and p["entity_id"] not in stage_cached
+        ]
+        return {
+            "summary": {
+                "applicable_entities": applicable_count,
+                "complete_count": complete_count,
+                "unscanned_count": len(unscanned_plans),
+                "incomplete_count": len(incomplete_plans),
+                "stale_or_upgraded_count": len(stale_plans),
+                "cooled_down_count": len(cooled_pending),
+                "eligible_count": len(eligible_plans),
+            },
+            "eligible_plans": eligible_plans,
+        }
+
+    stage_results = {name: _build_stage_plan(name) for name in STAGE_ORDER}
+    if stage == "auto":
+        active_stage = "complete"
+        chosen_plans: list[dict[str, Any]] = []
+        for candidate_stage in STAGE_ORDER:
+            if stage_results[candidate_stage]["eligible_plans"]:
+                active_stage = candidate_stage
+                chosen_plans = stage_results[candidate_stage]["eligible_plans"]
+                break
+        primary_summary = (
+            stage_results[active_stage]["summary"]
+            if active_stage in stage_results
+            else stage_results["basic"]["summary"]
+        )
+    else:
+        active_stage = stage
+        chosen_plans = stage_results[stage]["eligible_plans"]
+        primary_summary = stage_results[stage]["summary"]
+
     return {
         "universe_total": len(active_members),
-        "scanned_complete": len(complete_ids),
-        "incomplete_count": len(incomplete),
-        "unscanned_count": len(unscanned),
-        "cooled_down_count": len(cooled_pending),
-        "eligible_entity_ids": eligible,
+        "scanned_complete": primary_summary["complete_count"],
+        "incomplete_count": primary_summary["incomplete_count"],
+        "unscanned_count": primary_summary["unscanned_count"],
+        "stale_or_upgraded_count": primary_summary["stale_or_upgraded_count"],
+        "cooled_down_count": primary_summary["cooled_down_count"],
+        "eligible_entity_ids": [p["entity_id"] for p in chosen_plans],
+        "eligible_plans": chosen_plans,
+        "active_stage": active_stage,
+        "requested_stage": stage,
+        "ttl_hours": ttl_hours,
+        "module_package_id": question_catalog.get("module_package_id"),
+        "module_release_id": question_catalog.get("module_release_id"),
+        "stages": {name: stage_results[name]["summary"] for name in STAGE_ORDER},
     }
 
 
@@ -1043,8 +1772,14 @@ def _prepare_company(
     entity_id: str,
     as_of: str,
     mode: str,
+    profile_id: str | None = None,
+    question_ids: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     request: dict[str, Any] = {"entity_id": entity_id, "as_of": as_of, "mode": mode}
+    if isinstance(profile_id, str) and profile_id.strip():
+        request["profile_id"] = profile_id.strip()
+    if question_ids:
+        request["question_ids"] = list(question_ids)
     preview = preparer.bank_preview(request)
     if not isinstance(preview, dict):
         raise ValueError("prepare_preview_invalid")
@@ -1143,12 +1878,16 @@ def run_iqs_background_tick(
     cooldown_days: int = 3,
     dry_run: bool = False,
     mode: str = "quick",
+    stage: str = DEFAULT_STAGE,
+    ttl_hours: int | None = None,
+    facts_batch_size: int = DEFAULT_FACTS_BATCH_SIZE,
     as_of: str | None = None,
     target_questions: int = DEFAULT_TARGET_QUESTIONS,
     poll_interval_seconds: float = 2.0,
     drain_grace_seconds: float = 60.0,
     iqs_root: Path | str | None = None,
     work_db_path: Path | str | None = None,
+    observations_db_path: Path | str | None = None,
     owner_factory: Callable[[dict[str, Any]], Any] | None = None,
     execution_factory: Callable[[dict[str, Any]], Any] | None = None,
     prepare_factory: Callable[[dict[str, Any]], Any] | None = None,
@@ -1171,13 +1910,37 @@ def run_iqs_background_tick(
     eff_poll_interval = _positive_float(poll_interval_seconds, "poll_interval_seconds")
     eff_drain_grace = _nonnegative_float(drain_grace_seconds, "drain_grace_seconds")
     eff_target_questions = _positive_int(target_questions, "target_questions")
+    eff_facts_batch_size = _positive_int(facts_batch_size, "facts_batch_size")
     if mode not in {"quick", "full"}:
         raise ValueError("mode must be 'quick' or 'full'")
+    if stage not in VALID_STAGES:
+        raise ValueError(f"stage must be one of {VALID_STAGES}")
 
     root, config_path, config = _load_validated_config(dashboard_config_path, iqs_root=iqs_root)
     state_root = Path(config["state_root"])
     universe_id = str(config.get("universe_id") or "default")
     resolved_work_db = Path(work_db_path) if work_db_path is not None else resolve_work_db_path(config)
+    resolved_obs_db = (
+        Path(observations_db_path)
+        if observations_db_path is not None
+        else resolve_observations_db_path(config)
+    )
+    eff_ttl_hours = (
+        read_owner_refresh_ttl_hours(config)
+        if ttl_hours is None
+        else _positive_int(ttl_hours, "ttl_hours")
+    )
+    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
+    routing_profiles = (
+        prepare_section.get("routing_profiles")
+        if isinstance(prepare_section.get("routing_profiles"), Mapping)
+        else None
+    )
+    configured_pkg = (
+        prepare_section.get("module_package_id")
+        if isinstance(prepare_section.get("module_package_id"), str)
+        else None
+    )
     reader = spend_reader or read_work_db_daily_utc_spend_micros
     deliver = deliver_fn or deliver_scope
 
@@ -1251,25 +2014,57 @@ def run_iqs_background_tick(
 
         # Step B: Daily UTC USD budget gate (fails closed on corrupt/unreadable work.sqlite).
         spent_micros = _today_spend()
-        cooled = cooled_down_entities(
-            state_root, now_utc=started_utc, cooldown_days=eff_cooldown_days
+        observations_by_entity = read_latest_entity_observations(resolved_obs_db)
+        question_catalog = (
+            load_active_question_bank_catalog(root, module_package_id=configured_pkg)
+            if observations_by_entity is not None
+            else None
         )
-        cached_skip = recently_cached_entities(
-            state_root, now_utc=started_utc, cooldown_days=eff_cooldown_days
+        active_release_id = (
+            question_catalog.get("module_release_id")
+            if isinstance(question_catalog, Mapping)
+            else None
         )
+        cooled_by_stage = {
+            stage_name: cooled_down_entities(
+                state_root,
+                now_utc=started_utc,
+                cooldown_days=eff_cooldown_days,
+                stage=stage_name,
+            )
+            for stage_name in STAGE_ORDER
+        }
+        cached_by_stage = {
+            stage_name: recently_cached_entities(
+                state_root,
+                now_utc=started_utc,
+                cooldown_days=eff_cooldown_days,
+                stage=stage_name,
+                active_release_id=active_release_id,
+            )
+            for stage_name in STAGE_ORDER
+        }
 
-        # Step C: Deterministic candidate selection (read-only, zero LLM calls).
+        # Step C: Deterministic multi-stage candidate selection (read-only, zero LLM calls).
         selection = select_background_candidates(
             owner,
             universe_id=universe_id,
-            cooled_down=cooled,
-            recently_cached=cached_skip,
+            cooled_down_by_stage=cooled_by_stage,
+            recently_cached_by_stage=cached_by_stage,
             target_questions=eff_target_questions,
+            stage=stage,
+            ttl_hours=eff_ttl_hours,
+            facts_batch_size=eff_facts_batch_size,
+            now_utc=started_utc,
+            observations_by_entity=observations_by_entity,
+            question_catalog=question_catalog,
+            routing_profiles=routing_profiles,
         )
-        eligible = selection["eligible_entity_ids"]
+        eligible_plans = selection["eligible_plans"]
 
         if dry_run:
-            selected_ids = eligible[:eff_max_companies]
+            selected_plans = eligible_plans[:eff_max_companies]
+            selected_ids = [p["entity_id"] for p in selected_plans]
             if spent_micros >= daily_cap_micros:
                 dry_stop = "daily_budget_cap_reached"
             elif not selected_ids:
@@ -1285,12 +2080,35 @@ def run_iqs_background_tick(
                 "dry_run": True,
                 "status": "dry_run",
                 "stop_reason": dry_stop,
+                "active_stage": selection["active_stage"],
+                "requested_stage": selection["requested_stage"],
+                "ttl_hours": selection["ttl_hours"],
+                "module_package_id": selection["module_package_id"],
+                "module_release_id": selection["module_release_id"],
                 "entity_ids": selected_ids,
+                "selected_plans": [
+                    {
+                        "entity_id": p["entity_id"],
+                        "stage": p["stage"],
+                        "mode": p["mode"] or mode,
+                        "profile_id": p["profile_id"],
+                        "reason": p["reason"],
+                        "requested_question_count": (
+                            len(p["question_ids"]) if p["question_ids"] is not None else None
+                        ),
+                        "missing_count": p["missing_count"],
+                        "expired_count": p["expired_count"],
+                        "upgraded_count": p["upgraded_count"],
+                    }
+                    for p in selected_plans
+                ],
                 "universe_total": selection["universe_total"],
                 "scanned_complete": selection["scanned_complete"],
                 "incomplete_count": selection["incomplete_count"],
                 "unscanned_count": selection["unscanned_count"],
+                "stale_or_upgraded_count": selection["stale_or_upgraded_count"],
                 "cooled_down_count": selection["cooled_down_count"],
+                "stages": selection["stages"],
                 "today_spent_micros": spent_micros,
                 "daily_cap_micros": daily_cap_micros,
                 "today_spent_usd": _micros_to_usd(spent_micros),
@@ -1305,7 +2123,7 @@ def run_iqs_background_tick(
 
         if spent_micros >= daily_cap_micros:
             stop_reason = "daily_budget_cap_reached"
-        elif not eligible:
+        elif not eligible_plans:
             stop_reason = "queue_empty"
         else:
             preparer = make_prepare(prepare_cfg)
@@ -1327,7 +2145,12 @@ def run_iqs_background_tick(
                         )
                 return service_holder[0]
 
-            for entity_id in eligible:
+            for plan in eligible_plans:
+                entity_id = plan["entity_id"]
+                plan_stage = plan["stage"]
+                plan_mode = plan["mode"] or mode
+                plan_profile_id = plan["profile_id"]
+                plan_question_ids = plan["question_ids"]
                 if executed_companies >= eff_max_companies:
                     stop_reason = "max_companies_reached"
                     break
@@ -1354,7 +2177,9 @@ def run_iqs_background_tick(
                         preparer,
                         entity_id=entity_id,
                         as_of=cutoff_date,
-                        mode=mode,
+                        mode=plan_mode,
+                        profile_id=plan_profile_id,
+                        question_ids=plan_question_ids,
                     )
                     if apply_result is None:
                         company_status = "prepare_blocked"
@@ -1564,6 +2389,14 @@ def run_iqs_background_tick(
 
                 receipt: dict[str, Any] = {
                     "entity_id": entity_id,
+                    "stage": plan_stage,
+                    "mode": plan_mode,
+                    "profile_id": plan_profile_id,
+                    "reason": plan["reason"],
+                    "requested_question_count": (
+                        len(plan_question_ids) if plan_question_ids is not None else None
+                    ),
+                    "module_release_id": active_release_id,
                     "bundle_id": bundle_ids[0] if bundle_ids else None,
                     "bundle_ids": bundle_ids,
                     "status": company_status,
@@ -1619,12 +2452,19 @@ def run_iqs_background_tick(
             "finished_at": _utc_iso(finished_utc),
             "status": tick_status,
             "stop_reason": stop_reason,
+            "active_stage": selection["active_stage"],
+            "requested_stage": selection["requested_stage"],
+            "ttl_hours": selection["ttl_hours"],
+            "module_package_id": selection["module_package_id"],
+            "module_release_id": selection["module_release_id"],
             "universe_id": universe_id,
             "universe_total": selection["universe_total"],
             "scanned_complete": selection["scanned_complete"],
             "incomplete_count": selection["incomplete_count"],
             "unscanned_count": selection["unscanned_count"],
+            "stale_or_upgraded_count": selection["stale_or_upgraded_count"],
             "cooled_down_count": selection["cooled_down_count"],
+            "stages": selection["stages"],
             "today_spent_micros": final_spent_micros,
             "daily_cap_micros": daily_cap_micros,
             "today_spent_usd": _micros_to_usd(final_spent_micros),
@@ -1668,8 +2508,12 @@ def read_iqs_background_status(
     daily_usd_cap: float = 2.00,
     target_questions: int = DEFAULT_TARGET_QUESTIONS,
     cooldown_days: int = 3,
+    stage: str = DEFAULT_STAGE,
+    ttl_hours: int | None = None,
+    facts_batch_size: int = DEFAULT_FACTS_BATCH_SIZE,
     iqs_root: Path | str | None = None,
     work_db_path: Path | str | None = None,
+    observations_db_path: Path | str | None = None,
     owner_factory: Callable[[dict[str, Any]], Any] | None = None,
     execution_factory: Callable[[dict[str, Any]], Any] | None = None,
     batch_factory: Callable[[Any, Path], Any] | None = None,
@@ -1680,10 +2524,34 @@ def read_iqs_background_status(
     daily_cap_micros = _usd_to_micros(daily_usd_cap)
     eff_target_questions = _positive_int(target_questions, "target_questions")
     eff_cooldown_days = _nonnegative_int(cooldown_days, "cooldown_days")
+    eff_facts_batch_size = _positive_int(facts_batch_size, "facts_batch_size")
+    if stage not in VALID_STAGES:
+        raise ValueError(f"stage must be one of {VALID_STAGES}")
     root, _, config = _load_validated_config(dashboard_config_path, iqs_root=iqs_root)
     state_root = Path(config["state_root"])
     universe_id = str(config.get("universe_id") or "default")
     resolved_work_db = Path(work_db_path) if work_db_path is not None else resolve_work_db_path(config)
+    resolved_obs_db = (
+        Path(observations_db_path)
+        if observations_db_path is not None
+        else resolve_observations_db_path(config)
+    )
+    eff_ttl_hours = (
+        read_owner_refresh_ttl_hours(config)
+        if ttl_hours is None
+        else _positive_int(ttl_hours, "ttl_hours")
+    )
+    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
+    routing_profiles = (
+        prepare_section.get("routing_profiles")
+        if isinstance(prepare_section.get("routing_profiles"), Mapping)
+        else None
+    )
+    configured_pkg = (
+        prepare_section.get("module_package_id")
+        if isinstance(prepare_section.get("module_package_id"), str)
+        else None
+    )
     reader = spend_reader or read_work_db_daily_utc_spend_micros
     observed = now_fn()
 
@@ -1698,12 +2566,49 @@ def read_iqs_background_status(
     else:
         batches = None
 
-    cooled = cooled_down_entities(state_root, now_utc=observed, cooldown_days=eff_cooldown_days)
+    observations_by_entity = read_latest_entity_observations(resolved_obs_db)
+    question_catalog = (
+        load_active_question_bank_catalog(root, module_package_id=configured_pkg)
+        if observations_by_entity is not None
+        else None
+    )
+    active_release_id = (
+        question_catalog.get("module_release_id")
+        if isinstance(question_catalog, Mapping)
+        else None
+    )
+    cooled_by_stage = {
+        stage_name: cooled_down_entities(
+            state_root,
+            now_utc=observed,
+            cooldown_days=eff_cooldown_days,
+            stage=stage_name,
+        )
+        for stage_name in STAGE_ORDER
+    }
+    cached_by_stage = {
+        stage_name: recently_cached_entities(
+            state_root,
+            now_utc=observed,
+            cooldown_days=eff_cooldown_days,
+            stage=stage_name,
+            active_release_id=active_release_id,
+        )
+        for stage_name in STAGE_ORDER
+    }
     selection = select_background_candidates(
         owner,
         universe_id=universe_id,
-        cooled_down=cooled,
+        cooled_down_by_stage=cooled_by_stage,
+        recently_cached_by_stage=cached_by_stage,
         target_questions=eff_target_questions,
+        stage=stage,
+        ttl_hours=eff_ttl_hours,
+        facts_batch_size=eff_facts_batch_size,
+        now_utc=observed,
+        observations_by_entity=observations_by_entity,
+        question_catalog=question_catalog,
+        routing_profiles=routing_profiles,
     )
     spent_micros = int(reader(resolved_work_db, now_epoch=observed.timestamp()))
     active_tasks, active_batches, active_prep_jobs, active_delivery_jobs = _collect_active_work(
@@ -1715,11 +2620,18 @@ def read_iqs_background_status(
         "schema_version": REPORT_SCHEMA_VERSION,
         "observed_at": _utc_iso(observed),
         "universe_id": universe_id,
+        "active_stage": selection["active_stage"],
+        "requested_stage": selection["requested_stage"],
+        "ttl_hours": selection["ttl_hours"],
+        "module_package_id": selection["module_package_id"],
+        "module_release_id": selection["module_release_id"],
         "universe_total": selection["universe_total"],
         "scanned_complete": selection["scanned_complete"],
         "incomplete_count": selection["incomplete_count"],
         "unscanned_count": selection["unscanned_count"],
+        "stale_or_upgraded_count": selection["stale_or_upgraded_count"],
         "cooled_down_count": selection["cooled_down_count"],
+        "stages": selection["stages"],
         "today_spent_micros": spent_micros,
         "daily_cap_micros": daily_cap_micros,
         "today_spent_usd": _micros_to_usd(spent_micros),
@@ -1968,6 +2880,9 @@ def _build_parser() -> argparse.ArgumentParser:
     tick.add_argument("--cooldown-days", type=int, default=3)
     tick.add_argument("--target-questions", type=int, default=DEFAULT_TARGET_QUESTIONS)
     tick.add_argument("--mode", choices=("quick", "full"), default="quick")
+    tick.add_argument("--stage", choices=VALID_STAGES, default=DEFAULT_STAGE)
+    tick.add_argument("--ttl-hours", type=int, default=None)
+    tick.add_argument("--facts-batch-size", type=int, default=DEFAULT_FACTS_BATCH_SIZE)
     tick.add_argument("--as-of", default=None)
     tick.add_argument("--dry-run", action="store_true")
 
@@ -1976,6 +2891,9 @@ def _build_parser() -> argparse.ArgumentParser:
     status.add_argument("--daily-usd-cap", type=float, default=2.00)
     status.add_argument("--cooldown-days", type=int, default=3)
     status.add_argument("--target-questions", type=int, default=DEFAULT_TARGET_QUESTIONS)
+    status.add_argument("--stage", choices=VALID_STAGES, default=DEFAULT_STAGE)
+    status.add_argument("--ttl-hours", type=int, default=None)
+    status.add_argument("--facts-batch-size", type=int, default=DEFAULT_FACTS_BATCH_SIZE)
 
     install = sub.add_parser(
         "install-windows-task",
@@ -2021,6 +2939,9 @@ def main(
             cooldown_days=args.cooldown_days,
             target_questions=args.target_questions,
             mode=args.mode,
+            stage=args.stage,
+            ttl_hours=args.ttl_hours,
+            facts_batch_size=args.facts_batch_size,
             as_of=args.as_of,
             dry_run=args.dry_run,
         )
@@ -2033,6 +2954,9 @@ def main(
             daily_usd_cap=args.daily_usd_cap,
             cooldown_days=args.cooldown_days,
             target_questions=args.target_questions,
+            stage=args.stage,
+            ttl_hours=args.ttl_hours,
+            facts_batch_size=args.facts_batch_size,
         )
         print(json.dumps(report, ensure_ascii=False))
         return 0
