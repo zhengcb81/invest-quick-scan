@@ -2538,3 +2538,89 @@ def test_run_iqs_background_tick_runs_multiple_companies_concurrently_and_refill
     assert res["stop_reason"] == "max_companies_reached"
     assert len(res["companies"]) == 3
     assert all(c["status"] == "completed" and c["delivered"] is True for c in res["companies"])
+
+
+def test_reconcile_stale_work_db_budget_attempts_unlocks_dead_slots_and_spend(tmp_path: Path):
+    """reconcile_stale_work_db_budget_attempts settles dead timed-out/crashed slots via QuickScanWorkStore."""
+    stockqa_root = Path(r"C:\Users\郑曾波\Projects\StockQAbyLLM")
+    if not stockqa_root.is_dir():
+        pytest.skip("StockQAbyLLM sibling repo not present")
+    if str(stockqa_root) not in sys.path:
+        sys.path.insert(0, str(stockqa_root))
+    from src.utils.quick_scan_work_store import QuickScanWorkStore
+
+    clock_now = [1_800_000_000.0]
+    work_db = tmp_path / "work.sqlite"
+    store = QuickScanWorkStore(work_db, clock=lambda: clock_now[0])
+    policy = {
+        "configured": True,
+        "policy_id": "POL_bg_stale",
+        "policy_version": "v1",
+        "budget": {
+            "currency": "USD",
+            "max_cost": 50.0,
+            "max_requests": 1000,
+            "max_cost_per_attempt": 0.25,
+        },
+        "dispatch": {"max_in_flight_total": 3},
+        "cost_policy": {
+            "pricing_basis": "user_cap",
+            "reserve_before_dispatch": True,
+            "unknown_actual_cost_action": "retain_reservation_and_pause",
+        },
+        "routes": [
+            {
+                "id": "glm-54-secondary",
+                "quota_group": "glm-coding",
+                "max_in_flight": 1,
+                "provider_config_ref": "glm",
+                "model": "glm-5.4",
+            },
+            {
+                "id": "deepseek-search-primary",
+                "quota_group": "deepseek_tools_search",
+                "max_in_flight": 1,
+                "provider_config_ref": "deepseek",
+                "model": "deepseek-search",
+            },
+        ],
+        "quota_groups": [
+            {"id": "glm-coding", "max_in_flight": 1},
+            {"id": "deepseek_tools_search", "max_in_flight": 1},
+        ],
+    }
+    store.configure_quick_scan_budget(policy)
+    store.reserve_budget_attempt(
+        policy,
+        budget_attempt_id="DISPATCH_glm_dead",
+        route_id="glm-54-secondary",
+        provider="glm",
+        model_requested="glm-5.4",
+        quota_group="glm-coding",
+    )
+    store.record_budget_outcome("DISPATCH_glm_dead", outcome="unknown", http_status_code=None)
+    store.reserve_budget_attempt(
+        policy,
+        budget_attempt_id="DISPATCH_ds_crash",
+        route_id="deepseek-search-primary",
+        provider="deepseek",
+        model_requested="deepseek-search",
+        quota_group="deepseek_tools_search",
+    )
+
+    clock_now[0] += 605.0
+    assert bw.read_work_db_daily_utc_spend_micros(work_db, now_epoch=clock_now[0]) == 500_000
+
+    reconciled = bw.reconcile_stale_work_db_budget_attempts(
+        work_db,
+        stockqa_root=stockqa_root,
+        now_epoch=clock_now[0],
+    )
+    assert [r["budget_attempt_id"] for r in reconciled] == [
+        "DISPATCH_glm_dead",
+        "DISPATCH_ds_crash",
+    ]
+    assert bw.read_work_db_daily_utc_spend_micros(work_db, now_epoch=clock_now[0]) == 1_000
+    assert bw.reconcile_stale_work_db_budget_attempts(
+        tmp_path / "missing.sqlite", stockqa_root=stockqa_root
+    ) == []

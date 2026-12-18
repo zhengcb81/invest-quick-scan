@@ -779,6 +779,70 @@ def _open_readonly_sqlite(path: Path) -> sqlite3.Connection:
     return conn
 
 
+_STALE_BUDGET_RECONCILE_INTERVAL_SECONDS = 60.0
+_STALE_UNCERTAIN_SECONDS = 300.0
+_STALE_IN_FLIGHT_SECONDS = 600.0
+_STALE_ROUTE_COST_USD: dict[str, float] = {
+    "deepseek-search-primary": 0.001,
+}
+
+
+def reconcile_stale_work_db_budget_attempts(
+    work_db_path: Path | str | None,
+    *,
+    stockqa_root: Path | str | None = None,
+    now_epoch: float | None = None,
+    stale_uncertain_seconds: float = _STALE_UNCERTAIN_SECONDS,
+    stale_in_flight_seconds: float = _STALE_IN_FLIGHT_SECONDS,
+) -> list[dict[str, Any]]:
+    """Settle timed-out outcome_uncertain or crashed in_flight rows in StockQA's work.sqlite.
+
+    Delegates exclusively to ``QuickScanWorkStore.reconcile_stale_in_flight_attempts``
+    so every settlement preserves immutable terminal audit rows and frees dead
+    concurrency slots + phantom $0.25 reservations without bypassing schema triggers.
+    Returns ``[]`` cleanly when ``work.sqlite`` or ``QuickScanWorkStore`` is unavailable.
+    """
+    if not work_db_path:
+        return []
+    path = Path(work_db_path)
+    if not path.is_file():
+        return []
+    candidate_roots: list[Path] = []
+    if stockqa_root:
+        candidate_roots.append(Path(stockqa_root))
+    for root_path in candidate_roots:
+        resolved = str(root_path.resolve())
+        if root_path.is_dir() and resolved not in sys.path:
+            sys.path.insert(0, resolved)
+    try:
+        from src.utils.quick_scan_work_store import QuickScanWorkStore
+    except Exception:
+        _LOGGER.debug("QuickScanWorkStore unavailable for stale budget reconcile", exc_info=True)
+        return []
+    try:
+        clock = (lambda: float(now_epoch)) if now_epoch is not None else time.time
+        store = QuickScanWorkStore(path, clock=clock, create=False)
+        reconcile = getattr(store, "reconcile_stale_in_flight_attempts", None)
+        if not callable(reconcile):
+            return []
+        reconciled = reconcile(
+            stale_uncertain_seconds=stale_uncertain_seconds,
+            stale_in_flight_seconds=stale_in_flight_seconds,
+            cost_by_route_usd=_STALE_ROUTE_COST_USD,
+            default_cost_usd=0.0,
+        )
+        if reconciled:
+            _LOGGER.info(
+                "Auto-reconciled %d stale work.sqlite budget attempt(s): %s",
+                len(reconciled),
+                [item.get("budget_attempt_id") for item in reconciled],
+            )
+        return list(reconciled)
+    except Exception:
+        _LOGGER.warning("Failed to auto-reconcile stale budget attempts in %s", path, exc_info=True)
+        return []
+
+
 def read_work_db_daily_utc_spend_micros(
     work_db_path: Path | str | None,
     *,
@@ -2063,6 +2127,20 @@ def run_iqs_background_tick(
                 monotonic_fn=monotonic_fn,
             )
 
+        # Step A.5: Reconcile stale timed-out outcome_uncertain / crashed in_flight rows
+        # before evaluating daily UTC spend or launching new companies so dead slots and
+        # phantom per-attempt reservations cannot permanently deadlock background scans.
+        reconciled_stale_budget: list[dict[str, Any]] = []
+        last_stale_reconcile_mono = monotonic_fn()
+        if not dry_run:
+            reconciled_stale_budget.extend(
+                reconcile_stale_work_db_budget_attempts(
+                    resolved_work_db,
+                    stockqa_root=config.get("stockqa_root"),
+                    now_epoch=now_fn().timestamp(),
+                )
+            )
+
         # Step B: Daily UTC USD budget gate (fails closed on corrupt/unreadable work.sqlite).
         spent_micros = _today_spend()
         observations_by_entity = read_latest_entity_observations(resolved_obs_db)
@@ -2597,6 +2675,20 @@ def run_iqs_background_tick(
                     break
 
                 sleep_fn(min(eff_poll_interval, max(0.0, rem)))
+                now_poll_mono = monotonic_fn()
+                if (
+                    not dry_run
+                    and now_poll_mono - last_stale_reconcile_mono
+                    >= _STALE_BUDGET_RECONCILE_INTERVAL_SECONDS
+                ):
+                    last_stale_reconcile_mono = now_poll_mono
+                    reconciled_stale_budget.extend(
+                        reconcile_stale_work_db_budget_attempts(
+                            resolved_work_db,
+                            stockqa_root=config.get("stockqa_root"),
+                            now_epoch=now_fn().timestamp(),
+                        )
+                    )
                 next_active: list[dict[str, Any]] = []
                 for slot in active_slots:
                     slot["run"] = _poll_run(
