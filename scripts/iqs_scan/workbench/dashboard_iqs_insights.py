@@ -162,6 +162,7 @@ def _load_question_meta(
                     }
 
     result = {
+        "catalog": catalog,
         "questions": questions,
         "basic_ids": set(basic_order),
         "basic_target_count": basic_target_count,
@@ -432,6 +433,61 @@ def _read_observation_totals(obs_db: Path | None) -> tuple[int, int, str | None]
         return int(row["ents"] or 0), int(row["obs"] or 0), row["latest"]
 
 
+def _read_active_runs_fast(
+    state_root: Path,
+    entities: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Read actively running local run-*.json records without spawning subprocesses."""
+    if not state_root.is_dir():
+        return []
+    import os
+    active: list[dict[str, Any]] = []
+    # Check newest 30 run-*.json files (active runs are always among the most recent)
+    candidates = sorted(
+        state_root.glob("run-*.json"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )[:30]
+    for path in candidates:
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(rec, dict):
+            continue
+        pstate = rec.get("process_state")
+        if pstate not in {"running", "starting"}:
+            continue
+        # Verify PID is actually alive if recorded so stale/crashed records don't linger
+        pid = rec.get("pid")
+        if isinstance(pid, int) and pid > 0 and os.name == "nt":
+            try:
+                import ctypes
+                handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+                if not handle:
+                    continue
+                exit_code = ctypes.c_ulong()
+                ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+                ctypes.windll.kernel32.CloseHandle(handle)
+                if exit_code.value != 259:  # STILL_ACTIVE == 259
+                    continue
+            except Exception:
+                pass
+        eid = str(rec.get("entity_id") or "")
+        ent = entities.get(eid) or {}
+        active.append({
+            "run_id": rec.get("run_id"),
+            "bundle_id": rec.get("bundle_id"),
+            "entity_id": eid,
+            "canonical_name": ent.get("canonical_name") or eid,
+            "ticker": ent.get("ticker"),
+            "market": ent.get("market"),
+            "process_state": pstate,
+            "launcher_state": rec.get("launcher_state"),
+        })
+    return active
+
+
 def read_background_monitor(
     config_path: Path,
     config: Mapping[str, Any],
@@ -439,65 +495,114 @@ def read_background_monitor(
     iqs_root: Path,
     daily_usd_cap: float = 2.00,
 ) -> dict[str, Any]:
-    """Return enriched, pathless, secret-free background progress monitor payload."""
+    """Return enriched, pathless, secret-free background progress monitor payload (sub-second, zero subprocesses)."""
     from .background_worker import (
-        read_iqs_background_status,
+        DEFAULT_FACTS_BATCH_SIZE,
+        STAGE_ORDER,
+        cooled_down_entities,
+        read_latest_entity_observations,
+        read_owner_refresh_ttl_hours,
+        read_work_db_daily_utc_spend_micros,
+        recently_cached_entities,
         resolve_observations_db_path,
         resolve_work_db_path,
+        select_background_candidates,
     )
 
-    base = read_iqs_background_status(
-        config_path,
-        daily_usd_cap=daily_usd_cap,
-        iqs_root=iqs_root,
-    )
-    universe_id = str(base.get("universe_id") or config.get("universe_id") or "default")
+    observed_dt = datetime.now(timezone.utc)
+    universe_id = str(config.get("universe_id") or "default")
     scan_db = _resolve_scan_db_path(config)
     obs_db = resolve_observations_db_path(config)
     work_db = resolve_work_db_path(config)
     state_root = Path(config["state_root"])
 
-    entities, _ = _read_entity_directory(scan_db, universe_id=universe_id)
+    entities, universe_members = _read_entity_directory(scan_db, universe_id=universe_id)
+    qmeta = _load_question_meta(iqs_root, config)
+    question_catalog = qmeta.get("catalog")
+    active_release_id = (
+        question_catalog.get("module_release_id")
+        if isinstance(question_catalog, Mapping)
+        else None
+    )
+    eff_ttl_hours = read_owner_refresh_ttl_hours(config)
+    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
+    routing_profiles = (
+        prepare_section.get("routing_profiles")
+        if isinstance(prepare_section.get("routing_profiles"), Mapping)
+        else None
+    )
+
+    class _FastSqliteOwner:
+        def universe_list(self, _uid: str) -> dict[str, Any]:
+            return {
+                "members": [
+                    {"entity_id": eid, "membership_status": "active"}
+                    for eid in universe_members
+                ]
+            }
+
+        def coverage(self) -> dict[str, Any]:
+            return {}
+
+    observations_by_entity = read_latest_entity_observations(obs_db)
+    cooled_by_stage = {
+        st: cooled_down_entities(state_root, now_utc=observed_dt, cooldown_days=3, stage=st)
+        for st in STAGE_ORDER
+    }
+    cached_by_stage = {
+        st: recently_cached_entities(
+            state_root,
+            now_utc=observed_dt,
+            cooldown_days=3,
+            stage=st,
+            active_release_id=active_release_id,
+        )
+        for st in STAGE_ORDER
+    }
+    selection = select_background_candidates(
+        _FastSqliteOwner(),
+        universe_id=universe_id,
+        cooled_down_by_stage=cooled_by_stage,
+        recently_cached_by_stage=cached_by_stage,
+        target_questions=qmeta.get("basic_target_count") or DEFAULT_TARGET_QUESTIONS,
+        stage="auto",
+        ttl_hours=eff_ttl_hours,
+        facts_batch_size=DEFAULT_FACTS_BATCH_SIZE,
+        now_utc=observed_dt,
+        observations_by_entity=observations_by_entity,
+        question_catalog=question_catalog,
+        routing_profiles=routing_profiles,
+    )
+
+    try:
+        spent_micros = int(read_work_db_daily_utc_spend_micros(work_db, now_epoch=observed_dt.timestamp()))
+    except Exception:
+        spent_micros = 0
+
     observed_companies, total_observations, latest_observed_at = _read_observation_totals(obs_db)
     today_model_calls = _read_today_model_calls(work_db)
     recent_ticks = _read_recent_ticks(state_root, entities, limit=15)
-
-    active_tasks_enriched: list[dict[str, Any]] = []
-    for task in base.get("active_tasks") or ():
-        if not isinstance(task, Mapping):
-            continue
-        eid = str(task.get("entity_id") or "")
-        ent = entities.get(eid) or {}
-        active_tasks_enriched.append({
-            "run_id": task.get("run_id"),
-            "bundle_id": task.get("bundle_id"),
-            "entity_id": eid,
-            "canonical_name": ent.get("canonical_name") or eid,
-            "ticker": ent.get("ticker"),
-            "market": ent.get("market"),
-            "process_state": task.get("process_state"),
-            "launcher_state": task.get("launcher_state"),
-        })
+    active_tasks_enriched = _read_active_runs_fast(state_root, entities)
 
     return {
         "schema_version": "iqs-background-monitor/1",
-        "observed_at": base.get("observed_at") or _utc_now_iso(),
+        "observed_at": observed_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "universe_id": universe_id,
-        "active_stage": base.get("active_stage"),
-        "requested_stage": base.get("requested_stage"),
-        "ttl_hours": base.get("ttl_hours"),
-        "universe_total": int(base.get("universe_total") or 0),
-        "scanned_complete": int(base.get("scanned_complete") or 0),
-        "incomplete_count": int(base.get("incomplete_count") or 0),
-        "unscanned_count": int(base.get("unscanned_count") or 0),
-        "stale_or_upgraded_count": int(base.get("stale_or_upgraded_count") or 0),
-        "cooled_down_count": int(base.get("cooled_down_count") or 0),
+        "active_stage": selection.get("active_stage"),
+        "requested_stage": selection.get("requested_stage"),
+        "ttl_hours": selection.get("ttl_hours"),
+        "universe_total": int(selection.get("universe_total") or 0),
+        "scanned_complete": int(selection.get("scanned_complete") or 0),
+        "incomplete_count": int(selection.get("incomplete_count") or 0),
+        "unscanned_count": int(selection.get("unscanned_count") or 0),
+        "stale_or_upgraded_count": int(selection.get("stale_or_upgraded_count") or 0),
+        "cooled_down_count": int(selection.get("cooled_down_count") or 0),
         "observed_companies_count": observed_companies,
         "total_observations_count": total_observations,
         "latest_observed_at": latest_observed_at,
-        "stages": base.get("stages") or {},
-        "today_spent_usd": float(base.get("today_spent_usd") or 0.0),
-        "daily_cap_usd": float(base.get("daily_cap_usd") or daily_usd_cap),
+        "stages": selection.get("stages") or {},
+        "today_spent_usd": round(spent_micros / 1_000_000, 6),
+        "daily_cap_usd": float(daily_usd_cap),
         "active_tasks": active_tasks_enriched,
         "today_model_calls": today_model_calls,
         "recent_ticks": recent_ticks,
