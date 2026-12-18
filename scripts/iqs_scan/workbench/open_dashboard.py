@@ -39,9 +39,9 @@ WINDOWS_DEVICE_NAMES = {"CON", "NUL", "AUX", "PRN", *(f"COM{i}" for i in range(1
                         *(f"LPT{i}" for i in range(1, 10))}
 
 
-def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
-    root = static_root.resolve()
-    index = root / "index.html"
+def _handler(static_root: Path | None, snapshot_path: Path, load_snapshot):
+    root = static_root.resolve() if static_root is not None else None
+    index = (root / "index.html") if root is not None else None
     diagnostic_root = snapshot_path.parent.parent
 
     class StaticUIHandler(BaseHTTPRequestHandler):
@@ -96,6 +96,9 @@ def _handler(static_root: Path, snapshot_path: Path, load_snapshot):
             return False
 
         def _static_file(self, url_path: str, *, head=False):
+            if root is None or index is None:
+                self._send_static(404, b"Not found\n", "text/plain; charset=utf-8", no_store=True, head=head)
+                return
             if url_path == "/":
                 candidate = index
             else:
@@ -154,6 +157,7 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
         help=f"本机端口；0 表示由系统分配（默认 {DEFAULT_SETTINGS.workbench_port}，可通过 IQS_WORKBENCH_PORT 覆盖）",
     )
     parser.add_argument("--no-refresh", action="store_true", help="仅读取已有展示快照，不重新读取owner或写快照")
+    parser.add_argument("--api-only", action="store_true", help="仅启动 /api/product/* 本机接口，不需要静态UI目录")
     parser.add_argument("--dashboard-config", type=Path, help="本机owner与执行配置；默认config/dashboard.local.json")
     parser.add_argument("--plan", action="store_true", help="显示启动范围，不读取owner、不写快照、不启动服务")
     args = parser.parse_args(argv)
@@ -177,14 +181,18 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
             if env_ui_root:
                 args.ui_root = Path(env_ui_root)
 
-    if args.ui_root is None:
-        record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)
-        parser.exit(2, "UI static app is missing; provide --ui-root or set IQS_UI_ROOT with src/app/index.html.\n")
-    ui_root, data_root = args.ui_root.resolve(), args.data_root.resolve()
-    static_root = ui_root / "src" / "app"
-    if not (static_root / "index.html").is_file():
-        record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)
-        parser.exit(2, "UI static app is missing; provide --ui-root or set IQS_UI_ROOT with src/app/index.html.\n")
+    static_root: Path | None = None
+    ui_root: Path | None = None
+    if not args.api_only:
+        if args.ui_root is None:
+            record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)
+            parser.exit(2, "UI static app is missing; provide --ui-root or set IQS_UI_ROOT with src/app/index.html.\n")
+        ui_root = args.ui_root.resolve()
+        static_root = ui_root / "src" / "app"
+        if not (static_root / "index.html").is_file():
+            record_operation_failure(None, "dashboard.startup", code="ui_static_app_missing", refusal=True)
+            parser.exit(2, "UI static app is missing; provide --ui-root or set IQS_UI_ROOT with src/app/index.html.\n")
+    data_root = args.data_root.resolve()
     if not data_root.is_dir():
         record_operation_failure(None, "dashboard.startup", code="dashboard_data_root_missing", refusal=True)
         parser.exit(2, "Data root is missing; provide --data-root.\n")
@@ -195,7 +203,11 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
             and entry.resolve() != Path(sys.argv[0]).resolve()):
         # Start the selected checkout through its CLI in its own interpreter.
         command = [sys.executable, "-B", "-X", "utf8", str(entry), "--data-root", str(data_root),
-                   "--ui-root", str(ui_root), "--port", str(args.port)]
+                   "--port", str(args.port)]
+        if args.api_only:
+            command.append("--api-only")
+        elif ui_root is not None:
+            command.extend(["--ui-root", str(ui_root)])
         if args.dashboard_config is not None:
             command.extend(["--dashboard-config", str(args.dashboard_config.resolve())])
         if args.no_refresh:
@@ -213,7 +225,8 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
     state_root = Path(config["state_root"]).resolve()
     snapshot_path = state_root / "workbench" / "snapshot.json"
     if args.plan:
-        sys.stdout.write(json.dumps({"ui_static_root": str(static_root), "data_root": str(data_root),
+        sys.stdout.write(json.dumps({"ui_static_root": str(static_root) if static_root is not None else None,
+                          "api_only": bool(args.api_only), "data_root": str(data_root),
                           "snapshot_path": str(snapshot_path), "refresh": False,
                           "no_refresh_requested": args.no_refresh, "tests": False,
                           "model_calls": False, "owner_reads": False, "writes": False,

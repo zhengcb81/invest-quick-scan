@@ -1921,6 +1921,7 @@ def run_iqs_background_tick(
     *,
     daily_usd_cap: float = 2.00,
     max_companies: int = 1,
+    max_concurrent_companies: int = 1,
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float = 300.0,
     cooldown_days: int = 3,
@@ -1950,6 +1951,7 @@ def run_iqs_background_tick(
     """Execute one finite background scan tick."""
     daily_cap_micros = _usd_to_micros(daily_usd_cap)
     eff_max_companies = _positive_int(max_companies, "max_companies")
+    eff_max_concurrent = _positive_int(max_concurrent_companies, "max_concurrent_companies")
     eff_tick_seconds = _positive_float(tick_seconds, "tick_seconds")
     eff_min_remaining = _nonnegative_float(
         min_company_remaining_seconds, "min_company_remaining_seconds"
@@ -2194,52 +2196,282 @@ def run_iqs_background_tick(
                         )
                 return service_holder[0]
 
-            for plan in eligible_plans:
-                entity_id = plan["entity_id"]
-                plan_stage = plan["stage"]
-                plan_mode = plan["mode"] or mode
-                plan_profile_id = plan["profile_id"]
+            def _make_receipt(
+                *,
+                plan: Mapping[str, Any],
+                company_started_mono: float,
+                bundle_ids: list[str],
+                company_status: str,
+                delivered_all: bool,
+                error_code: str | None = None,
+                gaps_out: list[str] | None = None,
+            ) -> dict[str, Any]:
                 plan_question_ids = plan["question_ids"]
-                if executed_companies >= eff_max_companies:
-                    stop_reason = "max_companies_reached"
-                    break
+                rec: dict[str, Any] = {
+                    "entity_id": plan["entity_id"],
+                    "stage": plan["stage"],
+                    "mode": plan["mode"] or mode,
+                    "profile_id": plan["profile_id"],
+                    "reason": plan["reason"],
+                    "requested_question_count": (
+                        len(plan_question_ids) if plan_question_ids is not None else None
+                    ),
+                    "module_release_id": active_release_id,
+                    "bundle_id": bundle_ids[0] if bundle_ids else None,
+                    "bundle_ids": list(bundle_ids),
+                    "status": company_status,
+                    "delivered": delivered_all,
+                    "elapsed_seconds": round(max(0.0, monotonic_fn() - company_started_mono), 3),
+                    "finished_at": _utc_iso(now_fn()),
+                }
+                if error_code:
+                    rec["error_code"] = error_code
+                if gaps_out:
+                    rec["gaps"] = list(gaps_out)
+                return rec
 
-                spent_micros = _today_spend()
-                if _daily_budget_exhausted(spent_micros, daily_cap_micros, min_reserve_micros):
-                    stop_reason = "daily_budget_cap_reached"
-                    break
-
-                remaining_seconds = eff_tick_seconds - (monotonic_fn() - started_mono)
-                if remaining_seconds <= 0 or remaining_seconds < eff_min_remaining:
-                    stop_reason = "tick_time_budget_reached"
-                    break
-
-                company_started_mono = monotonic_fn()
-                bundle_ids: list[str] = []
-                company_status = "completed"
-                delivered_all = False
-                error_code: str | None = None
-                gaps_out: list[str] = []
-
-                try:
-                    preview, apply_result = _prepare_company(
-                        preparer,
-                        entity_id=entity_id,
-                        as_of=cutoff_date,
-                        mode=plan_mode,
-                        profile_id=plan_profile_id,
-                        question_ids=plan_question_ids,
+            def _deliver_bundle(slot: dict[str, Any], bundle_id: str) -> None:
+                delivery = deliver(
+                    bundle_id,
+                    execution=execution,
+                    receiver=_receiver_factory,
+                    workspace=config.get("workspace_root", ""),
+                    diagnostic_root=state_root,
+                )
+                delivery_status = str((delivery or {}).get("status") or "pending")
+                if delivery_status != "delivered":
+                    slot["all_bundle_delivered"] = False
+                    slot["error_code"] = slot["error_code"] or (
+                        f"delivery_{_safe_error_code(delivery_status, 'incomplete')}"
                     )
-                    if apply_result is None:
-                        company_status = "prepare_blocked"
-                        gaps_out = _safe_codes(preview.get("gaps"))
-                        error_code = gaps_out[0] if gaps_out else "preparation_blocked"
-                    elif apply_result.get("status") == "cached":
-                        # Zero-cost cache hit: record and skip without counting
-                        # against max_companies so subsequent candidates proceed.
-                        company_status = "cached"
-                        delivered_all = True
-                    else:
+
+            def _handle_terminal_run(slot: dict[str, Any]) -> bool:
+                """Process a terminal child run. Returns True if the slot should advance to its next bundle."""
+                run = slot["run"]
+                bundle_id = slot["current_bundle_id"]
+                final_state = run.get("process_state")
+                exit_code = run.get("exit_code")
+                if final_state == "needs_original_inspection":
+                    slot["any_failed"] = True
+                    slot["error_code"] = "needs_original_inspection"
+                    slot["all_bundle_delivered"] = False
+                    return False
+                if final_state == "launch_failed":
+                    slot["any_failed"] = True
+                    slot["error_code"] = "launch_failed"
+                    slot["all_bundle_delivered"] = False
+                    return False
+                if final_state not in {"process_exited", "observed_stopped"}:
+                    slot["any_failed"] = True
+                    slot["error_code"] = _safe_error_code(
+                        str(final_state or ""), "execution_state_unknown"
+                    )
+                    slot["all_bundle_delivered"] = False
+                    return False
+                if (
+                    final_state == "process_exited"
+                    and isinstance(exit_code, int)
+                    and exit_code != 0
+                ):
+                    try:
+                        deliver(
+                            bundle_id,
+                            execution=execution,
+                            receiver=_receiver_factory,
+                            workspace=config.get("workspace_root", ""),
+                            diagnostic_root=state_root,
+                        )
+                    except Exception:
+                        _LOGGER.debug(
+                            "Best-effort delivery after non-zero exit failed for %s",
+                            bundle_id,
+                            exc_info=True,
+                        )
+                    if _daily_budget_exhausted(
+                        _today_spend(), daily_cap_micros, min_reserve_micros
+                    ):
+                        slot["budget_exhausted"] = True
+                        slot["error_code"] = "daily_budget_cap_reached"
+                        slot["all_bundle_delivered"] = False
+                        return False
+                    slot["any_failed"] = True
+                    slot["error_code"] = f"child_exit_{exit_code}"
+                    slot["all_bundle_delivered"] = False
+                    slot["bundle_index"] += 1
+                    return True
+
+                _deliver_bundle(slot, bundle_id)
+                slot["bundle_index"] += 1
+                return True
+
+            def _advance_slot_bundles(slot: dict[str, Any]) -> bool:
+                """Advance through bundles until one is actively running or the company finishes."""
+                bundle_ids = slot["bundle_ids"]
+                while slot["bundle_index"] < len(bundle_ids):
+                    bundle_id = bundle_ids[slot["bundle_index"]]
+                    rem = eff_tick_seconds - (monotonic_fn() - started_mono)
+                    if rem <= 0:
+                        slot["timed_out"] = True
+                        slot["all_bundle_delivered"] = False
+                        return False
+
+                    try:
+                        exec_preview = execution.preview({"bundle_id": bundle_id})
+                        if not isinstance(exec_preview, Mapping):
+                            slot["any_failed"] = True
+                            slot["all_bundle_delivered"] = False
+                            slot["error_code"] = "execution_preview_invalid"
+                            return False
+
+                        preview_items = _work_items_from_preview(exec_preview)
+                        already_all_delivered = bool(preview_items) and all(
+                            row.get("status") == "delivered" for row in preview_items
+                        )
+                        if already_all_delivered:
+                            slot["bundle_index"] += 1
+                            continue
+                        readonly_recovery = exec_preview.get("readonly_recovery") is True
+                        need_start = True
+
+                        if not exec_preview.get("can_start"):
+                            if not readonly_recovery:
+                                slot["any_failed"] = True
+                                slot["all_bundle_delivered"] = False
+                                blocked = _safe_codes(exec_preview.get("blocked_reasons"))
+                                slot["error_code"] = blocked[0] if blocked else "execution_not_ready"
+                                return False
+                            need_start = False
+
+                        if need_start:
+                            started_reply = execution.start({"bundle_id": bundle_id})
+                            run = dict((started_reply or {}).get("run") or {})
+                            slot["current_bundle_id"] = bundle_id
+                            slot["run"] = run
+                            slot["run_id"] = run.get("run_id")
+                            if not _is_run_terminal(run):
+                                return True
+                            if not _handle_terminal_run(slot):
+                                return False
+                            continue
+
+                        _deliver_bundle(slot, bundle_id)
+                        slot["bundle_index"] += 1
+                    except Exception as error:
+                        _LOGGER.debug(
+                            "Company background execution failed for %s",
+                            slot["plan"]["entity_id"],
+                            exc_info=True,
+                        )
+                        slot["any_failed"] = True
+                        slot["all_bundle_delivered"] = False
+                        slot["error_code"] = _safe_error_code(error, "company_execution_failed")
+                        return False
+                return False
+
+            def _finalize_slot(slot: dict[str, Any]) -> str:
+                if slot["timed_out"]:
+                    company_status = "timed_out"
+                    delivered_all = slot["all_bundle_delivered"]
+                elif slot["budget_exhausted"]:
+                    company_status = "daily_budget_cap_reached"
+                    delivered_all = False
+                elif slot["any_failed"]:
+                    company_status = "failed"
+                    delivered_all = False
+                elif slot["all_bundle_delivered"]:
+                    company_status = "completed"
+                    delivered_all = True
+                else:
+                    company_status = "delivery_pending"
+                    delivered_all = False
+                    slot["error_code"] = slot["error_code"] or "delivery_incomplete"
+
+                companies_out.append(
+                    _make_receipt(
+                        plan=slot["plan"],
+                        company_started_mono=slot["started_mono"],
+                        bundle_ids=slot["bundle_ids"],
+                        company_status=company_status,
+                        delivered_all=delivered_all,
+                        error_code=slot["error_code"],
+                    )
+                )
+                return company_status
+
+            active_slots: list[dict[str, Any]] = []
+            plan_index = 0
+            stop_new_launches = False
+
+            def _fill_slots() -> None:
+                nonlocal executed_companies, plan_index, stop_new_launches, stop_reason
+                while (
+                    not stop_new_launches
+                    and len(active_slots) < eff_max_concurrent
+                    and plan_index < len(eligible_plans)
+                ):
+                    if executed_companies >= eff_max_companies:
+                        stop_reason = "max_companies_reached"
+                        stop_new_launches = True
+                        break
+
+                    spent_now = _today_spend()
+                    if _daily_budget_exhausted(spent_now, daily_cap_micros, min_reserve_micros):
+                        stop_reason = "daily_budget_cap_reached"
+                        stop_new_launches = True
+                        break
+
+                    remaining_seconds = eff_tick_seconds - (monotonic_fn() - started_mono)
+                    if remaining_seconds <= 0 or remaining_seconds < eff_min_remaining:
+                        stop_reason = "tick_time_budget_reached"
+                        stop_new_launches = True
+                        break
+
+                    plan = eligible_plans[plan_index]
+                    plan_index += 1
+                    entity_id = plan["entity_id"]
+                    plan_mode = plan["mode"] or mode
+                    plan_profile_id = plan["profile_id"]
+                    plan_question_ids = plan["question_ids"]
+                    company_started_mono = monotonic_fn()
+                    bundle_ids: list[str] = []
+
+                    try:
+                        preview, apply_result = _prepare_company(
+                            preparer,
+                            entity_id=entity_id,
+                            as_of=cutoff_date,
+                            mode=plan_mode,
+                            profile_id=plan_profile_id,
+                            question_ids=plan_question_ids,
+                        )
+                        if apply_result is None:
+                            gaps_out = _safe_codes(preview.get("gaps"))
+                            err = gaps_out[0] if gaps_out else "preparation_blocked"
+                            companies_out.append(
+                                _make_receipt(
+                                    plan=plan,
+                                    company_started_mono=company_started_mono,
+                                    bundle_ids=[],
+                                    company_status="prepare_blocked",
+                                    delivered_all=False,
+                                    error_code=err,
+                                    gaps_out=gaps_out,
+                                )
+                            )
+                            executed_companies += 1
+                            continue
+                        if apply_result.get("status") == "cached":
+                            companies_out.append(
+                                _make_receipt(
+                                    plan=plan,
+                                    company_started_mono=company_started_mono,
+                                    bundle_ids=[],
+                                    company_status="cached",
+                                    delivered_all=True,
+                                )
+                            )
+                            continue
+
                         svc = _get_service()
                         svc_config = svc.config
                         deployment = {
@@ -2253,236 +2485,157 @@ def run_iqs_background_tick(
                             execution.replace_registered_bundles(svc.config["execution_bundles"])
 
                         if not bundle_ids:
-                            company_status = "prepare_failed"
-                            error_code = "no_prepared_bundles"
-                        else:
-                            timed_out = False
-                            budget_exhausted = False
-                            all_bundle_delivered = True
-                            any_failed = False
-
-                            for bundle_index, bundle_id in enumerate(bundle_ids):
-                                rem = eff_tick_seconds - (monotonic_fn() - started_mono)
-                                if rem <= 0:
-                                    timed_out = True
-                                    all_bundle_delivered = False
-                                    break
-
-                                exec_preview = execution.preview({"bundle_id": bundle_id})
-                                if not isinstance(exec_preview, Mapping):
-                                    any_failed = True
-                                    all_bundle_delivered = False
-                                    error_code = "execution_preview_invalid"
-                                    break
-
-                                preview_items = _work_items_from_preview(exec_preview)
-                                already_all_delivered = bool(preview_items) and all(
-                                    row.get("status") == "delivered" for row in preview_items
+                            companies_out.append(
+                                _make_receipt(
+                                    plan=plan,
+                                    company_started_mono=company_started_mono,
+                                    bundle_ids=[],
+                                    company_status="prepare_failed",
+                                    delivered_all=False,
+                                    error_code="no_prepared_bundles",
                                 )
-                                if already_all_delivered:
-                                    continue
-                                readonly_recovery = exec_preview.get("readonly_recovery") is True
-                                need_start = True
+                            )
+                            executed_companies += 1
+                            continue
+                    except Exception as error:
+                        _LOGGER.debug(
+                            "Company background preparation failed for %s",
+                            entity_id,
+                            exc_info=True,
+                        )
+                        companies_out.append(
+                            _make_receipt(
+                                plan=plan,
+                                company_started_mono=company_started_mono,
+                                bundle_ids=bundle_ids,
+                                company_status="failed",
+                                delivered_all=False,
+                                error_code=_safe_error_code(error, "company_execution_failed"),
+                            )
+                        )
+                        executed_companies += 1
+                        continue
 
-                                if need_start:
-                                    if not exec_preview.get("can_start"):
-                                        if not readonly_recovery:
-                                            any_failed = True
-                                            all_bundle_delivered = False
-                                            blocked = _safe_codes(exec_preview.get("blocked_reasons"))
-                                            error_code = blocked[0] if blocked else "execution_not_ready"
-                                            break
-                                        need_start = False
+                    executed_companies += 1
+                    slot: dict[str, Any] = {
+                        "plan": plan,
+                        "started_mono": company_started_mono,
+                        "bundle_ids": bundle_ids,
+                        "bundle_index": 0,
+                        "current_bundle_id": None,
+                        "run": None,
+                        "run_id": None,
+                        "timed_out": False,
+                        "budget_exhausted": False,
+                        "all_bundle_delivered": True,
+                        "any_failed": False,
+                        "error_code": None,
+                    }
+                    if _advance_slot_bundles(slot):
+                        active_slots.append(slot)
+                    else:
+                        final_status = _finalize_slot(slot)
+                        if final_status == "timed_out":
+                            stop_reason = "tick_time_budget_reached"
+                            stop_new_launches = True
+                        elif final_status == "daily_budget_cap_reached":
+                            stop_reason = "daily_budget_cap_reached"
+                            stop_new_launches = True
 
-                                if need_start:
-                                    # Handles both paid execution and zero-cost
-                                    # readonly_recovery (--seal-deliveries --recover-checkpoints).
-                                    started_reply = execution.start({"bundle_id": bundle_id})
-                                    run = dict((started_reply or {}).get("run") or {})
-                                    run_id = run.get("run_id")
-
-                                    while not _is_run_terminal(run):
-                                        rem = eff_tick_seconds - (monotonic_fn() - started_mono)
-                                        if rem <= 0:
-                                            timed_out = True
-                                            break
-                                        sleep_fn(min(eff_poll_interval, max(0.0, rem)))
-                                        run = _poll_run(
-                                            execution,
-                                            run_id=run_id,
-                                            bundle_id=bundle_id,
-                                            default=run,
-                                        )
-
-                                    if timed_out:
-                                        # Gracefully pause and drain so the child exits
-                                        # cleanly without a broken stdout pipe or orphaned run.
-                                        if run_id and callable(getattr(execution, "control", None)):
-                                            try:
-                                                execution.control(run_id, "pause")
-                                            except Exception:
-                                                _LOGGER.debug(
-                                                    "Pause control failed for %s during drain",
-                                                    run_id,
-                                                    exc_info=True,
-                                                )
-                                        drain_deadline = monotonic_fn() + eff_drain_grace
-                                        while not _is_run_terminal(run):
-                                            drain_rem = drain_deadline - monotonic_fn()
-                                            if drain_rem <= 0:
-                                                break
-                                            sleep_fn(min(eff_poll_interval, max(0.0, drain_rem)))
-                                            run = _poll_run(
-                                                execution,
-                                                run_id=run_id,
-                                                bundle_id=bundle_id,
-                                                default=run,
-                                            )
-                                        # Best-effort delivery if child finished cleanly during drain.
-                                        if run.get("process_state") in {"process_exited", "observed_stopped"}:
-                                            try:
-                                                drained_delivery = deliver(
-                                                    bundle_id,
-                                                    execution=execution,
-                                                    receiver=_receiver_factory,
-                                                    workspace=config.get("workspace_root", ""),
-                                                    diagnostic_root=state_root,
-                                                )
-                                                if str((drained_delivery or {}).get("status") or "") != "delivered":
-                                                    all_bundle_delivered = False
-                                            except Exception:
-                                                all_bundle_delivered = False
-                                        else:
-                                            all_bundle_delivered = False
-                                        if bundle_index + 1 < len(bundle_ids):
-                                            all_bundle_delivered = False
-                                        break
-
-                                    final_state = run.get("process_state")
-                                    exit_code = run.get("exit_code")
-                                    if final_state == "needs_original_inspection":
-                                        any_failed = True
-                                        error_code = "needs_original_inspection"
-                                        all_bundle_delivered = False
-                                        break
-                                    if final_state == "launch_failed":
-                                        any_failed = True
-                                        error_code = "launch_failed"
-                                        all_bundle_delivered = False
-                                        break
-                                    if final_state not in {"process_exited", "observed_stopped"}:
-                                        any_failed = True
-                                        error_code = _safe_error_code(
-                                            str(final_state or ""), "execution_state_unknown"
-                                        )
-                                        all_bundle_delivered = False
-                                        break
-                                    if (
-                                        final_state == "process_exited"
-                                        and isinstance(exit_code, int)
-                                        and exit_code != 0
-                                    ):
-                                        # Best-effort deliver any paid result_ready answers
-                                        # produced before the non-zero exit so nothing is stranded.
-                                        try:
-                                            deliver(
-                                                bundle_id,
-                                                execution=execution,
-                                                receiver=_receiver_factory,
-                                                workspace=config.get("workspace_root", ""),
-                                                diagnostic_root=state_root,
-                                            )
-                                        except Exception:
-                                            _LOGGER.debug(
-                                                "Best-effort delivery after non-zero exit failed for %s",
-                                                bundle_id,
-                                                exc_info=True,
-                                            )
-                                        if _daily_budget_exhausted(
-                                            _today_spend(), daily_cap_micros, min_reserve_micros
-                                        ):
-                                            budget_exhausted = True
-                                            error_code = "daily_budget_cap_reached"
-                                            all_bundle_delivered = False
-                                            break
-                                        any_failed = True
-                                        error_code = f"child_exit_{exit_code}"
-                                        all_bundle_delivered = False
-                                        continue
-
-                                delivery = deliver(
-                                    bundle_id,
+            _fill_slots()
+            while active_slots:
+                rem = eff_tick_seconds - (monotonic_fn() - started_mono)
+                if rem <= 0:
+                    for slot in active_slots:
+                        run_id = slot.get("run_id")
+                        if run_id and callable(getattr(execution, "control", None)):
+                            try:
+                                execution.control(run_id, "pause")
+                            except Exception:
+                                _LOGGER.debug(
+                                    "Pause control failed for %s during drain",
+                                    run_id,
+                                    exc_info=True,
+                                )
+                    drain_deadline = monotonic_fn() + eff_drain_grace
+                    while any(not _is_run_terminal(slot["run"]) for slot in active_slots):
+                        drain_rem = drain_deadline - monotonic_fn()
+                        if drain_rem <= 0:
+                            break
+                        sleep_fn(min(eff_poll_interval, max(0.0, drain_rem)))
+                        for slot in active_slots:
+                            if not _is_run_terminal(slot["run"]):
+                                slot["run"] = _poll_run(
+                                    execution,
+                                    run_id=slot["run_id"],
+                                    bundle_id=slot["current_bundle_id"],
+                                    default=slot["run"],
+                                )
+                    for slot in active_slots:
+                        slot["timed_out"] = True
+                        if slot["run"].get("process_state") in {"process_exited", "observed_stopped"}:
+                            try:
+                                drained_delivery = deliver(
+                                    slot["current_bundle_id"],
                                     execution=execution,
                                     receiver=_receiver_factory,
                                     workspace=config.get("workspace_root", ""),
                                     diagnostic_root=state_root,
                                 )
-                                delivery_status = str((delivery or {}).get("status") or "pending")
-                                if delivery_status != "delivered":
-                                    all_bundle_delivered = False
-                                    error_code = error_code or f"delivery_{_safe_error_code(delivery_status, 'incomplete')}"
-
-                            if timed_out:
-                                company_status = "timed_out"
-                                delivered_all = all_bundle_delivered
-                                stop_reason = "tick_time_budget_reached"
-                            elif budget_exhausted:
-                                company_status = "daily_budget_cap_reached"
-                                delivered_all = False
-                                stop_reason = "daily_budget_cap_reached"
-                            elif any_failed:
-                                company_status = "failed"
-                                delivered_all = False
-                            elif all_bundle_delivered:
-                                company_status = "completed"
-                                delivered_all = True
-                            else:
-                                # Never claim completed when delivery failed/pending;
-                                # mark delivery_pending so cooldown prevents infinite retry.
-                                company_status = "delivery_pending"
-                                delivered_all = False
-                                error_code = error_code or "delivery_incomplete"
-                except Exception as error:
-                    _LOGGER.debug("Company background execution failed for %s", entity_id, exc_info=True)
-                    company_status = "failed"
-                    delivered_all = False
-                    error_code = _safe_error_code(error, "company_execution_failed")
-
-                receipt: dict[str, Any] = {
-                    "entity_id": entity_id,
-                    "stage": plan_stage,
-                    "mode": plan_mode,
-                    "profile_id": plan_profile_id,
-                    "reason": plan["reason"],
-                    "requested_question_count": (
-                        len(plan_question_ids) if plan_question_ids is not None else None
-                    ),
-                    "module_release_id": active_release_id,
-                    "bundle_id": bundle_ids[0] if bundle_ids else None,
-                    "bundle_ids": bundle_ids,
-                    "status": company_status,
-                    "delivered": delivered_all,
-                    "elapsed_seconds": round(max(0.0, monotonic_fn() - company_started_mono), 3),
-                    "finished_at": _utc_iso(now_fn()),
-                }
-                if error_code:
-                    receipt["error_code"] = error_code
-                if gaps_out:
-                    receipt["gaps"] = gaps_out
-                companies_out.append(receipt)
-
-                if company_status != "cached":
-                    executed_companies += 1
-
-                if company_status == "timed_out":
+                                if str((drained_delivery or {}).get("status") or "") != "delivered":
+                                    slot["all_bundle_delivered"] = False
+                            except Exception:
+                                slot["all_bundle_delivered"] = False
+                        else:
+                            slot["all_bundle_delivered"] = False
+                        if slot["bundle_index"] + 1 < len(slot["bundle_ids"]):
+                            slot["all_bundle_delivered"] = False
+                        _finalize_slot(slot)
+                    active_slots.clear()
                     stop_reason = "tick_time_budget_reached"
+                    stop_new_launches = True
                     break
-                if company_status == "daily_budget_cap_reached":
-                    stop_reason = "daily_budget_cap_reached"
-                    break
-            else:
-                if executed_companies < eff_max_companies:
-                    stop_reason = "queue_empty"
+
+                sleep_fn(min(eff_poll_interval, max(0.0, rem)))
+                next_active: list[dict[str, Any]] = []
+                for slot in active_slots:
+                    slot["run"] = _poll_run(
+                        execution,
+                        run_id=slot["run_id"],
+                        bundle_id=slot["current_bundle_id"],
+                        default=slot["run"],
+                    )
+                    if not _is_run_terminal(slot["run"]):
+                        next_active.append(slot)
+                        continue
+                    try:
+                        keep_going = _handle_terminal_run(slot)
+                    except Exception as error:
+                        _LOGGER.debug(
+                            "Company background delivery failed for %s",
+                            slot["plan"]["entity_id"],
+                            exc_info=True,
+                        )
+                        slot["any_failed"] = True
+                        slot["all_bundle_delivered"] = False
+                        slot["error_code"] = _safe_error_code(error, "company_execution_failed")
+                        keep_going = False
+                    if keep_going and _advance_slot_bundles(slot):
+                        next_active.append(slot)
+                    else:
+                        final_status = _finalize_slot(slot)
+                        if final_status == "timed_out":
+                            stop_reason = "tick_time_budget_reached"
+                            stop_new_launches = True
+                        elif final_status == "daily_budget_cap_reached":
+                            stop_reason = "daily_budget_cap_reached"
+                            stop_new_launches = True
+                active_slots = next_active
+                if not stop_new_launches:
+                    _fill_slots()
+
+            if not stop_new_launches and executed_companies < eff_max_companies and plan_index >= len(eligible_plans):
+                stop_reason = "queue_empty"
 
         final_spent_micros = _today_spend()
         finished_utc = now_fn()
@@ -2772,6 +2925,7 @@ def render_windows_task_xml(
     interval_minutes: int = 30,
     daily_usd_cap: float = 2.00,
     max_companies: int = 1,
+    max_concurrent_companies: int | None = None,
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float | None = None,
     working_directory: Path | str | None = None,
@@ -2782,6 +2936,11 @@ def render_windows_task_xml(
     _positive_int(interval_minutes, "interval_minutes")
     _usd_to_micros(daily_usd_cap)
     _positive_int(max_companies, "max_companies")
+    eff_max_concurrent = (
+        _positive_int(max_concurrent_companies, "max_concurrent_companies")
+        if max_concurrent_companies is not None
+        else None
+    )
     eff_tick_seconds = _positive_float(tick_seconds, "tick_seconds")
     eff_min_remaining = (
         _nonnegative_float(min_company_remaining_seconds, "min_company_remaining_seconds")
@@ -2860,6 +3019,8 @@ def render_windows_task_xml(
         "--tick-seconds",
         f"{eff_tick_seconds:g}",
     ]
+    if eff_max_concurrent is not None:
+        arg_list.extend(["--max-concurrent-companies", str(eff_max_concurrent)])
     if eff_min_remaining is not None:
         arg_list.extend(["--min-company-remaining-seconds", f"{eff_min_remaining:g}"])
     arguments = subprocess.list2cmdline(arg_list)
@@ -2879,6 +3040,7 @@ def install_windows_task(
     interval_minutes: int = 30,
     daily_usd_cap: float = 2.00,
     max_companies: int = 1,
+    max_concurrent_companies: int | None = None,
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float | None = None,
     working_directory: Path | str | None = None,
@@ -2895,6 +3057,7 @@ def install_windows_task(
         interval_minutes=interval_minutes,
         daily_usd_cap=daily_usd_cap,
         max_companies=max_companies,
+        max_concurrent_companies=max_concurrent_companies,
         tick_seconds=tick_seconds,
         min_company_remaining_seconds=min_company_remaining_seconds,
         working_directory=working_directory,
@@ -2957,6 +3120,7 @@ def _build_parser() -> argparse.ArgumentParser:
     tick.add_argument("--config", type=Path, default=Path("config/dashboard.local.json"))
     tick.add_argument("--daily-usd-cap", type=float, default=2.00)
     tick.add_argument("--max-companies", type=int, default=1)
+    tick.add_argument("--max-concurrent-companies", type=int, default=1)
     tick.add_argument("--tick-seconds", type=float, default=1200.0)
     tick.add_argument("--min-company-remaining-seconds", type=float, default=300.0)
     tick.add_argument("--cooldown-days", type=int, default=3)
@@ -2987,6 +3151,7 @@ def _build_parser() -> argparse.ArgumentParser:
     install.add_argument("--config", type=Path, default=Path("config/dashboard.local.json"))
     install.add_argument("--daily-usd-cap", type=float, default=2.00)
     install.add_argument("--max-companies", type=int, default=1)
+    install.add_argument("--max-concurrent-companies", type=int, default=None)
     install.add_argument("--tick-seconds", type=float, default=1200.0)
     install.add_argument("--min-company-remaining-seconds", type=float, default=None)
     install.add_argument("--print-xml-only", action="store_true")
@@ -3017,6 +3182,7 @@ def main(
             _resolve_repo_path(args.config),
             daily_usd_cap=args.daily_usd_cap,
             max_companies=args.max_companies,
+            max_concurrent_companies=args.max_concurrent_companies,
             tick_seconds=args.tick_seconds,
             min_company_remaining_seconds=args.min_company_remaining_seconds,
             cooldown_days=args.cooldown_days,
@@ -3060,6 +3226,7 @@ def main(
                 interval_minutes=args.interval_minutes,
                 daily_usd_cap=args.daily_usd_cap,
                 max_companies=args.max_companies,
+                max_concurrent_companies=args.max_concurrent_companies,
                 tick_seconds=args.tick_seconds,
                 min_company_remaining_seconds=args.min_company_remaining_seconds,
                 working_directory=REPO_ROOT,
@@ -3074,6 +3241,7 @@ def main(
             interval_minutes=args.interval_minutes,
             daily_usd_cap=args.daily_usd_cap,
             max_companies=args.max_companies,
+            max_concurrent_companies=args.max_concurrent_companies,
             tick_seconds=args.tick_seconds,
             min_company_remaining_seconds=args.min_company_remaining_seconds,
             working_directory=REPO_ROOT,

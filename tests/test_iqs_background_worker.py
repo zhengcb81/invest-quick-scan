@@ -2425,6 +2425,7 @@ def test_render_windows_task_xml_forwards_zero_min_remaining_seconds(tmp_path: P
         python_executable=Path(sys.executable),
         interval_minutes=1,
         max_companies=10,
+        max_concurrent_companies=3,
         tick_seconds=2400.0,
         min_company_remaining_seconds=0.0,
     )
@@ -2434,3 +2435,106 @@ def test_render_windows_task_xml_forwards_zero_min_remaining_seconds(tmp_path: P
     assert interval is not None and interval.text == "PT1M"
     assert args is not None and "--min-company-remaining-seconds 0" in (args.text or "")
     assert "--max-companies 10" in (args.text or "")
+    assert "--max-concurrent-companies 3" in (args.text or "")
+
+
+def test_run_iqs_background_tick_runs_multiple_companies_concurrently_and_refills(tmp_path: Path):
+    config_path, _state_root = _write_dashboard_config(tmp_path)
+    now = datetime(2026, 12, 18, 21, 0, 0, tzinfo=timezone.utc)
+    clock = [0.0]
+
+    def fake_mono() -> float:
+        return clock[0]
+
+    def fake_sleep(seconds: float) -> None:
+        clock[0] += seconds
+
+    active_runs: dict[str, int] = {}
+    max_observed_active = [0]
+    started_order: list[str] = []
+    delivered_order: list[str] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": "ENT_A", "membership_status": "active"},
+                    {"entity_id": "ENT_B", "membership_status": "active"},
+                    {"entity_id": "ENT_C", "membership_status": "active"},
+                ]
+            }
+        def coverage(self):
+            return {}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, req):
+            eid = req["entity_id"]
+            return {"preview_id": f"prepare_{eid}", "preview_token": "tok", "can_apply": True, "gaps": []}
+        def apply(self, req):
+            return {"status": "applied", "company_preparation_id": req["preview_id"]}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k):
+            out = []
+            for run_id, polls_left in list(active_runs.items()):
+                if polls_left <= 0:
+                    out.append({"run_id": run_id, "process_state": "process_exited", "exit_code": 0})
+                else:
+                    active_runs[run_id] = polls_left - 1
+                    out.append({"run_id": run_id, "process_state": "running"})
+            return {"tasks": out}
+        def replace_registered_bundles(self, _b): pass
+        def preview(self, _req): return {"can_start": True, "work_items": []}
+        def start(self, req):
+            bid = req["bundle_id"]
+            run_id = f"run_{bid}"
+            started_order.append(bid)
+            # ENT_A finishes after 1 poll, ENT_B after 2 polls, ENT_C after 1 poll
+            active_runs[run_id] = 1 if bid != "bundle-ENT_B" else 2
+            running_now = sum(1 for v in active_runs.values() if v > 0)
+            max_observed_active[0] = max(max_observed_active[0], running_now)
+            return {"run": {"run_id": run_id, "process_state": "running"}}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    class FakeService:
+        def __init__(self, **_k):
+            self.config = {"execution_bundles": {}}
+        def _register_prepared(self, apply_result, _dep):
+            eid = apply_result["company_preparation_id"].removeprefix("prepare_")
+            bid = f"bundle-{eid}"
+            self.config["execution_bundles"][bid] = _synthetic_execution_bundle(tmp_path, eid, bid)
+            return {"bundle_ids": [bid]}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=2.00,
+        max_companies=3,
+        max_concurrent_companies=2,
+        tick_seconds=600.0,
+        min_company_remaining_seconds=0.0,
+        poll_interval_seconds=1.0,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        prepare_factory=FakePrepare,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        service_factory=FakeService,
+        deliver_fn=lambda bid, **_k: delivered_order.append(bid) or {"status": "delivered"},
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now,
+        monotonic_fn=fake_mono,
+        sleep_fn=fake_sleep,
+    )
+    assert max_observed_active[0] == 2
+    assert started_order == ["bundle-ENT_A", "bundle-ENT_B", "bundle-ENT_C"]
+    assert set(delivered_order) == {"bundle-ENT_A", "bundle-ENT_B", "bundle-ENT_C"}
+    assert res["status"] == "completed"
+    assert res["stop_reason"] == "max_companies_reached"
+    assert len(res["companies"]) == 3
+    assert all(c["status"] == "completed" and c["delivered"] is True for c in res["companies"])

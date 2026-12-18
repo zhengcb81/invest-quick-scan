@@ -20,6 +20,11 @@ from urllib.parse import parse_qs, urlsplit
 from .dashboard_assessment_views import pin_company_result_route
 from .dashboard_configuration import ProductError, reject_credentials
 from .dashboard_import_delivery import apply_import
+from .dashboard_iqs_insights import (
+    read_background_monitor,
+    read_company_answers,
+    read_leaderboard,
+)
 from .dashboard_job_facade import MAPPING_VERSION, WIRE_PROTOCOL
 from .dashboard_job_facade import OWNER_JOB_ID_PATTERN as JOB_ID_PATTERN
 from .dashboard_membership_request import (
@@ -163,6 +168,18 @@ def _read_catalog(request, path, query, raw_query):
             raise ProductError('invalid_query', '任务分页无效。') from source_error
         return request.ports.execution.read().tasks(
             inspect_owner=False, limit=limit, offset=offset)
+    if path == 'background/status':
+        try:
+            daily_cap = float(query.get('daily_usd_cap', '2.0'))
+        except ValueError as exc:
+            raise ProductError('invalid_query', '每日预算参数无效。') from exc
+        iqs_root = Path(request.config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        return read_background_monitor(
+            Path(request.context.config_path),
+            request.config,
+            iqs_root=iqs_root,
+            daily_usd_cap=daily_cap,
+        )
     if path == 'doctor':
         owner, execution = request.safe_status('owner'), request.safe_status('execution')
         model_policy = request.config.get('model_policy_path')
@@ -223,6 +240,36 @@ def _read_results(request, path, query, raw_query):
         return result
     if path == 'coverage':
         return request.ports.owner.search().coverage()
+    if path == 'leaderboard':
+        try:
+            limit = int(query.get('limit', '100'))
+            offset = int(query.get('offset', '0'))
+            min_avg_raw = query.get('min_avg_score')
+            min_avg = float(min_avg_raw) if min_avg_raw not in (None, '') else None
+            min_dim_raw = query.get('min_dimension_score')
+            min_dim = float(min_dim_raw) if min_dim_raw not in (None, '') else None
+            min_q_raw = query.get('min_question_score')
+            min_q = float(min_q_raw) if min_q_raw not in (None, '') else None
+        except ValueError as source_error:
+            raise ProductError('invalid_query', '排行榜筛选参数无效。') from source_error
+        iqs_root = Path(request.config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        return read_leaderboard(
+            request.config,
+            iqs_root=iqs_root,
+            universe_id=query.get('universe_id') or request.config.get('universe_id'),
+            query=query.get('query', ''),
+            market=query.get('market', ''),
+            status=query.get('status', 'all'),
+            min_avg_score=min_avg,
+            dimension=query.get('dimension', ''),
+            min_dimension_score=min_dim,
+            question_id=query.get('question_id', ''),
+            min_question_score=min_q,
+            sort_by=query.get('sort_by', 'avg_score'),
+            sort_dir=query.get('sort_dir', 'desc'),
+            limit=limit,
+            offset=offset,
+        )
     return UNMATCHED
 
 
@@ -320,6 +367,18 @@ def _read_company(request, path, query, raw_query):
         if limit < 1 or offset < 0:
             raise ProductError('invalid_query', '公司结果分页无效。')
         return request.assessments.company_assessment_history(entity_id, limit, offset)
+    if path == 'company/answers':
+        entity_id = query.get('id', query.get('entity_id', ''))
+        if not entity_id:
+            raise ProductError('entity_required', '请选择已注册公司。')
+        include_history = query.get('include_history', '').lower() in {'1', 'true', 'yes'}
+        iqs_root = Path(request.config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        return read_company_answers(
+            request.config,
+            entity_id,
+            iqs_root=iqs_root,
+            include_history=include_history,
+        )
     return UNMATCHED
 
 
