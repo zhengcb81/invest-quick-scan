@@ -779,9 +779,9 @@ def _open_readonly_sqlite(path: Path) -> sqlite3.Connection:
     return conn
 
 
-_STALE_BUDGET_RECONCILE_INTERVAL_SECONDS = 60.0
-_STALE_UNCERTAIN_SECONDS = 300.0
-_STALE_IN_FLIGHT_SECONDS = 600.0
+_STALE_BUDGET_RECONCILE_INTERVAL_SECONDS = 30.0
+_STALE_UNCERTAIN_SECONDS = 30.0
+_STALE_IN_FLIGHT_SECONDS = 360.0
 _STALE_ROUTE_COST_USD: dict[str, float] = {
     "deepseek-search-primary": 0.001,
 }
@@ -3020,6 +3020,7 @@ def render_windows_task_xml(
     max_concurrent_companies: int | None = None,
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float | None = None,
+    cooldown_days: int | None = None,
     working_directory: Path | str | None = None,
     start_boundary: str | None = None,
     user_id: str | None = None,
@@ -3037,6 +3038,11 @@ def render_windows_task_xml(
     eff_min_remaining = (
         _nonnegative_float(min_company_remaining_seconds, "min_company_remaining_seconds")
         if min_company_remaining_seconds is not None
+        else None
+    )
+    eff_cooldown_days = (
+        _nonnegative_int(cooldown_days, "cooldown_days")
+        if cooldown_days is not None
         else None
     )
     if not isinstance(task_name, str) or not task_name.strip():
@@ -3115,6 +3121,8 @@ def render_windows_task_xml(
         arg_list.extend(["--max-concurrent-companies", str(eff_max_concurrent)])
     if eff_min_remaining is not None:
         arg_list.extend(["--min-company-remaining-seconds", f"{eff_min_remaining:g}"])
+    if eff_cooldown_days is not None:
+        arg_list.extend(["--cooldown-days", str(eff_cooldown_days)])
     arguments = subprocess.list2cmdline(arg_list)
     _xml_node(exec_action, "Arguments", arguments)
     _xml_node(exec_action, "WorkingDirectory", str(work_dir))
@@ -3135,6 +3143,7 @@ def install_windows_task(
     max_concurrent_companies: int | None = None,
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float | None = None,
+    cooldown_days: int | None = None,
     working_directory: Path | str | None = None,
 ) -> dict[str, Any]:
     """Create or replace the current user's Windows Scheduled Task via ``schtasks``."""
@@ -3152,6 +3161,7 @@ def install_windows_task(
         max_concurrent_companies=max_concurrent_companies,
         tick_seconds=tick_seconds,
         min_company_remaining_seconds=min_company_remaining_seconds,
+        cooldown_days=cooldown_days,
         working_directory=working_directory,
         user_id=sid,
     )
@@ -3246,6 +3256,7 @@ def _build_parser() -> argparse.ArgumentParser:
     install.add_argument("--max-concurrent-companies", type=int, default=None)
     install.add_argument("--tick-seconds", type=float, default=1200.0)
     install.add_argument("--min-company-remaining-seconds", type=float, default=None)
+    install.add_argument("--cooldown-days", type=int, default=None)
     install.add_argument("--print-xml-only", action="store_true")
 
     uninstall = sub.add_parser(
@@ -3321,6 +3332,7 @@ def main(
                 max_concurrent_companies=args.max_concurrent_companies,
                 tick_seconds=args.tick_seconds,
                 min_company_remaining_seconds=args.min_company_remaining_seconds,
+                cooldown_days=args.cooldown_days,
                 working_directory=REPO_ROOT,
             )
             print(xml_text)
@@ -3336,6 +3348,7 @@ def main(
             max_concurrent_companies=args.max_concurrent_companies,
             tick_seconds=args.tick_seconds,
             min_company_remaining_seconds=args.min_company_remaining_seconds,
+            cooldown_days=args.cooldown_days,
             working_directory=REPO_ROOT,
         )
         print(json.dumps(installed, ensure_ascii=False))
