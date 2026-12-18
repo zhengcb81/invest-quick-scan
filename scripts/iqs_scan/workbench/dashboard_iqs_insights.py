@@ -55,6 +55,9 @@ _MARKET_PRIORITY = {"CN": 0, "HK": 1, "US": 2}
 
 _CATALOG_LOCK = threading.Lock()
 _CATALOG_CACHE: dict[tuple[str, str | None], dict[str, Any]] = {}
+_PROFILE_SPECS_LOCK = threading.Lock()
+_PROFILE_SPECS_CACHE: dict[tuple[str, str | None], dict[str, dict[str, Any]]] = {}
+_PROFILE_SPECS_WARMING: set[tuple[str, str | None]] = set()
 
 
 def _utc_now_iso() -> str:
@@ -488,6 +491,182 @@ def _read_active_runs_fast(
     return active
 
 
+def _get_or_warm_profile_specs(
+    iqs_root: Path,
+    config: Mapping[str, Any],
+    question_catalog: Mapping[str, Any] | None,
+    universe_members: list[str],
+) -> dict[str, dict[str, Any]] | None:
+    """Return cached routing-profile specs immediately; warm once in background if cold."""
+    if not isinstance(question_catalog, Mapping):
+        return None
+    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
+    routing_profiles = (
+        prepare_section.get("routing_profiles")
+        if isinstance(prepare_section.get("routing_profiles"), Mapping)
+        else None
+    )
+    if not routing_profiles:
+        return {}
+    pkg_id = (
+        prepare_section.get("module_package_id")
+        if isinstance(prepare_section.get("module_package_id"), str)
+        else None
+    )
+    cache_key = (str(iqs_root.resolve()), pkg_id)
+    with _PROFILE_SPECS_LOCK:
+        cached = _PROFILE_SPECS_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+        if cache_key in _PROFILE_SPECS_WARMING:
+            return None
+        _PROFILE_SPECS_WARMING.add(cache_key)
+
+    members_snapshot = list(universe_members)
+    profiles_snapshot = dict(routing_profiles)
+
+    def _warm() -> None:
+        try:
+            from .background_worker import (
+                _index_entity_routing_profiles,
+                _resolve_entity_profile_spec,
+            )
+
+            profile_index = _index_entity_routing_profiles(profiles_snapshot)
+            specs: dict[str, dict[str, Any]] = {}
+            for eid in members_snapshot:
+                pair = profile_index.get(eid)
+                if pair is None:
+                    continue
+                spec = _resolve_entity_profile_spec(eid, pair[0], pair[1], question_catalog)
+                if spec is not None:
+                    specs[eid] = spec
+            with _PROFILE_SPECS_LOCK:
+                _PROFILE_SPECS_CACHE[cache_key] = specs
+        except Exception:
+            pass
+        finally:
+            with _PROFILE_SPECS_LOCK:
+                _PROFILE_SPECS_WARMING.discard(cache_key)
+
+    threading.Thread(target=_warm, daemon=True, name="iqs-profile-specs-warm").start()
+    return None
+
+
+def _compute_stage_summaries_fast(
+    *,
+    universe_members: list[str],
+    observations_by_entity: Mapping[str, Mapping[str, Any]] | None,
+    question_catalog: Mapping[str, Any] | None,
+    profile_specs: Mapping[str, Mapping[str, Any]] | None,
+    cooled_by_stage: Mapping[str, set[str]],
+    cached_by_stage: Mapping[str, set[str]],
+    ttl_hours: int,
+    observed_dt: datetime,
+) -> dict[str, Any]:
+    """Compute basic/specialized/facts stage progress in milliseconds without re-compiling routing."""
+    from datetime import timedelta
+
+    from .background_worker import _evaluate_question_freshness
+
+    cutoff_utc = observed_dt - timedelta(hours=ttl_hours)
+    sorted_eids = sorted(set(universe_members))
+    obs_map = observations_by_entity or {}
+    basic_qids: list[str] = list((question_catalog or {}).get("basic_question_ids") or ())
+    basic_hashes: Mapping[str, tuple[str, str]] = (question_catalog or {}).get("basic_hashes") or {}
+    has_fact_bank = bool((question_catalog or {}).get("has_fact_bank"))
+    general_fact_ids: list[str] = list((question_catalog or {}).get("general_fact_ids") or ())
+    general_fact_hashes: Mapping[str, tuple[str, str]] = (question_catalog or {}).get("general_fact_hashes") or {}
+
+    def _summarize(stage_name: str) -> dict[str, int]:
+        cooled = cooled_by_stage.get(stage_name) or set()
+        cached = cached_by_stage.get(stage_name) or set()
+        applicable = 0
+        complete = 0
+        unscanned = 0
+        incomplete = 0
+        stale = 0
+        cooled_pending = 0
+        eligible = 0
+
+        for eid in sorted_eids:
+            entity_obs = obs_map.get(eid)
+            if stage_name == "basic":
+                qids, hashes = basic_qids, basic_hashes
+            elif stage_name == "specialized":
+                if profile_specs is None:
+                    # Warming: report total universe as pending until specs finish (~10s once)
+                    applicable += 1
+                    unscanned += 1
+                    eligible += 1
+                    continue
+                spec = profile_specs.get(eid)
+                if not spec or not spec.get("specialized_question_ids"):
+                    continue
+                qids = list(spec["specialized_question_ids"])
+                hashes = spec.get("specialized_hashes") or {}
+            else:  # facts
+                if not has_fact_bank:
+                    continue
+                spec = (profile_specs or {}).get(eid)
+                if spec and spec.get("fact_ids"):
+                    qids = list(spec["fact_ids"])
+                    hashes = spec.get("fact_hashes") or {}
+                else:
+                    qids, hashes = general_fact_ids, general_fact_hashes
+
+            if not qids:
+                continue
+            applicable += 1
+            ev = _evaluate_question_freshness(
+                qids, entity_obs, expected_hashes=hashes, cutoff_utc=cutoff_utc
+            )
+            bucket = ev["bucket"]
+            if bucket == "complete":
+                complete += 1
+                continue
+            if bucket == "unscanned":
+                unscanned += 1
+            elif bucket == "incomplete":
+                incomplete += 1
+            else:
+                stale += 1
+            if eid in cooled:
+                cooled_pending += 1
+            elif eid not in cached:
+                eligible += 1
+
+        return {
+            "applicable_entities": applicable,
+            "complete_count": complete,
+            "unscanned_count": unscanned,
+            "incomplete_count": incomplete,
+            "stale_or_upgraded_count": stale,
+            "cooled_down_count": cooled_pending,
+            "eligible_count": eligible,
+        }
+
+    stages = {name: _summarize(name) for name in ("basic", "specialized", "facts")}
+    active_stage = "complete"
+    for candidate in ("basic", "specialized", "facts"):
+        if stages[candidate]["eligible_count"] > 0:
+            active_stage = candidate
+            break
+    primary = stages[active_stage] if active_stage in stages else stages["basic"]
+    return {
+        "active_stage": active_stage,
+        "requested_stage": "auto",
+        "ttl_hours": ttl_hours,
+        "universe_total": len(sorted_eids),
+        "scanned_complete": primary["complete_count"],
+        "incomplete_count": primary["incomplete_count"],
+        "unscanned_count": primary["unscanned_count"],
+        "stale_or_upgraded_count": primary["stale_or_upgraded_count"],
+        "cooled_down_count": primary["cooled_down_count"],
+        "stages": stages,
+    }
+
+
 def read_background_monitor(
     config_path: Path,
     config: Mapping[str, Any],
@@ -497,7 +676,6 @@ def read_background_monitor(
 ) -> dict[str, Any]:
     """Return enriched, pathless, secret-free background progress monitor payload (sub-second, zero subprocesses)."""
     from .background_worker import (
-        DEFAULT_FACTS_BATCH_SIZE,
         STAGE_ORDER,
         cooled_down_entities,
         read_latest_entity_observations,
@@ -506,7 +684,6 @@ def read_background_monitor(
         recently_cached_entities,
         resolve_observations_db_path,
         resolve_work_db_path,
-        select_background_candidates,
     )
 
     observed_dt = datetime.now(timezone.utc)
@@ -525,25 +702,6 @@ def read_background_monitor(
         else None
     )
     eff_ttl_hours = read_owner_refresh_ttl_hours(config)
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    routing_profiles = (
-        prepare_section.get("routing_profiles")
-        if isinstance(prepare_section.get("routing_profiles"), Mapping)
-        else None
-    )
-
-    class _FastSqliteOwner:
-        def universe_list(self, _uid: str) -> dict[str, Any]:
-            return {
-                "members": [
-                    {"entity_id": eid, "membership_status": "active"}
-                    for eid in universe_members
-                ]
-            }
-
-        def coverage(self) -> dict[str, Any]:
-            return {}
-
     observations_by_entity = read_latest_entity_observations(obs_db)
     cooled_by_stage = {
         st: cooled_down_entities(state_root, now_utc=observed_dt, cooldown_days=3, stage=st)
@@ -559,19 +717,16 @@ def read_background_monitor(
         )
         for st in STAGE_ORDER
     }
-    selection = select_background_candidates(
-        _FastSqliteOwner(),
-        universe_id=universe_id,
-        cooled_down_by_stage=cooled_by_stage,
-        recently_cached_by_stage=cached_by_stage,
-        target_questions=qmeta.get("basic_target_count") or DEFAULT_TARGET_QUESTIONS,
-        stage="auto",
-        ttl_hours=eff_ttl_hours,
-        facts_batch_size=DEFAULT_FACTS_BATCH_SIZE,
-        now_utc=observed_dt,
+    profile_specs = _get_or_warm_profile_specs(iqs_root, config, question_catalog, universe_members)
+    selection = _compute_stage_summaries_fast(
+        universe_members=universe_members,
         observations_by_entity=observations_by_entity,
         question_catalog=question_catalog,
-        routing_profiles=routing_profiles,
+        profile_specs=profile_specs,
+        cooled_by_stage=cooled_by_stage,
+        cached_by_stage=cached_by_stage,
+        ttl_hours=eff_ttl_hours,
+        observed_dt=observed_dt,
     )
 
     try:
