@@ -2416,3 +2416,21 @@ def test_mid_company_daily_budget_exhaustion_delivers_partial_and_avoids_false_c
     assert res["status"] in bw.CLEAN_EXIT_STATUSES
     assert res["companies"][0]["status"] == "daily_budget_cap_reached"
     assert bw.cooled_down_entities(state_root, now_utc=now, stage="basic") == set()
+
+
+def test_render_windows_task_xml_forwards_zero_min_remaining_seconds(tmp_path: Path):
+    xml_text = bw.render_windows_task_xml(
+        script_path=tmp_path / "iqs_background_worker.py",
+        dashboard_config_path=tmp_path / "dashboard.local.json",
+        python_executable=Path(sys.executable),
+        interval_minutes=1,
+        max_companies=10,
+        tick_seconds=2400.0,
+        min_company_remaining_seconds=0.0,
+    )
+    root = xml_et.fromstring(xml_text.split("\n", 1)[1])
+    interval = root.find(".//t:Repetition/t:Interval", _TASK_NS)
+    args = root.find(".//t:Exec/t:Arguments", _TASK_NS)
+    assert interval is not None and interval.text == "PT1M"
+    assert args is not None and "--min-company-remaining-seconds 0" in (args.text or "")
+    assert "--max-companies 10" in (args.text or "")

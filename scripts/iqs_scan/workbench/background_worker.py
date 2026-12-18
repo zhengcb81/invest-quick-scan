@@ -2210,7 +2210,7 @@ def run_iqs_background_tick(
                     break
 
                 remaining_seconds = eff_tick_seconds - (monotonic_fn() - started_mono)
-                if remaining_seconds < eff_min_remaining:
+                if remaining_seconds <= 0 or remaining_seconds < eff_min_remaining:
                     stop_reason = "tick_time_budget_reached"
                     break
 
@@ -2773,6 +2773,7 @@ def render_windows_task_xml(
     daily_usd_cap: float = 2.00,
     max_companies: int = 1,
     tick_seconds: float = 1200.0,
+    min_company_remaining_seconds: float | None = None,
     working_directory: Path | str | None = None,
     start_boundary: str | None = None,
     user_id: str | None = None,
@@ -2782,6 +2783,11 @@ def render_windows_task_xml(
     _usd_to_micros(daily_usd_cap)
     _positive_int(max_companies, "max_companies")
     eff_tick_seconds = _positive_float(tick_seconds, "tick_seconds")
+    eff_min_remaining = (
+        _nonnegative_float(min_company_remaining_seconds, "min_company_remaining_seconds")
+        if min_company_remaining_seconds is not None
+        else None
+    )
     if not isinstance(task_name, str) or not task_name.strip():
         raise ValueError("task_name must be a non-empty string")
     uri = task_name if task_name.startswith("\\") else "\\" + task_name
@@ -2839,7 +2845,7 @@ def render_windows_task_xml(
     actions = _xml_node(task, "Actions", Context="Author")
     exec_action = _xml_node(actions, "Exec")
     _xml_node(exec_action, "Command", str(launcher))
-    arguments = subprocess.list2cmdline([
+    arg_list = [
         "-B",
         "-X",
         "utf8",
@@ -2853,7 +2859,10 @@ def render_windows_task_xml(
         str(max_companies),
         "--tick-seconds",
         f"{eff_tick_seconds:g}",
-    ])
+    ]
+    if eff_min_remaining is not None:
+        arg_list.extend(["--min-company-remaining-seconds", f"{eff_min_remaining:g}"])
+    arguments = subprocess.list2cmdline(arg_list)
     _xml_node(exec_action, "Arguments", arguments)
     _xml_node(exec_action, "WorkingDirectory", str(work_dir))
 
@@ -2871,6 +2880,7 @@ def install_windows_task(
     daily_usd_cap: float = 2.00,
     max_companies: int = 1,
     tick_seconds: float = 1200.0,
+    min_company_remaining_seconds: float | None = None,
     working_directory: Path | str | None = None,
 ) -> dict[str, Any]:
     """Create or replace the current user's Windows Scheduled Task via ``schtasks``."""
@@ -2886,6 +2896,7 @@ def install_windows_task(
         daily_usd_cap=daily_usd_cap,
         max_companies=max_companies,
         tick_seconds=tick_seconds,
+        min_company_remaining_seconds=min_company_remaining_seconds,
         working_directory=working_directory,
         user_id=sid,
     )
@@ -2977,6 +2988,7 @@ def _build_parser() -> argparse.ArgumentParser:
     install.add_argument("--daily-usd-cap", type=float, default=2.00)
     install.add_argument("--max-companies", type=int, default=1)
     install.add_argument("--tick-seconds", type=float, default=1200.0)
+    install.add_argument("--min-company-remaining-seconds", type=float, default=None)
     install.add_argument("--print-xml-only", action="store_true")
 
     uninstall = sub.add_parser(
@@ -3049,6 +3061,7 @@ def main(
                 daily_usd_cap=args.daily_usd_cap,
                 max_companies=args.max_companies,
                 tick_seconds=args.tick_seconds,
+                min_company_remaining_seconds=args.min_company_remaining_seconds,
                 working_directory=REPO_ROOT,
             )
             print(xml_text)
@@ -3062,6 +3075,7 @@ def main(
             daily_usd_cap=args.daily_usd_cap,
             max_companies=args.max_companies,
             tick_seconds=args.tick_seconds,
+            min_company_remaining_seconds=args.min_company_remaining_seconds,
             working_directory=REPO_ROOT,
         )
         print(json.dumps(installed, ensure_ascii=False))
