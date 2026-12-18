@@ -795,27 +795,32 @@ def test_cli_shim_print_xml_only_runs_cleanly(tmp_path: Path):
 
 
 # ---------------------------------------------------------------------------
-# 8. config/models.json unified 3-tier Flash order & transport forwarding
+# 8. config/models.json 4-tier flagship-first order & transport forwarding
 # ---------------------------------------------------------------------------
-def test_models_json_unified_three_tier_flash_order_and_transport_forwarding(monkeypatch):
+def test_models_json_four_tier_flagship_order_and_transport_forwarding(monkeypatch):
     entries = model_config.models()
-    assert [m["id"] for m in entries[:3]] == ["minimax", "glm", "mimo"]
+    assert [m["id"] for m in entries[:4]] == ["minimax", "glm", "mimo_pro", "deepseek"]
 
-    minimax, glm, mimo = entries[:3]
-    assert minimax["model"] == "MiniMax-M3.1-Flash"
+    minimax, glm, mimo_pro, deepseek = entries[:4]
+    assert minimax["model"] == "MiniMax-M4"
     assert minimax["endpoint"] == "https://api.minimaxi.com/v1/chat/completions"
     assert minimax["key_env"] == "MINIMAX_API_KEY"
     assert minimax["reasoning_effort"] == "low"
 
-    assert glm["model"] == "glm-5.3-flash"
+    assert glm["model"] == "glm-5.4"
     assert glm["endpoint"] == "https://api.z.ai/api/coding/paas/v4/chat/completions"
     assert glm["key_env"] == "ZAI_API_KEY"
-    assert glm["reasoning_effort"] == "low"
+    assert glm["reasoning_effort"] == "medium"
 
-    assert mimo["model"] == "mimo-v2.6-flash"
-    assert mimo["endpoint"] == "https://api.xiaomimimo.com/v1/chat/completions"
-    assert mimo["key_env"] == "MIMO_API_KEY"
-    assert mimo["thinking"] == "disabled"
+    assert mimo_pro["model"] == "mimo-v2.6-pro"
+    assert mimo_pro["endpoint"] == "https://api.xiaomimimo.com/v1/chat/completions"
+    assert mimo_pro["key_env"] == "MIMO_API_KEY"
+    assert mimo_pro["thinking"] == "enabled"
+
+    assert deepseek["model"] == "deepseek-flash"
+    assert deepseek["endpoint"] == "https://api.deepseek.com/chat/completions"
+    assert deepseek["key_env"] == "DEEPSEEK_API_KEY"
+    assert deepseek["reasoning_effort"] == "low"
 
     search_entries = model_config.search()
     assert search_entries[0]["id"] == "deepseek-search"
@@ -840,13 +845,16 @@ def test_models_json_unified_three_tier_flash_order_and_transport_forwarding(mon
     monkeypatch.setenv("MINIMAX_API_KEY", "test-minimax-key")
     monkeypatch.setenv("ZAI_API_KEY", "test-zai-key")
     monkeypatch.setenv("MIMO_API_KEY", "test-mimo-key")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "test-deepseek-key")
 
     res_minimax = model_invocation.ask_model(minimax, "prompt-1", transport=fake_transport)
     res_glm = model_invocation.ask_model(glm, "prompt-2", transport=fake_transport)
-    res_mimo = model_invocation.ask_model(mimo, "prompt-3", transport=fake_transport)
+    res_mimo = model_invocation.ask_model(mimo_pro, "prompt-3", transport=fake_transport)
+    res_ds = model_invocation.ask_model(deepseek, "prompt-4", transport=fake_transport)
     assert res_minimax["score"] == 7
     assert res_glm["score"] == 7
     assert res_mimo["score"] == 7
+    assert res_ds["score"] == 7
 
     assert captured[0][1] == "test-minimax-key"
     assert captured[0][2]["reasoning_effort"] == "low"
@@ -854,12 +862,16 @@ def test_models_json_unified_three_tier_flash_order_and_transport_forwarding(mon
 
     assert captured[1][0] == "https://api.z.ai/api/coding/paas/v4/chat/completions"
     assert captured[1][1] == "test-zai-key"
-    assert captured[1][2]["model"] == "glm-5.3-flash"
-    assert captured[1][2]["reasoning_effort"] == "low"
+    assert captured[1][2]["model"] == "glm-5.4"
+    assert captured[1][2]["reasoning_effort"] == "medium"
 
     assert captured[2][1] == "test-mimo-key"
-    assert captured[2][2]["thinking"] == {"type": "disabled"}
+    assert captured[2][2]["thinking"] == {"type": "enabled"}
     assert "reasoning_effort" not in captured[2][2]
+
+    assert captured[3][1] == "test-deepseek-key"
+    assert captured[3][2]["model"] == "deepseek-flash"
+    assert captured[3][2]["reasoning_effort"] == "low"
 
 
 # ---------------------------------------------------------------------------
@@ -2266,3 +2278,141 @@ def test_tick_reads_owner_ttl_and_forwards_profile_and_subset_for_specialized(tm
     assert res["companies"][0]["profile_id"] == "prof_ent1"
     assert res["companies"][0]["requested_question_count"] == 12
     _assert_no_paths_or_secrets(res, forbidden_tokens=[str(tmp_path), str(ROOT)])
+
+
+def test_daily_budget_headroom_check_stops_cleanly_before_launch_and_avoids_false_cooldown(
+    tmp_path: Path,
+):
+    budget_policy = tmp_path / "budget-policy.json"
+    budget_policy.write_text(
+        json.dumps({"budget": {"currency": "USD", "max_cost_per_attempt": 0.25, "max_daily_utc_cost": 2.0}}),
+        encoding="utf-8",
+    )
+    deployment = tmp_path / "deployment.json"
+    deployment.write_text(
+        json.dumps({"budget_policy_file": str(budget_policy), "work_store": str(tmp_path / "work.sqlite")}),
+        encoding="utf-8",
+    )
+    config_path, state_root = _write_dashboard_config(
+        tmp_path,
+        prepare_extra={"admission_config": str(deployment)},
+    )
+    assert bw.resolve_min_attempt_reserve_micros({"prepare": {"admission_config": str(deployment)}}) == 250_000
+
+    prepared_called: list[str] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {"members": [{"entity_id": "ENT_HEADROOM", "membership_status": "active"}]}
+        def coverage(self):
+            return {}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, req):
+            prepared_called.append(req["entity_id"])
+            raise AssertionError("must not prepare when remaining daily budget < max_cost_per_attempt")
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    # Spent $1.883539 / $2.00 -> remaining $0.116 < $0.25 reservation floor -> clean stop, exit 0!
+    res = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=2.00,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        prepare_factory=FakePrepare,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 1_883_539,
+    )
+    assert prepared_called == []
+    assert res["status"] == "daily_budget_cap_reached"
+    assert res["stop_reason"] == "daily_budget_cap_reached"
+    assert res["status"] in bw.CLEAN_EXIT_STATUSES
+    assert res["companies"] == []
+    assert bw.cooled_down_entities(state_root, now_utc=datetime.now(timezone.utc), stage="basic") == set()
+
+
+def test_mid_company_daily_budget_exhaustion_delivers_partial_and_avoids_false_cooldown(
+    tmp_path: Path,
+):
+    budget_policy = tmp_path / "budget-policy.json"
+    budget_policy.write_text(
+        json.dumps({"budget": {"currency": "USD", "max_cost_per_attempt": 0.25, "max_daily_utc_cost": 2.0}}),
+        encoding="utf-8",
+    )
+    deployment = tmp_path / "deployment.json"
+    deployment.write_text(
+        json.dumps({"budget_policy_file": str(budget_policy), "work_store": str(tmp_path / "work.sqlite")}),
+        encoding="utf-8",
+    )
+    config_path, state_root = _write_dashboard_config(
+        tmp_path,
+        prepare_extra={"admission_config": str(deployment)},
+    )
+    now = datetime(2026, 12, 18, 20, 0, 0, tzinfo=timezone.utc)
+    # Spend starts at $1.70 (headroom $0.30 >= $0.25), then after child starts rises to $1.86 (< $0.25 left)
+    spend_state = {"micros": 1_700_000}
+    delivered_bundles: list[str] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {"members": [{"entity_id": "ENT_MIDCAP", "membership_status": "active"}]}
+        def coverage(self):
+            return {}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, _req):
+            return {"preview_id": "prepare_" + "b" * 32, "preview_token": "tok", "can_apply": True, "gaps": []}
+        def apply(self, _req):
+            return {"status": "applied", "company_preparation_id": "prepare_" + "b" * 32}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+        def replace_registered_bundles(self, _b): pass
+        def preview(self, _req): return {"can_start": True, "work_items": []}
+        def start(self, _req):
+            # Child hits daily_budget_exhausted and exits 1 after spending $0.16
+            spend_state["micros"] = 1_860_000
+            return {"run": {"run_id": "run_mid", "process_state": "process_exited", "exit_code": 1}}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    class FakeService:
+        def __init__(self, **_k):
+            self.config = {"execution_bundles": {"b-1": _synthetic_execution_bundle(tmp_path, "ENT_MIDCAP", "b-1")}}
+        def _register_prepared(self, _apply, _dep):
+            return {"bundle_ids": ["b-1"]}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=2.00,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        prepare_factory=FakePrepare,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        service_factory=FakeService,
+        deliver_fn=lambda bid, **_k: delivered_bundles.append(bid) or {"status": "delivered"},
+        spend_reader=lambda *_a, **_k: spend_state["micros"],
+        now_fn=lambda: now,
+    )
+    assert delivered_bundles == ["b-1"]
+    assert res["status"] == "daily_budget_cap_reached"
+    assert res["stop_reason"] == "daily_budget_cap_reached"
+    assert res["status"] in bw.CLEAN_EXIT_STATUSES
+    assert res["companies"][0]["status"] == "daily_budget_cap_reached"
+    assert bw.cooled_down_entities(state_root, now_utc=now, stage="basic") == set()

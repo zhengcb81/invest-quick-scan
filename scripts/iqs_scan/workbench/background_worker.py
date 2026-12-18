@@ -69,6 +69,7 @@ __all__ = [
     "read_work_db_daily_utc_spend_micros",
     "recently_cached_entities",
     "render_windows_task_xml",
+    "resolve_min_attempt_reserve_micros",
     "resolve_observations_db_path",
     "resolve_work_db_path",
     "run_iqs_background_tick",
@@ -295,6 +296,53 @@ def resolve_work_db_path(config: Mapping[str, Any]) -> Path | None:
         if candidate.is_file():
             return candidate
     return runtime_candidates[0] if runtime_candidates else None
+
+
+def resolve_min_attempt_reserve_micros(config: Mapping[str, Any]) -> int:
+    """Read StockQA's per-attempt reservation floor (``budget.max_cost_per_attempt``) read-only.
+
+    Returns ``0`` cleanly when no budget policy file is configured (e.g. synthetic tests).
+    """
+    admission_paths: list[Any] = []
+    prepare = config.get("prepare")
+    if isinstance(prepare, Mapping):
+        admission_paths.append(prepare.get("admission_config"))
+    execution_bundles = config.get("execution_bundles")
+    if isinstance(execution_bundles, Mapping):
+        for bundle in execution_bundles.values():
+            if isinstance(bundle, Mapping):
+                admission_paths.append(bundle.get("admission_config"))
+
+    for raw_admission in admission_paths:
+        admission = _read_json_if_file(raw_admission)
+        if not admission:
+            continue
+        policy_path = admission.get("budget_policy_file")
+        policy = _read_json_if_file(policy_path)
+        if not policy:
+            continue
+        budget = policy.get("budget")
+        if not isinstance(budget, Mapping):
+            continue
+        raw_max_attempt = budget.get("max_cost_per_attempt")
+        if isinstance(raw_max_attempt, (int, float)) and not isinstance(raw_max_attempt, bool):
+            try:
+                micros = _usd_to_micros(raw_max_attempt)
+            except ValueError:
+                continue
+            if micros > 0:
+                return micros
+    return 0
+
+
+def _daily_budget_exhausted(
+    spent_micros: int, daily_cap_micros: int, min_reserve_micros: int = 0
+) -> bool:
+    if spent_micros >= daily_cap_micros:
+        return True
+    if min_reserve_micros > 0 and spent_micros + min_reserve_micros > daily_cap_micros:
+        return True
+    return False
 
 
 def resolve_observations_db_path(config: Mapping[str, Any]) -> Path | None:
@@ -1920,6 +1968,7 @@ def run_iqs_background_tick(
     state_root = Path(config["state_root"])
     universe_id = str(config.get("universe_id") or "default")
     resolved_work_db = Path(work_db_path) if work_db_path is not None else resolve_work_db_path(config)
+    min_reserve_micros = resolve_min_attempt_reserve_micros(config)
     resolved_obs_db = (
         Path(observations_db_path)
         if observations_db_path is not None
@@ -2065,7 +2114,7 @@ def run_iqs_background_tick(
         if dry_run:
             selected_plans = eligible_plans[:eff_max_companies]
             selected_ids = [p["entity_id"] for p in selected_plans]
-            if spent_micros >= daily_cap_micros:
+            if _daily_budget_exhausted(spent_micros, daily_cap_micros, min_reserve_micros):
                 dry_stop = "daily_budget_cap_reached"
             elif not selected_ids:
                 dry_stop = "queue_empty"
@@ -2121,7 +2170,7 @@ def run_iqs_background_tick(
         executed_companies = 0
         stop_reason = "max_companies_reached"
 
-        if spent_micros >= daily_cap_micros:
+        if _daily_budget_exhausted(spent_micros, daily_cap_micros, min_reserve_micros):
             stop_reason = "daily_budget_cap_reached"
         elif not eligible_plans:
             stop_reason = "queue_empty"
@@ -2156,7 +2205,7 @@ def run_iqs_background_tick(
                     break
 
                 spent_micros = _today_spend()
-                if spent_micros >= daily_cap_micros:
+                if _daily_budget_exhausted(spent_micros, daily_cap_micros, min_reserve_micros):
                     stop_reason = "daily_budget_cap_reached"
                     break
 
@@ -2208,6 +2257,7 @@ def run_iqs_background_tick(
                             error_code = "no_prepared_bundles"
                         else:
                             timed_out = False
+                            budget_exhausted = False
                             all_bundle_delivered = True
                             any_failed = False
 
@@ -2348,6 +2398,13 @@ def run_iqs_background_tick(
                                                 bundle_id,
                                                 exc_info=True,
                                             )
+                                        if _daily_budget_exhausted(
+                                            _today_spend(), daily_cap_micros, min_reserve_micros
+                                        ):
+                                            budget_exhausted = True
+                                            error_code = "daily_budget_cap_reached"
+                                            all_bundle_delivered = False
+                                            break
                                         any_failed = True
                                         error_code = f"child_exit_{exit_code}"
                                         all_bundle_delivered = False
@@ -2369,6 +2426,10 @@ def run_iqs_background_tick(
                                 company_status = "timed_out"
                                 delivered_all = all_bundle_delivered
                                 stop_reason = "tick_time_budget_reached"
+                            elif budget_exhausted:
+                                company_status = "daily_budget_cap_reached"
+                                delivered_all = False
+                                stop_reason = "daily_budget_cap_reached"
                             elif any_failed:
                                 company_status = "failed"
                                 delivered_all = False
@@ -2416,6 +2477,9 @@ def run_iqs_background_tick(
                 if company_status == "timed_out":
                     stop_reason = "tick_time_budget_reached"
                     break
+                if company_status == "daily_budget_cap_reached":
+                    stop_reason = "daily_budget_cap_reached"
+                    break
             else:
                 if executed_companies < eff_max_companies:
                     stop_reason = "queue_empty"
@@ -2436,6 +2500,12 @@ def run_iqs_background_tick(
             and not any_delivered_pending
         ):
             tick_status = "failed"
+        elif (
+            companies_out
+            and all(item["status"] == "daily_budget_cap_reached" for item in companies_out)
+            and not any_delivered_pending
+        ):
+            tick_status = "daily_budget_cap_reached"
         elif (
             companies_out
             and all(item["status"] == "timed_out" for item in companies_out)
@@ -2531,6 +2601,7 @@ def read_iqs_background_status(
     state_root = Path(config["state_root"])
     universe_id = str(config.get("universe_id") or "default")
     resolved_work_db = Path(work_db_path) if work_db_path is not None else resolve_work_db_path(config)
+    min_reserve_micros = resolve_min_attempt_reserve_micros(config)
     resolved_obs_db = (
         Path(observations_db_path)
         if observations_db_path is not None
