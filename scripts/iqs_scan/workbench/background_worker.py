@@ -901,6 +901,53 @@ def read_work_db_daily_utc_spend_micros(
     return max(0, int(row[0]))
 
 
+def read_unfinished_entity_cutoffs(
+    work_db_path: Path | str | None,
+    *,
+    now_utc: datetime | None = None,
+    ttl_hours: int = DEFAULT_TTL_HOURS,
+) -> dict[str, str]:
+    """Read existing unfinished work_item ``information_cutoff`` per entity strictly read-only.
+
+    Allows cross-UTC-midnight background ticks to resume unfinished work under its
+    original ``information_cutoff`` (when still within ``ttl_hours``) instead of
+    colliding with ``native_question_work_unavailable``.
+    """
+    if not work_db_path:
+        return {}
+    path = Path(work_db_path)
+    if not path.is_file():
+        return {}
+    reference = now_utc or _utc_now()
+    min_cutoff_date = (reference - timedelta(hours=ttl_hours)).date().isoformat()
+    today_date = reference.date().isoformat()
+    conn = _open_readonly_sqlite(path)
+    with contextlib.closing(conn):
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name IN ('work_item', 'quick_scan_owner_refresh_binding')"
+            ).fetchall()
+        }
+        if not {"work_item", "quick_scan_owner_refresh_binding"} <= tables:
+            return {}
+        rows = conn.execute(
+            "SELECT w.entity_id, MAX(json_extract(o.binding_json, '$.information_cutoff')) "
+            "FROM work_item w "
+            "JOIN quick_scan_owner_refresh_binding o ON o.work_item_id = w.work_item_id "
+            "WHERE w.status IN ('pending', 'leased', 'uncertain', 'result_ready') "
+            "GROUP BY w.entity_id"
+        ).fetchall()
+    result: dict[str, str] = {}
+    for entity_id, cutoff in rows:
+        if not isinstance(entity_id, str) or not entity_id or not isinstance(cutoff, str):
+            continue
+        if len(cutoff) == 10 and min_cutoff_date <= cutoff <= today_date:
+            result[entity_id] = cutoff
+    return result
+
+
 def read_exportable_delivery_scopes(
     work_db_path: Path | str | None,
 ) -> set[tuple[str, str, str]] | None:
@@ -2112,6 +2159,20 @@ def run_iqs_background_tick(
                     "companies": [],
                 }
 
+        # Step A.0: Reconcile stale timed-out outcome_uncertain / crashed in_flight rows,
+        # expired work_item leases, and orphaned uncertain work_items BEFORE Step A delivery
+        # and daily spend evaluation so finished partial bundles unblock and dead slots clear.
+        reconciled_stale_budget: list[dict[str, Any]] = []
+        last_stale_reconcile_mono = monotonic_fn()
+        if not dry_run:
+            reconciled_stale_budget.extend(
+                reconcile_stale_work_db_budget_attempts(
+                    resolved_work_db,
+                    stockqa_root=config.get("stockqa_root"),
+                    now_epoch=now_fn().timestamp(),
+                )
+            )
+
         # Step A: Deliver finished undelivered bundles first (zero LLM cost, O(1) SQLite pre-filter).
         pending_deliveries: list[dict[str, Any]] = []
         if not dry_run:
@@ -2125,20 +2186,6 @@ def run_iqs_background_tick(
                 started_mono=started_mono,
                 tick_seconds=eff_tick_seconds,
                 monotonic_fn=monotonic_fn,
-            )
-
-        # Step A.5: Reconcile stale timed-out outcome_uncertain / crashed in_flight rows
-        # before evaluating daily UTC spend or launching new companies so dead slots and
-        # phantom per-attempt reservations cannot permanently deadlock background scans.
-        reconciled_stale_budget: list[dict[str, Any]] = []
-        last_stale_reconcile_mono = monotonic_fn()
-        if not dry_run:
-            reconciled_stale_budget.extend(
-                reconcile_stale_work_db_budget_attempts(
-                    resolved_work_db,
-                    stockqa_root=config.get("stockqa_root"),
-                    now_epoch=now_fn().timestamp(),
-                )
             )
 
         # Step B: Daily UTC USD budget gate (fails closed on corrupt/unreadable work.sqlite).
@@ -2189,7 +2236,27 @@ def run_iqs_background_tick(
             question_catalog=question_catalog,
             routing_profiles=routing_profiles,
         )
-        eligible_plans = selection["eligible_plans"]
+        eligible_plans = list(selection["eligible_plans"])
+        if eff_cooldown_days == 0 and eligible_plans:
+            recently_failed = cooled_down_entities(
+                state_root,
+                now_utc=started_utc,
+                cooldown_days=1,
+                stage=selection["active_stage"],
+            )
+            if recently_failed:
+                eligible_plans = [
+                    p for p in eligible_plans if p["entity_id"] not in recently_failed
+                ] + [
+                    p for p in eligible_plans if p["entity_id"] in recently_failed
+                ]
+        unfinished_cutoffs = (
+            read_unfinished_entity_cutoffs(
+                resolved_work_db, now_utc=started_utc, ttl_hours=eff_ttl_hours
+            )
+            if as_of is None
+            else {}
+        )
 
         if dry_run:
             selected_plans = eligible_plans[:eff_max_companies]
@@ -2479,9 +2546,11 @@ def run_iqs_background_tick(
             active_slots: list[dict[str, Any]] = []
             plan_index = 0
             stop_new_launches = False
+            prepare_failures = 0
+            max_prepare_failures = max(15, eff_max_companies * 3)
 
             def _fill_slots() -> None:
-                nonlocal executed_companies, plan_index, stop_new_launches, stop_reason
+                nonlocal executed_companies, plan_index, stop_new_launches, stop_reason, prepare_failures
                 while (
                     not stop_new_launches
                     and len(active_slots) < eff_max_concurrent
@@ -2489,6 +2558,10 @@ def run_iqs_background_tick(
                 ):
                     if executed_companies >= eff_max_companies:
                         stop_reason = "max_companies_reached"
+                        stop_new_launches = True
+                        break
+                    if prepare_failures >= max_prepare_failures:
+                        stop_reason = "prepare_failures_limit_reached"
                         stop_new_launches = True
                         break
 
@@ -2510,6 +2583,7 @@ def run_iqs_background_tick(
                     plan_mode = plan["mode"] or mode
                     plan_profile_id = plan["profile_id"]
                     plan_question_ids = plan["question_ids"]
+                    entity_as_of = unfinished_cutoffs.get(entity_id) or cutoff_date
                     company_started_mono = monotonic_fn()
                     bundle_ids: list[str] = []
 
@@ -2517,7 +2591,7 @@ def run_iqs_background_tick(
                         preview, apply_result = _prepare_company(
                             preparer,
                             entity_id=entity_id,
-                            as_of=cutoff_date,
+                            as_of=entity_as_of,
                             mode=plan_mode,
                             profile_id=plan_profile_id,
                             question_ids=plan_question_ids,
@@ -2536,7 +2610,7 @@ def run_iqs_background_tick(
                                     gaps_out=gaps_out,
                                 )
                             )
-                            executed_companies += 1
+                            prepare_failures += 1
                             continue
                         if apply_result.get("status") == "cached":
                             companies_out.append(
@@ -2573,7 +2647,7 @@ def run_iqs_background_tick(
                                     error_code="no_prepared_bundles",
                                 )
                             )
-                            executed_companies += 1
+                            prepare_failures += 1
                             continue
                     except Exception as error:
                         _LOGGER.debug(
@@ -2591,7 +2665,7 @@ def run_iqs_background_tick(
                                 error_code=_safe_error_code(error, "company_execution_failed"),
                             )
                         )
-                        executed_companies += 1
+                        prepare_failures += 1
                         continue
 
                     executed_companies += 1

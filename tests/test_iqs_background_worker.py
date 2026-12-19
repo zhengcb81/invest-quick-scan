@@ -2624,3 +2624,117 @@ def test_reconcile_stale_work_db_budget_attempts_unlocks_dead_slots_and_spend(tm
     assert bw.reconcile_stale_work_db_budget_attempts(
         tmp_path / "missing.sqlite", stockqa_root=stockqa_root
     ) == []
+
+
+def test_cross_midnight_unfinished_cutoff_and_failed_entity_demotion(tmp_path: Path):
+    """Unfinished work_items reuse their original cutoff across UTC midnight; recently failed entities move to tail."""
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    work_db = tmp_path / "work.sqlite"
+    conn = sqlite3.connect(work_db)
+    try:
+        conn.execute(
+            "CREATE TABLE work_item (work_item_id TEXT PRIMARY KEY, entity_id TEXT, status TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE quick_scan_owner_refresh_binding (work_item_id TEXT PRIMARY KEY, binding_json TEXT)"
+        )
+        conn.execute("INSERT INTO work_item VALUES ('W1', 'ENT_CARRYOVER', 'pending')")
+        conn.execute(
+            "INSERT INTO quick_scan_owner_refresh_binding VALUES ('W1', ?)",
+            (json.dumps({"information_cutoff": "2026-12-17"}),),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    now = datetime(2026, 12, 19, 10, 0, 0, tzinfo=timezone.utc)
+    cutoffs = bw.read_unfinished_entity_cutoffs(work_db, now_utc=now, ttl_hours=2160)
+    assert cutoffs == {"ENT_CARRYOVER": "2026-12-17"}
+
+    # Record ENT_BROKEN as recently failed in tick history -> must be demoted behind ENT_HEALTHY even with cooldown_days=0.
+    state_root.mkdir(parents=True, exist_ok=True)
+    (state_root / "iqs-background-runs.jsonl").write_text(
+        json.dumps(
+            {
+                "started_at": "2026-12-19T09:00:00Z",
+                "finished_at": "2026-12-19T09:05:00Z",
+                "active_stage": "basic",
+                "companies": [
+                    {
+                        "entity_id": "ENT_BROKEN",
+                        "stage": "basic",
+                        "status": "failed",
+                        "error_code": "native_question_work_unavailable",
+                        "finished_at": "2026-12-19T09:05:00Z",
+                    }
+                ],
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    seen_prepare_calls: list[tuple[str, str]] = []
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": "ENT_BROKEN", "membership_status": "active"},
+                    {"entity_id": "ENT_CARRYOVER", "membership_status": "active"},
+                ]
+            }
+        def coverage(self): return {}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, req):
+            seen_prepare_calls.append((req["entity_id"], req["as_of"]))
+            if req["entity_id"] == "ENT_BROKEN":
+                raise RuntimeError("native_question_work_unavailable")
+            return {"preview_id": f"prepare_{req['entity_id']}", "preview_token": "tok", "can_apply": True, "gaps": []}
+        def apply(self, req):
+            return {"status": "applied", "company_preparation_id": req["preview_id"]}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+        def replace_registered_bundles(self, _b): pass
+        def preview(self, _req): return {"can_start": True, "work_items": []}
+        def start(self, req):
+            return {"run": {"run_id": f"run_{req['bundle_id']}", "process_state": "process_exited", "exit_code": 0}}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    class FakeService:
+        def __init__(self, **_k): self.config = {"execution_bundles": {}}
+        def _register_prepared(self, apply_result, _dep):
+            eid = apply_result["company_preparation_id"].removeprefix("prepare_")
+            bid = f"bundle-{eid}"
+            self.config["execution_bundles"][bid] = _synthetic_execution_bundle(tmp_path, eid, bid)
+            return {"bundle_ids": [bid]}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        max_companies=1,
+        max_concurrent_companies=1,
+        cooldown_days=0,
+        iqs_root=tmp_path,
+        work_db_path=work_db,
+        owner_factory=FakeOwner,
+        prepare_factory=FakePrepare,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        service_factory=FakeService,
+        deliver_fn=lambda _bid, **_k: {"status": "delivered"},
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now,
+    )
+    # ENT_CARRYOVER was promoted ahead of ENT_BROKEN AND prepared with its original 2026-12-17 cutoff!
+    assert seen_prepare_calls == [("ENT_CARRYOVER", "2026-12-17")]
+    assert res["status"] == "completed"
+    assert res["companies"][0]["entity_id"] == "ENT_CARRYOVER"
+    assert res["companies"][0]["delivered"] is True
