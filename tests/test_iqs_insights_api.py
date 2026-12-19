@@ -231,3 +231,567 @@ def test_open_dashboard_api_only_plan_without_ui_root(tmp_path: Path, capsys: py
     payload = json.loads(capsys.readouterr().out)
     assert payload["api_only"] is True
     assert payload["ui_static_root"] is None
+
+
+def test_api_only_link_returns_unavailable_without_dead_urls(tmp_path: Path):
+    from iqs_scan.workbench.dashboard_service import DashboardService
+
+    cfg_path, _ = _seed_dbs(tmp_path)
+
+    # --api-only mode (ui_served=False): never bind runtime origin, never publish dead routes
+    api_only_svc = DashboardService(root=ROOT, config_path=cfg_path, ui_served=False)
+    assert api_only_svc.bind_runtime_origin("http://127.0.0.1:48765/") is None
+
+    code, reply = api_only_svc.dispatch("GET", "/api/product/link")
+    assert code == 200
+    link = reply["data"]
+    assert link["status"] == "unavailable"
+    assert link["mode"] == "unavailable"
+    assert link["base_origin"] is None
+    assert link["supported_context"] == []
+    assert link["routes"] == {"results": None, "history": None, "facts": None, "launch": None}
+    assert link["return_to"] is None
+    assert set(link.keys()) == {
+        "service_id",
+        "base_origin",
+        "route_template_version",
+        "supported_context",
+        "mode",
+        "status",
+        "routes",
+        "return_to",
+    }
+
+    st_code, st_reply = api_only_svc.dispatch("GET", "/api/product/status")
+    assert st_code == 200
+    assert st_reply["data"]["ui_served"] is False
+    assert st_reply["data"]["api_only"] is True
+
+    # Normal UI-served mode (ui_served=True) preserves deeplink behavior
+    ui_svc = DashboardService(root=ROOT, config_path=cfg_path, ui_served=True)
+    assert ui_svc.bind_runtime_origin("http://127.0.0.1:48765/") == "http://127.0.0.1:48765"
+    ui_code, ui_reply = ui_svc.dispatch("GET", "/api/product/link")
+    assert ui_code == 200
+    assert ui_reply["data"]["mode"] == "deeplink"
+    assert ui_reply["data"]["routes"]["results"] == "http://127.0.0.1:48765/#/results"
+
+
+def test_config_stat_cache_and_entity_read_cache_behavior(tmp_path: Path, monkeypatch):
+    import os
+
+    from iqs_scan.workbench.dashboard_configuration_file import DashboardConfigurationFile
+    from iqs_scan.workbench.dashboard_service import DashboardService
+
+    cfg_path, _ = _seed_dbs(tmp_path)
+    read_calls = 0
+    real_read = DashboardConfigurationFile.read
+
+    def counting_read(self):
+        nonlocal read_calls
+        read_calls += 1
+        return real_read(self)
+
+    monkeypatch.setattr(DashboardConfigurationFile, "read", counting_read)
+
+    entity_calls: list[str] = []
+
+    class CountingOwner:
+        def __init__(self, _cfg):
+            pass
+
+        def status(self):
+            return {"available": True, "network_calls": 0}
+
+        def entity(self, entity_id: str):
+            entity_calls.append(entity_id)
+            if entity_id == "ENT_MISSING":
+                raise ins.ProductError("entity_not_found", "No entity", 404)
+            return {
+                "entity": {"entity_id": entity_id, "canonical_name": f"Name-{entity_id}"},
+                "groups": [],
+            }
+
+        def history(self, _entity_id: str):
+            return {"observations": [], "available": True}
+
+    svc = DashboardService(
+        root=ROOT,
+        config_path=cfg_path,
+        owner_factory=CountingOwner,
+        ui_served=False,
+    )
+    assert read_calls == 1
+
+    # Repeated GETs hit config stat cache without re-reading/hashing dashboard.local.json
+    for _ in range(4):
+        code, _ = svc.dispatch("GET", "/api/product/link")
+        assert code == 200
+    assert read_calls == 1
+
+    # Repeated /api/product/entity hits the EntityReadCache when scan.sqlite exists
+    c1, r1 = svc.dispatch("GET", "/api/product/entity?id=ENT_A")
+    c2, r2 = svc.dispatch("GET", "/api/product/entity?id=ENT_A")
+    assert c1 == 200 and c2 == 200
+    assert r1["data"]["entity"]["entity_id"] == "ENT_A"
+    assert r2["data"]["entity"]["entity_id"] == "ENT_A"
+    assert entity_calls == ["ENT_A"]
+
+    # Mutating scan.sqlite invalidates the entity cache immediately
+    scan_db = Path(svc.config["workspace_root"]) / "data" / "quick_scan" / "scan.sqlite"
+    con = sqlite3.connect(scan_db)
+    con.execute("UPDATE quick_scan_entity SET canonical_name = '公司甲更新' WHERE entity_id = 'ENT_A'")
+    con.commit()
+    con.close()
+    # Bump mtime explicitly to be resilient to coarse filesystem timer resolution
+    st = os.stat(scan_db)
+    os.utime(scan_db, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))
+
+    c3, _ = svc.dispatch("GET", "/api/product/entity?id=ENT_A")
+    assert c3 == 200
+    assert entity_calls == ["ENT_A", "ENT_A"]
+
+    # Errors (404) are never cached
+    c_miss1, _ = svc.dispatch("GET", "/api/product/entity?id=ENT_MISSING")
+    c_miss2, _ = svc.dispatch("GET", "/api/product/entity?id=ENT_MISSING")
+    assert c_miss1 == 404 and c_miss2 == 404
+    assert entity_calls.count("ENT_MISSING") == 2
+
+    # Atomic replace of config file invalidates config stat cache
+    updated_doc = json.loads(cfg_path.read_text(encoding="utf-8"))
+    updated_doc["workspace_label"] = "reloaded-label"
+    tmp_cfg = cfg_path.with_suffix(".tmp")
+    tmp_cfg.write_text(json.dumps(updated_doc), encoding="utf-8")
+    os.replace(tmp_cfg, cfg_path)
+
+    _, setup_reply = svc.dispatch("GET", "/api/product/setup")
+    assert setup_reply["data"]["config"]["workspace_label"] == "reloaded-label"
+    assert read_calls == 2
+
+
+def test_background_monitor_payg_spend_cooldown_dedup_ticks_and_single_read(tmp_path: Path, monkeypatch):
+    from datetime import datetime, timezone
+
+    cfg_path, cfg = _seed_dbs(tmp_path)
+    state_root = Path(cfg["state_root"])
+    ws = Path(cfg["workspace_root"])
+    obs_db = ws / "data" / "quick_scan" / "scan_observations.sqlite"
+
+    # Insert a duplicate older observation for (ENT_A, IQS_05) so total=4, unique=3
+    con = sqlite3.connect(obs_db)
+    con.execute(
+        "INSERT INTO quick_scan_observation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            "obs_a1_old", "ENT_A", "SEC_A", "IQS_05", "entity", "2026-12-17T10:00:00Z",
+            "2026-12-17", "glm", "glm-5.4", "scored", 6.0, "review_pending", "published",
+            0, json.dumps({"answer": {"summary": "old", "score": 6}}),
+        ),
+    )
+    con.commit()
+    con.close()
+
+    # Seed work.sqlite with settled + in-flight $0 subscription + in-flight PAYG attempts
+    work_db = state_root / "work.sqlite"
+    now_dt = datetime.now(timezone.utc)
+    midnight = now_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+    con = sqlite3.connect(work_db)
+    con.execute(
+        """
+        CREATE TABLE quick_scan_budget_attempt (
+            budget_attempt_id TEXT PRIMARY KEY,
+            route_id TEXT,
+            provider TEXT,
+            model_requested TEXT,
+            currency TEXT NOT NULL DEFAULT 'USD',
+            reserved_cost_micros INTEGER NOT NULL,
+            actual_cost_micros INTEGER,
+            in_flight INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL,
+            http_status_code INTEGER,
+            created_at REAL NOT NULL,
+            send_intent_at REAL,
+            completed_at REAL
+        )
+        """
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_budget_attempt VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [
+            # Yesterday -> excluded
+            ("a_old", "mimo-pro-tertiary", "mimo", "mimo-v2.6-pro", "USD", 50_000, 99_000, 0, "settled", 200, midnight - 100, midnight - 50, midnight - 40),
+            # Settled search ($0.0007)
+            ("a_search", "deepseek-search-primary", "deepseek_search", "external_retrieval_v1", "USD", 700, 700, 0, "settled", 200, midnight + 10, midnight + 10, midnight + 12),
+            # Settled PAYG ($0.012)
+            ("a_mimo_done", "mimo-pro-tertiary", "mimo", "mimo-v2.6-pro", "USD", 50_000, 12_000, 0, "settled", 200, midnight + 20, midnight + 20, midnight + 25),
+            # Cross-midnight created yesterday, send_intent_at today ($0.005) -> INCLUDED
+            ("a_cross", "mimo-pro-tertiary", "mimo", "mimo-v2.6-pro", "USD", 50_000, 5_000, 0, "settled", 200, midnight - 30, midnight + 5, midnight + 9),
+            # Settled $0 subscription model ($0 actual, $0.05 reserved)
+            ("a_glm_done", "glm-54-secondary", "glm", "glm-5.4", "USD", 50_000, 0, 0, "settled", 200, midnight + 30, midnight + 30, midnight + 35),
+            # In-flight $0 subscription model ($0.05 reserved -> must NOT inflate spent or PAYG reserved!)
+            ("a_mm_flight", "minimax-m4-primary", "minimax", "MiniMax-M4", "USD", 50_000, None, 1, "in_flight", None, midnight + 40, midnight + 40, None),
+            # In-flight PAYG model ($0.05 reserved -> counted in today_reserved_usd ONLY, NOT today_spent_usd!)
+            ("a_mimo_flight", "mimo-pro-tertiary", "mimo", "mimo-v2.6-pro", "USD", 50_000, None, 1, "in_flight", None, midnight + 45, midnight + 45, None),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    # Seed status JSON (explicit cooldown_days=0) and runs JSONL (buggy historical "completed" with 0 succeeded)
+    (state_root / "iqs-background-status.json").write_text(
+        json.dumps({"tick_id": "t2", "cooldown_days": 0, "cooled_down_count": 0}),
+        encoding="utf-8",
+    )
+    (state_root / "iqs-background-runs.jsonl").write_text(
+        "\n".join(
+            [
+                json.dumps({
+                    "tick_id": "t1",
+                    "started_at": now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "finished_at": now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "status": "completed",
+                    "stop_reason": "tick_time_budget_reached",
+                    "companies": [
+                        {"entity_id": "ENT_A", "status": "failed", "delivered": False},
+                        {"entity_id": "ENT_B", "status": "timed_out", "delivered": False},
+                    ],
+                }),
+                json.dumps({
+                    "tick_id": "t2",
+                    "started_at": now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "finished_at": now_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "status": "completed",
+                    "stop_reason": "tick_time_budget_reached",
+                    "companies": [
+                        {"entity_id": "ENT_A", "status": "completed", "delivered": True},
+                        {"entity_id": "ENT_B", "status": "failed", "delivered": False},
+                    ],
+                }),
+            ]
+        ) + "\n",
+        encoding="utf-8",
+    )
+
+    # Seed two active run files for the SAME entity (one draining, one running) -> must dedup preferring running
+    (state_root / "run-draining.json").write_text(
+        json.dumps({"run_id": "run-draining", "entity_id": "ENT_A", "process_state": "running", "launcher_state": "draining"}),
+        encoding="utf-8",
+    )
+    (state_root / "run-active.json").write_text(
+        json.dumps({"run_id": "run-active", "entity_id": "ENT_A", "process_state": "running", "launcher_state": "running"}),
+        encoding="utf-8",
+    )
+
+    # Count reads of iqs-background-runs.jsonl to guarantee single-read per request
+    runs_reads = 0
+    real_read_text = Path.read_text
+
+    def spy_read_text(self, *args, **kwargs):
+        nonlocal runs_reads
+        if self.name == "iqs-background-runs.jsonl":
+            runs_reads += 1
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", spy_read_text)
+
+    mon = ins.read_background_monitor(cfg_path, cfg, iqs_root=ROOT)
+    assert runs_reads == 1, f"expected 1 read of runs.jsonl, got {runs_reads}"
+    assert mon["cooldown_days"] == 0
+    assert mon["cooled_down_count"] == 0
+    assert mon["total_observations_count"] == 4
+    assert mon["unique_observations_count"] == 3
+    assert mon["today_spent_usd"] == 0.0177
+    assert mon["today_spent_usd"] == round(sum(m["spent_usd"] for m in mon["today_model_calls"]), 6)
+    assert mon["today_reserved_usd"] == 0.05
+    assert mon["today_in_flight_count"] == 2
+    assert len(mon["active_tasks"]) == 1
+    assert mon["active_tasks"][0]["run_id"] == "run-active"
+    assert mon["active_tasks"][0]["launcher_state"] == "running"
+
+    ticks_by_id = {t["tick_id"]: t for t in mon["recent_ticks"]}
+    assert ticks_by_id["t1"]["status"] == "failed"
+    assert ticks_by_id["t1"]["display_status"] == "failed"
+    assert ticks_by_id["t2"]["status"] == "partial"
+    assert ticks_by_id["t2"]["display_status"] == "partial"
+
+    # Settling $0 subscription attempt never drops today_spent_usd backward
+    con = sqlite3.connect(work_db)
+    con.execute("UPDATE quick_scan_budget_attempt SET status='settled', in_flight=0, actual_cost_micros=0, http_status_code=200 WHERE budget_attempt_id='a_mm_flight'")
+    con.commit()
+    con.close()
+    mon_after = ins.read_background_monitor(cfg_path, cfg, iqs_root=ROOT)
+    assert mon_after["today_spent_usd"] == 0.0177
+    assert mon_after["today_reserved_usd"] == 0.05
+    assert mon_after["today_in_flight_count"] == 1
+
+
+def test_leaderboard_sectors_min_scored_cn_aliases_and_question_filter(tmp_path: Path):
+    cfg_path, cfg = _seed_dbs(tmp_path)
+    ws = Path(cfg["workspace_root"])
+    scan_db = ws / "data" / "quick_scan" / "scan.sqlite"
+    obs_db = ws / "data" / "quick_scan" / "scan_observations.sqlite"
+
+    # Make ENT_B Tencent, ENT_C MICROSOFT CORP, add quick_scan_source_binding, and StockWiki companies.yaml
+    con = sqlite3.connect(scan_db)
+    con.executescript(
+        """
+        UPDATE quick_scan_entity SET canonical_name = 'Tencent Holdings Limited' WHERE entity_id = 'ENT_B';
+        UPDATE quick_scan_entity SET canonical_name = 'MICROSOFT CORP' WHERE entity_id = 'ENT_C';
+        CREATE TABLE quick_scan_source_binding (
+            binding_ref TEXT,
+            entity_id TEXT,
+            source_canonical_name TEXT,
+            ticker TEXT,
+            status TEXT
+        );
+        INSERT INTO quick_scan_source_binding VALUES
+            ('B1', 'ENT_A', '超级芯片龙头股份', '600001', 'active');
+        """
+    )
+    con.commit()
+    con.close()
+
+    # Add an insufficient_evidence answer on ENT_B
+    con = sqlite3.connect(obs_db)
+    con.execute(
+        "INSERT INTO quick_scan_observation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            "obs_b_insuff", "ENT_B", "SEC_B", "IQS_10", "entity", "2026-12-18T11:00:00Z",
+            "2026-12-18", "glm", "glm-5.4", "insufficient_evidence", None, "review_pending", "published",
+            4, json.dumps({"answer": {"summary": "证据不足"}}),
+        ),
+    )
+    con.commit()
+    con.close()
+
+    sw_root = tmp_path / "stockwiki"
+    (sw_root / "config").mkdir(parents=True)
+    (sw_root / "config" / "companies.yaml").write_text(
+        "companies:\n"
+        "- ticker: 600001.SH\n"
+        "  name: 公司甲\n"
+        "  aliases:\n"
+        "  - 甲司别名\n",
+        encoding="utf-8",
+    )
+    cfg["stockwiki_root"] = str(sw_root)
+    cfg["prepare"]["routing_profiles"] = {
+        "prof_a": {"entity_id": "ENT_A", "verified_facts": [{"module_id": "operating", "confidence": "high"}, {"module_id": "semiconductors", "confidence": "high"}, {"module_id": "mature", "confidence": "high"}]},
+        "prof_b": {"entity_id": "ENT_B", "verified_facts": [{"module_id": "internet", "confidence": "high"}, {"module_id": "scaling", "confidence": "medium"}]},
+        "prof_c": {"entity_id": "ENT_C", "verified_facts": [{"module_id": "software", "confidence": "high"}]},
+    }
+
+    full = ins.read_leaderboard(cfg, iqs_root=ROOT)
+    by_eid = {item["entity_id"]: item for item in full["items"]}
+    assert by_eid["ENT_A"]["sector"] == "semiconductors"
+    assert by_eid["ENT_A"]["sector_label"] == "半导体"
+    assert by_eid["ENT_B"]["sector"] == "internet"
+    assert by_eid["ENT_B"]["sector_label"] == "互联网平台"
+    assert by_eid["ENT_B"]["insufficient_evidence_count"] == 1
+    assert by_eid["ENT_C"]["sector"] == "software"
+    assert by_eid["ENT_C"]["sector_label"] == "软件与云"
+    assert {s["sector"] for s in full["available_sectors"]} == {"semiconductors", "internet", "software"}
+
+    # Sector filter
+    semi = ins.read_leaderboard(cfg, iqs_root=ROOT, sector="semiconductors")
+    assert [r["entity_id"] for r in semi["items"]] == ["ENT_A"]
+
+    # min_scored filter
+    scored2 = ins.read_leaderboard(cfg, iqs_root=ROOT, min_scored=2)
+    assert [r["entity_id"] for r in scored2["items"]] == ["ENT_A"]
+
+    # Chinese alias search: built-in CN alias, source_binding, companies.yaml, and sector_label
+    assert [r["entity_id"] for r in ins.read_leaderboard(cfg, iqs_root=ROOT, query="微软")["items"]] == ["ENT_C"]
+    assert [r["entity_id"] for r in ins.read_leaderboard(cfg, iqs_root=ROOT, query="腾讯")["items"]] == ["ENT_B"]
+    assert [r["entity_id"] for r in ins.read_leaderboard(cfg, iqs_root=ROOT, query="超级芯片龙头")["items"]] == ["ENT_A"]
+    assert [r["entity_id"] for r in ins.read_leaderboard(cfg, iqs_root=ROOT, query="甲司别名")["items"]] == ["ENT_A"]
+    assert [r["entity_id"] for r in ins.read_leaderboard(cfg, iqs_root=ROOT, query="半导体")["items"]] == ["ENT_A"]
+
+    # Single-question filter excludes companies that did not answer that question
+    q_only = ins.read_leaderboard(cfg, iqs_root=ROOT, question_id="IQS_05")
+    assert [r["entity_id"] for r in q_only["items"]] == ["ENT_A", "ENT_B"]
+    assert all(r["selected_question"] is not None for r in q_only["items"])
+
+
+def test_company_answers_404_metrics_honest_dates_dim_summary_and_missing_basic(tmp_path: Path):
+    cfg_path, cfg = _seed_dbs(tmp_path)
+    ws = Path(cfg["workspace_root"])
+    obs_db = ws / "data" / "quick_scan" / "scan_observations.sqlite"
+
+    # Update obs_a1 with metrics + explicit None information_as_of, and add an unscored insufficient_evidence answer in a new dimension (growth -> IQS_16 or business -> IQS_01)
+    con = sqlite3.connect(obs_db)
+    p_a1 = {
+        "answer": {
+            "summary": "护城河深厚。",
+            "score": 8,
+            "confidence": "high",
+            "basis": "trailing",
+            "information_as_of": None,
+            "metrics": [
+                {
+                    "metric_id": "financial.gross_margin",
+                    "value": 52.4,
+                    "unit_detail": "百分比",
+                    "currency": None,
+                    "period_start": "2025-01-01",
+                    "period_end": "2025-12-31",
+                    "basis": "trailing",
+                    "definition": "合并毛利率",
+                }
+            ],
+            "evidence": [],
+        }
+    }
+    con.execute(
+        "UPDATE quick_scan_observation SET payload_json = ? WHERE observation_id = 'obs_a1'",
+        (json.dumps(p_a1, ensure_ascii=False),),
+    )
+    con.execute(
+        "INSERT INTO quick_scan_observation VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (
+            "obs_a_insuff", "ENT_A", "SEC_A", "IQS_01", "entity", "2026-12-18T10:10:00Z",
+            "2026-12-18", "glm", "glm-5.4", "insufficient_evidence", None, "review_pending", "published",
+            5, json.dumps({"answer": {"summary": "证据不足", "information_as_of": "2026-10-31", "basis": "current"}}),
+        ),
+    )
+    con.commit()
+    con.close()
+
+    cfg["prepare"]["routing_profiles"] = {
+        "prof_a": {"entity_id": "ENT_A", "verified_facts": [{"module_id": "materials", "confidence": "high"}]},
+    }
+
+    # Unknown entity raises 404 ProductError
+    with pytest.raises(ins.ProductError) as exc_info:
+        ins.read_company_answers(cfg, "ENT_NONEXISTENT_999", iqs_root=ROOT)
+    assert exc_info.value.status == 404
+    assert exc_info.value.code == "not_found"
+
+    # Known unscanned entity returns 200 with all basic questions listed as missing
+    unscanned = ins.read_company_answers(cfg, "ENT_C", iqs_root=ROOT)
+    assert unscanned["answered_count"] == 0
+    assert len(unscanned["missing_basic_questions"]) == unscanned["basic_target_count"]
+
+    res = ins.read_company_answers(cfg, "ENT_A", iqs_root=ROOT)
+    assert res["sector"] == "materials"
+    assert res["sector_label"] == "化工与材料"
+    assert res["insufficient_evidence_count"] == 1
+    assert res["basic_answered_count"] + len(res["missing_basic_questions"]) == res["basic_target_count"]
+
+    by_qid = {a["question_id"]: a for a in res["answers"]}
+    # Honest dates: None information_as_of is NOT overwritten by information_cutoff!
+    assert by_qid["IQS_05"]["information_as_of"] is None
+    assert by_qid["IQS_05"]["information_cutoff"] == "2026-12-18"
+    assert by_qid["IQS_05"]["basis"] == "trailing"
+    assert by_qid["IQS_05"]["metrics"] == [
+        {
+            "metric_id": "financial.gross_margin",
+            "value": 52.4,
+            "unit_detail": "百分比",
+            "currency": None,
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "basis": "trailing",
+            "definition": "合并毛利率",
+        }
+    ]
+    assert by_qid["IQS_01"]["information_as_of"] == "2026-10-31"
+    assert by_qid["IQS_01"]["information_cutoff"] == "2026-12-18"
+
+    # dimension_summary covers ALL answered dimensions (including 0-scored business) in canonical DIMENSION_LABELS order
+    dims = [d["dimension"] for d in res["dimension_summary"]]
+    assert dims == ["business", "moat", "financial"]
+    biz_summary = res["dimension_summary"][0]
+    assert biz_summary == {
+        "dimension": "business",
+        "label": "商业模式",
+        "avg_score": None,
+        "answered_count": 1,
+        "scored_count": 0,
+        "insufficient_count": 1,
+    }
+    assert list(res["dimension_scores"].keys()) == ["moat", "financial"]
+
+
+def test_open_dashboard_api_only_http_end_to_end(tmp_path: Path):
+    import os
+    import queue
+    import subprocess
+    import threading
+    import urllib.error
+    import urllib.request
+
+    cfg_path, cfg = _seed_dbs(tmp_path)
+    cfg["prepare"]["routing_profiles"] = {
+        "prof_a": {"entity_id": "ENT_A", "verified_facts": [{"module_id": "semiconductors", "confidence": "high"}]},
+    }
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+
+    env = {
+        **{k: v for k, v in os.environ.items() if k.upper() in {"SYSTEMROOT", "WINDIR", "PATH", "PATHEXT", "COMSPEC", "PYTHONUSERBASE"}},
+        "TEMP": str(tmp_path),
+        "TMP": str(tmp_path),
+        "PYTHONUTF8": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    proc = subprocess.Popen(
+        [
+            sys.executable, "-B", "-X", "utf8",
+            str(ROOT / "scripts" / "open_dashboard.py"),
+            "--api-only", "--no-refresh", "--port", "0",
+            "--dashboard-config", str(cfg_path),
+        ],
+        cwd=tmp_path,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    lines: queue.Queue[str] = queue.Queue()
+    reader = threading.Thread(target=lambda: lines.put(proc.stdout.readline()), daemon=True)
+    reader.start()
+    try:
+        ready = json.loads(lines.get(timeout=30))
+        assert ready["status"] == "ready"
+        assert ready["api_only"] is True
+        base = ready["url"]
+
+        # Root static UI returns 404 in --api-only mode
+        with pytest.raises(urllib.error.HTTPError) as root_err:
+            urllib.request.urlopen(base, timeout=10)
+        assert root_err.value.code == 404
+
+        # /api/product/link reports unavailable with zero dead URLs
+        with urllib.request.urlopen(base + "api/product/link", timeout=10) as resp:
+            link = json.loads(resp.read())["data"]
+        assert link["status"] == "unavailable"
+        assert link["mode"] == "unavailable"
+        assert link["base_origin"] is None
+        assert link["routes"] == {"results": None, "history": None, "facts": None, "launch": None}
+
+        # /api/product/leaderboard supports sector & min_scored query params
+        with urllib.request.urlopen(base + "api/product/leaderboard?sector=semiconductors&min_scored=2", timeout=10) as resp:
+            lb = json.loads(resp.read())["data"]
+        assert [row["entity_id"] for row in lb["items"]] == ["ENT_A"]
+
+        # /api/product/company/answers returns HTTP 404 for unknown entity
+        with pytest.raises(urllib.error.HTTPError) as ans_err:
+            urllib.request.urlopen(base + "api/product/company/answers?id=ENT_DOES_NOT_EXIST", timeout=10)
+        assert ans_err.value.code == 404
+
+        # /api/product/background/status succeeds cleanly
+        with urllib.request.urlopen(base + "api/product/background/status", timeout=10) as resp:
+            bg = json.loads(resp.read())["data"]
+        assert bg["schema_version"] == "iqs-background-monitor/1"
+        assert "unique_observations_count" in bg
+        assert "today_reserved_usd" in bg
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+        proc.wait(timeout=10)
+        reader.join(timeout=2)
+        if proc.stdout:
+            proc.stdout.close()
+        if proc.stderr:
+            proc.stderr.close()

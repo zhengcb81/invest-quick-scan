@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import mimetypes
 import sys
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
@@ -24,6 +25,7 @@ from ._background_process import run_background
 from .dashboard_configuration import ProductError
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .dashboard_http import product_handler
+from .dashboard_iqs_insights import warm_insights_caches
 from .dashboard_service import DashboardService
 from .workbench_snapshot import (
     build_workbench_snapshot,
@@ -234,8 +236,9 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
         sys.stdout.flush()
         return 0
 
+    ui_served = static_root is not None
     try:
-        service = DashboardService(root=data_root, config_path=config_path)
+        service = DashboardService(root=data_root, config_path=config_path, ui_served=ui_served)
         if not args.no_refresh:
             snapshot = build_workbench_snapshot(data_root, service.config)
             write_workbench_snapshot(snapshot_path, snapshot)
@@ -258,11 +261,18 @@ def _main(argv=None, *, default_data_root=ROOT, default_ui_root=None):
         return 2
     server.daemon_threads = True
     url = f"http://127.0.0.1:{server.server_address[1]}/"
-    service.bind_runtime_origin(url)
+    if ui_served:
+        service.bind_runtime_origin(url)
+    threading.Thread(
+        target=warm_insights_caches,
+        args=(data_root, service.config),
+        daemon=True,
+        name="iqs-insights-prewarm",
+    ).start()
     record_operation_checkpoint("dashboard.startup", "completed", directory=state_root)
     sys.stdout.write(json.dumps({"status": "ready", "url": url, "port": server.server_address[1],
                       "snapshot": str(snapshot_path), "model_calls": 0, "network_calls": 0,
-                      "refreshed": not args.no_refresh}, ensure_ascii=False) + "\n")
+                      "refreshed": not args.no_refresh, "api_only": bool(args.api_only)}, ensure_ascii=False) + "\n")
     sys.stdout.flush()
     try:
         server.serve_forever(poll_interval=0.2)

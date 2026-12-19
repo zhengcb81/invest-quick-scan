@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import secrets
 import threading
 import time
@@ -24,13 +26,16 @@ from .dashboard_configuration_file import (
 from .dashboard_deployment import DashboardDeployment
 from .dashboard_iqs_link import normalize_loopback_origin
 from .dashboard_request_context import ObservedResponse, RequestContext
-from .dashboard_requests import DashboardRequest, ResultSnapshots, setup_view
+from .dashboard_requests import DashboardRequest, EntityReadCache, ResultSnapshots, setup_view
 
 __all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
 
+_UNSET_STAT = object()
+
+
 class DashboardService:
     def __init__(self, root=ROOT, config_path=None, owner_factory=None, execution_factory=None, prepare_factory=None,
-                 return_bridge_factory=None):
+                 return_bridge_factory=None, *, ui_served=True):
         self.root = Path(root).resolve()
         self.config_path = Path(config_path or self.root/'config/dashboard.local.json').resolve()
         self.csrf_token = secrets.token_urlsafe(32)
@@ -39,11 +44,15 @@ class DashboardService:
         self._owner_factory, self._execution_factory = owner_factory, execution_factory
         self._prepare_factory = prepare_factory
         self._return_bridge_factory = return_bridge_factory
+        self._ui_served = bool(ui_served)
         self.__config = None
+        self._config_json = None
         self._config_revision = None
+        self._config_stat_key = _UNSET_STAT
         self.__config_persisted = False
         self._deployment = None
         self._runtime_origin = None
+        self._entity_cache = EntityReadCache(ttl_seconds=15.0)
         try:
             self.__settings_file = DashboardConfigurationFile(self.config_path)
             self._load()
@@ -54,6 +63,18 @@ class DashboardService:
                                      directory=operation_state_root(self.root / "runs"))
             raise
 
+    def _stat_config_file(self):
+        """Return an O(1) file-identity tuple for `self.config_path`, or None if absent."""
+        try:
+            st = os.stat(self.config_path)
+        except OSError:
+            return None
+        return (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+
+    @property
+    def ui_served(self) -> bool:
+        return self._ui_served
+
     @property
     def config(self):
         """A detached view for callers composing a new configuration."""
@@ -62,9 +83,20 @@ class DashboardService:
 
     def _load(self, *, inactive_checked_config=None, keep_active_revision=False,
               snapshot: ConfigurationRevision | None = None):
-        snapshot = self.__settings_file.read() if snapshot is None else snapshot
+        snapshot_supplied = snapshot is not None
+        if not snapshot_supplied and keep_active_revision and self._config_stat_key is not _UNSET_STAT:
+            stat_key = self._stat_config_file()
+            if stat_key == self._config_stat_key:
+                return
+        stat_before = None if snapshot_supplied else self._stat_config_file()
+        snapshot = self.__settings_file.read() if not snapshot_supplied else snapshot
+        stat_after = None if snapshot_supplied else self._stat_config_file()
         revision = snapshot.sha256
         if revision == self._config_revision and snapshot.exists == self.__config_persisted:
+            if not snapshot_supplied and stat_before == stat_after:
+                self._config_stat_key = stat_after
+            elif snapshot_supplied:
+                self._config_stat_key = _UNSET_STAT
             return
         try:
             supplied = snapshot.document()
@@ -84,9 +116,14 @@ class DashboardService:
             return_bridge_factory=self._return_bridge_factory, on_prepared=self._register_prepared,
         )
         self.__config = config
+        self._config_json = json.dumps(config, ensure_ascii=False)
         self._config_revision = revision
         self.__config_persisted = snapshot.exists
+        self._config_stat_key = (
+            stat_after if (not snapshot_supplied and stat_before == stat_after) else _UNSET_STAT
+        )
         self._snapshots = ResultSnapshots()
+        self._entity_cache.clear()
 
     def _assert_inactive(self, *, next_config=None):
         if self._commands_in_flight:
@@ -152,7 +189,11 @@ class DashboardService:
         cannot come from configuration alone. An explicit `dashboard_origin`
         still wins: a deliberately fixed deployment address must never be
         replaced by discovery. An unusable value is ignored rather than stored.
+        When running with `ui_served=False` (`--api-only`), no UI origin is bound.
         """
+        if not self._ui_served:
+            self._runtime_origin = None
+            return None
         value = normalize_loopback_origin(origin)
         self._runtime_origin = value
         return value
@@ -220,15 +261,19 @@ class DashboardService:
                 context = RequestContext.capture(
                     self.__config, self._config_revision, self.config_path,
                     self.csrf_token, self._runtime_origin,
+                    serialized_config=self._config_json,
+                    ui_served=self._ui_served,
                 )
-                request = DashboardRequest(
-                    context, self._deployment.request_ports(self._setup_port), self._snapshots)
+                ports = self._deployment.request_ports(self._setup_port)
+                snapshots = self._snapshots
+                entity_cache = self._entity_cache
                 read_only_post = method == 'POST' and path.removeprefix('/api/product/') in {
                     'prepare/preview', 'tasks/preview', 'batches/preview', 'universe/preview',
                     'import/preview'}
                 if method != 'GET' and not read_only_post and not setup_write:
                     self._commands_in_flight += 1
                     registered = True
+            request = DashboardRequest(context, ports, snapshots, entity_cache=entity_cache)
             result = request.dispatch(method, target, body)
             if setup_write:
                 # A successful setup may have moved the state root; report the

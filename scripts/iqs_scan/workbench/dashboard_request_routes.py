@@ -139,6 +139,8 @@ def _read_catalog(request, path, query, raw_query):
             {'bundle_id': name, 'entity_id': item.get('entity_id')}
             for name, item in request.config['import_bundles'].items()]
         return {'api_version': '1.0.0', 'csrf_token': request.context.csrf_token,
+                'ui_served': request.context.ui_served,
+                'api_only': not request.context.ui_served,
                 'owner': owner, 'execution': execution,
                 'data': {'workspace_kind': request.config['workspace_kind'],
                          'workspace_label': request.config['workspace_label'],
@@ -173,10 +175,11 @@ def _read_catalog(request, path, query, raw_query):
             daily_cap = float(query.get('daily_usd_cap', '2.0'))
         except ValueError as exc:
             raise ProductError('invalid_query', '每日预算参数无效。') from exc
-        iqs_root = Path(request.config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        ro_config = request.context.readonly_config()
+        iqs_root = Path(ro_config.get('iqs_root') or Path(__file__).resolve().parents[3])
         return read_background_monitor(
             Path(request.context.config_path),
-            request.config,
+            ro_config,
             iqs_root=iqs_root,
             daily_usd_cap=daily_cap,
         )
@@ -246,21 +249,27 @@ def _read_results(request, path, query, raw_query):
             offset = int(query.get('offset', '0'))
             min_avg_raw = query.get('min_avg_score')
             min_avg = float(min_avg_raw) if min_avg_raw not in (None, '') else None
+            min_scored_raw = query.get('min_scored')
+            min_scored = int(min_scored_raw) if min_scored_raw not in (None, '') else None
             min_dim_raw = query.get('min_dimension_score')
             min_dim = float(min_dim_raw) if min_dim_raw not in (None, '') else None
             min_q_raw = query.get('min_question_score')
             min_q = float(min_q_raw) if min_q_raw not in (None, '') else None
         except ValueError as source_error:
             raise ProductError('invalid_query', '排行榜筛选参数无效。') from source_error
-        iqs_root = Path(request.config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        ro_config = request.context.readonly_config()
+        iqs_root = Path(ro_config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        search_q = query.get('query') if 'query' in query else query.get('q', '')
         return read_leaderboard(
-            request.config,
+            ro_config,
             iqs_root=iqs_root,
-            universe_id=query.get('universe_id') or request.config.get('universe_id'),
-            query=query.get('query', ''),
+            universe_id=query.get('universe_id') or ro_config.get('universe_id'),
+            query=search_q,
             market=query.get('market', ''),
+            sector=query.get('sector', ''),
             status=query.get('status', 'all'),
             min_avg_score=min_avg,
+            min_scored=min_scored,
             dimension=query.get('dimension', ''),
             min_dimension_score=min_dim,
             question_id=query.get('question_id', ''),
@@ -308,7 +317,15 @@ def _read_company(request, path, query, raw_query):
         prefetch = (request.assessments.prefetch_entity_link_context(entity_id, query.get('return'))
                     if path == 'entity' else None)
         try:
-            result = getattr(request.ports.owner.entity(), path)(entity_id)
+            if path == 'entity' and request.entity_cache is not None:
+                result = request.entity_cache.get_or_load(
+                    workspace_root=request.context.workspace_root,
+                    config_revision=request.context.revision,
+                    entity_id=entity_id,
+                    loader=lambda: request.ports.owner.entity().entity(entity_id),
+                )
+            else:
+                result = getattr(request.ports.owner.entity(), path)(entity_id)
         finally:
             if prefetch is not None:
                 prefetch['pool'].shutdown(wait=False)
@@ -372,9 +389,10 @@ def _read_company(request, path, query, raw_query):
         if not entity_id:
             raise ProductError('entity_required', '请选择已注册公司。')
         include_history = query.get('include_history', '').lower() in {'1', 'true', 'yes'}
-        iqs_root = Path(request.config.get('iqs_root') or Path(__file__).resolve().parents[3])
+        ro_config = request.context.readonly_config()
+        iqs_root = Path(ro_config.get('iqs_root') or Path(__file__).resolve().parents[3])
         return read_company_answers(
-            request.config,
+            ro_config,
             entity_id,
             iqs_root=iqs_root,
             include_history=include_history,

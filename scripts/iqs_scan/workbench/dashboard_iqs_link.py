@@ -286,6 +286,7 @@ def capability(
     observation_state: object = None,
     has_subject: object = None,
     return_to: object = None,
+    ui_served: bool = True,
 ) -> dict:
     """Build the frozen `IQSLink` object for the current owner state.
 
@@ -304,6 +305,10 @@ def capability(
     NULL, so a subject-scoped link there cannot resolve and must not be
     advertised (review REV4-03).
 
+    `ui_served` indicates whether the standalone IQS static UI is actually being
+    served (`False` in `--api-only` mode). When `False`, no loopback origin or
+    clickable routes are advertised so consumers never receive dead 404 URLs.
+
     The frozen `IQSLink` has no free-text reason field (`additionalProperties:
     false`), but its `status` enum includes ``"incompatible"``, whose contract
     meaning is "this owner cannot be used as declared". An unreadable owner is
@@ -311,7 +316,7 @@ def capability(
     two cases are distinguishable inside the frozen schema instead of being
     collapsed. No key is added.
     """
-    origin = normalize_loopback_origin(base_origin)
+    origin = normalize_loopback_origin(base_origin) if ui_served else None
     if observation_state not in {"counted", "unreadable", "unconfigured"}:
         observation_state = "counted" if isinstance(observation_count, int) else "unreadable"
     has_observations = (

@@ -2738,3 +2738,124 @@ def test_cross_midnight_unfinished_cutoff_and_failed_entity_demotion(tmp_path: P
     assert res["status"] == "completed"
     assert res["companies"][0]["entity_id"] == "ENT_CARRYOVER"
     assert res["companies"][0]["delivered"] is True
+
+
+def test_tick_status_mixed_failed_and_timed_out_and_cooldown_days_persisted(tmp_path: Path):
+    """Mixed failed + timed_out with 0 succeeded must report 'failed' (never 'completed') and persist cooldown_days."""
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    b1 = _synthetic_execution_bundle(tmp_path, "ENT_FAIL", "bundle-fail")
+    b2 = _synthetic_execution_bundle(tmp_path, "ENT_SLOW", "bundle-slow")
+
+    clock = [100.0]
+
+    def fake_mono() -> float:
+        return clock[0]
+
+    def fake_sleep(seconds: float) -> None:
+        clock[0] += seconds
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": "ENT_FAIL", "membership_status": "active"},
+                    {"entity_id": "ENT_SLOW", "membership_status": "active"},
+                ]
+            }
+        def coverage(self): return {"by_entity": {}}
+
+    class FakePrepare:
+        def __init__(self, _cfg): pass
+        def bank_preview(self, req):
+            eid = req["entity_id"]
+            return {"preview_id": f"prepare_{eid}", "preview_token": eid, "can_apply": True, "gaps": []}
+        def apply(self, req):
+            if req["preview_token"] == "ENT_FAIL":
+                return {"status": "prepared", "execution_bundles": [{"bundle_id": "bundle-fail", "execution_bundle": b1}]}
+            return {"status": "prepared", "execution_bundles": [{"bundle_id": "bundle-slow", "execution_bundle": b2}]}
+
+    class FakeExecution:
+        def __init__(self, cfg):
+            self.bundles = dict(cfg.get("execution_bundles") or {})
+        def replace_registered_bundles(self, bundles):
+            self.bundles = dict(bundles)
+        def preview(self, p, **_k):
+            return {"bundle_id": p["bundle_id"], "can_start": True, "readonly_recovery": False}
+        def start(self, p):
+            if p["bundle_id"] == "bundle-fail":
+                return {"status": "started", "run": {"run_id": "run-fail", "bundle_id": "bundle-fail", "process_state": "process_exited", "exit_code": 2}}
+            return {"status": "started", "run": {"run_id": "run-slow", "bundle_id": "bundle-slow", "process_state": "running"}}
+        def control(self, _run_id, _action):
+            return {"state": "draining"}
+        def tasks(self, *, run_ids=None, **_k):
+            if run_ids == ["run-slow"]:
+                return {"tasks": [{"run_id": "run-slow", "bundle_id": "bundle-slow", "process_state": "running"}]}
+            return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    res = bw.run_iqs_background_tick(
+        config_path,
+        max_companies=2,
+        max_concurrent_companies=2,
+        cooldown_days=0,
+        tick_seconds=6.0,
+        min_company_remaining_seconds=1.0,
+        poll_interval_seconds=3.0,
+        drain_grace_seconds=1.0,
+        iqs_root=tmp_path,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        prepare_factory=FakePrepare,
+        batch_factory=FakeBatch,
+        deliver_fn=lambda _bid, **_k: {"status": "pending"},
+        spend_reader=lambda *_a, **_k: 0,
+        monotonic_fn=fake_mono,
+        sleep_fn=fake_sleep,
+    )
+    assert res["status"] == "failed"
+    assert res["cooldown_days"] == 0
+    statuses = {c["entity_id"]: c["status"] for c in res["companies"]}
+    assert statuses == {"ENT_FAIL": "failed", "ENT_SLOW": "timed_out"}
+
+    status_doc = json.loads((state_root / "iqs-background-status.json").read_text(encoding="utf-8"))
+    assert status_doc["cooldown_days"] == 0
+    assert status_doc["status"] == "failed"
+
+    # Mixed completed + failed -> "partial" (and in CLEAN_EXIT_STATUSES)
+    partial_dir = tmp_path / "partial"
+    partial_dir.mkdir()
+    partial_cfg, _ = _write_dashboard_config(partial_dir)
+
+    class PartialExecution(FakeExecution):
+        def start(self, p):
+            if p["bundle_id"] == "bundle-fail":
+                return {"status": "started", "run": {"run_id": "run-fail", "bundle_id": "bundle-fail", "process_state": "process_exited", "exit_code": 2}}
+            return {"status": "started", "run": {"run_id": "run-ok", "bundle_id": "bundle-slow", "process_state": "process_exited", "exit_code": 0}}
+
+    res_partial = bw.run_iqs_background_tick(
+        partial_cfg,
+        max_companies=2,
+        max_concurrent_companies=2,
+        cooldown_days=2,
+        tick_seconds=60.0,
+        min_company_remaining_seconds=1.0,
+        poll_interval_seconds=1.0,
+        iqs_root=partial_dir,
+        owner_factory=FakeOwner,
+        execution_factory=PartialExecution,
+        prepare_factory=FakePrepare,
+        batch_factory=FakeBatch,
+        deliver_fn=lambda bid, **_k: {"status": "delivered"} if bid == "bundle-slow" else {"status": "pending"},
+        spend_reader=lambda *_a, **_k: 0,
+        monotonic_fn=fake_mono,
+        sleep_fn=fake_sleep,
+    )
+    assert res_partial["status"] == "partial"
+    assert res_partial["status"] in bw.CLEAN_EXIT_STATUSES
+    assert res_partial["cooldown_days"] == 2
+    partial_statuses = {c["entity_id"]: c["status"] for c in res_partial["companies"]}
+    assert partial_statuses == {"ENT_FAIL": "failed", "ENT_SLOW": "completed"}

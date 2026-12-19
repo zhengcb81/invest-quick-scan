@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
+import os
 import re
 import sqlite3
 import threading
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -23,9 +26,11 @@ DEFAULT_TARGET_QUESTIONS = 36
 
 __all__ = [
     "DIMENSION_LABELS",
+    "SECTOR_LABELS",
     "read_background_monitor",
     "read_company_answers",
     "read_leaderboard",
+    "warm_insights_caches",
 ]
 
 SCORE_SEMANTICS_NOTE = (
@@ -42,6 +47,62 @@ DIMENSION_LABELS: dict[str, str] = {
     "execution": "执行力",
     "valuation": "估值与回报",
 }
+_DIMENSION_ORDER: list[str] = list(DIMENSION_LABELS.keys())
+
+SECTOR_LABELS: dict[str, str] = {
+    "consumer": "消费品",
+    "industrial": "工业制造",
+    "materials": "化工与材料",
+    "semiconductors": "半导体",
+    "hardware": "科技硬件",
+    "software": "软件与云",
+    "energy_transition": "新能源与储能",
+    "healthcare": "医药医疗",
+    "medtech": "医疗器械",
+    "internet": "互联网平台",
+    "construction": "建筑与建材",
+    "auto": "汽车及零部件",
+    "leisure_media": "文旅与传媒",
+    "professional_services": "专业服务",
+    "capital_markets": "券商与资本市场",
+    "utilities": "公用事业",
+    "transport": "交通运输",
+    "insurer": "保险",
+    "property_developer": "房地产开发",
+    "property_owner": "持有型物业/REIT",
+    "retail": "零售",
+    "resources": "资源与矿业",
+    "agriculture": "农业与食品原料",
+}
+
+_NON_SECTOR_MODULE_IDS = frozenset({
+    "operating",
+    "mature",
+    "scaling",
+    "cyclical",
+    "turnaround",
+    "commercialization",
+    "pre_revenue",
+    "validation",
+    "declining",
+    "distressed",
+    "dupont",
+    "porter",
+    "recovery",
+    "common",
+})
+
+_BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {
+    "microsoft corp": ("微软", "microsoft"),
+    "tencent holdings limited": ("腾讯", "腾讯控股", "tencent"),
+    "novo nordisk a s": ("诺和诺德", "novo nordisk"),
+    "alphabet inc.": ("谷歌", "字母表", "google", "alphabet"),
+    "snowflake inc.": ("雪花", "snowflake"),
+    "tal education group": ("好未来", "学而思", "tal"),
+    "阿里巴巴集团控股有限公司": ("阿里", "阿里巴巴", "alibaba", "baba"),
+    "figma, inc.": ("figma",),
+    "mongodb, inc.": ("mongodb", "mongo"),
+}
 
 _COMPLETED_STATUSES = frozenset({
     "scored",
@@ -50,6 +111,24 @@ _COMPLETED_STATUSES = frozenset({
     "not_applicable",
     "ambiguous",
 })
+_RESERVED_BUDGET_STATUSES = (
+    "reserved",
+    "in_flight",
+    "uncertain",
+    "outcome_uncertain",
+    "response_unpriced",
+    "failure_unpriced",
+)
+_HARD_FAILURE_STATUSES = frozenset({
+    "failed",
+    "prepare_failed",
+    "prepare_blocked",
+    "execution_failed",
+    "delivery_pending",
+    "blocked",
+})
+_SUCCESS_TICK_COMPANY_STATUSES = frozenset({"completed", "cached", "delivered"})
+
 _ENTITY_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
 _MARKET_PRIORITY = {"CN": 0, "HK": 1, "US": 2}
 
@@ -58,10 +137,31 @@ _CATALOG_CACHE: dict[tuple[str, str | None], dict[str, Any]] = {}
 _PROFILE_SPECS_LOCK = threading.Lock()
 _PROFILE_SPECS_CACHE: dict[tuple[str, str | None], dict[str, dict[str, Any]]] = {}
 _PROFILE_SPECS_WARMING: set[tuple[str, str | None]] = set()
+_ALIASES_LOCK = threading.Lock()
+_ALIASES_CACHE: dict[tuple[str, int, int], tuple[dict[str, set[str]], dict[str, set[str]]]] = {}
+_ZERO_COST_LOCK = threading.Lock()
+_ZERO_COST_CACHE: dict[tuple[str, int, int], frozenset[tuple[str, str]]] = {}
 
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _dimension_sort_key(dim: str) -> tuple[int, str]:
+    try:
+        return (_DIMENSION_ORDER.index(dim), dim)
+    except ValueError:
+        return (len(_DIMENSION_ORDER), dim)
+
+
+def _dimension_label(dim: str) -> str:
+    if dim in DIMENSION_LABELS:
+        return DIMENSION_LABELS[dim]
+    if dim == "facts":
+        return "事实核查"
+    if dim == "other":
+        return "其他"
+    return dim
 
 
 def _open_readonly_sqlite(path: Path) -> sqlite3.Connection:
@@ -76,6 +176,206 @@ def _resolve_scan_db_path(config: Mapping[str, Any]) -> Path | None:
     if isinstance(raw_ws, str) and raw_ws.strip():
         return Path(raw_ws.strip()) / "data" / "quick_scan" / "scan.sqlite"
     return None
+
+
+def _read_json_file(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    return loaded if isinstance(loaded, dict) else None
+
+
+def _read_runs_jsonl_once(state_root: Path) -> list[dict[str, Any]]:
+    runs_path = state_root / "iqs-background-runs.jsonl"
+    if not runs_path.is_file():
+        return []
+    try:
+        lines = runs_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    records: list[dict[str, Any]] = []
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        try:
+            item = json.loads(stripped)
+        except ValueError:
+            continue
+        if isinstance(item, dict):
+            records.append(item)
+    return records
+
+
+def _load_zero_cost_models(
+    iqs_root: Path,
+    config: Mapping[str, Any],
+) -> frozenset[tuple[str, str]]:
+    """Return `(provider_lower, model_lower)` pairs configured at $0/token (subscription)."""
+    candidates: list[Path] = []
+    raw_policy = config.get("model_policy_path")
+    if isinstance(raw_policy, str) and raw_policy.strip():
+        candidates.append(Path(raw_policy.strip()))
+    candidates.append(iqs_root / "config" / "models.json")
+
+    found: set[tuple[str, str]] = set()
+    for path in candidates:
+        try:
+            resolved = path.resolve()
+            st = os.stat(resolved)
+        except OSError:
+            continue
+        cache_key = (str(resolved), st.st_mtime_ns, st.st_size)
+        with _ZERO_COST_LOCK:
+            cached = _ZERO_COST_CACHE.get(cache_key)
+        if cached is not None:
+            found.update(cached)
+            continue
+
+        pairs: set[tuple[str, str]] = set()
+        doc = _read_json_file(resolved)
+        models_list = doc.get("models") if isinstance(doc, Mapping) else None
+        if isinstance(models_list, list):
+            for entry in models_list:
+                if not isinstance(entry, Mapping):
+                    continue
+                in_rate = entry.get("input_rate")
+                out_rate = entry.get("output_rate")
+                cache_rate = entry.get("cache_rate", 0.0)
+                if (
+                    isinstance(in_rate, (int, float))
+                    and not isinstance(in_rate, bool)
+                    and isinstance(out_rate, (int, float))
+                    and not isinstance(out_rate, bool)
+                    and isinstance(cache_rate, (int, float))
+                    and not isinstance(cache_rate, bool)
+                    and float(in_rate) == 0.0
+                    and float(out_rate) == 0.0
+                    and float(cache_rate) == 0.0
+                ):
+                    prov = str(entry.get("provider") or "").strip().lower()
+                    mod = str(entry.get("model") or "").strip().lower()
+                    if prov and mod:
+                        pairs.add((prov, mod))
+        frozen_pairs = frozenset(pairs)
+        with _ZERO_COST_LOCK:
+            _ZERO_COST_CACHE[cache_key] = frozen_pairs
+        found.update(frozen_pairs)
+    return frozenset(found)
+
+
+def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
+    """Extract canonical industry sector IDs from `config['prepare']['routing_profiles']`."""
+    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
+    routing_profiles = (
+        prepare_section.get("routing_profiles")
+        if isinstance(prepare_section.get("routing_profiles"), Mapping)
+        else None
+    )
+    if not routing_profiles:
+        return {}
+    sectors: dict[str, str] = {}
+    for profile_id in sorted(routing_profiles):
+        entry = routing_profiles[profile_id]
+        if not isinstance(entry, Mapping):
+            continue
+        eid = entry.get("entity_id")
+        if not isinstance(eid, str) or not eid.strip() or eid in sectors:
+            continue
+        facts = entry.get("verified_facts")
+        if not isinstance(facts, list):
+            continue
+        preferred: str | None = None
+        fallback_known: str | None = None
+        fallback_other: str | None = None
+        for fact in facts:
+            if not isinstance(fact, Mapping):
+                continue
+            mid = fact.get("module_id")
+            if not isinstance(mid, str):
+                continue
+            mid_clean = mid.strip()
+            if not mid_clean or mid_clean in _NON_SECTOR_MODULE_IDS:
+                continue
+            conf = fact.get("confidence")
+            if mid_clean in SECTOR_LABELS:
+                if conf in {"high", "medium"} and preferred is None:
+                    preferred = mid_clean
+                elif fallback_known is None:
+                    fallback_known = mid_clean
+            elif fallback_other is None:
+                fallback_other = mid_clean
+        chosen = preferred or fallback_known or fallback_other
+        if chosen:
+            sectors[eid] = chosen
+    return sectors
+
+
+def _load_stockwiki_company_aliases(
+    config: Mapping[str, Any],
+) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+    """Load optional CN/EN company aliases from `StockWiki/config/companies.yaml` safely."""
+    raw_sw = config.get("stockwiki_root")
+    if not isinstance(raw_sw, str) or not raw_sw.strip():
+        return {}, {}
+    yaml_path = Path(raw_sw.strip()) / "config" / "companies.yaml"
+    try:
+        resolved = yaml_path.resolve()
+        st = os.stat(resolved)
+    except OSError:
+        return {}, {}
+    cache_key = (str(resolved), st.st_mtime_ns, st.st_size)
+    with _ALIASES_LOCK:
+        cached = _ALIASES_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
+    by_name: dict[str, set[str]] = defaultdict(set)
+    by_ticker: dict[str, set[str]] = defaultdict(set)
+    try:
+        import yaml  # type: ignore[import-untyped]
+
+        loaded = yaml.safe_load(resolved.read_text(encoding="utf-8-sig"))
+    except Exception:
+        loaded = None
+
+    companies = loaded.get("companies") if isinstance(loaded, Mapping) else None
+    if isinstance(companies, list):
+        for entry in companies:
+            if not isinstance(entry, Mapping):
+                continue
+            name = str(entry.get("name") or "").strip()
+            ticker_raw = str(entry.get("ticker") or "").strip()
+            raw_aliases = entry.get("aliases")
+            tokens: set[str] = set()
+            if name:
+                tokens.add(name)
+            if ticker_raw:
+                tokens.add(ticker_raw)
+            if isinstance(raw_aliases, list):
+                for a in raw_aliases:
+                    if isinstance(a, str) and a.strip():
+                        tokens.add(a.strip())
+            if not tokens:
+                continue
+            if name:
+                by_name[name.lower()].update(tokens)
+            if ticker_raw:
+                t_up = ticker_raw.upper()
+                by_ticker[t_up].update(tokens)
+                base, _, suffix = t_up.partition(".")
+                if base:
+                    by_ticker[base].update(tokens)
+                    if suffix == "HK" and base.isdigit() and len(base) < 5:
+                        by_ticker[base.zfill(5)].update(tokens)
+
+    result = (dict(by_name), dict(by_ticker))
+    with _ALIASES_LOCK:
+        _ALIASES_CACHE[cache_key] = result
+    return result
 
 
 def _load_question_meta(
@@ -136,7 +436,7 @@ def _load_question_meta(
                         "module_id": str(mod_id),
                         "module_name": mod_name,
                         "dimension": dim,
-                        "dimension_label": DIMENSION_LABELS.get(dim, dim),
+                        "dimension_label": _dimension_label(dim),
                         "stage": stage,
                         "scope": str(q.get("scope") or "entity"),
                         "order": basic_order.get(qid, 10_000),
@@ -168,6 +468,7 @@ def _load_question_meta(
         "catalog": catalog,
         "questions": questions,
         "basic_ids": set(basic_order),
+        "basic_order": basic_order,
         "basic_target_count": basic_target_count,
     }
     with _CATALOG_LOCK:
@@ -180,7 +481,7 @@ def _read_entity_directory(
     *,
     universe_id: str | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[str]]:
-    """Read entity names, primary listings, and active universe member IDs read-only."""
+    """Read entity names, primary listings, source aliases, and active universe member IDs read-only."""
     entities: dict[str, dict[str, Any]] = {}
     universe_member_ids: list[str] = []
     if scan_db is None or not scan_db.is_file():
@@ -192,146 +493,232 @@ def _read_entity_directory(
         return entities, universe_member_ids
 
     with contextlib.closing(conn):
-        tables = {
-            row[0]
-            for row in conn.execute(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            ).fetchall()
-        }
-        if "quick_scan_entity" in tables:
-            for row in conn.execute(
-                "SELECT entity_id, canonical_name, incorporation_country, identity_state "
-                "FROM quick_scan_entity"
-            ).fetchall():
-                eid = row["entity_id"]
-                entities[eid] = {
-                    "entity_id": eid,
-                    "canonical_name": row["canonical_name"] or eid,
-                    "incorporation_country": row["incorporation_country"],
-                    "identity_state": row["identity_state"],
-                    "ticker": None,
-                    "market": None,
-                    "exchange": None,
-                    "security_id": None,
-                    "listings": [],
-                }
-
-        if "quick_scan_security" in tables:
-            sec_rows = conn.execute(
-                "SELECT security_id, entity_id, market, exchange, ticker, currency, listing_status "
-                "FROM quick_scan_security"
-            ).fetchall()
-            grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-            for row in sec_rows:
-                grouped[row["entity_id"]].append(dict(row))
-            for eid, rows in grouped.items():
-                rows.sort(
-                    key=lambda r: (
-                        0 if r.get("listing_status") == "active" else 1,
-                        _MARKET_PRIORITY.get(str(r.get("market") or "").upper(), 9),
-                        str(r.get("ticker") or ""),
-                    )
-                )
-                primary = rows[0]
-                target = entities.setdefault(
-                    eid,
-                    {
+        try:
+            tables = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            if "quick_scan_entity" in tables:
+                for row in conn.execute(
+                    "SELECT entity_id, canonical_name, incorporation_country, identity_state "
+                    "FROM quick_scan_entity"
+                ).fetchall():
+                    eid = row["entity_id"]
+                    entities[eid] = {
                         "entity_id": eid,
-                        "canonical_name": eid,
-                        "incorporation_country": None,
-                        "identity_state": None,
+                        "canonical_name": row["canonical_name"] or eid,
+                        "incorporation_country": row["incorporation_country"],
+                        "identity_state": row["identity_state"],
                         "ticker": None,
                         "market": None,
                         "exchange": None,
                         "security_id": None,
                         "listings": [],
-                    },
-                )
-                target["ticker"] = primary.get("ticker")
-                target["market"] = primary.get("market")
-                target["exchange"] = primary.get("exchange")
-                target["security_id"] = primary.get("security_id")
-                target["listings"] = [
-                    {
-                        "security_id": r.get("security_id"),
-                        "ticker": r.get("ticker"),
-                        "market": r.get("market"),
-                        "exchange": r.get("exchange"),
-                        "currency": r.get("currency"),
-                        "listing_status": r.get("listing_status"),
+                        "source_aliases": [],
                     }
-                    for r in rows
-                ]
 
-        if universe_id and "quick_scan_member" in tables:
-            mem_rows = conn.execute(
-                "SELECT entity_id FROM quick_scan_member "
-                "WHERE universe_id = ? AND membership_status = 'active' "
-                "ORDER BY priority ASC, entity_id ASC",
-                (universe_id,),
-            ).fetchall()
-            universe_member_ids = [row["entity_id"] for row in mem_rows]
+            if "quick_scan_security" in tables:
+                sec_rows = conn.execute(
+                    "SELECT security_id, entity_id, market, exchange, ticker, currency, listing_status "
+                    "FROM quick_scan_security"
+                ).fetchall()
+                grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+                for row in sec_rows:
+                    grouped[row["entity_id"]].append(dict(row))
+                for eid, rows in grouped.items():
+                    rows.sort(
+                        key=lambda r: (
+                            0 if r.get("listing_status") == "active" else 1,
+                            _MARKET_PRIORITY.get(str(r.get("market") or "").upper(), 9),
+                            str(r.get("ticker") or ""),
+                        )
+                    )
+                    primary = rows[0]
+                    target = entities.setdefault(
+                        eid,
+                        {
+                            "entity_id": eid,
+                            "canonical_name": eid,
+                            "incorporation_country": None,
+                            "identity_state": None,
+                            "ticker": None,
+                            "market": None,
+                            "exchange": None,
+                            "security_id": None,
+                            "listings": [],
+                            "source_aliases": [],
+                        },
+                    )
+                    target["ticker"] = primary.get("ticker")
+                    target["market"] = primary.get("market")
+                    target["exchange"] = primary.get("exchange")
+                    target["security_id"] = primary.get("security_id")
+                    target["listings"] = [
+                        {
+                            "security_id": r.get("security_id"),
+                            "ticker": r.get("ticker"),
+                            "market": r.get("market"),
+                            "exchange": r.get("exchange"),
+                            "currency": r.get("currency"),
+                            "listing_status": r.get("listing_status"),
+                        }
+                        for r in rows
+                    ]
+
+            if "quick_scan_source_binding" in tables:
+                bind_rows = conn.execute(
+                    "SELECT DISTINCT entity_id, source_canonical_name, ticker "
+                    "FROM quick_scan_source_binding"
+                ).fetchall()
+                alias_sets: dict[str, set[str]] = defaultdict(set)
+                for row in bind_rows:
+                    eid = row["entity_id"]
+                    if not isinstance(eid, str) or eid not in entities:
+                        continue
+                    scn = row["source_canonical_name"]
+                    if isinstance(scn, str) and scn.strip():
+                        alias_sets[eid].add(scn.strip())
+                    btick = row["ticker"]
+                    if isinstance(btick, str) and btick.strip():
+                        alias_sets[eid].add(btick.strip())
+                for eid, aliases in alias_sets.items():
+                    entities[eid]["source_aliases"] = sorted(aliases)
+
+            if universe_id and "quick_scan_member" in tables:
+                mem_rows = conn.execute(
+                    "SELECT entity_id FROM quick_scan_member "
+                    "WHERE universe_id = ? AND membership_status = 'active' "
+                    "ORDER BY priority ASC, entity_id ASC",
+                    (universe_id,),
+                ).fetchall()
+                universe_member_ids = [row["entity_id"] for row in mem_rows]
+        except sqlite3.Error:
+            return entities, universe_member_ids
 
     return entities, universe_member_ids
 
 
-def _read_today_model_calls(work_db: Path | None) -> list[dict[str, Any]]:
-    """Aggregate today's UTC LLM & search calls from work.sqlite strictly read-only."""
+def _read_today_model_calls(
+    work_db: Path | None,
+    *,
+    now_epoch: float | None = None,
+    zero_cost_models: frozenset[tuple[str, str]] = frozenset(),
+) -> tuple[list[dict[str, Any]], int, int, int]:
+    """Aggregate today's UTC LLM & search calls from work.sqlite strictly read-only.
+
+    Returns `(models_list, total_settled_micros, total_reserved_payg_micros, total_in_flight)`.
+    Both `models_list` and `total_settled_micros` use the EXACT SAME UTC day filter
+    (`COALESCE(send_intent_at, created_at) >= utc_midnight`) and strictly settled
+    `actual_cost_micros`, guaranteeing `today_spent_usd == sum(m['spent_usd'])` and
+    preventing $0-subscription `$0.05` reservation spikes/backward drops.
+    """
     if work_db is None or not work_db.is_file():
-        return []
-    today_start = (
-        datetime.now(timezone.utc)
-        .replace(hour=0, minute=0, second=0, microsecond=0)
-        .timestamp()
+        return [], 0, 0, 0
+    now_dt = (
+        datetime.fromtimestamp(float(now_epoch), tz=timezone.utc)
+        if now_epoch is not None
+        else datetime.now(timezone.utc)
     )
+    today_start = now_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
     try:
         conn = _open_readonly_sqlite(work_db)
     except sqlite3.Error:
-        return []
+        return [], 0, 0, 0
 
+    rows: list[sqlite3.Row] = []
     with contextlib.closing(conn):
-        has_table = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_budget_attempt'"
-        ).fetchone()
-        if has_table is None:
-            return []
-        rows = conn.execute(
-            """
+        try:
+            has_table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_budget_attempt'"
+            ).fetchone()
+            if has_table is None:
+                return [], 0, 0, 0
+            cols = {
+                row[1]
+                for row in conn.execute("PRAGMA table_info(quick_scan_budget_attempt)").fetchall()
+            }
+            if not {"route_id", "provider", "model_requested"} <= cols:
+                return [], 0, 0, 0
+            has_currency = "currency" in cols
+            has_in_flight = "in_flight" in cols
+            has_http = "http_status_code" in cols
+            has_completed = "completed_at" in cols
+            has_reserved = "reserved_cost_micros" in cols
+            res_placeholders = ",".join("?" for _ in _RESERVED_BUDGET_STATUSES)
+
+            in_flight_expr = (
+                "CASE WHEN status = 'in_flight' OR in_flight = 1 THEN 1 ELSE 0 END"
+                if has_in_flight
+                else "CASE WHEN status = 'in_flight' THEN 1 ELSE 0 END"
+            )
+            succeeded_expr = (
+                "CASE WHEN status = 'settled' AND http_status_code = 200 THEN 1 ELSE 0 END"
+                if has_http
+                else "CASE WHEN status = 'settled' THEN 1 ELSE 0 END"
+            )
+            rate_limited_expr = (
+                "CASE WHEN http_status_code = 429 THEN 1 ELSE 0 END"
+                if has_http
+                else "0"
+            )
+            other_failed_expr = (
+                "CASE WHEN status = 'settled' AND (http_status_code IS NULL OR http_status_code NOT IN (200, 429)) "
+                "THEN 1 ELSE 0 END"
+                if has_http
+                else "0"
+            )
+            reserved_expr = (
+                f"CASE WHEN status IN ({res_placeholders}) THEN COALESCE(reserved_cost_micros, 0) ELSE 0 END"
+                if has_reserved
+                else "0"
+            )
+            avg_dur_expr = (
+                "CASE WHEN status = 'settled' AND http_status_code = 200 "
+                "AND completed_at IS NOT NULL AND send_intent_at IS NOT NULL "
+                "AND completed_at >= send_intent_at "
+                "THEN completed_at - send_intent_at END"
+                if (has_completed and has_http)
+                else "NULL"
+            )
+
+            sql = f"""
             SELECT
                 route_id,
                 provider,
                 model_requested,
-                SUM(CASE WHEN status = 'settled' AND http_status_code = 200 THEN 1 ELSE 0 END) AS succeeded,
-                SUM(CASE WHEN http_status_code = 429 THEN 1 ELSE 0 END) AS rate_limited,
-                SUM(CASE WHEN status = 'in_flight' OR in_flight = 1 THEN 1 ELSE 0 END) AS in_flight,
-                SUM(
-                    CASE
-                        WHEN status = 'settled'
-                             AND (http_status_code IS NULL OR http_status_code NOT IN (200, 429))
-                        THEN 1
-                        ELSE 0
-                    END
-                ) AS other_failed,
+                SUM({succeeded_expr}) AS succeeded,
+                SUM({rate_limited_expr}) AS rate_limited,
+                SUM({in_flight_expr}) AS in_flight,
+                SUM({other_failed_expr}) AS other_failed,
                 COUNT(*) AS total_attempts,
-                SUM(COALESCE(actual_cost_micros, 0)) AS spent_micros,
-                AVG(
-                    CASE
-                        WHEN status = 'settled' AND http_status_code = 200
-                             AND completed_at IS NOT NULL AND send_intent_at IS NOT NULL
-                             AND completed_at >= send_intent_at
-                        THEN completed_at - send_intent_at
-                    END
-                ) AS avg_duration_seconds,
-                MAX(created_at) AS last_called_epoch
+                SUM(CASE WHEN status = 'settled' THEN COALESCE(actual_cost_micros, 0) ELSE 0 END) AS spent_micros,
+                SUM({reserved_expr}) AS reserved_micros,
+                AVG({avg_dur_expr}) AS avg_duration_seconds,
+                MAX(COALESCE(send_intent_at, created_at)) AS last_called_epoch
             FROM quick_scan_budget_attempt
-            WHERE created_at >= ?
+            WHERE COALESCE(send_intent_at, created_at) >= ?
+            """
+            params: list[Any] = []
+            if has_reserved:
+                params.extend(_RESERVED_BUDGET_STATUSES)
+            params.append(today_start)
+            if has_currency:
+                sql += " AND currency = ?"
+                params.append("USD")
+            sql += """
             GROUP BY route_id, provider, model_requested
             ORDER BY total_attempts DESC, route_id ASC
-            """,
-            (today_start,),
-        ).fetchall()
+            """
+            rows = conn.execute(sql, params).fetchall()
+        except sqlite3.Error:
+            return [], 0, 0, 0
 
     result: list[dict[str, Any]] = []
+    total_settled_micros = 0
+    total_reserved_payg_micros = 0
+    total_in_flight = 0
     for row in rows:
         last_epoch = row["last_called_epoch"]
         last_iso = (
@@ -340,20 +727,53 @@ def _read_today_model_calls(work_db: Path | None) -> list[dict[str, Any]]:
             else None
         )
         avg_dur = row["avg_duration_seconds"]
+        prov = str(row["provider"] or "")
+        mod = str(row["model_requested"] or "")
+        spent_micros = max(0, int(row["spent_micros"] or 0))
+        reserved_micros = max(0, int(row["reserved_micros"] or 0))
+        in_flight_cnt = max(0, int(row["in_flight"] or 0))
+
+        total_settled_micros += spent_micros
+        total_in_flight += in_flight_cnt
+        if (prov.lower(), mod.lower()) not in zero_cost_models:
+            total_reserved_payg_micros += reserved_micros
+
         result.append({
             "route_id": str(row["route_id"] or ""),
-            "provider": str(row["provider"] or ""),
-            "model": str(row["model_requested"] or ""),
+            "provider": prov,
+            "model": mod,
             "succeeded": int(row["succeeded"] or 0),
             "rate_limited": int(row["rate_limited"] or 0),
-            "in_flight": int(row["in_flight"] or 0),
+            "in_flight": in_flight_cnt,
             "other_failed": int(row["other_failed"] or 0),
             "total_attempts": int(row["total_attempts"] or 0),
-            "spent_usd": round(int(row["spent_micros"] or 0) / 1_000_000, 6),
+            "spent_usd": round(spent_micros / 1_000_000, 6),
             "avg_duration_seconds": round(float(avg_dur), 1) if isinstance(avg_dur, (int, float)) else None,
             "last_called_at": last_iso,
         })
-    return result
+    return result, total_settled_micros, total_reserved_payg_micros, total_in_flight
+
+
+def _normalize_tick_display_status(
+    raw_status: Any,
+    companies: Sequence[Mapping[str, Any]],
+) -> Any:
+    if raw_status != "completed" or not companies:
+        return raw_status
+    succeeded = sum(
+        1 for c in companies if str(c.get("status") or "") in _SUCCESS_TICK_COMPANY_STATUSES
+    )
+    failed = sum(
+        1 for c in companies if str(c.get("status") or "") in _HARD_FAILURE_STATUSES
+    )
+    timed_out = sum(
+        1 for c in companies if str(c.get("status") or "") == "timed_out"
+    )
+    if succeeded == 0 and (failed + timed_out) > 0:
+        return "failed"
+    if succeeded > 0 and (failed + timed_out) > 0:
+        return "partial"
+    return raw_status
 
 
 def _read_recent_ticks(
@@ -361,24 +781,15 @@ def _read_recent_ticks(
     entities: Mapping[str, Mapping[str, Any]],
     *,
     limit: int = 15,
+    runs_records: Sequence[Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    runs_path = state_root / "iqs-background-runs.jsonl"
-    if not runs_path.is_file():
-        return []
-    try:
-        lines = runs_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
+    records = list(runs_records) if runs_records is not None else _read_runs_jsonl_once(state_root)
+    if not records:
         return []
 
     ticks: list[dict[str, Any]] = []
-    for raw in reversed(lines[-max(1, limit) :]):
-        if not raw.strip():
-            continue
-        try:
-            item = json.loads(raw)
-        except ValueError:
-            continue
-        if not isinstance(item, dict):
+    for item in reversed(records[-max(1, limit) :]):
+        if not isinstance(item, Mapping):
             continue
         companies_clean: list[dict[str, Any]] = []
         for comp in item.get("companies") or ():
@@ -397,11 +808,13 @@ def _read_recent_ticks(
                 "error_code": comp.get("error_code"),
                 "finished_at": comp.get("finished_at"),
             })
+        display_status = _normalize_tick_display_status(item.get("status"), companies_clean)
         ticks.append({
             "tick_id": item.get("tick_id"),
             "started_at": item.get("started_at"),
             "finished_at": item.get("finished_at"),
-            "status": item.get("status"),
+            "status": display_status,
+            "display_status": display_status,
             "stop_reason": item.get("stop_reason"),
             "active_stage": item.get("active_stage"),
             "scanned_complete": item.get("scanned_complete"),
@@ -414,44 +827,75 @@ def _read_recent_ticks(
     return ticks
 
 
-def _read_observation_totals(obs_db: Path | None) -> tuple[int, int, str | None]:
+def _read_observation_totals(obs_db: Path | None) -> tuple[int, int, int, str | None]:
+    """Return `(observed_companies, total_observations, unique_observations, latest_observed_at)`."""
     if obs_db is None or not obs_db.is_file():
-        return 0, 0, None
+        return 0, 0, 0, None
     try:
         conn = _open_readonly_sqlite(obs_db)
     except sqlite3.Error:
-        return 0, 0, None
+        return 0, 0, 0, None
     with contextlib.closing(conn):
-        has_table = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
-        ).fetchone()
-        if has_table is None:
-            return 0, 0, None
-        row = conn.execute(
-            "SELECT COUNT(DISTINCT entity_id) AS ents, COUNT(*) AS obs, MAX(observed_at) AS latest "
-            "FROM quick_scan_observation"
-        ).fetchone()
-        if row is None:
-            return 0, 0, None
-        return int(row["ents"] or 0), int(row["obs"] or 0), row["latest"]
+        try:
+            has_table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
+            ).fetchone()
+            if has_table is None:
+                return 0, 0, 0, None
+            placeholders = ",".join("?" for _ in _COMPLETED_STATUSES)
+            row = conn.execute(
+                f"""
+                SELECT
+                    COUNT(DISTINCT entity_id) AS ents,
+                    COUNT(*) AS obs,
+                    COUNT(
+                        DISTINCT CASE
+                            WHEN answer_status IN ({placeholders})
+                            THEN entity_id || char(31) || question_id
+                        END
+                    ) AS unique_obs,
+                    MAX(observed_at) AS latest
+                FROM quick_scan_observation
+                """,
+                sorted(_COMPLETED_STATUSES),
+            ).fetchone()
+            if row is None:
+                return 0, 0, 0, None
+            return (
+                int(row["ents"] or 0),
+                int(row["obs"] or 0),
+                int(row["unique_obs"] or 0),
+                row["latest"],
+            )
+        except sqlite3.Error:
+            return 0, 0, 0, None
+
+
+def _active_task_rank(task: Mapping[str, Any]) -> tuple[int, int]:
+    lstate = str(task.get("launcher_state") or "")
+    pstate = str(task.get("process_state") or "")
+    l_rank = 0 if lstate == "running" else (1 if lstate != "draining" else 2)
+    p_rank = 0 if pstate == "running" else 1
+    return (l_rank, p_rank)
 
 
 def _read_active_runs_fast(
     state_root: Path,
     entities: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Read actively running local run-*.json records without spawning subprocesses."""
+    """Read actively running local run-*.json records deduplicated by entity_id (preferring running over draining)."""
     if not state_root.is_dir():
         return []
-    import os
-    active: list[dict[str, Any]] = []
-    # Check newest 30 run-*.json files (active runs are always among the most recent)
-    candidates = sorted(
-        state_root.glob("run-*.json"),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )[:30]
-    for path in candidates:
+    candidates_with_mtime: list[tuple[float, Path]] = []
+    for path in state_root.glob("run-*.json"):
+        try:
+            candidates_with_mtime.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    candidates_with_mtime.sort(key=lambda pair: pair[0], reverse=True)
+
+    by_entity: dict[str, dict[str, Any]] = {}
+    for _, path in candidates_with_mtime[:30]:
         try:
             rec = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -478,7 +922,7 @@ def _read_active_runs_fast(
                 pass
         eid = str(rec.get("entity_id") or "")
         ent = entities.get(eid) or {}
-        active.append({
+        entry = {
             "run_id": rec.get("run_id"),
             "bundle_id": rec.get("bundle_id"),
             "entity_id": eid,
@@ -487,8 +931,12 @@ def _read_active_runs_fast(
             "market": ent.get("market"),
             "process_state": pstate,
             "launcher_state": rec.get("launcher_state"),
-        })
-    return active
+        }
+        dedup_key = eid if eid else str(rec.get("run_id") or path.stem)
+        existing = by_entity.get(dedup_key)
+        if existing is None or _active_task_rank(entry) < _active_task_rank(existing):
+            by_entity[dedup_key] = entry
+    return list(by_entity.values())
 
 
 def _get_or_warm_profile_specs(
@@ -496,8 +944,10 @@ def _get_or_warm_profile_specs(
     config: Mapping[str, Any],
     question_catalog: Mapping[str, Any] | None,
     universe_members: list[str],
+    *,
+    blocking: bool = False,
 ) -> dict[str, dict[str, Any]] | None:
-    """Return cached routing-profile specs immediately; warm once in background if cold."""
+    """Return cached routing-profile specs immediately; warm once in background (or inline when `blocking=True`)."""
     if not isinstance(question_catalog, Mapping):
         return None
     prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
@@ -525,7 +975,7 @@ def _get_or_warm_profile_specs(
     members_snapshot = list(universe_members)
     profiles_snapshot = dict(routing_profiles)
 
-    def _warm() -> None:
+    def _warm() -> dict[str, dict[str, Any]] | None:
         try:
             from .background_worker import (
                 _index_entity_routing_profiles,
@@ -543,14 +993,37 @@ def _get_or_warm_profile_specs(
                     specs[eid] = spec
             with _PROFILE_SPECS_LOCK:
                 _PROFILE_SPECS_CACHE[cache_key] = specs
+            return specs
         except Exception:
-            pass
+            return None
         finally:
             with _PROFILE_SPECS_LOCK:
                 _PROFILE_SPECS_WARMING.discard(cache_key)
 
+    if blocking:
+        return _warm()
     threading.Thread(target=_warm, daemon=True, name="iqs-profile-specs-warm").start()
     return None
+
+
+def warm_insights_caches(iqs_root: Path, config: Mapping[str, Any]) -> None:
+    """Pre-warm question bank metadata, routing-profile specs, and aliases in a background thread."""
+    try:
+        qmeta = _load_question_meta(iqs_root, config)
+        scan_db = _resolve_scan_db_path(config)
+        universe_id = str(config.get("universe_id") or "default")
+        _, universe_members = _read_entity_directory(scan_db, universe_id=universe_id)
+        _get_or_warm_profile_specs(
+            iqs_root,
+            config,
+            qmeta.get("catalog"),
+            universe_members,
+            blocking=True,
+        )
+        _load_stockwiki_company_aliases(config)
+        _load_zero_cost_models(iqs_root, config)
+    except Exception:
+        pass
 
 
 def _compute_stage_summaries_fast(
@@ -595,7 +1068,7 @@ def _compute_stage_summaries_fast(
                 qids, hashes = basic_qids, basic_hashes
             elif stage_name == "specialized":
                 if profile_specs is None:
-                    # Warming: report total universe as pending until specs finish (~10s once)
+                    # Warming: report total universe as pending until specs finish
                     applicable += 1
                     unscanned += 1
                     eligible += 1
@@ -680,7 +1153,6 @@ def read_background_monitor(
         cooled_down_entities,
         read_latest_entity_observations,
         read_owner_refresh_ttl_hours,
-        read_work_db_daily_utc_spend_micros,
         recently_cached_entities,
         resolve_observations_db_path,
         resolve_work_db_path,
@@ -702,18 +1174,42 @@ def read_background_monitor(
         else None
     )
     eff_ttl_hours = read_owner_refresh_ttl_hours(config)
-    observations_by_entity = read_latest_entity_observations(obs_db)
+    try:
+        observations_by_entity = read_latest_entity_observations(obs_db)
+    except sqlite3.Error:
+        observations_by_entity = {}
+
+    # Read status JSON & runs JSONL ONCE per request.
+    status_doc = _read_json_file(state_root / "iqs-background-status.json")
+    runs_records = _read_runs_jsonl_once(state_root)
+    tick_history = [*runs_records, status_doc] if status_doc is not None else runs_records
+
+    eff_cooldown_days = 3
+    if isinstance(status_doc, Mapping):
+        raw_cd = status_doc.get("cooldown_days")
+        if isinstance(raw_cd, int) and not isinstance(raw_cd, bool) and raw_cd >= 0:
+            eff_cooldown_days = raw_cd
+        elif status_doc.get("cooled_down_count") == 0:
+            eff_cooldown_days = 0
+
     cooled_by_stage = {
-        st: cooled_down_entities(state_root, now_utc=observed_dt, cooldown_days=3, stage=st)
+        st: cooled_down_entities(
+            state_root,
+            now_utc=observed_dt,
+            cooldown_days=eff_cooldown_days,
+            stage=st,
+            tick_history=tick_history,
+        )
         for st in STAGE_ORDER
     }
     cached_by_stage = {
         st: recently_cached_entities(
             state_root,
             now_utc=observed_dt,
-            cooldown_days=3,
+            cooldown_days=eff_cooldown_days,
             stage=st,
             active_release_id=active_release_id,
+            tick_history=tick_history,
         )
         for st in STAGE_ORDER
     }
@@ -729,14 +1225,24 @@ def read_background_monitor(
         observed_dt=observed_dt,
     )
 
-    try:
-        spent_micros = int(read_work_db_daily_utc_spend_micros(work_db, now_epoch=observed_dt.timestamp()))
-    except Exception:
-        spent_micros = 0
-
-    observed_companies, total_observations, latest_observed_at = _read_observation_totals(obs_db)
-    today_model_calls = _read_today_model_calls(work_db)
-    recent_ticks = _read_recent_ticks(state_root, entities, limit=15)
+    zero_cost_models = _load_zero_cost_models(iqs_root, config)
+    (
+        today_model_calls,
+        settled_micros,
+        reserved_payg_micros,
+        today_in_flight_count,
+    ) = _read_today_model_calls(
+        work_db,
+        now_epoch=observed_dt.timestamp(),
+        zero_cost_models=zero_cost_models,
+    )
+    (
+        observed_companies,
+        total_observations,
+        unique_observations,
+        latest_observed_at,
+    ) = _read_observation_totals(obs_db)
+    recent_ticks = _read_recent_ticks(state_root, entities, limit=15, runs_records=runs_records)
     active_tasks_enriched = _read_active_runs_fast(state_root, entities)
 
     return {
@@ -746,6 +1252,7 @@ def read_background_monitor(
         "active_stage": selection.get("active_stage"),
         "requested_stage": selection.get("requested_stage"),
         "ttl_hours": selection.get("ttl_hours"),
+        "cooldown_days": eff_cooldown_days,
         "universe_total": int(selection.get("universe_total") or 0),
         "scanned_complete": int(selection.get("scanned_complete") or 0),
         "incomplete_count": int(selection.get("incomplete_count") or 0),
@@ -754,9 +1261,12 @@ def read_background_monitor(
         "cooled_down_count": int(selection.get("cooled_down_count") or 0),
         "observed_companies_count": observed_companies,
         "total_observations_count": total_observations,
+        "unique_observations_count": unique_observations,
         "latest_observed_at": latest_observed_at,
         "stages": selection.get("stages") or {},
-        "today_spent_usd": round(spent_micros / 1_000_000, 6),
+        "today_spent_usd": round(settled_micros / 1_000_000, 6),
+        "today_reserved_usd": round(reserved_payg_micros / 1_000_000, 6),
+        "today_in_flight_count": int(today_in_flight_count),
         "daily_cap_usd": float(daily_usd_cap),
         "active_tasks": active_tasks_enriched,
         "today_model_calls": today_model_calls,
@@ -771,7 +1281,7 @@ def _safe_float(value: Any) -> float | None:
         num = float(value)
     except (TypeError, ValueError):
         return None
-    if num != num:  # NaN
+    if not math.isfinite(num):
         return None
     return num
 
@@ -789,6 +1299,81 @@ def _parse_answer_payload(payload_json: str | None) -> dict[str, Any]:
     return answer if isinstance(answer, dict) else {}
 
 
+def _normalize_metrics(raw_metrics: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw_metrics, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for item in raw_metrics:
+        if not isinstance(item, Mapping):
+            continue
+        mid = str(item.get("metric_id") or "").strip()
+        raw_val = item.get("value")
+        norm_val: Any = None
+        if isinstance(raw_val, bool):
+            norm_val = None
+        elif isinstance(raw_val, int):
+            norm_val = raw_val
+        elif isinstance(raw_val, float):
+            norm_val = raw_val if math.isfinite(raw_val) else None
+        elif isinstance(raw_val, str):
+            norm_val = raw_val.strip() or None
+        if not mid and norm_val is None:
+            continue
+        out.append({
+            "metric_id": mid,
+            "value": norm_val,
+            "unit_detail": str(item.get("unit_detail") or item.get("unit") or "").strip() or None,
+            "currency": str(item.get("currency") or "").strip() or None,
+            "period_start": str(item.get("period_start") or "").strip() or None,
+            "period_end": str(item.get("period_end") or "").strip() or None,
+            "basis": str(item.get("basis") or "").strip() or None,
+            "definition": str(item.get("definition") or "").strip() or None,
+        })
+    return out
+
+
+def _collect_search_aliases(
+    ent: Mapping[str, Any],
+    *,
+    sector: str | None,
+    sector_label: str | None,
+    sw_by_name: Mapping[str, set[str]],
+    sw_by_ticker: Mapping[str, set[str]],
+) -> list[str]:
+    parts: list[str] = []
+    eid = str(ent.get("entity_id") or "")
+    cname = str(ent.get("canonical_name") or "")
+    ticker = str(ent.get("ticker") or "")
+    exchange = str(ent.get("exchange") or "")
+    for item in (eid, cname, ticker, exchange, sector, sector_label):
+        if item:
+            parts.append(str(item))
+    for listing in ent.get("listings") or ():
+        if not isinstance(listing, Mapping):
+            continue
+        lt = listing.get("ticker")
+        le = listing.get("exchange")
+        if isinstance(lt, str) and lt:
+            parts.append(lt)
+            lt_up = lt.upper()
+            parts.extend(sw_by_ticker.get(lt_up, ()))
+            parts.extend(sw_by_ticker.get(lt_up.partition(".")[0], ()))
+        if isinstance(le, str) and le:
+            parts.append(le)
+    for src_alias in ent.get("source_aliases") or ():
+        if isinstance(src_alias, str) and src_alias:
+            parts.append(src_alias)
+    cname_lower = cname.strip().lower()
+    if cname_lower:
+        parts.extend(_BUILTIN_NAME_ALIASES.get(cname_lower, ()))
+        parts.extend(sw_by_name.get(cname_lower, ()))
+    if ticker:
+        t_up = ticker.strip().upper()
+        parts.extend(sw_by_ticker.get(t_up, ()))
+        parts.extend(sw_by_ticker.get(t_up.partition(".")[0], ()))
+    return parts
+
+
 def read_leaderboard(
     config: Mapping[str, Any],
     *,
@@ -796,8 +1381,10 @@ def read_leaderboard(
     universe_id: str | None = None,
     query: str = "",
     market: str = "",
+    sector: str = "",
     status: str = "all",
     min_avg_score: float | None = None,
+    min_scored: int | None = None,
     dimension: str = "",
     min_dimension_score: float | None = None,
     question_id: str = "",
@@ -824,6 +1411,8 @@ def read_leaderboard(
         raise ProductError("invalid_query", "sort_dir 排序方向无效。")
     if not 1 <= limit <= 500 or offset < 0:
         raise ProductError("invalid_query", "分页范围无效。")
+    if min_scored is not None and (isinstance(min_scored, bool) or min_scored < 0):
+        raise ProductError("invalid_query", "min_scored 筛选条件无效。")
 
     from .background_worker import resolve_observations_db_path
 
@@ -836,8 +1425,13 @@ def read_leaderboard(
     basic_target: int = qmeta["basic_target_count"]
 
     entities, universe_members = _read_entity_directory(scan_db, universe_id=eff_universe_id)
+    sectors_by_entity = _extract_entity_sectors(config)
+    sw_by_name, sw_by_ticker = _load_stockwiki_company_aliases(config)
 
-    # Read latest observation per (entity_id, question_id)
+    selected_qid = question_id.strip()
+
+    # Read latest observation per (entity_id, question_id).
+    # Omit payload_json completely when question_id is not specified to avoid multi-MB I/O.
     latest_by_entity: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     question_company_counts: dict[str, set[str]] = defaultdict(set)
 
@@ -848,57 +1442,72 @@ def read_leaderboard(
             conn = None
         if conn is not None:
             with contextlib.closing(conn):
-                has_table = conn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
-                ).fetchone()
-                if has_table is not None:
-                    rows = conn.execute(
-                        """
-                        SELECT entity_id, question_id, observed_at, provider, model_resolved,
-                               answer_status, reported_score, import_sequence, payload_json
-                        FROM quick_scan_observation
-                        ORDER BY observed_at ASC, import_sequence ASC
-                        """
-                    ).fetchall()
-                    for row in rows:
-                        eid = str(row["entity_id"] or "")
-                        qid = str(row["question_id"] or "")
-                        if not eid or not qid:
-                            continue
-                        ans_status = str(row["answer_status"] or "")
-                        if ans_status not in _COMPLETED_STATUSES:
-                            continue
-                        score = _safe_float(row["reported_score"])
-                        rec = {
-                            "question_id": qid,
-                            "observed_at": row["observed_at"],
-                            "provider": row["provider"],
-                            "model_resolved": row["model_resolved"],
-                            "answer_status": ans_status,
-                            "reported_score": score,
-                            "payload_json": row["payload_json"],
-                        }
-                        latest_by_entity[eid][qid] = rec
-                        question_company_counts[qid].add(eid)
+                try:
+                    has_table = conn.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
+                    ).fetchone()
+                    if has_table is not None:
+                        if selected_qid:
+                            rows = conn.execute(
+                                """
+                                SELECT entity_id, question_id, observed_at, provider, model_resolved,
+                                       answer_status, reported_score, import_sequence,
+                                       CASE WHEN question_id = ? THEN payload_json ELSE NULL END AS payload_json
+                                FROM quick_scan_observation
+                                ORDER BY observed_at ASC, import_sequence ASC
+                                """,
+                                (selected_qid,),
+                            ).fetchall()
+                        else:
+                            rows = conn.execute(
+                                """
+                                SELECT entity_id, question_id, observed_at, provider, model_resolved,
+                                       answer_status, reported_score, import_sequence
+                                FROM quick_scan_observation
+                                ORDER BY observed_at ASC, import_sequence ASC
+                                """
+                            ).fetchall()
+                        for row in rows:
+                            eid = str(row["entity_id"] or "")
+                            qid = str(row["question_id"] or "")
+                            if not eid or not qid:
+                                continue
+                            ans_status = str(row["answer_status"] or "")
+                            if ans_status not in _COMPLETED_STATUSES:
+                                continue
+                            score = _safe_float(row["reported_score"])
+                            rec: dict[str, Any] = {
+                                "question_id": qid,
+                                "observed_at": row["observed_at"],
+                                "provider": row["provider"],
+                                "model_resolved": row["model_resolved"],
+                                "answer_status": ans_status,
+                                "reported_score": score,
+                            }
+                            if selected_qid and qid == selected_qid:
+                                rec["payload_json"] = row["payload_json"]
+                            latest_by_entity[eid][qid] = rec
+                            question_company_counts[qid].add(eid)
+                except sqlite3.Error:
+                    pass
 
     if universe_members:
         member_order = list(universe_members)
         member_set = set(member_order)
-        # Also include any entity with observations that might not be in the universe yet?
-        # Keep strictly to universe members when a universe exists; fall back if empty.
         target_eids = member_order
     else:
         target_eids = sorted(set(entities) | set(latest_by_entity))
         member_set = set(target_eids)
 
     markets_seen: set[str] = set()
+    sector_counts: dict[str, int] = defaultdict(int)
     dimensions_seen: set[str] = set()
     companies_with_answers = 0
     rows_built: list[dict[str, Any]] = []
 
     q_lower = query.strip().lower()
     market_filter = market.strip().upper()
-    selected_qid = question_id.strip()
+    sector_filter = sector.strip().lower()
     selected_dim = dimension.strip().lower()
 
     for eid in target_eids:
@@ -909,10 +1518,17 @@ def read_leaderboard(
             "market": None,
             "exchange": None,
             "security_id": None,
+            "listings": [],
+            "source_aliases": [],
         }
         ent_market = str(ent.get("market") or "").upper() or None
         if ent_market:
             markets_seen.add(ent_market)
+
+        ent_sector = sectors_by_entity.get(eid)
+        ent_sector_label = SECTOR_LABELS.get(ent_sector, ent_sector) if ent_sector else None
+        if ent_sector:
+            sector_counts[ent_sector] += 1
 
         obs_map = latest_by_entity.get(eid) or {}
         answered_count = len(obs_map)
@@ -935,6 +1551,7 @@ def read_leaderboard(
         dim_buckets: dict[str, list[float]] = defaultdict(list)
         models_seen: set[str] = set()
         latest_ts: str | None = None
+        insufficient_evidence_count = 0
 
         for qid, rec in obs_map.items():
             ts = rec.get("observed_at")
@@ -943,6 +1560,8 @@ def read_leaderboard(
             model_name = rec.get("model_resolved")
             if isinstance(model_name, str) and model_name:
                 models_seen.add(model_name)
+            if rec.get("answer_status") == "insufficient_evidence":
+                insufficient_evidence_count += 1
             sc = rec.get("reported_score")
             if sc is not None:
                 scores.append(sc)
@@ -958,7 +1577,7 @@ def read_leaderboard(
         low_score_count = sum(1 for s in scores if s <= 4.0)
         dimension_scores = {
             dim_key: round(sum(vals) / len(vals), 2)
-            for dim_key, vals in sorted(dim_buckets.items())
+            for dim_key, vals in sorted(dim_buckets.items(), key=lambda kv: _dimension_sort_key(kv[0]))
             if vals
         }
 
@@ -982,28 +1601,39 @@ def read_leaderboard(
         # Apply filters
         if market_filter and (ent_market or "") != market_filter:
             continue
+        if sector_filter and (ent_sector or "").lower() != sector_filter:
+            continue
         if status == "has_answers" and answered_count == 0:
             continue
         if status in {"complete", "incomplete", "unscanned"} and comp_status != status:
             continue
         if q_lower:
-            haystack = " ".join(
-                str(x or "").lower()
-                for x in (eid, ent.get("canonical_name"), ent.get("ticker"), ent.get("exchange"))
+            search_tokens = _collect_search_aliases(
+                ent,
+                sector=ent_sector,
+                sector_label=ent_sector_label,
+                sw_by_name=sw_by_name,
+                sw_by_ticker=sw_by_ticker,
             )
+            haystack = " ".join(tok.lower() for tok in search_tokens)
             if q_lower not in haystack:
                 continue
         if min_avg_score is not None:
             if avg_score is None or avg_score < min_avg_score:
                 continue
+        if min_scored is not None and len(scores) < min_scored:
+            continue
         if selected_dim and min_dimension_score is not None:
             dim_val = dimension_scores.get(selected_dim)
             if dim_val is None or dim_val < min_dimension_score:
                 continue
-        if selected_qid and min_question_score is not None:
-            q_val = selected_q_obj.get("reported_score") if selected_q_obj else None
-            if q_val is None or q_val < min_question_score:
+        if selected_qid:
+            if selected_q_obj is None:
                 continue
+            if min_question_score is not None:
+                q_val = selected_q_obj.get("reported_score")
+                if q_val is None or q_val < min_question_score:
+                    continue
 
         rows_built.append({
             "entity_id": eid,
@@ -1012,10 +1642,13 @@ def read_leaderboard(
             "market": ent_market,
             "exchange": ent.get("exchange"),
             "security_id": ent.get("security_id"),
+            "sector": ent_sector,
+            "sector_label": ent_sector_label,
             "answered_count": answered_count,
             "basic_answered_count": basic_answered,
             "basic_target_count": basic_target,
             "scored_count": len(scores),
+            "insufficient_evidence_count": insufficient_evidence_count,
             "completion_status": comp_status,
             "avg_reported_score": avg_score,
             "min_reported_score": min_score,
@@ -1091,11 +1724,12 @@ def read_leaderboard(
         q.pop("_order", None)
 
     available_dimensions = [
-        {"dimension": dim, "label": DIMENSION_LABELS.get(dim, dim)}
-        for dim in sorted(
-            dimensions_seen or set(DIMENSION_LABELS),
-            key=lambda d: (list(DIMENSION_LABELS).index(d) if d in DIMENSION_LABELS else 99, d),
-        )
+        {"dimension": dim, "label": _dimension_label(dim)}
+        for dim in sorted(dimensions_seen or set(DIMENSION_LABELS), key=_dimension_sort_key)
+    ]
+    available_sectors = [
+        {"sector": sec, "label": SECTOR_LABELS.get(sec, sec), "count": count}
+        for sec, count in sorted(sector_counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
 
     return {
@@ -1109,6 +1743,7 @@ def read_leaderboard(
         "limit": limit,
         "offset": offset,
         "available_markets": sorted(markets_seen, key=lambda m: (_MARKET_PRIORITY.get(m, 9), m)),
+        "available_sectors": available_sectors,
         "available_dimensions": available_dimensions,
         "available_questions": available_questions,
         "items": page_items,
@@ -1133,17 +1768,11 @@ def read_company_answers(
     qmeta = _load_question_meta(iqs_root, config)
     question_info: dict[str, dict[str, Any]] = qmeta["questions"]
     basic_ids: set[str] = qmeta["basic_ids"]
+    basic_order: dict[str, int] = qmeta.get("basic_order") or {}
     basic_target: int = qmeta["basic_target_count"]
 
     entities, _ = _read_entity_directory(scan_db)
-    ent = entities.get(entity_id) or {
-        "entity_id": entity_id,
-        "canonical_name": entity_id,
-        "ticker": None,
-        "market": None,
-        "exchange": None,
-        "security_id": None,
-    }
+    sectors_by_entity = _extract_entity_sectors(config)
 
     raw_rows: list[sqlite3.Row] = []
     if obs_db is not None and obs_db.is_file():
@@ -1153,22 +1782,39 @@ def read_company_answers(
             conn = None
         if conn is not None:
             with contextlib.closing(conn):
-                has_table = conn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
-                ).fetchone()
-                if has_table is not None:
-                    raw_rows = conn.execute(
-                        """
-                        SELECT observation_id, entity_id, security_id, question_id, scope,
-                               observed_at, information_cutoff, provider, model_resolved,
-                               answer_status, reported_score, qualification_status,
-                               publication_status, import_sequence, payload_json
-                        FROM quick_scan_observation
-                        WHERE entity_id = ?
-                        ORDER BY observed_at ASC, import_sequence ASC
-                        """,
-                        (entity_id,),
-                    ).fetchall()
+                try:
+                    has_table = conn.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
+                    ).fetchone()
+                    if has_table is not None:
+                        raw_rows = conn.execute(
+                            """
+                            SELECT observation_id, entity_id, security_id, question_id, scope,
+                                   observed_at, information_cutoff, provider, model_resolved,
+                                   answer_status, reported_score, qualification_status,
+                                   publication_status, import_sequence, payload_json
+                            FROM quick_scan_observation
+                            WHERE entity_id = ?
+                            ORDER BY observed_at ASC, import_sequence ASC
+                            """,
+                            (entity_id,),
+                        ).fetchall()
+                except sqlite3.Error:
+                    raw_rows = []
+
+    if entity_id not in entities and not raw_rows:
+        raise ProductError("not_found", f"Entity {entity_id} not found", 404)
+
+    ent = entities.get(entity_id) or {
+        "entity_id": entity_id,
+        "canonical_name": entity_id,
+        "ticker": None,
+        "market": None,
+        "exchange": None,
+        "security_id": None,
+    }
+    ent_sector = sectors_by_entity.get(entity_id)
+    ent_sector_label = SECTOR_LABELS.get(ent_sector, ent_sector) if ent_sector else None
 
     formatted: list[dict[str, Any]] = []
     latest_by_qid: dict[str, dict[str, Any]] = {}
@@ -1197,7 +1843,13 @@ def read_company_answers(
             })
         missing_fields = [str(x) for x in (ans.get("missing_fields") or ()) if isinstance(x, str) and x.strip()]
         watch_triggers = [str(x) for x in (ans.get("watch_triggers") or ()) if isinstance(x, str) and x.strip()]
+        metrics_clean = _normalize_metrics(ans.get("metrics"))
         dim = str(meta.get("dimension") or "other")
+        raw_as_of = ans.get("information_as_of")
+        info_as_of = str(raw_as_of).strip() if isinstance(raw_as_of, str) and raw_as_of.strip() else None
+        raw_cutoff = row["information_cutoff"]
+        info_cutoff = str(raw_cutoff).strip() if isinstance(raw_cutoff, str) and raw_cutoff.strip() else None
+
         entry = {
             "observation_id": row["observation_id"],
             "question_id": qid,
@@ -1205,7 +1857,7 @@ def read_company_answers(
             "module_id": meta.get("module_id") or "other",
             "module_name": meta.get("module_name") or "其他",
             "dimension": dim,
-            "dimension_label": DIMENSION_LABELS.get(dim, dim),
+            "dimension_label": _dimension_label(dim),
             "stage": meta.get("stage") or ("basic" if qid in basic_ids else "specialized"),
             "scope": row["scope"] or meta.get("scope") or "entity",
             "answer_status": row["answer_status"],
@@ -1213,13 +1865,15 @@ def read_company_answers(
             "confidence": ans.get("confidence"),
             "trend": ans.get("trend"),
             "basis": ans.get("basis"),
-            "information_as_of": ans.get("information_as_of") or row["information_cutoff"],
+            "information_as_of": info_as_of,
+            "information_cutoff": info_cutoff,
             "period_start": ans.get("period_start"),
             "period_end": ans.get("period_end"),
             "summary": str(ans.get("summary") or "").strip(),
             "counterevidence": str(ans.get("counterevidence") or "").strip() or None,
             "coverage_status": coverage.get("status"),
             "coverage_reason": coverage.get("reason"),
+            "metrics": metrics_clean,
             "evidence": evidence_clean,
             "missing_fields": missing_fields,
             "watch_triggers": watch_triggers,
@@ -1240,16 +1894,61 @@ def read_company_answers(
     latest_values = list(latest_by_qid.values())
     scores = [item["reported_score"] for item in latest_values if item["reported_score"] is not None]
     dim_buckets: dict[str, list[float]] = defaultdict(list)
+    dim_answered: dict[str, int] = defaultdict(int)
+    dim_insufficient: dict[str, int] = defaultdict(int)
     models_seen: set[str] = set()
     latest_ts: str | None = None
+    insufficient_evidence_count = 0
+
     for item in latest_values:
+        dim_key = item["dimension"]
+        dim_answered[dim_key] += 1
+        if item.get("answer_status") == "insufficient_evidence":
+            insufficient_evidence_count += 1
+            dim_insufficient[dim_key] += 1
         if item["reported_score"] is not None:
-            dim_buckets[item["dimension"]].append(item["reported_score"])
+            dim_buckets[dim_key].append(item["reported_score"])
         if isinstance(item.get("model_resolved"), str) and item["model_resolved"]:
             models_seen.add(item["model_resolved"])
         ts = item.get("observed_at")
         if isinstance(ts, str) and (latest_ts is None or ts > latest_ts):
             latest_ts = ts
+
+    dimension_scores = {
+        dim_key: round(sum(vals) / len(vals), 2)
+        for dim_key, vals in sorted(dim_buckets.items(), key=lambda kv: _dimension_sort_key(kv[0]))
+        if vals
+    }
+    dimension_summary = [
+        {
+            "dimension": dim_key,
+            "label": _dimension_label(dim_key),
+            "avg_score": round(sum(dim_buckets[dim_key]) / len(dim_buckets[dim_key]), 2)
+            if dim_buckets.get(dim_key)
+            else None,
+            "answered_count": dim_answered[dim_key],
+            "scored_count": len(dim_buckets.get(dim_key, ())),
+            "insufficient_count": dim_insufficient[dim_key],
+        }
+        for dim_key in sorted(dim_answered.keys(), key=_dimension_sort_key)
+    ]
+
+    missing_basic_qids = sorted(
+        (qid for qid in basic_ids if qid not in latest_by_qid),
+        key=lambda qid: (basic_order.get(qid, 99_999), qid),
+    )
+    missing_basic_questions: list[dict[str, Any]] = []
+    for qid in missing_basic_qids:
+        meta = question_info.get(qid) or {}
+        dim = str(meta.get("dimension") or "other")
+        missing_basic_questions.append({
+            "question_id": qid,
+            "question_text": meta.get("question_text") or qid,
+            "module_id": meta.get("module_id") or "common",
+            "module_name": meta.get("module_name") or "通用基础",
+            "dimension": dim,
+            "dimension_label": _dimension_label(dim),
+        })
 
     return {
         "schema_version": "iqs-company-answers/1",
@@ -1260,6 +1959,8 @@ def read_company_answers(
         "ticker": ent.get("ticker"),
         "market": ent.get("market"),
         "exchange": ent.get("exchange"),
+        "sector": ent_sector,
+        "sector_label": ent_sector_label,
         "answered_count": len(latest_values),
         "basic_answered_count": (
             sum(1 for qid in latest_by_qid if qid in basic_ids)
@@ -1268,12 +1969,11 @@ def read_company_answers(
         ),
         "basic_target_count": basic_target,
         "scored_count": len(scores),
+        "insufficient_evidence_count": insufficient_evidence_count,
         "avg_reported_score": round(sum(scores) / len(scores), 2) if scores else None,
-        "dimension_scores": {
-            dim_key: round(sum(vals) / len(vals), 2)
-            for dim_key, vals in sorted(dim_buckets.items())
-            if vals
-        },
+        "dimension_scores": dimension_scores,
+        "dimension_summary": dimension_summary,
+        "missing_basic_questions": missing_basic_questions,
         "models_used": sorted(models_seen),
         "latest_observed_at": latest_ts,
         "total_observations": len(raw_rows),

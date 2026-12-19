@@ -46,11 +46,12 @@ def pin_company_result_route(iqs_link, snapshot):
 
 
 class AssessmentViews:
-    def __init__(self, *, owner, company_results, return_bridge, origin, record_failure):
+    def __init__(self, *, owner, company_results, return_bridge, origin, record_failure, ui_served=True):
         self._owner = owner
         self._company_results = company_results
         self._return_bridge = return_bridge
-        self._origin = origin
+        self._origin = origin if ui_served else None
+        self._ui_served = bool(ui_served)
         self._record_failure = record_failure
 
     @staticmethod
@@ -203,7 +204,7 @@ class AssessmentViews:
                 has_subject = any(row.get('analysis_subject_id') for row in formal)
         value = capability(base_origin=origin, observation_count=count,
                            observation_state=state, has_subject=has_subject,
-                           return_to=return_to)
+                           return_to=return_to, ui_served=self._ui_served)
         # The frozen `IQSLink` is `additionalProperties: false`; adding any key
         # here would break the Dashboard contract, so the exact deep link is
         # composed by the UI from `routes.results` + the observation id.

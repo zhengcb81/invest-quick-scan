@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 import threading
 import time
 from copy import deepcopy
+from pathlib import Path
 
 from .dashboard_assessment_views import AssessmentViews
 from .dashboard_import_delivery import record_partial_failure
@@ -14,7 +16,78 @@ from .dashboard_request_routes import dispatch_request, setup_view
 
 _LOGGER = logging.getLogger(__name__)
 
-__all__ = ["DashboardRequest", "ResultSnapshots", "setup_view"]
+__all__ = ["DashboardRequest", "EntityReadCache", "ResultSnapshots", "setup_view"]
+
+
+def _stat_token(path: Path) -> tuple[int, int, int] | None:
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    return (st.st_ino, st.st_mtime_ns, st.st_size)
+
+
+class EntityReadCache:
+    """Short-TTL, file-fingerprint-validated cache for read-only `/api/product/entity` lookups.
+
+    Avoids spawning a StockWiki CLI subprocess (~1.2s) on repeated reads for the
+    same entity when neither `dashboard.local.json` nor the SQLite databases
+    (`scan.sqlite`, `scan_observations.sqlite`, and their `-wal` files) changed.
+    """
+
+    def __init__(self, *, ttl_seconds: float = 15.0, max_entries: int = 256):
+        self._ttl_seconds = float(ttl_seconds)
+        self._max_entries = int(max_entries)
+        self._entries: dict[tuple[str, str], dict] = {}
+        self._lock = threading.Lock()
+
+    def clear(self) -> None:
+        with self._lock:
+            self._entries.clear()
+
+    @staticmethod
+    def _db_fingerprint(workspace_root: str) -> tuple | None:
+        if not workspace_root:
+            return None
+        qs_dir = Path(workspace_root) / "data" / "quick_scan"
+        scan_token = _stat_token(qs_dir / "scan.sqlite")
+        if scan_token is None:
+            return None
+        return (
+            scan_token,
+            _stat_token(qs_dir / "scan.sqlite-wal"),
+            _stat_token(qs_dir / "scan_observations.sqlite"),
+            _stat_token(qs_dir / "scan_observations.sqlite-wal"),
+        )
+
+    def get_or_load(self, *, workspace_root: str, config_revision: str, entity_id: str, loader):
+        fingerprint = self._db_fingerprint(workspace_root)
+        if fingerprint is None:
+            return loader()
+        cache_key = (config_revision, entity_id)
+        now = time.monotonic()
+        with self._lock:
+            entry = self._entries.get(cache_key)
+            if (
+                entry is not None
+                and entry["fingerprint"] == fingerprint
+                and (now - entry["time"]) < self._ttl_seconds
+            ):
+                return deepcopy(entry["payload"])
+        payload = loader()
+        if isinstance(payload, dict):
+            # Re-stat after load so we don't cache a response computed across a concurrent DB write.
+            after_fp = self._db_fingerprint(workspace_root)
+            if after_fp == fingerprint:
+                with self._lock:
+                    if len(self._entries) >= self._max_entries and cache_key not in self._entries:
+                        self._entries.pop(next(iter(self._entries)))
+                    self._entries[cache_key] = {
+                        "fingerprint": fingerprint,
+                        "payload": deepcopy(payload),
+                        "time": time.monotonic(),
+                    }
+        return payload
 
 
 class ResultSnapshots:
@@ -54,16 +127,24 @@ class DashboardRequest:
     object only owns the per-request state the handlers share.
     """
 
-    def __init__(self, context, ports, snapshots):
+    def __init__(self, context, ports, snapshots, *, entity_cache: EntityReadCache | None = None):
         self.context = context
-        self.config = context.configuration()
+        self._config_cache = None
         self.ports = ports
         self.snapshots = snapshots
+        self.entity_cache = entity_cache
         self.assessments = AssessmentViews(
             owner=ports.owner.entity, company_results=ports.owner.company_result,
             return_bridge=ports.diagnostics.return_verifier,
             origin=context.origin, record_failure=self.record_partial_failure,
+            ui_served=context.ui_served,
         )
+
+    @property
+    def config(self):
+        if self._config_cache is None:
+            self._config_cache = self.context.configuration()
+        return self._config_cache
 
     def record_partial_failure(self, error, stage):
         return record_partial_failure(error, stage, self.context.diagnostic_root)

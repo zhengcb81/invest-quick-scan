@@ -66,6 +66,7 @@ __all__ = [
     "read_iqs_background_status",
     "read_latest_entity_observations",
     "read_owner_refresh_ttl_hours",
+    "read_tick_history",
     "read_work_db_daily_utc_spend_micros",
     "recently_cached_entities",
     "render_windows_task_xml",
@@ -92,6 +93,7 @@ USD_MICROS = 1_000_000
 
 CLEAN_EXIT_STATUSES = frozenset({
     "completed",
+    "partial",
     "already_running",
     "dashboard_busy",
     "daily_budget_cap_reached",
@@ -1159,12 +1161,17 @@ def _collect_active_work(
     return active_tasks, active_batches, active_prep_jobs, active_delivery_jobs
 
 
+def read_tick_history(state_root: Path) -> list[dict[str, Any]]:
+    """Read historical ticks from `iqs-background-runs.jsonl` plus `iqs-background-status.json`."""
+    return _read_tick_history(state_root)
+
+
 def _read_tick_history(state_root: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     runs_path = state_root / "iqs-background-runs.jsonl"
     if runs_path.is_file():
         try:
-            for line in runs_path.read_text(encoding="utf-8").splitlines():
+            for line in runs_path.read_text(encoding="utf-8", errors="replace").splitlines():
                 stripped = line.strip()
                 if not stripped:
                     continue
@@ -1188,6 +1195,7 @@ def cooled_down_entities(
     now_utc: datetime | None = None,
     cooldown_days: int = 3,
     stage: str | None = None,
+    tick_history: Sequence[Mapping[str, Any]] | None = None,
 ) -> set[str]:
     """Return entity IDs cooled down due to recent hard failures in observability logs."""
     _nonnegative_int(cooldown_days, "cooldown_days")
@@ -1198,7 +1206,8 @@ def cooled_down_entities(
 
     latest_failure: dict[str, datetime] = {}
     latest_success: dict[str, datetime] = {}
-    for tick in _read_tick_history(state_root):
+    history_records = tick_history if tick_history is not None else _read_tick_history(state_root)
+    for tick in history_records:
         tick_ts = _parse_utc_timestamp(tick.get("finished_at") or tick.get("started_at"))
         tick_stage = tick.get("active_stage") if isinstance(tick.get("active_stage"), str) else "basic"
         companies = tick.get("companies")
@@ -1243,6 +1252,7 @@ def recently_cached_entities(
     cooldown_days: int = 3,
     stage: str | None = None,
     active_release_id: str | None = None,
+    tick_history: Sequence[Mapping[str, Any]] | None = None,
 ) -> set[str]:
     """Return entity IDs recently confirmed all-cached so they do not starve later ticks."""
     _nonnegative_int(cooldown_days, "cooldown_days")
@@ -1252,7 +1262,8 @@ def recently_cached_entities(
     cutoff = reference - timedelta(days=cooldown_days)
 
     latest_cached: dict[str, datetime] = {}
-    for tick in _read_tick_history(state_root):
+    history_records = tick_history if tick_history is not None else _read_tick_history(state_root)
+    for tick in history_records:
         tick_ts = _parse_utc_timestamp(tick.get("finished_at") or tick.get("started_at"))
         tick_stage = tick.get("active_stage") if isinstance(tick.get("active_stage"), str) else "basic"
         tick_release = tick.get("module_release_id") if isinstance(tick.get("module_release_id"), str) else None
@@ -2807,6 +2818,12 @@ def run_iqs_background_tick(
         finished_utc = now_fn()
 
         any_delivered_pending = any(item.get("delivered") is True for item in pending_deliveries)
+        succeeded_count = sum(1 for item in companies_out if item.get("status") in _SUCCESS_STATUSES)
+        failed_count = sum(1 for item in companies_out if item.get("status") in _HARD_FAILURE_STATUSES)
+        timed_out_count = sum(1 for item in companies_out if item.get("status") == "timed_out")
+        budget_capped_count = sum(
+            1 for item in companies_out if item.get("status") == "daily_budget_cap_reached"
+        )
         if not companies_out and not any_delivered_pending and stop_reason in {
             "daily_budget_cap_reached",
             "queue_empty",
@@ -2815,22 +2832,29 @@ def run_iqs_background_tick(
             tick_status = stop_reason
         elif (
             companies_out
-            and all(item["status"] in _HARD_FAILURE_STATUSES for item in companies_out)
-            and not any_delivered_pending
-        ):
-            tick_status = "failed"
-        elif (
-            companies_out
-            and all(item["status"] == "daily_budget_cap_reached" for item in companies_out)
+            and budget_capped_count == len(companies_out)
             and not any_delivered_pending
         ):
             tick_status = "daily_budget_cap_reached"
         elif (
             companies_out
-            and all(item["status"] == "timed_out" for item in companies_out)
+            and timed_out_count == len(companies_out)
             and not any_delivered_pending
         ):
             tick_status = "tick_time_budget_reached"
+        elif (
+            companies_out
+            and succeeded_count == 0
+            and not any_delivered_pending
+            and (failed_count + timed_out_count) > 0
+        ):
+            tick_status = "failed"
+        elif (
+            companies_out
+            and (succeeded_count > 0 or any_delivered_pending)
+            and (failed_count + timed_out_count) > 0
+        ):
+            tick_status = "partial"
         else:
             tick_status = "completed"
 
@@ -2844,6 +2868,7 @@ def run_iqs_background_tick(
             "active_stage": selection["active_stage"],
             "requested_stage": selection["requested_stage"],
             "ttl_hours": selection["ttl_hours"],
+            "cooldown_days": eff_cooldown_days,
             "module_package_id": selection["module_package_id"],
             "module_release_id": selection["module_release_id"],
             "universe_id": universe_id,
@@ -3013,6 +3038,7 @@ def read_iqs_background_status(
         "active_stage": selection["active_stage"],
         "requested_stage": selection["requested_stage"],
         "ttl_hours": selection["ttl_hours"],
+        "cooldown_days": eff_cooldown_days,
         "module_package_id": selection["module_package_id"],
         "module_release_id": selection["module_release_id"],
         "universe_total": selection["universe_total"],
