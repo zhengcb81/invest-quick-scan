@@ -453,6 +453,17 @@ def test_status_get_is_readonly_and_returns_token(product):
     assert call(product, path='/app.js') == (200, b'static')
 
 
+def test_health_get_is_fast_readonly_and_enforces_transport_guards(product):
+    _, _, root = product
+    before = list(root.rglob('*'))
+    status, reply = call(product, path='/api/product/health')
+    assert status == 200 and reply['ok'] is True
+    assert reply['data'] == {'status': 'ok', 'api_only': False, 'ui_served': True}
+    assert list(root.rglob('*')) == before
+    bad_status, bad_reply = call(product, path='/api/product/health', headers={'Host': 'evil.example'})
+    assert bad_status == 403 and bad_reply['error']['code'] == 'invalid_host'
+
+
 @pytest.mark.parametrize('headers,code', [({'Host':'evil.example'},'invalid_host'),
     ({'Origin':'https://evil.example'},'invalid_origin'), ({'Origin':'null'},'invalid_origin'),
     ({'Sec-Fetch-Site':'cross-site'},'cross_site_request')])

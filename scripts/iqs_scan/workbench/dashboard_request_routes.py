@@ -133,18 +133,25 @@ def _read_catalog(request, path, query, raw_query):
             if hasattr(exc, 'code'):
                 raise
             raise ProductError('invalid_query', '批任务分页无效。') from exc
+    if path == 'health':
+        return {
+            'status': 'ok',
+            'api_only': not request.context.ui_served,
+            'ui_served': request.context.ui_served,
+        }
     if path == 'status':
+        ro_config = request.context.readonly_config()
         owner, execution = request.safe_status('owner'), request.safe_status('execution')
         owner['registered_import_bundles'] = [
             {'bundle_id': name, 'entity_id': item.get('entity_id')}
-            for name, item in request.config['import_bundles'].items()]
+            for name, item in ro_config['import_bundles'].items()]
         return {'api_version': '1.0.0', 'csrf_token': request.context.csrf_token,
                 'ui_served': request.context.ui_served,
                 'api_only': not request.context.ui_served,
                 'owner': owner, 'execution': execution,
-                'data': {'workspace_kind': request.config['workspace_kind'],
-                         'workspace_label': request.config['workspace_label'],
-                         'workspace_root': request.config['workspace_root']},
+                'data': {'workspace_kind': ro_config['workspace_kind'],
+                         'workspace_label': ro_config['workspace_label'],
+                         'workspace_root': ro_config['workspace_root']},
                 'read_has_model_calls': False,
                 # OWNERPKG-INVEST-QUICK-SCAN-01: the public job façade rides
                 # the same origin, transport guards and envelope as this

@@ -53,6 +53,9 @@ class DashboardService:
         self._deployment = None
         self._runtime_origin = None
         self._entity_cache = EntityReadCache(ttl_seconds=15.0)
+        self._status_cache_lock = threading.Lock()
+        self._status_cache = None
+        self._status_cache_ttl_seconds = 5.0
         try:
             self.__settings_file = DashboardConfigurationFile(self.config_path)
             self._load()
@@ -124,6 +127,8 @@ class DashboardService:
         )
         self._snapshots = ResultSnapshots()
         self._entity_cache.clear()
+        with self._status_cache_lock:
+            self._status_cache = None
 
     def _assert_inactive(self, *, next_config=None):
         if self._commands_in_flight:
@@ -254,10 +259,24 @@ class DashboardService:
         setup_write = method == 'PUT' and path == '/api/product/setup'
         diagnostic_root = self.__config["state_root"]
         try:
+            if method == 'GET' and path == '/api/product/health':
+                if not isinstance(body, dict):
+                    raise ProductError('invalid_body', '请求内容必须是JSON对象。')
+                payload = {
+                    "ok": True,
+                    "data": {
+                        "status": "ok",
+                        "api_only": not self._ui_served,
+                        "ui_served": self._ui_served,
+                    },
+                    "elapsed_ms": round((time.monotonic() - started) * 1000),
+                }
+                return ObservedResponse(200, payload, diagnostic_root)
             with self._lock:
                 diagnostic_root = self.__config["state_root"]
                 self._load(keep_active_revision=method == 'GET')
                 diagnostic_root = self.__config["state_root"]
+                status_cache_key = (self._config_revision, self._config_stat_key, self._ui_served)
                 context = RequestContext.capture(
                     self.__config, self._config_revision, self.config_path,
                     self.csrf_token, self._runtime_origin,
@@ -273,6 +292,21 @@ class DashboardService:
                 if method != 'GET' and not read_only_post and not setup_write:
                     self._commands_in_flight += 1
                     registered = True
+            is_status_get = method == 'GET' and path == '/api/product/status' and isinstance(body, dict)
+            if is_status_get:
+                with self._status_cache_lock:
+                    cached_status = self._status_cache
+                    if (
+                        cached_status is not None
+                        and cached_status["key"] == status_cache_key
+                        and (time.monotonic() - cached_status["time"]) < self._status_cache_ttl_seconds
+                    ):
+                        payload = {
+                            "ok": True,
+                            "data": deepcopy(cached_status["data"]),
+                            "elapsed_ms": round((time.monotonic() - started) * 1000),
+                        }
+                        return ObservedResponse(200, payload, diagnostic_root)
             request = DashboardRequest(context, ports, snapshots, entity_cache=entity_cache)
             result = request.dispatch(method, target, body)
             if setup_write:
@@ -280,7 +314,21 @@ class DashboardService:
                 # root that now owns the response.
                 with self._lock:
                     diagnostic_root = self.__config["state_root"]
-            payload = {"ok": True, "data": redact(result), "elapsed_ms": round((time.monotonic()-started)*1000)}
+            redacted = redact(result)
+            if is_status_get:
+                with self._lock:
+                    still_current = (
+                        (self._config_revision, self._config_stat_key, self._ui_served)
+                        == status_cache_key
+                    )
+                if still_current:
+                    with self._status_cache_lock:
+                        self._status_cache = {
+                            "key": status_cache_key,
+                            "data": deepcopy(redacted),
+                            "time": time.monotonic(),
+                        }
+            payload = {"ok": True, "data": redacted, "elapsed_ms": round((time.monotonic()-started)*1000)}
             return ObservedResponse(200, payload, diagnostic_root)
         except Exception as exc:
             known = isinstance(exc, ProductError) or hasattr(exc, "code")

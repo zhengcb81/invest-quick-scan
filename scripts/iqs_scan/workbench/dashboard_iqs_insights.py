@@ -821,6 +821,7 @@ def _read_recent_ticks(
             "incomplete_count": item.get("incomplete_count"),
             "unscanned_count": item.get("unscanned_count"),
             "today_spent_usd": item.get("today_spent_usd"),
+            "today_reserved_usd": item.get("today_reserved_usd"),
             "daily_cap_usd": item.get("daily_cap_usd"),
             "companies": companies_clean,
         })
@@ -1319,9 +1320,12 @@ def _normalize_metrics(raw_metrics: Any) -> list[dict[str, Any]]:
             norm_val = raw_val.strip() or None
         if not mid and norm_val is None:
             continue
+        raw_unit = item.get("unit")
+        norm_unit = raw_unit.strip() if isinstance(raw_unit, str) and raw_unit.strip() else None
         out.append({
             "metric_id": mid,
             "value": norm_val,
+            "unit": norm_unit,
             "unit_detail": str(item.get("unit_detail") or item.get("unit") or "").strip() or None,
             "currency": str(item.get("currency") or "").strip() or None,
             "period_start": str(item.get("period_start") or "").strip() or None,

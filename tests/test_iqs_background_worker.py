@@ -330,7 +330,7 @@ def test_daily_budget_cap_stops_before_any_company_launch(tmp_path: Path):
 # ---------------------------------------------------------------------------
 # 4. Candidate prioritization, cooldown, and StockWiki search fallback
 # ---------------------------------------------------------------------------
-def test_candidate_selection_prioritizes_unscanned_then_incomplete_and_skips_cooldown(tmp_path: Path):
+def test_candidate_selection_prioritizes_incomplete_nearest_completion_then_unscanned_and_skips_cooldown(tmp_path: Path):
     state_root = tmp_path / "state"
     state_root.mkdir(parents=True)
     now = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
@@ -366,6 +366,7 @@ def test_candidate_selection_prioritizes_unscanned_then_incomplete_and_skips_coo
                 "members": [
                     {"entity_id": "ENT_REMOVED", "membership_status": "logically_removed"},
                     {"entity_id": "ENT_COMPLETE", "membership_status": "active"},
+                    {"entity_id": "ENT_INCOMPLETE_Z_NEAR", "membership_status": "active"},
                     {"entity_id": "ENT_INCOMPLETE_B", "membership_status": "active"},
                     {"entity_id": "ENT_INCOMPLETE_A", "membership_status": "active"},
                     {"entity_id": "ENT_UNSCANNED_B", "membership_status": "active"},
@@ -381,6 +382,7 @@ def test_candidate_selection_prioritizes_unscanned_then_incomplete_and_skips_coo
                 "target_questions": 24,
                 "by_entity": {
                     "ENT_COMPLETE": {"scored_questions": 24, "observation_count": 24},
+                    "ENT_INCOMPLETE_Z_NEAR": {"scored_questions": 22, "observation_count": 22},
                     "ENT_INCOMPLETE_A": {"scored_questions": 10, "observation_count": 12},
                     "ENT_INCOMPLETE_B": {"scored_questions": 5, "observation_count": 5},
                     "ENT_RECOVERED": {"scored_questions": 2, "observation_count": 2},
@@ -390,20 +392,21 @@ def test_candidate_selection_prioritizes_unscanned_then_incomplete_and_skips_coo
     selected = bw.select_background_candidates(
         FakeOwner(), universe_id="UNI_TEST", cooled_down=cooled, target_questions=24
     )
-    assert selected["universe_total"] == 8
+    assert selected["universe_total"] == 9
     assert selected["scanned_complete"] == 1
-    assert selected["incomplete_count"] == 3
+    assert selected["incomplete_count"] == 4
     assert selected["unscanned_count"] == 4
     assert selected["cooled_down_count"] == 1
     assert selected["eligible_entity_ids"] == [
-        # Completely unscanned first, deterministic by entity_id
-        "ENT_OLD_FAIL",
-        "ENT_UNSCANNED_A",
-        "ENT_UNSCANNED_B",
-        # Incomplete next, deterministic by entity_id
+        # Incomplete nearest completion first (fewest remaining / highest answered descending)
+        "ENT_INCOMPLETE_Z_NEAR",
         "ENT_INCOMPLETE_A",
         "ENT_INCOMPLETE_B",
         "ENT_RECOVERED",
+        # Completely unscanned next, deterministic by entity_id
+        "ENT_OLD_FAIL",
+        "ENT_UNSCANNED_A",
+        "ENT_UNSCANNED_B",
     ]
 
 
@@ -447,7 +450,7 @@ def test_candidate_selection_falls_back_to_paginated_owner_search():
     assert selected["scanned_complete"] == 1
     assert selected["incomplete_count"] == 1
     assert selected["unscanned_count"] == 1
-    assert selected["eligible_entity_ids"] == ["ENT_3", "ENT_2"]
+    assert selected["eligible_entity_ids"] == ["ENT_2", "ENT_3"]
 
 
 # ---------------------------------------------------------------------------
@@ -527,7 +530,7 @@ def test_happy_path_deliver_pending_prepare_execute_deliver_and_readonly_status(
     events: list[tuple[str, Any]] = []
     delivered_bundles: list[str] = []
     new_bundle_id = "dashboard-new001-1"
-    new_bundle_doc = _synthetic_execution_bundle(tmp_path, "ENT_TARGET_A", new_bundle_id)
+    new_bundle_doc = _synthetic_execution_bundle(tmp_path, "ENT_TARGET_B", new_bundle_id)
 
     class FakeOwner:
         def __init__(self, _cfg): pass
@@ -585,7 +588,7 @@ def test_happy_path_deliver_pending_prepare_execute_deliver_and_readonly_status(
                     "tasks": [{
                         "run_id": "run-new-1",
                         "bundle_id": new_bundle_id,
-                        "entity_id": "ENT_TARGET_A",
+                        "entity_id": "ENT_TARGET_B",
                         "process_state": state,
                         "launcher_state": "running",
                         "exit_code": 0 if state == "process_exited" else None,
@@ -613,7 +616,7 @@ def test_happy_path_deliver_pending_prepare_execute_deliver_and_readonly_status(
                 "run": {
                     "run_id": "run-new-1",
                     "bundle_id": bid,
-                    "entity_id": "ENT_TARGET_A",
+                    "entity_id": "ENT_TARGET_B",
                     "process_state": "running",
                 },
             }
@@ -672,7 +675,7 @@ def test_happy_path_deliver_pending_prepare_execute_deliver_and_readonly_status(
     }]
     assert len(result["companies"]) == 1
     comp = result["companies"][0]
-    assert comp["entity_id"] == "ENT_TARGET_A"
+    assert comp["entity_id"] == "ENT_TARGET_B"
     assert comp["bundle_id"] == new_bundle_id
     assert comp["status"] == "completed"
     assert comp["delivered"] is True
@@ -2859,3 +2862,293 @@ def test_tick_status_mixed_failed_and_timed_out_and_cooldown_days_persisted(tmp_
     assert res_partial["cooldown_days"] == 2
     partial_statuses = {c["entity_id"]: c["status"] for c in res_partial["companies"]}
     assert partial_statuses == {"ENT_FAIL": "failed", "ENT_SLOW": "completed"}
+
+
+def test_observation_backed_incomplete_nearest_completion_priority_and_failed_demotion(tmp_path: Path):
+    """Observation-backed planner finishes incomplete companies nearest 36/36 first while still demoting recent hard failures."""
+    catalog = bw.load_active_question_bank_catalog(ROOT, module_package_id=_FACT_PKG_ID)
+    assert catalog is not None
+    basic_qids = list(catalog["basic_question_ids"])
+    assert len(basic_qids) == 36
+
+    now = datetime(2026, 12, 19, 12, 0, 0, tzinfo=timezone.utc)
+    recent_ts = "2026-12-19T06:00:00Z"
+    expired_ts = "2026-09-01T00:00:00Z"
+
+    rows: list[tuple[str, str, str, str, dict[str, Any]]] = []
+    # Complete (36/36)
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_COMPLETE",
+            catalog["basic_hashes"],
+            observed_at=recent_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        )
+    )
+    # 34/36 (2 remaining) - alphabetical tie-break ENT_34_A before ENT_34_Z
+    for eid in ("ENT_34_Z", "ENT_34_A"):
+        rows.extend(
+            _obs_rows_for_questions(
+                eid,
+                catalog["basic_hashes"],
+                observed_at=recent_ts,
+                pkg_id=catalog["module_package_id"],
+                release_id=catalog["module_release_id"],
+                skip_qids=set(basic_qids[-2:]),
+            )
+        )
+    # 20/36 (16 remaining)
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_20",
+            catalog["basic_hashes"],
+            observed_at=recent_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+            skip_qids=set(basic_qids[20:]),
+        )
+    )
+    # 5/36 (31 remaining)
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_05",
+            catalog["basic_hashes"],
+            observed_at=recent_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+            skip_qids=set(basic_qids[5:]),
+        )
+    )
+    # Stale 36/36 (>90d expired)
+    rows.extend(
+        _obs_rows_for_questions(
+            "ENT_STALE",
+            catalog["basic_hashes"],
+            observed_at=expired_ts,
+            pkg_id=catalog["module_package_id"],
+            release_id=catalog["module_release_id"],
+        )
+    )
+
+    obs_db = _create_observations_db(tmp_path / "scan_observations.sqlite", rows)
+    loaded = bw.read_latest_entity_observations(obs_db)
+    assert loaded is not None
+
+    class FakeOwner:
+        def __init__(self, _cfg=None): pass
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": eid, "membership_status": "active"}
+                    for eid in (
+                        "ENT_00_B",
+                        "ENT_00_A",
+                        "ENT_05",
+                        "ENT_20",
+                        "ENT_34_Z",
+                        "ENT_34_A",
+                        "ENT_COMPLETE",
+                        "ENT_STALE",
+                    )
+                ]
+            }
+        def coverage(self): return {}
+
+    sel = bw.select_background_candidates(
+        FakeOwner(),
+        universe_id="UNI_TEST",
+        stage="basic",
+        ttl_hours=2160,
+        now_utc=now,
+        observations_by_entity=loaded,
+        question_catalog=catalog,
+    )
+    assert sel["scanned_complete"] == 1
+    assert sel["incomplete_count"] == 4
+    assert sel["unscanned_count"] == 2
+    assert sel["stale_or_upgraded_count"] == 1
+    assert sel["eligible_entity_ids"] == [
+        "ENT_34_A",
+        "ENT_34_Z",
+        "ENT_20",
+        "ENT_05",
+        "ENT_00_A",
+        "ENT_00_B",
+        "ENT_STALE",
+    ]
+    plans_by_eid = {p["entity_id"]: p for p in sel["eligible_plans"]}
+    assert set(plans_by_eid["ENT_34_A"]["question_ids"]) == set(basic_qids[-2:])
+    assert plans_by_eid["ENT_00_A"]["question_ids"] is None
+
+    # Now verify under run_iqs_background_tick(cooldown_days=0, dry_run=True):
+    # - ENT_34_A recently hard-failed -> demoted to tail
+    # - ENT_34_Z only timed_out (NOT a hard failure!) -> stays FIRST so it finishes 36/36!
+    config_path, state_root = _write_dashboard_config(
+        tmp_path,
+        prepare_extra={"module_package_id": _FACT_PKG_ID},
+    )
+    state_root.mkdir(parents=True, exist_ok=True)
+    (state_root / "iqs-background-runs.jsonl").write_text(
+        json.dumps({
+            "started_at": "2026-12-19T11:00:00Z",
+            "finished_at": "2026-12-19T11:10:00Z",
+            "active_stage": "basic",
+            "companies": [
+                {"entity_id": "ENT_34_A", "stage": "basic", "status": "failed", "finished_at": "2026-12-19T11:10:00Z"},
+                {"entity_id": "ENT_34_Z", "stage": "basic", "status": "timed_out", "finished_at": "2026-12-19T11:10:00Z"},
+            ],
+        }) + "\n",
+        encoding="utf-8",
+    )
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    dry = bw.run_iqs_background_tick(
+        config_path,
+        max_companies=7,
+        cooldown_days=0,
+        dry_run=True,
+        stage="basic",
+        iqs_root=ROOT,
+        observations_db_path=obs_db,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        spend_reader=lambda *_a, **_k: 0,
+        now_fn=lambda: now,
+    )
+    assert dry["entity_ids"] == [
+        "ENT_34_Z",
+        "ENT_20",
+        "ENT_05",
+        "ENT_00_A",
+        "ENT_00_B",
+        "ENT_STALE",
+        "ENT_34_A",
+    ]
+
+
+def test_tick_receipts_log_settled_spend_matching_monitor_and_keep_conservative_cap(tmp_path: Path):
+    """Tick receipts & status record settled actual_cost_micros matching monitor while cap checks stay conservative."""
+    from iqs_scan.workbench import dashboard_iqs_insights as ins
+
+    config_path, state_root = _write_dashboard_config(tmp_path)
+    state_root.mkdir(parents=True, exist_ok=True)
+    work_db = state_root / "work.sqlite"
+    now_dt = datetime.now(timezone.utc)
+    midnight = now_dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+
+    conn = sqlite3.connect(work_db)
+    try:
+        conn.execute(
+            """
+            CREATE TABLE quick_scan_budget_attempt (
+                budget_attempt_id TEXT PRIMARY KEY,
+                route_id TEXT,
+                provider TEXT,
+                model_requested TEXT,
+                currency TEXT NOT NULL DEFAULT 'USD',
+                reserved_cost_micros INTEGER NOT NULL,
+                actual_cost_micros INTEGER,
+                in_flight INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL,
+                http_status_code INTEGER,
+                created_at REAL NOT NULL,
+                send_intent_at REAL,
+                completed_at REAL
+            )
+            """
+        )
+        conn.executemany(
+            "INSERT INTO quick_scan_budget_attempt VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [
+                # Settled PAYG + search = $0.489310
+                ("a_search", "deepseek-search-primary", "deepseek_search", "external_retrieval_v1", "USD", 700, 9_310, 0, "settled", 200, midnight + 10, midnight + 10, midnight + 12),
+                ("a_mimo_done", "mimo-pro-tertiary", "mimo", "mimo-v2.6-pro", "USD", 50_000, 480_000, 0, "settled", 200, midnight + 20, midnight + 20, midnight + 25),
+                # In-flight $0-rate subscription models ($0.05 reserved each -> excluded from today_spent_usd & today_reserved_usd)
+                ("a_glm_flight", "glm-54-secondary", "glm", "glm-5.4", "USD", 50_000, None, 1, "in_flight", None, midnight + 30, midnight + 30, None),
+                ("a_mm_flight", "minimax-m4-primary", "minimax", "MiniMax-M4", "USD", 50_000, None, 1, "in_flight", None, midnight + 35, midnight + 35, None),
+                # In-flight PAYG model ($0.05 reserved -> recorded in today_reserved_usd, NOT today_spent_usd)
+                ("a_mimo_flight", "mimo-pro-tertiary", "mimo", "mimo-v2.6-pro", "USD", 50_000, None, 1, "in_flight", None, midnight + 40, midnight + 40, None),
+            ],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    class FakeOwner:
+        def __init__(self, _cfg): pass
+        def universe_list(self, _u): return {"members": []}
+        def coverage(self): return {"by_entity": {}}
+
+    class FakeExecution:
+        def __init__(self, _cfg): pass
+        def tasks(self, **_k): return {"tasks": []}
+
+    class FakeBatch:
+        def __init__(self, _e, _d): pass
+        def list(self, **_k): return {"batches": [], "total": 0}
+
+    tick = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=2.00,
+        iqs_root=ROOT,
+        work_db_path=work_db,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        now_fn=lambda: now_dt,
+    )
+    assert tick["today_spent_micros"] == 489_310
+    assert tick["today_spent_usd"] == 0.48931
+    assert tick["today_reserved_micros"] == 50_000
+    assert tick["today_reserved_usd"] == 0.05
+
+    status_rep = bw.read_iqs_background_status(
+        config_path,
+        daily_usd_cap=2.00,
+        iqs_root=ROOT,
+        work_db_path=work_db,
+        owner_factory=FakeOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        now_fn=lambda: now_dt,
+    )
+    cfg_doc = json.loads(config_path.read_text(encoding="utf-8"))
+    monitor = ins.read_background_monitor(config_path, cfg_doc, iqs_root=ROOT, daily_usd_cap=2.00)
+
+    assert status_rep["today_spent_usd"] == 0.48931
+    assert status_rep["today_reserved_usd"] == 0.05
+    assert monitor["today_spent_usd"] == 0.48931
+    assert monitor["today_reserved_usd"] == 0.05
+    assert monitor["recent_ticks"][0]["today_spent_usd"] == monitor["today_spent_usd"]
+    assert monitor["recent_ticks"][0]["today_reserved_usd"] == monitor["today_reserved_usd"]
+
+    # Conservative daily budget cap enforcement STILL accounts for all reservations:
+    # settled ($0.48931) + all reservations ($0.15) = $0.63931 >= cap ($0.60) -> stops cleanly!
+    class OneCompanyOwner(FakeOwner):
+        def universe_list(self, _u):
+            return {"members": [{"entity_id": "ENT_CAP", "membership_status": "active"}]}
+
+    capped = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=0.60,
+        iqs_root=ROOT,
+        work_db_path=work_db,
+        owner_factory=OneCompanyOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        prepare_factory=lambda _c: (_ for _ in ()).throw(AssertionError("must stop conservatively on committed cap")),
+        now_fn=lambda: now_dt,
+    )
+    assert capped["status"] == "daily_budget_cap_reached"
+    assert capped["stop_reason"] == "daily_budget_cap_reached"
+    assert capped["today_spent_usd"] == 0.48931
+    assert capped["today_reserved_usd"] == 0.05

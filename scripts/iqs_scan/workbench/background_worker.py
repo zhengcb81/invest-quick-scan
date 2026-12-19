@@ -67,6 +67,7 @@ __all__ = [
     "read_latest_entity_observations",
     "read_owner_refresh_ttl_hours",
     "read_tick_history",
+    "read_work_db_daily_utc_spend_breakdown",
     "read_work_db_daily_utc_spend_micros",
     "recently_cached_entities",
     "render_windows_task_xml",
@@ -845,24 +846,79 @@ def reconcile_stale_work_db_budget_attempts(
         return []
 
 
-def read_work_db_daily_utc_spend_micros(
+def _load_zero_cost_models(
+    iqs_root: Path,
+    config: Mapping[str, Any],
+) -> frozenset[tuple[str, str]]:
+    """Return ``(provider_lower, model_lower)`` pairs configured at $0/token (subscription)."""
+    candidates: list[Path] = []
+    raw_policy = config.get("model_policy_path")
+    if isinstance(raw_policy, str) and raw_policy.strip():
+        candidates.append(Path(raw_policy.strip()))
+    candidates.append(iqs_root / "config" / "models.json")
+
+    found: set[tuple[str, str]] = set()
+    for path in candidates:
+        doc = _read_json_if_file(path)
+        models_list = doc.get("models") if isinstance(doc, Mapping) else None
+        if not isinstance(models_list, list):
+            continue
+        for entry in models_list:
+            if not isinstance(entry, Mapping):
+                continue
+            in_rate = entry.get("input_rate")
+            out_rate = entry.get("output_rate")
+            cache_rate = entry.get("cache_rate", 0.0)
+            if (
+                isinstance(in_rate, (int, float))
+                and not isinstance(in_rate, bool)
+                and isinstance(out_rate, (int, float))
+                and not isinstance(out_rate, bool)
+                and isinstance(cache_rate, (int, float))
+                and not isinstance(cache_rate, bool)
+                and float(in_rate) == 0.0
+                and float(out_rate) == 0.0
+                and float(cache_rate) == 0.0
+            ):
+                prov = str(entry.get("provider") or "").strip().lower()
+                mod = str(entry.get("model") or "").strip().lower()
+                if prov and mod:
+                    found.add((prov, mod))
+    return frozenset(found)
+
+
+def read_work_db_daily_utc_spend_breakdown(
     work_db_path: Path | str | None,
     *,
     now_epoch: float | None = None,
     currency: str = "USD",
-) -> int:
-    """Read today's UTC spend in micro-USD from ``work.sqlite`` strictly read-only.
+    zero_cost_models: frozenset[tuple[str, str]] = frozenset(),
+) -> dict[str, int]:
+    """Read today's UTC settled vs reserved spend in micro-USD strictly read-only.
 
-    Returns ``0`` cleanly ONLY when the database file does not exist or when a
-    fresh empty database lacks ``quick_scan_budget_attempt``. Fails closed
-    (re-raising ``sqlite3.Error``) if an existing database cannot be opened or
-    queried, so a corrupt/locked ledger can never bypass ``daily_usd_cap``.
+    - ``settled_micros`` sums only settled ``actual_cost_micros`` (matching
+      ``dashboard_iqs_insights.read_background_monitor`` ``today_spent_usd`` so
+      tick receipts never spike/drop backward from $0-subscription reservations).
+    - ``reserved_micros`` sums all active/uncertain/unpriced ``reserved_cost_micros``.
+    - ``reserved_payg_micros`` excludes ``zero_cost_models`` reservations
+      (matching ``read_background_monitor`` ``today_reserved_usd``).
+    - ``committed_micros`` equals ``settled_micros + reserved_micros`` for
+      conservative daily budget cap enforcement.
+
+    Fails closed (re-raising ``sqlite3.Error``) if an existing database cannot
+    be opened or queried.
     """
+    zeros = {
+        "settled_micros": 0,
+        "reserved_micros": 0,
+        "reserved_payg_micros": 0,
+        "committed_micros": 0,
+    }
     if not work_db_path:
-        return 0
+        return zeros
     path = Path(work_db_path)
     if not path.is_file():
-        return 0
+        return zeros
     now_ts = time.time() if now_epoch is None else float(now_epoch)
     now_dt = datetime.fromtimestamp(now_ts, tz=timezone.utc)
     utc_midnight_epoch = datetime(
@@ -876,31 +932,89 @@ def read_work_db_daily_utc_spend_micros(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_budget_attempt'"
         ).fetchone()
         if has_table is None:
-            return 0
+            return zeros
         columns = {
             row[1]
             for row in conn.execute("PRAGMA table_info(quick_scan_budget_attempt)").fetchall()
         }
         has_currency = "currency" in columns
-        query = (
-            "SELECT COALESCE(SUM("
-            "CASE "
-            "WHEN status = 'settled' THEN COALESCE(actual_cost_micros, 0) "
-            f"WHEN status IN ({placeholders}) THEN COALESCE(reserved_cost_micros, 0) "
-            "ELSE 0 "
-            "END"
-            "), 0) "
-            "FROM quick_scan_budget_attempt "
-            "WHERE COALESCE(send_intent_at, created_at) >= ?"
+        has_model_cols = {"provider", "model_requested"} <= columns
+        has_reserved = "reserved_cost_micros" in columns
+        reserved_expr = (
+            f"CASE WHEN status IN ({placeholders}) THEN COALESCE(reserved_cost_micros, 0) ELSE 0 END"
+            if has_reserved
+            else "0"
         )
-        params: list[Any] = [*_RESERVED_BUDGET_STATUSES, utc_midnight_epoch]
+        params: list[Any] = []
+        if has_reserved:
+            params.extend(_RESERVED_BUDGET_STATUSES)
+        params.append(utc_midnight_epoch)
+        currency_clause = ""
         if has_currency and currency:
-            query += " AND currency = ?"
+            currency_clause = " AND currency = ?"
             params.append(currency)
-        row = conn.execute(query, params).fetchone()
-    if not row or row[0] is None:
-        return 0
-    return max(0, int(row[0]))
+
+        if has_model_cols:
+            query = (
+                "SELECT provider, model_requested, "
+                "COALESCE(SUM(CASE WHEN status = 'settled' THEN COALESCE(actual_cost_micros, 0) ELSE 0 END), 0), "
+                f"COALESCE(SUM({reserved_expr}), 0) "
+                "FROM quick_scan_budget_attempt "
+                f"WHERE COALESCE(send_intent_at, created_at) >= ?{currency_clause} "
+                "GROUP BY provider, model_requested"
+            )
+            rows = conn.execute(query, params).fetchall()
+            settled_micros = 0
+            reserved_micros = 0
+            reserved_payg_micros = 0
+            for prov_raw, mod_raw, row_settled, row_reserved in rows:
+                s_val = max(0, int(row_settled or 0))
+                r_val = max(0, int(row_reserved or 0))
+                settled_micros += s_val
+                reserved_micros += r_val
+                prov_key = str(prov_raw or "").strip().lower()
+                mod_key = str(mod_raw or "").strip().lower()
+                if (prov_key, mod_key) not in zero_cost_models:
+                    reserved_payg_micros += r_val
+        else:
+            query = (
+                "SELECT "
+                "COALESCE(SUM(CASE WHEN status = 'settled' THEN COALESCE(actual_cost_micros, 0) ELSE 0 END), 0), "
+                f"COALESCE(SUM({reserved_expr}), 0) "
+                "FROM quick_scan_budget_attempt "
+                f"WHERE COALESCE(send_intent_at, created_at) >= ?{currency_clause}"
+            )
+            row = conn.execute(query, params).fetchone()
+            settled_micros = max(0, int(row[0] or 0)) if row else 0
+            reserved_micros = max(0, int(row[1] or 0)) if row else 0
+            reserved_payg_micros = reserved_micros
+
+    return {
+        "settled_micros": settled_micros,
+        "reserved_micros": reserved_micros,
+        "reserved_payg_micros": reserved_payg_micros,
+        "committed_micros": settled_micros + reserved_micros,
+    }
+
+
+def read_work_db_daily_utc_spend_micros(
+    work_db_path: Path | str | None,
+    *,
+    now_epoch: float | None = None,
+    currency: str = "USD",
+) -> int:
+    """Read today's conservative UTC spend (settled + reserved) in micro-USD strictly read-only.
+
+    Returns ``0`` cleanly ONLY when the database file does not exist or when a
+    fresh empty database lacks ``quick_scan_budget_attempt``. Fails closed
+    (re-raising ``sqlite3.Error``) if an existing database cannot be opened or
+    queried, so a corrupt/locked ledger can never bypass ``daily_usd_cap``.
+    """
+    return read_work_db_daily_utc_spend_breakdown(
+        work_db_path,
+        now_epoch=now_epoch,
+        currency=currency,
+    )["committed_micros"]
 
 
 def read_unfinished_entity_cutoffs(
@@ -1473,7 +1587,8 @@ def select_background_candidates(
             default_target_questions=target_questions,
         )
         unscanned: list[str] = []
-        incomplete: list[str] = []
+        incomplete_ranked: list[tuple[int, int, str]] = []
+        remaining_by_entity: dict[str, int] = {}
         complete_ids: list[str] = []
         for entity_id in sorted_entity_ids:
             info = per_entity.get(entity_id)
@@ -1497,12 +1612,18 @@ def select_background_candidates(
                 complete_ids.append(entity_id)
             elif obs_count == 0 and scored_count == 0:
                 unscanned.append(entity_id)
+                remaining_by_entity[entity_id] = target
             else:
-                incomplete.append(entity_id)
+                remaining = max(1, target - scored_count)
+                incomplete_ranked.append((remaining, -scored_count, entity_id))
+                remaining_by_entity[entity_id] = remaining
 
+        incomplete_ranked.sort()
+        incomplete = [eid for _, _, eid in incomplete_ranked]
+        unscanned_set = set(unscanned)
         basic_cooled = _stage_cooled("basic")
         basic_cached = _stage_cached("basic")
-        ordered_pending = [*unscanned, *incomplete]
+        ordered_pending = [*incomplete, *unscanned]
         cooled_pending = [eid for eid in ordered_pending if eid in basic_cooled]
         eligible = [
             entity_id
@@ -1516,8 +1637,8 @@ def select_background_candidates(
                 "mode": None,
                 "profile_id": None,
                 "question_ids": None,
-                "reason": "unscanned" if eid in unscanned else "incomplete",
-                "missing_count": target_questions,
+                "reason": "unscanned" if eid in unscanned_set else "incomplete",
+                "missing_count": remaining_by_entity.get(eid, target_questions),
                 "expired_count": 0,
                 "upgraded_count": 0,
             }
@@ -1618,6 +1739,8 @@ def select_background_candidates(
                     "profile_id": None,
                     "question_ids": subset_ids,
                     "reason": ev["bucket"],
+                    "fresh_count": len(ev["fresh"]),
+                    "remaining_count": len(needed_ids),
                     "missing_count": len(ev["missing"]),
                     "expired_count": len(ev["expired"]),
                     "upgraded_count": len(ev["upgraded"]),
@@ -1642,6 +1765,8 @@ def select_background_candidates(
                     "profile_id": spec["profile_id"],
                     "question_ids": list(ev["needed"]),
                     "reason": ev["bucket"],
+                    "fresh_count": len(ev["fresh"]),
+                    "remaining_count": len(ev["needed"]),
                     "missing_count": len(ev["missing"]),
                     "expired_count": len(ev["expired"]),
                     "upgraded_count": len(ev["upgraded"]),
@@ -1681,6 +1806,8 @@ def select_background_candidates(
                     "profile_id": fact_profile_id,
                     "question_ids": ordered_needed_facts[:facts_batch_size],
                     "reason": ev["bucket"],
+                    "fresh_count": len(ev["fresh"]),
+                    "remaining_count": len(ev["needed"]),
                     "missing_count": len(ev["missing"]),
                     "expired_count": len(ev["expired"]),
                     "upgraded_count": len(ev["upgraded"]),
@@ -1693,7 +1820,12 @@ def select_background_candidates(
             else:
                 stale_plans.append(plan)
 
-        ordered_plans = [*unscanned_plans, *incomplete_plans, *stale_plans]
+        # Finish incomplete companies nearest completion first (fewest remaining / highest
+        # answered descending) before starting brand-new unscanned companies.
+        incomplete_plans.sort(
+            key=lambda p: (p["remaining_count"], -p["fresh_count"], p["entity_id"])
+        )
+        ordered_plans = [*incomplete_plans, *unscanned_plans, *stale_plans]
         cooled_pending = [p["entity_id"] for p in ordered_plans if p["entity_id"] in stage_cooled]
         eligible_plans = [
             p
@@ -2114,7 +2246,7 @@ def run_iqs_background_tick(
         if isinstance(prepare_section.get("module_package_id"), str)
         else None
     )
-    reader = spend_reader or read_work_db_daily_utc_spend_micros
+    zero_cost_models = _load_zero_cost_models(root, config)
     deliver = deliver_fn or deliver_scope
 
     started_utc = now_fn()
@@ -2136,8 +2268,23 @@ def run_iqs_background_tick(
     def _receiver_factory(bundles: dict[str, Any]) -> Any:
         return make_owner({**owner_cfg, "bundles": copy.deepcopy(bundles)})
 
+    def _today_spend_breakdown() -> dict[str, int]:
+        if spend_reader is not None:
+            val = int(spend_reader(resolved_work_db, now_epoch=now_fn().timestamp()))
+            return {
+                "settled_micros": val,
+                "reserved_micros": 0,
+                "reserved_payg_micros": 0,
+                "committed_micros": val,
+            }
+        return read_work_db_daily_utc_spend_breakdown(
+            resolved_work_db,
+            now_epoch=now_fn().timestamp(),
+            zero_cost_models=zero_cost_models,
+        )
+
     def _today_spend() -> int:
-        return int(reader(resolved_work_db, now_epoch=now_fn().timestamp()))
+        return _today_spend_breakdown()["committed_micros"]
 
     def _run_body() -> dict[str, Any]:
         owner = make_owner(owner_cfg)
@@ -2149,7 +2296,7 @@ def run_iqs_background_tick(
                 execution, batches, state_root=state_root
             )
             if active_tasks or active_batches or active_prep_jobs or active_delivery_jobs:
-                spent_now = _today_spend()
+                spend_now = _today_spend_breakdown()
                 finished_utc = now_fn()
                 return {
                     "schema_version": STATUS_SCHEMA_VERSION,
@@ -2162,9 +2309,11 @@ def run_iqs_background_tick(
                     "active_batches": len(active_batches),
                     "active_preparation_jobs": len(active_prep_jobs),
                     "active_delivery_jobs": len(active_delivery_jobs),
-                    "today_spent_micros": spent_now,
+                    "today_spent_micros": spend_now["settled_micros"],
+                    "today_reserved_micros": spend_now["reserved_payg_micros"],
                     "daily_cap_micros": daily_cap_micros,
-                    "today_spent_usd": _micros_to_usd(spent_now),
+                    "today_spent_usd": _micros_to_usd(spend_now["settled_micros"]),
+                    "today_reserved_usd": _micros_to_usd(spend_now["reserved_payg_micros"]),
                     "daily_cap_usd": _micros_to_usd(daily_cap_micros),
                     "pending_deliveries": [],
                     "companies": [],
@@ -2200,7 +2349,8 @@ def run_iqs_background_tick(
             )
 
         # Step B: Daily UTC USD budget gate (fails closed on corrupt/unreadable work.sqlite).
-        spent_micros = _today_spend()
+        initial_spend = _today_spend_breakdown()
+        spent_micros = initial_spend["committed_micros"]
         observations_by_entity = read_latest_entity_observations(resolved_obs_db)
         question_catalog = (
             load_active_question_bank_catalog(root, module_package_id=configured_pkg)
@@ -2316,9 +2466,11 @@ def run_iqs_background_tick(
                 "stale_or_upgraded_count": selection["stale_or_upgraded_count"],
                 "cooled_down_count": selection["cooled_down_count"],
                 "stages": selection["stages"],
-                "today_spent_micros": spent_micros,
+                "today_spent_micros": initial_spend["settled_micros"],
+                "today_reserved_micros": initial_spend["reserved_payg_micros"],
                 "daily_cap_micros": daily_cap_micros,
-                "today_spent_usd": _micros_to_usd(spent_micros),
+                "today_spent_usd": _micros_to_usd(initial_spend["settled_micros"]),
+                "today_reserved_usd": _micros_to_usd(initial_spend["reserved_payg_micros"]),
                 "daily_cap_usd": _micros_to_usd(daily_cap_micros),
                 "pending_deliveries": [],
                 "companies": [],
@@ -2814,7 +2966,7 @@ def run_iqs_background_tick(
             if not stop_new_launches and executed_companies < eff_max_companies and plan_index >= len(eligible_plans):
                 stop_reason = "queue_empty"
 
-        final_spent_micros = _today_spend()
+        final_spend = _today_spend_breakdown()
         finished_utc = now_fn()
 
         any_delivered_pending = any(item.get("delivered") is True for item in pending_deliveries)
@@ -2879,9 +3031,11 @@ def run_iqs_background_tick(
             "stale_or_upgraded_count": selection["stale_or_upgraded_count"],
             "cooled_down_count": selection["cooled_down_count"],
             "stages": selection["stages"],
-            "today_spent_micros": final_spent_micros,
+            "today_spent_micros": final_spend["settled_micros"],
+            "today_reserved_micros": final_spend["reserved_payg_micros"],
             "daily_cap_micros": daily_cap_micros,
-            "today_spent_usd": _micros_to_usd(final_spent_micros),
+            "today_spent_usd": _micros_to_usd(final_spend["settled_micros"]),
+            "today_reserved_usd": _micros_to_usd(final_spend["reserved_payg_micros"]),
             "daily_cap_usd": _micros_to_usd(daily_cap_micros),
             "pending_deliveries": pending_deliveries,
             "companies": companies_out,
@@ -2898,7 +3052,7 @@ def run_iqs_background_tick(
         with control_lock(lock_path):
             return _run_body()
     except ControlBusyError:
-        spent_now = _today_spend()
+        spend_now = _today_spend_breakdown()
         finished_utc = now_fn()
         return {
             "schema_version": STATUS_SCHEMA_VERSION,
@@ -2907,9 +3061,11 @@ def run_iqs_background_tick(
             "finished_at": _utc_iso(finished_utc),
             "status": "already_running",
             "stop_reason": "already_running",
-            "today_spent_micros": spent_now,
+            "today_spent_micros": spend_now["settled_micros"],
+            "today_reserved_micros": spend_now["reserved_payg_micros"],
             "daily_cap_micros": daily_cap_micros,
-            "today_spent_usd": _micros_to_usd(spent_now),
+            "today_spent_usd": _micros_to_usd(spend_now["settled_micros"]),
+            "today_reserved_usd": _micros_to_usd(spend_now["reserved_payg_micros"]),
             "daily_cap_usd": _micros_to_usd(daily_cap_micros),
             "pending_deliveries": [],
             "companies": [],
@@ -2967,7 +3123,7 @@ def read_iqs_background_status(
         if isinstance(prepare_section.get("module_package_id"), str)
         else None
     )
-    reader = spend_reader or read_work_db_daily_utc_spend_micros
+    zero_cost_models = _load_zero_cost_models(root, config)
     observed = now_fn()
 
     owner_cfg, exec_cfg, _ = _build_gateway_configs(root, config)
@@ -3025,7 +3181,20 @@ def read_iqs_background_status(
         question_catalog=question_catalog,
         routing_profiles=routing_profiles,
     )
-    spent_micros = int(reader(resolved_work_db, now_epoch=observed.timestamp()))
+    if spend_reader is not None:
+        spent_val = int(spend_reader(resolved_work_db, now_epoch=observed.timestamp()))
+        spend_now = {
+            "settled_micros": spent_val,
+            "reserved_micros": 0,
+            "reserved_payg_micros": 0,
+            "committed_micros": spent_val,
+        }
+    else:
+        spend_now = read_work_db_daily_utc_spend_breakdown(
+            resolved_work_db,
+            now_epoch=observed.timestamp(),
+            zero_cost_models=zero_cost_models,
+        )
     active_tasks, active_batches, active_prep_jobs, active_delivery_jobs = _collect_active_work(
         execution, batches, state_root=state_root
     )
@@ -3048,9 +3217,11 @@ def read_iqs_background_status(
         "stale_or_upgraded_count": selection["stale_or_upgraded_count"],
         "cooled_down_count": selection["cooled_down_count"],
         "stages": selection["stages"],
-        "today_spent_micros": spent_micros,
+        "today_spent_micros": spend_now["settled_micros"],
+        "today_reserved_micros": spend_now["reserved_payg_micros"],
         "daily_cap_micros": daily_cap_micros,
-        "today_spent_usd": _micros_to_usd(spent_micros),
+        "today_spent_usd": _micros_to_usd(spend_now["settled_micros"]),
+        "today_reserved_usd": _micros_to_usd(spend_now["reserved_payg_micros"]),
         "daily_cap_usd": _micros_to_usd(daily_cap_micros),
         "active_tasks": active_tasks,
         "active_batches": active_batches,

@@ -629,13 +629,42 @@ def test_company_answers_404_metrics_honest_dates_dim_summary_and_missing_basic(
                 {
                     "metric_id": "financial.gross_margin",
                     "value": 52.4,
+                    "unit": "percent",
                     "unit_detail": "百分比",
                     "currency": None,
                     "period_start": "2025-01-01",
                     "period_end": "2025-12-31",
                     "basis": "trailing",
                     "definition": "合并毛利率",
-                }
+                },
+                {
+                    "metric_id": "financial.revenue",
+                    "value": 423700000000,
+                    "unit": "currency",
+                    "unit_detail": "人民币元",
+                    "currency": "CNY",
+                    "period_start": "2025-01-01",
+                    "period_end": "2025-12-31",
+                    "basis": "trailing",
+                    "definition": "合并营业收入",
+                },
+                {
+                    "metric_id": "valuation.pe_ttm",
+                    "value": 18.5,
+                    "unit": "multiple",
+                    "unit_detail": "倍",
+                    "currency": None,
+                },
+                {
+                    "metric_id": "financial.debt_to_equity",
+                    "value": 0.42,
+                    "unit": "ratio",
+                },
+                {
+                    "metric_id": "custom.no_unit_field",
+                    "value": 100,
+                    "unit_detail": "件",
+                },
             ],
             "evidence": [],
         }
@@ -685,13 +714,58 @@ def test_company_answers_404_metrics_honest_dates_dim_summary_and_missing_basic(
         {
             "metric_id": "financial.gross_margin",
             "value": 52.4,
+            "unit": "percent",
             "unit_detail": "百分比",
             "currency": None,
             "period_start": "2025-01-01",
             "period_end": "2025-12-31",
             "basis": "trailing",
             "definition": "合并毛利率",
-        }
+        },
+        {
+            "metric_id": "financial.revenue",
+            "value": 423700000000,
+            "unit": "currency",
+            "unit_detail": "人民币元",
+            "currency": "CNY",
+            "period_start": "2025-01-01",
+            "period_end": "2025-12-31",
+            "basis": "trailing",
+            "definition": "合并营业收入",
+        },
+        {
+            "metric_id": "valuation.pe_ttm",
+            "value": 18.5,
+            "unit": "multiple",
+            "unit_detail": "倍",
+            "currency": None,
+            "period_start": None,
+            "period_end": None,
+            "basis": None,
+            "definition": None,
+        },
+        {
+            "metric_id": "financial.debt_to_equity",
+            "value": 0.42,
+            "unit": "ratio",
+            "unit_detail": "ratio",
+            "currency": None,
+            "period_start": None,
+            "period_end": None,
+            "basis": None,
+            "definition": None,
+        },
+        {
+            "metric_id": "custom.no_unit_field",
+            "value": 100,
+            "unit": None,
+            "unit_detail": "件",
+            "currency": None,
+            "period_start": None,
+            "period_end": None,
+            "basis": None,
+            "definition": None,
+        },
     ]
     assert by_qid["IQS_01"]["information_as_of"] == "2026-10-31"
     assert by_qid["IQS_01"]["information_cutoff"] == "2026-12-18"
@@ -762,6 +836,12 @@ def test_open_dashboard_api_only_http_end_to_end(tmp_path: Path):
             urllib.request.urlopen(base, timeout=10)
         assert root_err.value.code == 404
 
+        # /api/product/health returns immediately without bundle/config overhead
+        with urllib.request.urlopen(base + "api/product/health", timeout=10) as resp:
+            health_wire = json.loads(resp.read())
+        assert health_wire["ok"] is True
+        assert health_wire["data"] == {"status": "ok", "api_only": True, "ui_served": False}
+
         # /api/product/link reports unavailable with zero dead URLs
         with urllib.request.urlopen(base + "api/product/link", timeout=10) as resp:
             link = json.loads(resp.read())["data"]
@@ -795,3 +875,101 @@ def test_open_dashboard_api_only_http_end_to_end(tmp_path: Path):
             proc.stdout.close()
         if proc.stderr:
             proc.stderr.close()
+
+
+def test_health_endpoint_zero_reload_and_status_ttl_cache(tmp_path: Path, monkeypatch):
+    import os
+    from types import SimpleNamespace
+
+    from iqs_scan.workbench import dashboard_service
+    from iqs_scan.workbench.dashboard_configuration_file import DashboardConfigurationFile
+    from iqs_scan.workbench.dashboard_service import DashboardService
+
+    cfg_path, _ = _seed_dbs(tmp_path)
+    clock = [100.0]
+    monkeypatch.setattr(dashboard_service, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
+    read_calls = 0
+    real_read = DashboardConfigurationFile.read
+
+    def counting_read(self):
+        nonlocal read_calls
+        read_calls += 1
+        return real_read(self)
+
+    monkeypatch.setattr(DashboardConfigurationFile, "read", counting_read)
+
+    owner_status_calls = 0
+    exec_status_calls = 0
+
+    class CountingOwner:
+        def __init__(self, _cfg):
+            pass
+
+        def status(self):
+            nonlocal owner_status_calls
+            owner_status_calls += 1
+            return {"available": True, "network_calls": 0}
+
+    class CountingExecution:
+        def __init__(self, _cfg):
+            pass
+
+        def status(self):
+            nonlocal exec_status_calls
+            exec_status_calls += 1
+            return {"available": True, "configured": True, "bundles": [], "registered_bundles": []}
+
+        def active_references(self):
+            return {"tasks": []}
+
+    svc = DashboardService(
+        root=ROOT,
+        config_path=cfg_path,
+        owner_factory=CountingOwner,
+        execution_factory=CountingExecution,
+        ui_served=False,
+    )
+    assert read_calls == 1
+
+    # /api/product/health does zero config reloads, zero owner/execution status checks
+    for _ in range(5):
+        h_code, h_reply = svc.dispatch("GET", "/api/product/health")
+        assert h_code == 200
+        assert h_reply["ok"] is True
+        assert h_reply["data"] == {"status": "ok", "api_only": True, "ui_served": False}
+    assert read_calls == 1
+    assert owner_status_calls == 0
+    assert exec_status_calls == 0
+
+    # /api/product/status caches for 5s keyed on config revision/stat
+    s1_code, s1 = svc.dispatch("GET", "/api/product/status")
+    assert s1_code == 200
+    assert owner_status_calls == 1 and exec_status_calls == 1
+    s1["data"]["owner"]["mutated_by_caller"] = True
+
+    clock[0] += 2.0
+    s2_code, s2 = svc.dispatch("GET", "/api/product/status")
+    assert s2_code == 200
+    assert owner_status_calls == 1 and exec_status_calls == 1
+    assert "mutated_by_caller" not in s2["data"]["owner"]
+
+    # After 5s TTL expires, /api/product/status refreshes cleanly
+    clock[0] += 3.5
+    s3_code, _ = svc.dispatch("GET", "/api/product/status")
+    assert s3_code == 200
+    assert owner_status_calls == 2 and exec_status_calls == 2
+
+    # Atomic config change immediately invalidates the status cache before 5s TTL
+    clock[0] += 1.0
+    updated_doc = json.loads(cfg_path.read_text(encoding="utf-8"))
+    updated_doc["workspace_label"] = "status-cache-invalidated"
+    tmp_cfg = cfg_path.with_suffix(".tmp")
+    tmp_cfg.write_text(json.dumps(updated_doc), encoding="utf-8")
+    os.replace(tmp_cfg, cfg_path)
+
+    s4_code, s4 = svc.dispatch("GET", "/api/product/status")
+    assert s4_code == 200
+    assert s4["data"]["data"]["workspace_label"] == "status-cache-invalidated"
+    assert read_calls == 2
+    assert owner_status_calls == 3 and exec_status_calls == 3
