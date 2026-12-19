@@ -12,8 +12,9 @@ import hashlib
 import html
 import json
 import os
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from iqs_scan import REPO_ROOT
 from iqs_scan.foundation.api import (  # noqa: E402
@@ -67,6 +68,91 @@ def default_basic_questions(data_root: Path | None = None):
 post_json = provider_transport.post_json
 
 
+_OFFICIAL_HTTP_DOMAINS = frozenset({
+    "cninfo.com.cn",
+    "sse.com.cn",
+    "szse.cn",
+    "bse.cn",
+    "csrc.gov.cn",
+    "hkexnews.hk",
+    "sec.gov",
+    "neeq.com.cn",
+    "chinabond.com.cn",
+    "shclearing.com.cn",
+    "gov.cn",
+})
+
+_TRACKING_QUERY_KEYS = frozenset({
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "utm_id",
+    "spm",
+    "from",
+    "isappinstalled",
+    "scene",
+    "clicktime",
+    "enterid",
+    "fbclid",
+    "gclid",
+    "ref",
+})
+
+
+def _is_official_disclosure_host(hostname: str) -> bool:
+    host = (hostname or "").strip().lower()
+    return bool(host) and any(host == d or host.endswith("." + d) for d in _OFFICIAL_HTTP_DOMAINS)
+
+
+def _is_allowed_search_url(url: object) -> bool:
+    """Allow https:// URLs, http:// CN/official disclosure URLs, and verified cwp:// URIs."""
+    if not isinstance(url, str) or not url.strip():
+        return False
+    if url.startswith("cwp://"):
+        return not any(ch.isspace() for ch in url) and len(url) > 6
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return False
+    if parsed.scheme == "https" and parsed.hostname:
+        return True
+    if parsed.scheme == "http" and _is_official_disclosure_host(parsed.hostname or ""):
+        return True
+    return False
+
+
+def _canonicalize_url(url: str, *, keep_fragment: bool = False) -> str:
+    """Canonicalize URL for citation matching (strips UTM/tracking params & normalizes official http/https)."""
+    if not isinstance(url, str):
+        return ""
+    stripped = url.strip()
+    if stripped.startswith("cwp://"):
+        return stripped
+    try:
+        parsed = urlsplit(stripped)
+    except ValueError:
+        return stripped
+    scheme = parsed.scheme.lower()
+    host = (parsed.hostname or "").lower()
+    if scheme == "http" and _is_official_disclosure_host(host):
+        scheme = "https"
+    netloc = host
+    if parsed.port and not ((scheme == "https" and parsed.port == 443) or (scheme == "http" and parsed.port == 80)):
+        netloc = f"{host}:{parsed.port}"
+    path = parsed.path.rstrip("/") or "/"
+    filtered_q = [
+        (k, v)
+        for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+        if k.strip().lower() not in _TRACKING_QUERY_KEYS
+    ]
+    filtered_q.sort()
+    query = urlencode(filtered_q, doseq=True)
+    fragment = parsed.fragment if keep_fragment else ""
+    return urlunsplit((scheme, netloc, path, query, fragment))
+
+
 def search_with_status(provider: dict, query: str, count: int) -> tuple[list[dict], str | None]:
     """Search once and distinguish an empty result from a failed call.
 
@@ -99,7 +185,7 @@ def search_with_status(provider: dict, query: str, count: int) -> tuple[list[dic
         if not isinstance(item, dict):
             continue
         url = item.get("url")
-        if not (isinstance(url, str) and url.startswith("https://")):
+        if not _is_allowed_search_url(url):
             continue
         out.append({
             "url": url,
@@ -288,22 +374,50 @@ def ask_model(provider: dict, prompt: str, max_tokens: int = 1200) -> dict:
 def clean_answer(raw: dict, sources: list[dict]) -> tuple[dict, list[str]]:
     problems = []
     allowed = {s["url"]: s for s in sources}
+    allowed_canon_frag: dict[str, dict] = {}
+    allowed_canon_base: dict[str, dict] = {}
+    for s in sources:
+        cf = _canonicalize_url(s["url"], keep_fragment=True)
+        cb = _canonicalize_url(s["url"], keep_fragment=False)
+        allowed_canon_frag.setdefault(cf, s)
+        allowed_canon_base.setdefault(cb, s)
+
+    def _match_source(url: str) -> dict | None:
+        if url in allowed:
+            return allowed[url]
+        cf = _canonicalize_url(url, keep_fragment=True)
+        if cf in allowed_canon_frag:
+            return allowed_canon_frag[cf]
+        cb = _canonicalize_url(url, keep_fragment=False)
+        if cb in allowed_canon_base:
+            return allowed_canon_base[cb]
+        return None
+
     status = raw.get("status")
     score = raw.get("score")
     summary = raw.get("summary") if isinstance(raw.get("summary"), str) else ""
     evidence_urls = [u for u in (raw.get("evidence") or []) if isinstance(u, str)]
-    unknown = [u for u in evidence_urls if u not in allowed]
+    matched_sources: list[dict] = []
+    seen_urls: set[str] = set()
+    unknown: list[str] = []
+    for u in evidence_urls:
+        hit = _match_source(u)
+        if hit is None:
+            unknown.append(u)
+            continue
+        if hit["url"] not in seen_urls:
+            seen_urls.add(hit["url"])
+            matched_sources.append(hit)
     if unknown:
         problems.append("dropped_unknown_urls:" + ",".join(unknown[:3]))
-    evidence_urls = [u for u in evidence_urls if u in allowed]
     if status == "scored":
         if type(score) is not int or not 1 <= score <= 10:
             status, score, problems = "insufficient_evidence", None, problems + ["score_invalid"]
-        elif not evidence_urls:
+        elif not matched_sources:
             status, score = "insufficient_evidence", None
             problems.append("no_evidence_urls")
     elif status == "not_applicable":
-        if not evidence_urls or not summary:
+        if not matched_sources or not summary:
             status = "insufficient_evidence"
             problems.append("not_applicable_without_basis")
     elif status != "insufficient_evidence":
@@ -313,7 +427,7 @@ def clean_answer(raw: dict, sources: list[dict]) -> tuple[dict, list[str]]:
         score = None
         if not summary:
             summary = "本次检索未提供可核验的结构性证据。"
-    evidence = [{"url": u, "title": allowed[u]["title"], "date": allowed[u]["date"]} for u in evidence_urls]
+    evidence = [{"url": s["url"], "title": s["title"], "date": s["date"]} for s in matched_sources]
     return {"status": status, "score": score, "summary": str(summary)[:300], "evidence": evidence}, problems
 
 

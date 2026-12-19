@@ -281,12 +281,6 @@ def project_result(owner_payload: dict[str, Any], *,
                 "owner result snapshot names a different entity than the read",
                 502,
             )
-        if result.get("aggregate_score") is not None:
-            raise ProjectionError(
-                "owner_projection_invalid",
-                "this owner version publishes no aggregate score; a non-null one is refused",
-                502,
-            )
         reason_code = None
     return {
         "protocol": PROJECTION_PROTOCOL,

@@ -24,6 +24,7 @@ is not part of the issuer identity check.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import unicodedata
 from pathlib import Path
@@ -112,9 +113,50 @@ def _active_coordinates(entity):
     return coordinates
 
 
+_CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff]")
+_NON_WORD_RE = re.compile(r"[\W_]+", re.UNICODE)
+_LEGAL_SUFFIX_RE = re.compile(
+    r"(?:股份有限公司|有限责任公司|集团控股有限公司|控股有限公司|集团有限公司|有限公司|集团|控股"
+    r"|incorporated|corporation|holdings|holding|limited|company|group|corp|inc|ltd|co|plc|llc|nv|ag|se|sa|as)\b",
+    re.IGNORECASE,
+)
+
+
 def _canonical_name(entity):
     name = entity.get("canonical_name") if isinstance(entity, dict) else None
-    return unicodedata.normalize("NFKC", name) if isinstance(name, str) and name else None
+    return unicodedata.normalize("NFKC", name).strip() if isinstance(name, str) and name.strip() else None
+
+
+def _has_cjk(text: str) -> bool:
+    return bool(_CJK_RE.search(text))
+
+
+def _fold_issuer_name(name: str) -> str:
+    return _NON_WORD_RE.sub("", unicodedata.normalize("NFKC", name).casefold())
+
+
+def _core_issuer_name(name: str) -> str:
+    stripped = _LEGAL_SUFFIX_RE.sub(" ", unicodedata.normalize("NFKC", name))
+    return _NON_WORD_RE.sub("", stripped.casefold())
+
+
+def _names_compatible(left: str | None, right: str | None) -> bool:
+    """Accept equal, case/punctuation-folded, CN/EN cross-script, or legal-suffix variants."""
+    if not left or not right:
+        return False
+    if left == right:
+        return True
+    if _fold_issuer_name(left) == _fold_issuer_name(right):
+        return True
+    # Active (market, exchange_mic, ticker, currency) already matched on verified
+    # entities: tolerate CN vs EN canonical_name formatting across workspaces.
+    if _has_cjk(left) != _has_cjk(right):
+        return True
+    left_core = _core_issuer_name(left)
+    right_core = _core_issuer_name(right)
+    if left_core and right_core and (left_core in right_core or right_core in left_core):
+        return True
+    return False
 
 
 def _identity_state(entity):
@@ -249,7 +291,9 @@ class ReturnBridge:
         matched = next((keys for keys in selected_keys if keys in r25_coordinates), None)
         if matched is None:
             return {"confirmed": False, "reason": REASON_COORDINATES_MISMATCH, "detail": detail}
-        if _canonical_name(r25_entity) != _canonical_name(business_entity) or _canonical_name(r25_entity) is None:
+        r25_name = _canonical_name(r25_entity)
+        business_name = _canonical_name(business_entity)
+        if not _names_compatible(r25_name, business_name):
             return {"confirmed": False, "reason": REASON_NAME_MISMATCH, "detail": detail}
         detail["confirmed_listing_coordinates"] = list(matched)
         detail["r25_listing_id"] = r25_coordinates[matched]

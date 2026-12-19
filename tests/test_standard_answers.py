@@ -185,7 +185,7 @@ def test_public_builder_distinguishes_zero_rows_from_unknown(tmp_path, variant, 
     if variant == "no_evidence":
         answer["evidence"] = []
     if variant == "future_evidence":
-        answer["evidence"][0]["published_at"] = "2026-09-23"
+        answer["evidence"][0]["published_at"] = "2026-09-24"
     if variant == "wrong_receipt":
         receipts["manifest_sha256"] = "0" * 64
     output = tmp_path / "bundle.json"
@@ -477,7 +477,11 @@ class StandardAnswerTests(unittest.TestCase):
 
     def test_future_sources_and_invalid_dates_rejected(self):
         m, a, r = fixture()
-        for value in ('2026-09-23', 'not-a-date'):
+        # +1d timezone skew (2026-09-23 vs cutoff 2026-09-22) is tolerated
+        tz_ok = copy.deepcopy(a); next(iter(tz_ok.values()))['evidence'][0]['published_at'] = '2026-09-23'
+        sa.build_observations(m, tz_ok, r)
+        # Beyond +1d tolerance (+2d) and invalid dates still fail closed
+        for value in ('2026-09-24', 'not-a-date'):
             bad = copy.deepcopy(a); next(iter(bad.values()))['evidence'][0]['published_at'] = value
             with self.assertRaises(Exception): sa.build_observations(m, bad, r)
 
@@ -789,7 +793,15 @@ class MetricCoordinatesTests(unittest.TestCase):
             'https://ir.example.org/filings/2026-h1-report?section=customers#p4',
         )
 
-        # Non-HTTP(S) URL, credential-bearing URLs, and post-cutoff evidence still fail closed.
+        # Public filing URL with benign ?key= parameter is now allowed (bare "key" removed from secret list).
+        key_param_url = copy.deepcopy(body)
+        key_param_url['evidence'][0]['url'] = 'https://ir.example.org/report?key=public-doc-id'
+        self.assertEqual(
+            sa.validate_content(key_param_url, question, '2026-09-22')['evidence'][0]['url'],
+            'https://ir.example.org/report?key=public-doc-id',
+        )
+
+        # Non-HTTP(S) URL, credential-bearing URLs, and post-cutoff (+2d) evidence still fail closed.
         for bad_url in (
             'file:///etc/passwd',
             'https://user:pass@ir.example.org/report',
@@ -800,7 +812,8 @@ class MetricCoordinatesTests(unittest.TestCase):
             'https://ir.example.org/report?secret=test-leak',
             'https://ir.example.org/report?password=test-leak',
             'https://ir.example.org/report?authorization=test-leak',
-            'https://ir.example.org/report?key=test-leak',
+            'https://ir.example.org/report?auth=test-leak',
+            'https://ir.example.org/report?signature=test-leak',
             'https://ir.example.org/report?APIKEY=test-leak',
         ):
             bad_link = copy.deepcopy(body)
@@ -808,8 +821,16 @@ class MetricCoordinatesTests(unittest.TestCase):
             with self.subTest(bad_url=bad_url), self.assertRaises(Exception):
                 sa.validate_content(bad_link, question, '2026-09-22')
 
+        # 1-day timezone skew (cutoff + 1d) is tolerated; >= +2d still fails when no valid citation remains.
+        tz_skew = copy.deepcopy(body)
+        tz_skew['evidence'][0]['published_at'] = '2026-09-23'
+        self.assertEqual(
+            sa.validate_content(tz_skew, question, '2026-09-22')['evidence'][0]['published_at'],
+            '2026-09-23',
+        )
+
         post_cutoff = copy.deepcopy(body)
-        post_cutoff['evidence'][0]['published_at'] = '2026-09-23'
+        post_cutoff['evidence'][0]['published_at'] = '2026-09-24'
         with self.assertRaisesRegex(ValueError, 'invalid URL or future source'):
             sa.validate_content(post_cutoff, question, '2026-09-22')
 

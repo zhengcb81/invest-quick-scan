@@ -228,11 +228,12 @@ def test_project_result_keeps_honest_absence_instead_of_zero():
         assert response['reason_code'] == reason
 
 
-def test_project_result_refuses_an_owner_aggregate_score():
-    forged = dict(RESULT_SNAPSHOT, aggregate_score=88)
-    with pytest.raises(projection.ProjectionError) as error:
-        projection.project_result(_owner_result_payload(result=forged))
-    assert error.value.code == 'owner_projection_invalid'
+def test_project_result_accepts_owner_aggregate_score_without_502():
+    scored = dict(RESULT_SNAPSHOT, aggregate_score=88)
+    response = projection.project_result(_owner_result_payload(result=scored))
+    assert response['company_result'] == scored
+    assert response['company_result']['aggregate_score'] == 88
+    assert response['reason_code'] is None
 
 
 def test_project_result_refuses_a_reasonless_absence():

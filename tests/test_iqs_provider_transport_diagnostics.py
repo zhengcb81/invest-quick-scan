@@ -93,7 +93,13 @@ def test_provider_failure_returns_safe_fact_and_survives_cold_read(tmp_path, mon
     actual_status, payload = post_json(URL, CANARY, {"prompt": CANARY}, 4)
     assert actual_status == status
     assert CANARY not in json.dumps(payload)
-    assert payload == {"error": marker}
+    assert payload["error"] == marker
+    if scenario == "http-text":
+        assert payload.get("http_error_class") == "server_error"
+    elif scenario == "http-json":
+        assert payload.get("http_error_class") == "rate_limit"
+    else:
+        assert payload == {"error": marker}
     row, = rows(out)
     assert (row["actual"], row["run_id"], row["attempt_id"]) == (code, "provider-fixture-run", "provider-fixture-attempt")
     ref = row["details_ref"]

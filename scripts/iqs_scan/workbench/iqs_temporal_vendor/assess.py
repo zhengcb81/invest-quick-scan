@@ -169,8 +169,6 @@ def _validate_context(ctx: dict[str, Any]) -> None:
         "identity_revision",
         "scope",
         "scope_id",
-        "provider",
-        "model",
         "question_id",
         "question_semantic_sha256",
         "question_definition_sha256",
@@ -254,12 +252,20 @@ def _context_gates(obs: dict[str, Any], ctx: dict[str, Any], cutoff: str) -> lis
         reasons.append("module_release_changed")
     if obs["template_version"] != ctx["template_version"]:
         reasons.append("routing_change")
-    if obs["execution"]["provider"] != ctx["provider"]:
-        reasons.append("provider_changed")
-    if obs["execution"]["model_resolved"] != ctx["model"]:
-        reasons.append("model_changed")
-    if obs["information_cutoff"] != cutoff:
+    # Provider/model failover across tiers must not invalidate fresh valid
+    # observations; gate on question/rubric/cutoff_window/TTL and evidence quality.
+    obs_cutoff = _parse_date_only(obs["information_cutoff"])
+    req_cutoff = _parse_date_only(cutoff)
+    if obs_cutoff > req_cutoff:
+        # Point-in-time safety: an observation captured under a later cutoff can
+        # never satisfy an earlier requested cutoff.
         reasons.append("cutoff_changed")
+    elif obs_cutoff < req_cutoff:
+        if ctx.get("strict_cutoff") is True:
+            reasons.append("cutoff_changed")
+        elif isinstance(ctx.get("cutoff_window_days"), int) and not isinstance(ctx.get("cutoff_window_days"), bool):
+            if (req_cutoff - obs_cutoff).days > max(0, ctx["cutoff_window_days"]):
+                reasons.append("cutoff_changed")
     actual = obs["check_level"]
     minimum = ctx["minimum_check_level"]
     if actual not in _CHECK_LEVELS or minimum not in _CHECK_LEVELS:

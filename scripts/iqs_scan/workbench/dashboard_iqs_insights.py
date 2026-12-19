@@ -8,6 +8,7 @@ never impersonate owner-level formal company assessments.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -20,7 +21,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
+from ..providers.model_config import load_zero_cost_models
 from .dashboard_configuration import ProductError
+from .iqs_queries import (
+    read_leaderboard_observations_cached,
+    read_observations_summary_and_latest_cached,
+)
 
 DEFAULT_TARGET_QUESTIONS = 36
 
@@ -124,9 +130,9 @@ _HARD_FAILURE_STATUSES = frozenset({
     "prepare_failed",
     "prepare_blocked",
     "execution_failed",
-    "delivery_pending",
     "blocked",
 })
+_DELIVERY_PENDING_STATUSES = frozenset({"delivery_pending"})
 _SUCCESS_TICK_COMPANY_STATUSES = frozenset({"completed", "cached", "delivered"})
 
 _ENTITY_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
@@ -135,12 +141,10 @@ _MARKET_PRIORITY = {"CN": 0, "HK": 1, "US": 2}
 _CATALOG_LOCK = threading.Lock()
 _CATALOG_CACHE: dict[tuple[str, str | None], dict[str, Any]] = {}
 _PROFILE_SPECS_LOCK = threading.Lock()
-_PROFILE_SPECS_CACHE: dict[tuple[str, str | None], dict[str, dict[str, Any]]] = {}
-_PROFILE_SPECS_WARMING: set[tuple[str, str | None]] = set()
+_PROFILE_SPECS_CACHE: dict[tuple[Any, ...], dict[str, dict[str, Any]]] = {}
+_PROFILE_SPECS_WARMING: set[tuple[Any, ...]] = set()
 _ALIASES_LOCK = threading.Lock()
 _ALIASES_CACHE: dict[tuple[str, int, int], tuple[dict[str, set[str]], dict[str, set[str]]]] = {}
-_ZERO_COST_LOCK = threading.Lock()
-_ZERO_COST_CACHE: dict[tuple[str, int, int], frozenset[tuple[str, str]]] = {}
 
 
 def _utc_now_iso() -> str:
@@ -214,57 +218,11 @@ def _load_zero_cost_models(
     iqs_root: Path,
     config: Mapping[str, Any],
 ) -> frozenset[tuple[str, str]]:
-    """Return `(provider_lower, model_lower)` pairs configured at $0/token (subscription)."""
-    candidates: list[Path] = []
-    raw_policy = config.get("model_policy_path")
-    if isinstance(raw_policy, str) and raw_policy.strip():
-        candidates.append(Path(raw_policy.strip()))
-    candidates.append(iqs_root / "config" / "models.json")
+    """Return `(provider_lower, model_lower)` pairs configured at $0/token (subscription).
 
-    found: set[tuple[str, str]] = set()
-    for path in candidates:
-        try:
-            resolved = path.resolve()
-            st = os.stat(resolved)
-        except OSError:
-            continue
-        cache_key = (str(resolved), st.st_mtime_ns, st.st_size)
-        with _ZERO_COST_LOCK:
-            cached = _ZERO_COST_CACHE.get(cache_key)
-        if cached is not None:
-            found.update(cached)
-            continue
-
-        pairs: set[tuple[str, str]] = set()
-        doc = _read_json_file(resolved)
-        models_list = doc.get("models") if isinstance(doc, Mapping) else None
-        if isinstance(models_list, list):
-            for entry in models_list:
-                if not isinstance(entry, Mapping):
-                    continue
-                in_rate = entry.get("input_rate")
-                out_rate = entry.get("output_rate")
-                cache_rate = entry.get("cache_rate", 0.0)
-                if (
-                    isinstance(in_rate, (int, float))
-                    and not isinstance(in_rate, bool)
-                    and isinstance(out_rate, (int, float))
-                    and not isinstance(out_rate, bool)
-                    and isinstance(cache_rate, (int, float))
-                    and not isinstance(cache_rate, bool)
-                    and float(in_rate) == 0.0
-                    and float(out_rate) == 0.0
-                    and float(cache_rate) == 0.0
-                ):
-                    prov = str(entry.get("provider") or "").strip().lower()
-                    mod = str(entry.get("model") or "").strip().lower()
-                    if prov and mod:
-                        pairs.add((prov, mod))
-        frozen_pairs = frozenset(pairs)
-        with _ZERO_COST_LOCK:
-            _ZERO_COST_CACHE[cache_key] = frozen_pairs
-        found.update(frozen_pairs)
-    return frozenset(found)
+    Delegates to the single shared helper in ``iqs_scan.providers.model_config``.
+    """
+    return load_zero_cost_models(iqs_root, config)
 
 
 def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
@@ -766,12 +724,15 @@ def _normalize_tick_display_status(
     failed = sum(
         1 for c in companies if str(c.get("status") or "") in _HARD_FAILURE_STATUSES
     )
+    delivery_pending = sum(
+        1 for c in companies if str(c.get("status") or "") in _DELIVERY_PENDING_STATUSES
+    )
     timed_out = sum(
         1 for c in companies if str(c.get("status") or "") == "timed_out"
     )
     if succeeded == 0 and (failed + timed_out) > 0:
         return "failed"
-    if succeeded > 0 and (failed + timed_out) > 0:
+    if delivery_pending > 0 or (succeeded > 0 and (failed + timed_out) > 0):
         return "partial"
     return raw_status
 
@@ -830,46 +791,11 @@ def _read_recent_ticks(
 
 def _read_observation_totals(obs_db: Path | None) -> tuple[int, int, int, str | None]:
     """Return `(observed_companies, total_observations, unique_observations, latest_observed_at)`."""
-    if obs_db is None or not obs_db.is_file():
-        return 0, 0, 0, None
     try:
-        conn = _open_readonly_sqlite(obs_db)
+        _, totals = read_observations_summary_and_latest_cached(obs_db)
+        return totals
     except sqlite3.Error:
         return 0, 0, 0, None
-    with contextlib.closing(conn):
-        try:
-            has_table = conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
-            ).fetchone()
-            if has_table is None:
-                return 0, 0, 0, None
-            placeholders = ",".join("?" for _ in _COMPLETED_STATUSES)
-            row = conn.execute(
-                f"""
-                SELECT
-                    COUNT(DISTINCT entity_id) AS ents,
-                    COUNT(*) AS obs,
-                    COUNT(
-                        DISTINCT CASE
-                            WHEN answer_status IN ({placeholders})
-                            THEN entity_id || char(31) || question_id
-                        END
-                    ) AS unique_obs,
-                    MAX(observed_at) AS latest
-                FROM quick_scan_observation
-                """,
-                sorted(_COMPLETED_STATUSES),
-            ).fetchone()
-            if row is None:
-                return 0, 0, 0, None
-            return (
-                int(row["ents"] or 0),
-                int(row["obs"] or 0),
-                int(row["unique_obs"] or 0),
-                row["latest"],
-            )
-        except sqlite3.Error:
-            return 0, 0, 0, None
 
 
 def _active_task_rank(task: Mapping[str, Any]) -> tuple[int, int]:
@@ -940,6 +866,33 @@ def _read_active_runs_fast(
     return list(by_entity.values())
 
 
+def _profile_specs_cache_key(
+    iqs_root: Path,
+    pkg_id: str | None,
+    routing_profiles: Mapping[str, Any],
+    config_path: Path | None = None,
+) -> tuple[Any, ...]:
+    cfg_stat: tuple[str, int, int] | None = None
+    if config_path is not None:
+        try:
+            resolved_cfg = config_path.resolve()
+            st = os.stat(resolved_cfg)
+            cfg_stat = (str(resolved_cfg), st.st_mtime_ns, st.st_size)
+        except OSError:
+            cfg_stat = None
+    try:
+        raw_profiles = json.dumps(
+            routing_profiles,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        profiles_digest = hashlib.sha256(raw_profiles).hexdigest()[:16]
+    except (TypeError, ValueError):
+        profiles_digest = f"len:{len(routing_profiles)}"
+    return (str(iqs_root.resolve()), pkg_id, cfg_stat, profiles_digest)
+
+
 def _get_or_warm_profile_specs(
     iqs_root: Path,
     config: Mapping[str, Any],
@@ -947,6 +900,7 @@ def _get_or_warm_profile_specs(
     universe_members: list[str],
     *,
     blocking: bool = False,
+    config_path: Path | None = None,
 ) -> dict[str, dict[str, Any]] | None:
     """Return cached routing-profile specs immediately; warm once in background (or inline when `blocking=True`)."""
     if not isinstance(question_catalog, Mapping):
@@ -964,7 +918,8 @@ def _get_or_warm_profile_specs(
         if isinstance(prepare_section.get("module_package_id"), str)
         else None
     )
-    cache_key = (str(iqs_root.resolve()), pkg_id)
+    cache_key = _profile_specs_cache_key(iqs_root, pkg_id, routing_profiles, config_path=config_path)
+    root_pkg_prefix = (cache_key[0], cache_key[1])
     with _PROFILE_SPECS_LOCK:
         cached = _PROFILE_SPECS_CACHE.get(cache_key)
         if cached is not None:
@@ -993,6 +948,13 @@ def _get_or_warm_profile_specs(
                 if spec is not None:
                     specs[eid] = spec
             with _PROFILE_SPECS_LOCK:
+                stale_keys = [
+                    existing
+                    for existing in _PROFILE_SPECS_CACHE
+                    if existing[:2] == root_pkg_prefix and existing != cache_key
+                ]
+                for stale in stale_keys:
+                    _PROFILE_SPECS_CACHE.pop(stale, None)
                 _PROFILE_SPECS_CACHE[cache_key] = specs
             return specs
         except Exception:
@@ -1007,7 +969,12 @@ def _get_or_warm_profile_specs(
     return None
 
 
-def warm_insights_caches(iqs_root: Path, config: Mapping[str, Any]) -> None:
+def warm_insights_caches(
+    iqs_root: Path,
+    config: Mapping[str, Any],
+    *,
+    config_path: Path | None = None,
+) -> None:
     """Pre-warm question bank metadata, routing-profile specs, and aliases in a background thread."""
     try:
         qmeta = _load_question_meta(iqs_root, config)
@@ -1020,6 +987,7 @@ def warm_insights_caches(iqs_root: Path, config: Mapping[str, Any]) -> None:
             qmeta.get("catalog"),
             universe_members,
             blocking=True,
+            config_path=config_path,
         )
         _load_stockwiki_company_aliases(config)
         _load_zero_cost_models(iqs_root, config)
@@ -1152,7 +1120,6 @@ def read_background_monitor(
     from .background_worker import (
         STAGE_ORDER,
         cooled_down_entities,
-        read_latest_entity_observations,
         read_owner_refresh_ttl_hours,
         recently_cached_entities,
         resolve_observations_db_path,
@@ -1176,9 +1143,23 @@ def read_background_monitor(
     )
     eff_ttl_hours = read_owner_refresh_ttl_hours(config)
     try:
-        observations_by_entity = read_latest_entity_observations(obs_db)
+        (
+            observations_by_entity,
+            (
+                observed_companies,
+                total_observations,
+                unique_observations,
+                latest_observed_at,
+            ),
+        ) = read_observations_summary_and_latest_cached(obs_db)
     except sqlite3.Error:
         observations_by_entity = {}
+        observed_companies, total_observations, unique_observations, latest_observed_at = (
+            0,
+            0,
+            0,
+            None,
+        )
 
     # Read status JSON & runs JSONL ONCE per request.
     status_doc = _read_json_file(state_root / "iqs-background-status.json")
@@ -1214,7 +1195,13 @@ def read_background_monitor(
         )
         for st in STAGE_ORDER
     }
-    profile_specs = _get_or_warm_profile_specs(iqs_root, config, question_catalog, universe_members)
+    profile_specs = _get_or_warm_profile_specs(
+        iqs_root,
+        config,
+        question_catalog,
+        universe_members,
+        config_path=config_path,
+    )
     selection = _compute_stage_summaries_fast(
         universe_members=universe_members,
         observations_by_entity=observations_by_entity,
@@ -1237,12 +1224,6 @@ def read_background_monitor(
         now_epoch=observed_dt.timestamp(),
         zero_cost_models=zero_cost_models,
     )
-    (
-        observed_companies,
-        total_observations,
-        unique_observations,
-        latest_observed_at,
-    ) = _read_observation_totals(obs_db)
     recent_ticks = _read_recent_ticks(state_root, entities, limit=15, runs_records=runs_records)
     active_tasks_enriched = _read_active_runs_fast(state_root, entities)
 
@@ -1434,66 +1415,12 @@ def read_leaderboard(
 
     selected_qid = question_id.strip()
 
-    # Read latest observation per (entity_id, question_id).
+    # Read latest completed observation per (entity_id, question_id) via SQL ROW_NUMBER() + cache.
     # Omit payload_json completely when question_id is not specified to avoid multi-MB I/O.
-    latest_by_entity: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
-    question_company_counts: dict[str, set[str]] = defaultdict(set)
-
-    if obs_db is not None and obs_db.is_file():
-        try:
-            conn = _open_readonly_sqlite(obs_db)
-        except sqlite3.Error:
-            conn = None
-        if conn is not None:
-            with contextlib.closing(conn):
-                try:
-                    has_table = conn.execute(
-                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
-                    ).fetchone()
-                    if has_table is not None:
-                        if selected_qid:
-                            rows = conn.execute(
-                                """
-                                SELECT entity_id, question_id, observed_at, provider, model_resolved,
-                                       answer_status, reported_score, import_sequence,
-                                       CASE WHEN question_id = ? THEN payload_json ELSE NULL END AS payload_json
-                                FROM quick_scan_observation
-                                ORDER BY observed_at ASC, import_sequence ASC
-                                """,
-                                (selected_qid,),
-                            ).fetchall()
-                        else:
-                            rows = conn.execute(
-                                """
-                                SELECT entity_id, question_id, observed_at, provider, model_resolved,
-                                       answer_status, reported_score, import_sequence
-                                FROM quick_scan_observation
-                                ORDER BY observed_at ASC, import_sequence ASC
-                                """
-                            ).fetchall()
-                        for row in rows:
-                            eid = str(row["entity_id"] or "")
-                            qid = str(row["question_id"] or "")
-                            if not eid or not qid:
-                                continue
-                            ans_status = str(row["answer_status"] or "")
-                            if ans_status not in _COMPLETED_STATUSES:
-                                continue
-                            score = _safe_float(row["reported_score"])
-                            rec: dict[str, Any] = {
-                                "question_id": qid,
-                                "observed_at": row["observed_at"],
-                                "provider": row["provider"],
-                                "model_resolved": row["model_resolved"],
-                                "answer_status": ans_status,
-                                "reported_score": score,
-                            }
-                            if selected_qid and qid == selected_qid:
-                                rec["payload_json"] = row["payload_json"]
-                            latest_by_entity[eid][qid] = rec
-                            question_company_counts[qid].add(eid)
-                except sqlite3.Error:
-                    pass
+    latest_by_entity, question_company_counts = read_leaderboard_observations_cached(
+        obs_db,
+        selected_qid=selected_qid,
+    )
 
     if universe_members:
         member_order = list(universe_members)

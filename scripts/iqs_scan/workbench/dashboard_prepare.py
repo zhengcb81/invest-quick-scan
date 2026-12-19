@@ -1356,15 +1356,13 @@ def _prepare_scope(config, directory, record, selected_questions, target, subjec
     if recovery:
         inspect.update(cohort_id=run_id, work_decision_refs=request["work_decision_refs"])
     _new(directory / "inspection-request.json", inspect)
-    bundle = {"entity_id": record["bank"]["entity_id"], "company": record["bank"]["company"], "provider": policy["provider"],
+    bundle = {"entity_id": record["bank"]["entity_id"], "company": record["bank"]["company"],
               "company_preparation_id": record["preview_id"], "scope": subject_ref["scope"],
               "scope_id": subject_ref["scope_id"], "security_id": subject_ref["security_id"],
               "native_work_selection": str(runtime_selection),
               "native_work_selection_sha256": hashlib.sha256(selection_bytes).hexdigest(),
               **{key: target[key] for key in ('questions', 'manifest', 'identity_snapshot', 'c06_authority', 'owner_config')},
-              "admission_config": options["admission_config"], "inspection_request": str(directory / "inspection-request.json"), "inspection_schema_version": dialect,
-              "runtime_dir": options["runtime_dir"], "pack_size": options.get("pack_size", 1),
-              "thinking": options.get("thinking", True), "max_output_tokens": options.get("max_output_tokens", 8192)}
+              "admission_config": options["admission_config"], "inspection_request": str(directory / "inspection-request.json"), "inspection_schema_version": dialect}
     if recovery:
         bundle.update(recovery_subset=copy.deepcopy(recovery))
     bundle.update(execution_question_ids=list(work), execution_question_count=len(work))

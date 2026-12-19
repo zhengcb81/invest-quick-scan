@@ -345,7 +345,7 @@ def test_candidate_selection_prioritizes_incomplete_nearest_completion_then_unsc
         {
             "finished_at": "2026-12-15T10:00:00Z",
             "companies": [
-                {"entity_id": "ENT_UNSCANNED_COOL", "status": "failed"},
+                {"entity_id": "ENT_UNSCANNED_COOL", "status": "prepare_blocked"},
                 {"entity_id": "ENT_RECOVERED", "status": "prepare_blocked"},
             ],
         },
@@ -680,9 +680,15 @@ def test_happy_path_deliver_pending_prepare_execute_deliver_and_readonly_status(
     assert comp["status"] == "completed"
     assert comp["delivered"] is True
 
-    # Verify bundle was registered into dashboard.local.json via DashboardService._register_prepared
-    persisted_cfg = json.loads(config_path.read_text(encoding="utf-8"))
-    assert new_bundle_id in persisted_cfg["execution_bundles"]
+    # Verify bundle was persisted in WAL workbench.sqlite without rewriting dashboard.local.json,
+    # and reloads cleanly in a fresh DashboardService / worker config load.
+    from iqs_scan.workbench.workbench_store import WorkbenchStore
+    from iqs_scan.workbench.dashboard_service import DashboardService
+
+    persisted_db_bundles = WorkbenchStore(state_root).list_bundles()
+    assert new_bundle_id in persisted_db_bundles
+    reloaded_svc = DashboardService(root=tmp_path, config_path=config_path)
+    assert new_bundle_id in reloaded_svc.config["execution_bundles"]
 
     # Verify observability files exist, are valid JSON/JSONL, and leak ZERO paths or secrets
     status_path = state_root / "iqs-background-status.json"
@@ -1140,7 +1146,8 @@ def test_p1_2_execution_sealing_best_effort_delivery_and_failure_states(tmp_path
         assert events == ["preview", "start", "deliver"]
         assert comp["status"] == "delivery_pending"
         assert comp["delivered"] is False
-        assert "ENT_X" in bw.cooled_down_entities(state_root, now_utc=now_dt, cooldown_days=3)
+        # delivery_pending must NEVER enter 3-day cooldown so the next tick can finish delivery
+        assert "ENT_X" not in bw.cooled_down_entities(state_root, now_utc=now_dt, cooldown_days=3)
     elif scenario == "already_all_delivered_skips_start_and_deliver":
         assert events == ["preview"]
         assert comp["status"] == "completed"
@@ -1508,7 +1515,7 @@ def test_p2_4_status_cooldown_active_jobs_and_dynamic_windows_xml(tmp_path: Path
     (state_root / "iqs-background-runs.jsonl").write_text(
         json.dumps({
             "finished_at": "2026-12-16T08:00:00Z",
-            "companies": [{"entity_id": "ENT_COOLED", "status": "failed"}],
+            "companies": [{"entity_id": "ENT_COOLED", "status": "prepare_blocked"}],
         }) + "\n",
         encoding="utf-8",
     )
@@ -2175,7 +2182,7 @@ def test_stage_scoped_cooldown_and_release_invalidated_cached_skip(tmp_path: Pat
             "active_stage": "basic",
             "module_release_id": "modrel_old",
             "companies": [
-                {"entity_id": "ENT_A", "stage": "basic", "status": "failed"},
+                {"entity_id": "ENT_A", "stage": "basic", "status": "prepare_blocked"},
                 {"entity_id": "ENT_B", "stage": "basic", "status": "cached", "module_release_id": "modrel_old"},
             ],
         }
@@ -3131,21 +3138,39 @@ def test_tick_receipts_log_settled_spend_matching_monitor_and_keep_conservative_
     assert monitor["recent_ticks"][0]["today_spent_usd"] == monitor["today_spent_usd"]
     assert monitor["recent_ticks"][0]["today_reserved_usd"] == monitor["today_reserved_usd"]
 
-    # Conservative daily budget cap enforcement STILL accounts for all reservations:
-    # settled ($0.48931) + all reservations ($0.15) = $0.63931 >= cap ($0.60) -> stops cleanly!
+    # Daily budget cap enforcement uses committed_payg_micros = settled + reserved_payg:
+    # - $0-subscription models (MiniMax-M4, GLM-5.4) reserve $0.10 total, which is diagnostic ONLY
+    #   and MUST NOT trigger phantom daily_budget_cap_reached at cap=$0.60 ($0.48931 + $0.05 = $0.53931 < $0.60)!
+    # - True PAYG committed spend ($0.48931 + $0.05 = $0.53931) DOES trigger daily_budget_cap_reached at cap=$0.53!
     class OneCompanyOwner(FakeOwner):
         def universe_list(self, _u):
             return {"members": [{"entity_id": "ENT_CAP", "membership_status": "active"}]}
 
-    capped = bw.run_iqs_background_tick(
+    # At $0.60 cap: $0-sub reservations must NOT cause daily_budget_cap_reached
+    dry_not_capped = bw.run_iqs_background_tick(
         config_path,
         daily_usd_cap=0.60,
+        dry_run=True,
         iqs_root=ROOT,
         work_db_path=work_db,
         owner_factory=OneCompanyOwner,
         execution_factory=FakeExecution,
         batch_factory=FakeBatch,
-        prepare_factory=lambda _c: (_ for _ in ()).throw(AssertionError("must stop conservatively on committed cap")),
+        now_fn=lambda: now_dt,
+    )
+    assert dry_not_capped["stop_reason"] == "dry_run"
+    assert dry_not_capped["entity_ids"] == ["ENT_CAP"]
+
+    # At $0.53 cap: settled ($0.48931) + PAYG reserved ($0.05) = $0.53931 >= $0.53 -> stops cleanly!
+    capped = bw.run_iqs_background_tick(
+        config_path,
+        daily_usd_cap=0.53,
+        iqs_root=ROOT,
+        work_db_path=work_db,
+        owner_factory=OneCompanyOwner,
+        execution_factory=FakeExecution,
+        batch_factory=FakeBatch,
+        prepare_factory=lambda _c: (_ for _ in ()).throw(AssertionError("must stop on committed PAYG cap")),
         now_fn=lambda: now_dt,
     )
     assert capped["status"] == "daily_budget_cap_reached"

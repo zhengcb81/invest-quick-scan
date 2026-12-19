@@ -10,7 +10,8 @@ from iqs_scan.providers import model_config  # noqa: E402
 
 
 def test_minimax_model_is_canonical_and_single_sourced():
-    assert model_config.get("minimax")["model"] == "MiniMax-M3.1-Flash"
+    assert model_config.get("minimax")["model"] == "MiniMax-M4"
+    assert model_config.get("minimax_flash")["model"] == "MiniMax-M3.1-Flash"
     for path in (
         ROOT / "scripts/iqs_scan/execution/thin_scan.py",
         ROOT / "scripts/iqs_scan/experiments/batching_benchmark.py",
@@ -23,27 +24,28 @@ def test_minimax_model_is_canonical_and_single_sourced():
 
 def test_routes_preserve_existing_models_and_rates():
     routes = model_config.routes()
-    assert set(routes) == {"minimax", "glm", "mimo", "mimo_pro", "deepseek"}
+    assert set(routes) == {"minimax", "glm", "mimo_pro", "deepseek", "minimax_flash"}
     assert routes["deepseek"]["model"] == "deepseek-flash"
     assert routes["deepseek"]["endpoint"] == "https://api.deepseek.com/chat/completions"
+    assert routes["minimax"]["model"] == "MiniMax-M4"
     assert routes["minimax"]["key_env"] == "MINIMAX_API_KEY"
-    assert routes["minimax"]["input_rate"] == 0.6
+    assert routes["minimax"]["input_rate"] == 0.0
     assert routes["minimax"]["reasoning_effort"] == "low"
-    assert routes["glm"]["model"] == "glm-5.3-flash"
+    assert routes["glm"]["model"] == "glm-5.4"
     assert routes["glm"]["endpoint"] == "https://api.z.ai/api/coding/paas/v4/chat/completions"
     assert routes["glm"]["key_env"] == "ZAI_API_KEY"
-    assert routes["glm"]["reasoning_effort"] == "low"
-    assert routes["mimo"]["model"] == "mimo-v2.6-flash"
-    assert routes["mimo"]["thinking"] == "disabled"
+    assert routes["glm"]["reasoning_effort"] == "medium"
     assert routes["mimo_pro"]["model"] == "mimo-v2.6-pro"
+    assert routes["mimo_pro"]["thinking"] == "enabled"
+    assert routes["minimax_flash"]["model"] == "MiniMax-M3.1-Flash"
 
 
 def test_provider_profiles_match_the_model_config():
     profiles = json.loads((ROOT / "examples/provider-connectivity-profiles.json").read_text(encoding="utf-8"))
     minimax = [p for p in profiles["profiles"] if p["provider"] == "minimax"]
     assert minimax
-    expected = model_config.get("minimax")["model"]
-    assert {p["model"] for p in minimax} == {expected}
+    configured_minimax_models = {m["model"] for m in model_config.models() if m["provider"] == "minimax"}
+    assert {p["model"] for p in minimax} <= configured_minimax_models
 
 
 def test_unknown_model_id_is_rejected():

@@ -42,7 +42,17 @@ def ask_model(provider: dict, prompt: str, max_tokens: int = 1200, *, transport=
         marker = (payload or {}).get("error") if isinstance(payload, dict) else None
         return {"error": "model_timeout" if marker == "timeout" else "model_transport_error"}
     if status != 200 or not isinstance(payload, dict):
-        return {"error": f"model_http_{status}"}
+        result = {"error": f"model_http_{status}"}
+        if isinstance(payload, dict):
+            if payload.get("provider_error_code"):
+                result["provider_error_code"] = payload["provider_error_code"]
+            if payload.get("error_snippet"):
+                result["error_snippet"] = payload["error_snippet"]
+                if payload.get("http_error_class"):
+                    result["http_error_class"] = payload["http_error_class"]
+            elif payload.get("provider_error_code") and payload.get("http_error_class"):
+                result["http_error_class"] = payload["http_error_class"]
+        return result
     choices = payload.get("choices") or []
     if not choices:
         return {"error": "model_no_choice"}

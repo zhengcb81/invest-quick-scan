@@ -32,6 +32,7 @@ from ..foundation.api import (
     redacted_output_lines,
     register_process_log,
 )
+from ..providers.model_config import resolve_runtime_controls
 from . import dashboard_delivery
 from ._background_process import run_background, start_background
 from .dashboard_errors import DashboardExecutionError
@@ -45,6 +46,7 @@ from .dashboard_execution_registry import ExecutionBundleRegistry
 from .dashboard_execution_runtime import ExecutionRuntime
 from .dashboard_json import decode_owner_json, owner_refusal
 from .dashboard_locks import ControlBusyError, control_lock
+from .workbench_store import WorkbenchStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -151,10 +153,11 @@ def _process_created_after(pid, observed_at):
         return None
 
 
-_RECOVERY_FIELDS = ('entity_id', 'company', 'provider', 'confirmation_id', 'questions',
+_RECOVERY_FIELDS = ('entity_id', 'company', 'confirmation_id', 'questions',
     'manifest', 'identity_snapshot', 'c06_authority', 'owner_config', 'admission_config',
-    'inspection_request', 'shared_company_config', 'security_scope_id', 'runtime_dir',
+    'inspection_request', 'shared_company_config', 'security_scope_id',
     'native_work_selection', 'native_work_selection_sha256')
+_DYNAMIC_RUNTIME_FIELDS = frozenset({'runtime_dir', 'provider', 'pack_size', 'thinking', 'max_output_tokens'})
 _SCOPE_FIELDS = ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings')
 
 
@@ -164,6 +167,7 @@ class ExecutionGateway:
         self.__registry = _registry if _registry is not None else ExecutionBundleRegistry(self.config.get("bundles", {}))
         self.state_root = Path(self.config.get("state_root", REPO_ROOT / "runs/dashboard-execution"))
         self.__references = ExecutionReferenceStore(self.state_root, lambda bundle: bundle in self.__registry)
+        self.__store = WorkbenchStore(self.state_root)
         self.__runtime = _runtime if _runtime is not None else ExecutionRuntime()
         self._lock = self.__runtime.lock
         self._processes = self.__runtime.processes
@@ -190,10 +194,53 @@ class ExecutionGateway:
     def _select(self, payload, *, launching=False, recovery=False):
         return self.__registry.select(payload, launching=launching, recovery=recovery)
 
+    def _active_runtime_dir(self, bundle: dict | None = None, *, inspect_only: bool = False) -> Path:
+        """Always resolve active runtime_dir dynamically from current workspace config."""
+        if "runtime_dir" in self.config:
+            raw = self.config.get("runtime_dir") or ""
+        else:
+            prepare = self.config.get("prepare")
+            raw = prepare.get("runtime_dir") if isinstance(prepare, dict) else ""
+        if isinstance(raw, str) and raw:
+            return Path(raw)
+        if inspect_only and "runtime_dir" not in self.config and isinstance(bundle, dict):
+            adm = bundle.get("admission_config")
+            if isinstance(adm, str) and adm:
+                adm_parent = Path(adm).parent
+                if (adm_parent / "runtime").is_dir():
+                    return adm_parent / "runtime"
+                if adm_parent.is_dir():
+                    return adm_parent
+        return Path("")
+
+    def _active_runtime_controls(self, bundle: dict | None = None, *, recovery: bool = False) -> dict:
+        runtime = self._active_runtime_dir()
+        controls = resolve_runtime_controls(
+            self.config,
+            iqs_root=self.config.get("iqs_root", REPO_ROOT),
+            runtime_dir=str(runtime) if str(runtime) else "",
+        )
+        # Keep legacy/unit-test bundle provider only as fallback when active
+        # runtime config does not declare default_provider or enabled routes.
+        if not controls["provider"] and isinstance(bundle, dict):
+            legacy_prov = bundle.get("provider")
+            if isinstance(legacy_prov, str) and legacy_prov.strip():
+                controls["provider"] = legacy_prov.strip()
+        if not controls["provider"] and recovery:
+            controls["provider"] = "default"
+        return controls
+
+    def _persist_run_record(self, path: Path, record: dict) -> None:
+        self.__references.write(path, record)
+        try:
+            self.__store.upsert_run(record)
+        except Exception:
+            _LOGGER.debug("Optional workbench.sqlite run mirror failed for %s", record.get("run_id"), exc_info=True)
+
     def _deployment(self, bundle, *, recovery=False, inspect_only=False):
         missing = []
         root = Path(self.config.get("stockqa_root", ""))
-        runtime = Path(bundle.get("runtime_dir", self.config.get("runtime_dir", "")))
+        runtime = self._active_runtime_dir(bundle, inspect_only=inspect_only)
         if not root.is_absolute() or not (root / "main_with_llm.py").is_file():
             missing.append("stockqa_root")
         if not runtime.is_absolute() or not runtime.is_dir():
@@ -206,7 +253,7 @@ class ExecutionGateway:
             path = Path(bundle.get(field, ""))
             if not path.is_absolute() or not path.is_file():
                 missing.append(field)
-        for field in (("entity_id",) if inspect_only else ("entity_id", "company", "provider")):
+        for field in (("entity_id",) if inspect_only else ("entity_id", "company")):
             if not isinstance(bundle.get(field), str) or not bundle[field].strip():
                 missing.append(field)
         if not inspect_only:
@@ -217,13 +264,19 @@ class ExecutionGateway:
                     missing.append("native_work_selection")
             elif not bundle.get("confirmation_id"):
                 missing.append("original_work_locator")
-        if not recovery and not (runtime / "llm_apis.json").is_file():
-            missing.append("runtime_llm_config")
+        controls = self._active_runtime_controls(bundle, recovery=recovery)
+        if not inspect_only and not recovery and not controls["provider"]:
+            missing.append("provider")
         configured = self.config.get("model_policy_path")
-        if not recovery and configured and Path(configured).resolve() != (runtime / "llm_apis.json").resolve():
-            missing.append("model_policy_runtime_mismatch")
-        pack, tokens = bundle.get("pack_size", 1), bundle.get("max_output_tokens", 8192)
-        if not recovery and (type(pack) is not int or not 1 <= pack <= 30 or type(tokens) is not int or not 1 <= tokens <= 32768 or type(bundle.get("thinking", True)) is not bool):
+        has_runtime_policy = (
+            (runtime.is_absolute() and (runtime / "llm_apis.json").is_file())
+            or (runtime.is_absolute() and (runtime / "model_routing.json").is_file())
+            or (isinstance(configured, str) and configured and Path(configured).is_absolute() and Path(configured).is_file())
+        )
+        if not recovery and not has_runtime_policy:
+            missing.append("runtime_llm_config")
+        pack, tokens, thinking = controls["pack_size"], controls["max_output_tokens"], controls["thinking"]
+        if not recovery and (type(pack) is not int or not 1 <= pack <= 30 or type(tokens) is not int or not 1 <= tokens <= 32768 or type(thinking) is not bool):
             missing.append("generation_controls")
         if not recovery and 'work_lease_seconds' in bundle and (type(bundle['work_lease_seconds']) is not int
                 or not 1 <= bundle['work_lease_seconds'] <= 86400):
@@ -259,9 +312,7 @@ class ExecutionGateway:
             missing.append('shared_company_config')
         return root, runtime, admission, sorted(set(missing))
 
-    def _fingerprint(self, bundle, *, execution=False):
-        if not execution:
-            bundle = {key: bundle[key] for key in _RECOVERY_FIELDS if key in bundle}
+    def _hash_bundle_inputs(self, bundle):
         inputs = {}
         for name in ("questions", "manifest", "identity_snapshot", "c06_authority", "owner_config", "admission_config", "inspection_request", "search_policy", "shared_company_config", "native_work_selection"):
             if name in bundle:
@@ -270,7 +321,29 @@ class ExecutionGateway:
                     inputs[name] = hashlib.sha256(raw).hexdigest()
                 except (OSError, TypeError):
                     inputs[name] = "unavailable"
-        return execution_json_digest({"registration": bundle, "input_bytes": inputs})
+        return inputs
+
+    def _fingerprint_pair(self, bundle, *, include_execution=True):
+        """Read input files ONCE to derive both recovery and execution fingerprints."""
+        recovery_reg = {key: bundle[key] for key in _RECOVERY_FIELDS if key in bundle}
+        if include_execution:
+            exec_reg = {key: value for key, value in bundle.items() if key not in _DYNAMIC_RUNTIME_FIELDS}
+            inputs = self._hash_bundle_inputs(exec_reg)
+            recovery_inputs = {k: v for k, v in inputs.items() if k in recovery_reg}
+            recovery_fp = execution_json_digest({"registration": recovery_reg, "input_bytes": recovery_inputs})
+            exec_fp = execution_json_digest({"registration": exec_reg, "input_bytes": inputs})
+            return recovery_fp, exec_fp
+        recovery_inputs = self._hash_bundle_inputs(recovery_reg)
+        recovery_fp = execution_json_digest({"registration": recovery_reg, "input_bytes": recovery_inputs})
+        return recovery_fp, recovery_fp
+
+    def _fingerprint(self, bundle, *, execution=False):
+        if not execution:
+            reg = {key: bundle[key] for key in _RECOVERY_FIELDS if key in bundle}
+        else:
+            reg = {key: value for key, value in bundle.items() if key not in _DYNAMIC_RUNTIME_FIELDS}
+        inputs = self._hash_bundle_inputs(reg)
+        return execution_json_digest({"registration": reg, "input_bytes": inputs})
 
     def _environment(self, root, *, paid=False, record=None):
         env = dict(os.environ)
@@ -503,13 +576,13 @@ class ExecutionGateway:
         return {**bundle, **frozen}
 
     @operation_scope()
-    def preview(self, payload, *, read_only=False, _record=None):
+    def preview(self, payload, *, read_only=False, _record=None, _fingerprint=None):
         key, registered = self._select(payload, recovery=True)
         if _record is None:
             key, bundle, _record = self._registration_context(key)
         else:
             bundle = self._recovery_bundle(_record, registered)
-        fingerprint = _record.get('bundle_fingerprint') if isinstance(_record, dict) else None
+        fingerprint = _record.get('bundle_fingerprint') if isinstance(_record, dict) else _fingerprint
         grouping = {name: bundle[name] for name in _SCOPE_FIELDS if name in bundle}
         root, runtime, admission, missing = self._deployment(bundle, recovery=True, inspect_only=True)
         readonly = False
@@ -548,15 +621,26 @@ class ExecutionGateway:
                 "notice": ("仅恢复原已付结果；保留原登记和响应校验，不派发模型请求。" if readonly else
                            "预览只读取原工作；StockQA 仅在实际发送时按配置核算，新旧作业不会重复发送。")}
 
-    def _execution_preflight(self, key, *, record=None):
+    def _execution_preflight(self, key, *, record=None, precomputed_preview=None, precomputed_fingerprint=None):
         """Classify the original scope before snapshotting this operation's inputs."""
-        preview = self.preview({'bundle_id': key}, _record=record)
+        if precomputed_preview is not None:
+            preview = precomputed_preview
+        elif record is None and precomputed_fingerprint is None:
+            preview = self.preview({'bundle_id': key})
+        else:
+            try:
+                preview = self.preview({'bundle_id': key}, _record=record, _fingerprint=precomputed_fingerprint)
+            except TypeError:
+                preview = self.preview({'bundle_id': key}, _record=record)
         _, registered = self._select({'bundle_id': key}, recovery=True)
         bundle = self._recovery_bundle(record, registered) if record is not None else registered
         if not preview['can_start']:
             return preview, None, bundle
-        recovery = preview['readonly_recovery']
-        snapshot = self._fingerprint(bundle, execution=not recovery)
+        recovery = preview.get('readonly_recovery') is True
+        if recovery and precomputed_fingerprint is not None:
+            snapshot = precomputed_fingerprint
+        else:
+            snapshot = self._fingerprint(bundle, execution=not recovery)
         return preview, snapshot, bundle
 
     def catalog(self):
@@ -667,9 +751,10 @@ class ExecutionGateway:
         return {"protocol": "iqs.dashboard_process_references/1.0.0", "tasks": values, 'total': total,
                 'offset': offset, 'limit': limit, 'next_offset': offset+limit if offset+limit < total else None, "API_requests": 0}
 
-    def _command(self, bundle, root, output, *, recovery=False):
+    def _command(self, bundle, root, output, *, recovery=False, controls=None):
+        resolved_controls = controls if controls is not None else self._active_runtime_controls(bundle, recovery=recovery)
         command = [str(self.config.get("stockqa_python", sys.executable)), "-B", "-X", "utf8", str(root / "main_with_llm.py")]
-        flags = {"company": "company", "entity_id": "entity-id", "provider": "provider", "questions": "config", "identity_snapshot": "identity-snapshot",
+        flags = {"company": "company", "entity_id": "entity-id", "questions": "config", "identity_snapshot": "identity-snapshot",
                  "manifest": "question-manifest", "c06_authority": "c06-authority", "owner_config": "quick-scan-owner-config",
                  "admission_config": "refresh-admission-config"}
         if bundle.get("native_work_selection"):
@@ -678,12 +763,13 @@ class ExecutionGateway:
             flags["confirmation_id"] = "refresh-confirmation-id"
         for field, flag in flags.items():
             command.extend(["--" + flag, str(bundle[field])])
+        command.extend(["--provider", str(resolved_controls["provider"])])
         command.extend(["--require-search", "--output", str(output)])
         if recovery:
             command.extend(['--seal-deliveries', '--recover-checkpoints'])
         if not recovery:
-            command.extend(["--question-pack-size", str(bundle.get("pack_size", 1)),
-                "--thinking-enabled", str(bundle.get("thinking", True)).lower(), "--max-output-tokens", str(bundle.get("max_output_tokens", 8192))])
+            command.extend(["--question-pack-size", str(resolved_controls["pack_size"]),
+                "--thinking-enabled", str(resolved_controls["thinking"]).lower(), "--max-output-tokens", str(resolved_controls["max_output_tokens"])])
         if not recovery and 'work_lease_seconds' in bundle:
             command.extend(['--work-lease-seconds', str(bundle['work_lease_seconds'])])
         if not recovery and bundle.get("search_policy"):
@@ -760,7 +846,7 @@ class ExecutionGateway:
         return {"status": "attached", "run": record, "process_started": False, "paid_dispatch_started": None}
 
     @operation_scope()
-    def start(self, payload):
+    def start(self, payload, *, _preview=None):
         selection = dict(payload) if isinstance(payload, dict) else payload
         expected = selection.pop('bundle_fingerprint', None) if isinstance(selection, dict) else None
         try:
@@ -775,10 +861,22 @@ class ExecutionGateway:
         fingerprint = self._fingerprint(bundle)
         if expected is not None and expected != fingerprint:
             raise DashboardExecutionError('bundle_changed', '命令绑定的登记执行包已变化。', 409, prelaunch_not_started=True)
+        usable_preview = (
+            _preview
+            if isinstance(_preview, dict)
+            and _preview.get("bundle_id") == key
+            and _preview.get("bundle_fingerprint") == fingerprint
+            and isinstance(_preview.get("can_start"), bool)
+            else None
+        )
         # Original owner I/O is read-only here. Serialize only the subsequent
         # reference check and launch publication, so another company can progress.
         try:
-            preview, snapshot, bundle = self._execution_preflight(key)
+            preview, snapshot, bundle = self._execution_preflight(
+                key,
+                precomputed_preview=usable_preview,
+                precomputed_fingerprint=fingerprint,
+            )
         except DashboardExecutionError as exc:
             exc.prelaunch_not_started = True
             raise
@@ -792,12 +890,15 @@ class ExecutionGateway:
                     raise DashboardExecutionError("execution_not_ready", "执行前置未满足", 409, preview,prelaunch_not_started=True)
                 recovery = preview['readonly_recovery']
                 current = self.__registry.bundle(key)
-                if (not isinstance(current, dict) or preview.get('bundle_fingerprint') != fingerprint
-                        or self._fingerprint(current) != fingerprint
-                        or self._fingerprint(current, execution=not recovery) != snapshot):
+                if not isinstance(current, dict) or preview.get('bundle_fingerprint') != fingerprint:
+                    raise DashboardExecutionError('bundle_changed', '执行输入在本次检查期间改变，请重新读取当前执行包',
+                        409, preview, prelaunch_not_started=True)
+                current_fp, current_exec_fp = self._fingerprint_pair(current, include_execution=not recovery)
+                if current_fp != fingerprint or current_exec_fp != snapshot:
                     raise DashboardExecutionError('bundle_changed', '执行输入在本次检查期间改变，请重新读取当前执行包',
                         409, preview, prelaunch_not_started=True)
                 root, runtime, _, _ = self._deployment(bundle, recovery=recovery)
+                controls = self._active_runtime_controls(bundle, recovery=recovery)
                 run_id = "run-" + uuid.uuid4().hex
                 folder = self.state_root / run_id
                 folder.mkdir()
@@ -806,28 +907,35 @@ class ExecutionGateway:
                           "process_state": "starting", "launcher_state": "running", "launch_attempt": 1,
                           "pause_scope": "company_boundary", "work_completion_authoritative": False,
                           "result_path": str(folder / "result.json"), "log_path": str(folder / "process.log")}
-                record['recovery_inputs'] = {field: (str(runtime) if field == 'runtime_dir' else bundle.get(field))
-                                             for field in _RECOVERY_FIELDS}
+                record['recovery_inputs'] = {field: bundle.get(field) for field in _RECOVERY_FIELDS}
                 record['recovery_inputs'].update({field: bundle[field] for field in _SCOPE_FIELDS if field in bundle})
+                record['execution_provenance'] = {
+                    'runtime_dir': str(runtime),
+                    'model_policy_path': controls.get('model_policy_path') or None,
+                    'provider': controls.get('provider') or None,
+                    'pack_size': controls.get('pack_size'),
+                    'thinking': controls.get('thinking'),
+                    'max_output_tokens': controls.get('max_output_tokens'),
+                }
                 if recovery:
                     record['operation'] = 'seal'
                 path = self.state_root / (run_id + ".json")
                 child_env = self._environment(root, paid=not recovery, record=record)
-                self.__references.write(path, record)  # A crash now requires inspection, never blind resend.
+                self._persist_run_record(path, record)  # A crash now requires inspection, never blind resend.
                 try:
-                    process = start_background(self._command(bundle, root, folder / "result.json", recovery=recovery), cwd=runtime,
+                    process = start_background(self._command(bundle, root, folder / "result.json", recovery=recovery, controls=controls), cwd=runtime,
                         env=child_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 except OSError as exc:
                     diagnostic = self._failed_launch(exc, record)
                     record.update(process_state="launch_failed", finished_at=_now(), exit_code=None,
                                   failure_diagnostic=diagnostic)
-                    self.__references.write(path, record)
+                    self._persist_run_record(path, record)
                     raise DashboardExecutionError("launch_failed", "本机无法启动原执行器；请检查部署", 503,
                         {"failure_diagnostic": diagnostic}, prelaunch_not_started=True) from exc
                 record.update(process_state="running", pid=process.pid)
                 self._processes[run_id] = process
                 try:
-                    self.__references.write(path, record)
+                    self._persist_run_record(path, record)
                 finally:
                     threading.Thread(target=self._finish, args=(process, path, record), daemon=True).start()
                 return {"status": "started", "run": record, "process_started": True, "paid_dispatch_started": False if recovery else None}
@@ -926,7 +1034,7 @@ class ExecutionGateway:
                                 known_failure = (record.get('process_state') == 'process_exited'
                                     and type(record.get('exit_code')) is int and record['exit_code'] != 0)
                                 record['launcher_state'] = 'paused' if known_failure or record.get('operation') == 'seal' or current.get('launcher_state') == 'draining' else current.get('launcher_state', 'running')
-                                self.__references.write(path, record)
+                                self._persist_run_record(path, record)
                             break
                         except DashboardExecutionError as error:
                             if error.code != 'launch_in_progress' or attempt == 199:
@@ -962,6 +1070,7 @@ class ExecutionGateway:
                     return {'status': 'attached', 'run': record, 'process_started': False,
                         'paid_dispatch_started': False, 'API_requests': 0}
                 root, runtime = self._seal_preflight(record, bundle)
+                controls = self._active_runtime_controls(bundle, recovery=True)
                 attempt = record.get('launch_attempt', 1) + 1
                 record.setdefault('original_result_path', record['result_path'])
                 launched_at = _now()
@@ -970,19 +1079,19 @@ class ExecutionGateway:
                     log_path=str(self.state_root / run_id / f'process-seal-{attempt}.log'),
                     process_state='starting', launcher_state='running')
                 child_env = self._environment(root, paid=False, record=record)
-                self.__references.write(path, record)
+                self._persist_run_record(path, record)
                 try:
-                    process = start_background(self._command(bundle, root, record['result_path'], recovery=True),
+                    process = start_background(self._command(bundle, root, record['result_path'], recovery=True, controls=controls),
                         cwd=runtime, env=child_env, stdout=subprocess.PIPE,
                         stderr=subprocess.STDOUT)
                 except OSError as error:
                     diagnostic = self._failed_launch(error, record)
                     record.update(process_state='launch_failed', launcher_state='paused', failure_diagnostic=diagnostic)
-                    self.__references.write(path, record)
+                    self._persist_run_record(path, record)
                     raise DashboardExecutionError('launch_failed', '无法启动原回答恢复进程。', 503,
                                                   {'failure_diagnostic': diagnostic}) from error
                 record.update(process_state='running', pid=process.pid)
-                self.__references.write(path, record)
+                self._persist_run_record(path, record)
                 self._processes[run_id] = process
                 threading.Thread(target=self._finish, args=(process, path, record), daemon=True).start()
                 return {'status': 'started', 'run': record, 'process_started': True,
@@ -1003,13 +1112,13 @@ class ExecutionGateway:
                 record.update(process_state='observed_stopped', launcher_state='retired', retirement=proof,
                     work_completion_authoritative=False,
                     completion_notice='仅确认旧启动已停止；原工作、答案、费用和权限未改变。新执行仍须原同scope准备。')
-                self.__references.write(path, record)
+                self._persist_run_record(path, record)
                 return {'status': 'retired', 'run': record, 'process_started': False, 'API_requests': 0,
                     'owner_database_writes': 0, 'paid_dispatch_started': False}
             if action == "pause":
                 state = "draining" if record["process_state"] in {"running", "starting"} else "paused"
                 record.update(launcher_state=state, pause_scope="company_boundary", pause_requested_at=_now())
-                self.__references.write(path, record)
+                self._persist_run_record(path, record)
                 return {"run": record, "state": state, "pause_scope": "company_boundary", "process_started": False,
                         "notice": "停止本次启动的后续公司派发；当前公司的在途调用继续安全完成"}
             if action == "resume":
@@ -1031,6 +1140,7 @@ class ExecutionGateway:
                 if evidence not in {'known_local_exit', 'original_checkpoints_only', 'absent', 'original_pid_reused'}:
                     raise DashboardExecutionError("original_process_unknown", "未能确认原进程已不存在；仅允许原检查点的只读恢复", 409)
                 root, runtime, _, _ = self._deployment(bundle, recovery=recovery)
+                controls = self._active_runtime_controls(bundle, recovery=recovery)
                 attempt = record.get("launch_attempt", 1) + 1
                 if evidence in {'absent', 'original_pid_reused'}:
                     record['recovered_process_observation'] = {'pid': record['pid'],
@@ -1038,25 +1148,33 @@ class ExecutionGateway:
                 record.update(launch_attempt=attempt, result_path=str(self.state_root / run_id / f"result-{attempt}.json"),
                               log_path=str(self.state_root / run_id / f"process-{attempt}.log"), process_state="starting",
                               launcher_state="running", resumed_at=_now())
+                record['execution_provenance'] = {
+                    'runtime_dir': str(runtime),
+                    'model_policy_path': controls.get('model_policy_path') or None,
+                    'provider': controls.get('provider') or None,
+                    'pack_size': controls.get('pack_size'),
+                    'thinking': controls.get('thinking'),
+                    'max_output_tokens': controls.get('max_output_tokens'),
+                }
                 if recovery:
                     record['operation'] = 'seal'
                 else:
                     record.pop('operation', None)  # A normal native resume may send.
                 child_env = self._environment(root, paid=not recovery, record=record)
-                self.__references.write(path, record)
+                self._persist_run_record(path, record)
                 try:
-                    process = start_background(self._command(bundle, root, record["result_path"], recovery=recovery), cwd=runtime,
+                    process = start_background(self._command(bundle, root, record["result_path"], recovery=recovery, controls=controls), cwd=runtime,
                         env=child_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 except OSError as error:
                     diagnostic = self._failed_launch(error, record)
                     record.update(process_state="launch_failed", launcher_state="paused", failure_diagnostic=diagnostic)
-                    self.__references.write(path, record)
+                    self._persist_run_record(path, record)
                     raise DashboardExecutionError("launch_failed", "无法恢复原执行器", 503,
                                                   {"failure_diagnostic": diagnostic}) from error
                 record.update(process_state="running", pid=process.pid)
                 self._processes[run_id] = process
                 try:
-                    self.__references.write(path, record)
+                    self._persist_run_record(path, record)
                 finally:
                     threading.Thread(target=self._finish, args=(process, path, record), daemon=True).start()
                 return {"run": record, "state": "running", "process_started": True, "paid_dispatch_started": False if recovery else None,
@@ -1097,11 +1215,13 @@ class ExecutionGateway:
 
     def _settings_path(self):
         path = Path(self.config.get("model_policy_path", ""))
-        runtime = Path(self.config.get("runtime_dir", ""))
+        runtime = self._active_runtime_dir()
         root = Path(self.config.get("stockqa_root", ""))
-        if (not path.is_absolute() or not path.is_file()
-            or path.resolve() != (runtime / "llm_apis.json").resolve()
-            or not root.is_absolute() or not root.is_dir()):
+        if (not path.is_absolute() or not path.is_file()) and runtime.is_absolute():
+            candidate = runtime / "llm_apis.json"
+            if candidate.is_file():
+                path = candidate
+        if not path.is_absolute() or not path.is_file() or not root.is_absolute() or not root.is_dir():
             raise DashboardExecutionError("model_policy_unconfigured", "尚未指定原StockQA运行配置；不会另存第二份策略", 409)
         return path, root
 

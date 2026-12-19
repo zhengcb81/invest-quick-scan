@@ -35,6 +35,7 @@ from iqs_scan import REPO_ROOT
 
 from ..foundation import module_contract as _module_contract
 from ..foundation.api import atomic_write_json
+from ..providers.model_config import load_zero_cost_models
 from ..questions import api as _questions_api
 from ..questions import module_registry as _module_registry
 from ..questions import question_sets as _question_sets
@@ -46,6 +47,8 @@ from .dashboard_locks import ControlBusyError, control_lock
 from .dashboard_owner import OwnerGateway
 from .dashboard_prepare import PrepareGateway
 from .dashboard_service import DashboardService
+from .iqs_queries import read_latest_entity_observations_cached
+from .workbench_store import WorkbenchStore
 
 __all__ = [
     "CLEAN_EXIT_STATUSES",
@@ -90,6 +93,7 @@ DEFAULT_STAGE = "auto"
 STAGE_ORDER = ("basic", "specialized", "facts")
 VALID_STAGES = ("auto", *STAGE_ORDER)
 DEFAULT_FACTS_BATCH_SIZE = 30
+DEFAULT_STALE_JOB_TTL_SECONDS = 1800.0
 USD_MICROS = 1_000_000
 
 CLEAN_EXIT_STATUSES = frozenset({
@@ -113,14 +117,69 @@ _RESERVED_BUDGET_STATUSES = (
     "response_unpriced",
     "failure_unpriced",
 )
-_HARD_FAILURE_STATUSES = frozenset({
-    "failed",
-    "prepare_failed",
+# Split failure cooldown categories:
+# - permanent entity/data blocks use full cooldown_days (default 3 days)
+# - transient infra/rate-limit/timeout/config errors use short exponential backoff (5m -> 30m -> 2h)
+# - delivery_pending / timed_out / daily_budget_cap_reached NEVER enter cooldown
+_PERMANENT_BLOCK_STATUSES = frozenset({
     "prepare_blocked",
-    "execution_failed",
-    "delivery_pending",
     "blocked",
 })
+_TRANSIENT_FAILURE_STATUSES = frozenset({
+    "failed",
+    "prepare_failed",
+    "execution_failed",
+})
+_NON_COOLDOWN_STATUSES = frozenset({
+    "delivery_pending",
+    "timed_out",
+    "daily_budget_cap_reached",
+})
+_HARD_FAILURE_STATUSES = _PERMANENT_BLOCK_STATUSES | _TRANSIENT_FAILURE_STATUSES
+_TRANSIENT_BACKOFF_SECONDS: tuple[int, ...] = (300, 1800, 7200)
+_PERMANENT_BLOCK_ERROR_CODES = frozenset({
+    "entity_not_found",
+    "entity_missing",
+    "identity_unresolved",
+    "no_active_security",
+    "delisted",
+    "security_selection_required",
+    "subject_selection_required",
+    "subject_authority_missing",
+    "subject_not_found",
+    "routing_profile_missing",
+    "preparation_blocked",
+    "no_questions_applicable",
+})
+_TRANSIENT_ERROR_HINTS = (
+    "timeout",
+    "timed_out",
+    "rate_limit",
+    "429",
+    "500",
+    "502",
+    "503",
+    "504",
+    "connection",
+    "network",
+    "dns",
+    "transport",
+    "http_",
+    "child_exit",
+    "launch_failed",
+    "needs_original_inspection",
+    "config",
+    "mismatch",
+    "busy",
+    "lock",
+    "budget",
+    "model_",
+    "provider_",
+    "execution_",
+    "prepare_failed",
+    "delivery_",
+    "worker_error",
+)
 _SUCCESS_STATUSES = frozenset({"completed", "cached", "delivered"})
 _COMPLETED_FIELD_STATUSES = frozenset({
     "scored",
@@ -378,68 +437,12 @@ def read_latest_entity_observations(
 ) -> dict[str, dict[str, dict[str, Any]]] | None:
     """Read the latest terminal observation per ``(entity_id, question_id)`` strictly read-only.
 
-    Returns ``None`` cleanly when ``scan_observations.sqlite`` does not exist or
-    lacks ``quick_scan_observation`` so synthetic/in-memory callers fall back to
-    ``owner.coverage()`` / ``owner.search()``.
+    Uses the shared mtime/WAL-cached SQL ``ROW_NUMBER()`` query helper so
+    repeated reads avoid full-table Python JSON scans. Returns ``None`` cleanly
+    when ``scan_observations.sqlite`` does not exist or lacks
+    ``quick_scan_observation``.
     """
-    if not obs_db_path:
-        return None
-    path = Path(obs_db_path)
-    if not path.is_file():
-        return None
-    placeholders = ",".join("?" for _ in _COMPLETED_FIELD_STATUSES)
-    conn = _open_readonly_sqlite(path)
-    with contextlib.closing(conn):
-        has_table = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quick_scan_observation'"
-        ).fetchone()
-        if has_table is None:
-            return None
-        rows = conn.execute(
-            "SELECT entity_id, question_id, observed_at, answer_status, payload_json "
-            "FROM quick_scan_observation "
-            f"WHERE answer_status IN ({placeholders})",
-            sorted(_COMPLETED_FIELD_STATUSES),
-        ).fetchall()
-
-    latest: dict[str, dict[str, dict[str, Any]]] = {}
-    for entity_id, question_id, observed_raw, answer_status, payload_raw in rows:
-        if not isinstance(entity_id, str) or not entity_id or not isinstance(question_id, str) or not question_id:
-            continue
-        obs_dt = _parse_utc_timestamp(observed_raw)
-        if obs_dt is None:
-            continue
-        entity_map = latest.setdefault(entity_id, {})
-        prev = entity_map.get(question_id)
-        if prev is not None and prev["observed_at"] >= obs_dt:
-            continue
-        def_sha: str | None = None
-        sem_sha: str | None = None
-        pkg_id: str | None = None
-        rel_id: str | None = None
-        if isinstance(payload_raw, str) and payload_raw:
-            try:
-                payload = json.loads(payload_raw)
-            except ValueError:
-                payload = None
-            if isinstance(payload, Mapping):
-                raw_def = payload.get("question_definition_sha256")
-                raw_sem = payload.get("question_semantic_sha256")
-                raw_pkg = payload.get("module_package_id")
-                raw_rel = payload.get("module_release_id")
-                def_sha = raw_def if isinstance(raw_def, str) and raw_def else None
-                sem_sha = raw_sem if isinstance(raw_sem, str) and raw_sem else None
-                pkg_id = raw_pkg if isinstance(raw_pkg, str) and raw_pkg else None
-                rel_id = raw_rel if isinstance(raw_rel, str) and raw_rel else None
-        entity_map[question_id] = {
-            "observed_at": obs_dt,
-            "answer_status": str(answer_status),
-            "definition_sha256": def_sha,
-            "semantic_sha256": sem_sha,
-            "module_package_id": pkg_id,
-            "module_release_id": rel_id,
-        }
-    return latest
+    return read_latest_entity_observations_cached(obs_db_path)
 
 
 def _default_basic_profile() -> dict[str, Any]:
@@ -850,41 +853,11 @@ def _load_zero_cost_models(
     iqs_root: Path,
     config: Mapping[str, Any],
 ) -> frozenset[tuple[str, str]]:
-    """Return ``(provider_lower, model_lower)`` pairs configured at $0/token (subscription)."""
-    candidates: list[Path] = []
-    raw_policy = config.get("model_policy_path")
-    if isinstance(raw_policy, str) and raw_policy.strip():
-        candidates.append(Path(raw_policy.strip()))
-    candidates.append(iqs_root / "config" / "models.json")
+    """Return ``(provider_lower, model_lower)`` pairs configured at $0/token (subscription).
 
-    found: set[tuple[str, str]] = set()
-    for path in candidates:
-        doc = _read_json_if_file(path)
-        models_list = doc.get("models") if isinstance(doc, Mapping) else None
-        if not isinstance(models_list, list):
-            continue
-        for entry in models_list:
-            if not isinstance(entry, Mapping):
-                continue
-            in_rate = entry.get("input_rate")
-            out_rate = entry.get("output_rate")
-            cache_rate = entry.get("cache_rate", 0.0)
-            if (
-                isinstance(in_rate, (int, float))
-                and not isinstance(in_rate, bool)
-                and isinstance(out_rate, (int, float))
-                and not isinstance(out_rate, bool)
-                and isinstance(cache_rate, (int, float))
-                and not isinstance(cache_rate, bool)
-                and float(in_rate) == 0.0
-                and float(out_rate) == 0.0
-                and float(cache_rate) == 0.0
-            ):
-                prov = str(entry.get("provider") or "").strip().lower()
-                mod = str(entry.get("model") or "").strip().lower()
-                if prov and mod:
-                    found.add((prov, mod))
-    return frozenset(found)
+    Delegates to the single shared canonical helper in ``iqs_scan.providers.model_config``.
+    """
+    return load_zero_cost_models(iqs_root, config)
 
 
 def read_work_db_daily_utc_spend_breakdown(
@@ -899,11 +872,14 @@ def read_work_db_daily_utc_spend_breakdown(
     - ``settled_micros`` sums only settled ``actual_cost_micros`` (matching
       ``dashboard_iqs_insights.read_background_monitor`` ``today_spent_usd`` so
       tick receipts never spike/drop backward from $0-subscription reservations).
-    - ``reserved_micros`` sums all active/uncertain/unpriced ``reserved_cost_micros``.
+    - ``reserved_micros`` sums all active/uncertain/unpriced ``reserved_cost_micros``
+      strictly for diagnostic visibility.
     - ``reserved_payg_micros`` excludes ``zero_cost_models`` reservations
       (matching ``read_background_monitor`` ``today_reserved_usd``).
-    - ``committed_micros`` equals ``settled_micros + reserved_micros`` for
-      conservative daily budget cap enforcement.
+    - ``committed_payg_micros`` equals ``settled_micros + reserved_payg_micros``
+      and is used for daily budget cap gating so $0-subscription models
+      (e.g. MiniMax-M4, GLM-5.4) never trigger phantom ``daily_budget_cap_reached``.
+    - ``committed_micros`` equals ``settled_micros + reserved_micros`` (diagnostic total).
 
     Fails closed (re-raising ``sqlite3.Error``) if an existing database cannot
     be opened or queried.
@@ -912,6 +888,7 @@ def read_work_db_daily_utc_spend_breakdown(
         "settled_micros": 0,
         "reserved_micros": 0,
         "reserved_payg_micros": 0,
+        "committed_payg_micros": 0,
         "committed_micros": 0,
     }
     if not work_db_path:
@@ -993,6 +970,7 @@ def read_work_db_daily_utc_spend_breakdown(
         "settled_micros": settled_micros,
         "reserved_micros": reserved_micros,
         "reserved_payg_micros": reserved_payg_micros,
+        "committed_payg_micros": settled_micros + reserved_payg_micros,
         "committed_micros": settled_micros + reserved_micros,
     }
 
@@ -1002,19 +980,22 @@ def read_work_db_daily_utc_spend_micros(
     *,
     now_epoch: float | None = None,
     currency: str = "USD",
+    zero_cost_models: frozenset[tuple[str, str]] = frozenset(),
 ) -> int:
-    """Read today's conservative UTC spend (settled + reserved) in micro-USD strictly read-only.
+    """Read today's committed PAYG UTC spend (settled + PAYG reserved) in micro-USD strictly read-only.
 
-    Returns ``0`` cleanly ONLY when the database file does not exist or when a
-    fresh empty database lacks ``quick_scan_budget_attempt``. Fails closed
-    (re-raising ``sqlite3.Error``) if an existing database cannot be opened or
-    queried, so a corrupt/locked ledger can never bypass ``daily_usd_cap``.
+    Excludes ``zero_cost_models`` reservations so $0-subscription models never
+    trigger phantom daily cap exhaustion. Returns ``0`` cleanly ONLY when the
+    database file does not exist or lacks ``quick_scan_budget_attempt``. Fails
+    closed (re-raising ``sqlite3.Error``) if an existing database cannot be
+    opened or queried, so a corrupt/locked ledger can never bypass ``daily_usd_cap``.
     """
     return read_work_db_daily_utc_spend_breakdown(
         work_db_path,
         now_epoch=now_epoch,
         currency=currency,
-    )["committed_micros"]
+        zero_cost_models=zero_cost_models,
+    )["committed_payg_micros"]
 
 
 def read_unfinished_entity_cutoffs(
@@ -1149,34 +1130,140 @@ def _sanitize_active_task(task: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+def _is_pid_alive(pid: int) -> bool | None:
+    """Return True if process ``pid`` is alive, False if positively dead, None if indeterminate."""
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return None
+    if os.name == "nt":
+        try:
+            import ctypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(0x1000, False, int(pid))
+            if not handle:
+                err = ctypes.get_last_error()
+                if err == 5:  # ERROR_ACCESS_DENIED -> process exists
+                    return True
+                if err == 87:  # ERROR_INVALID_PARAMETER -> PID does not exist
+                    return False
+                return None
+            try:
+                exit_code = ctypes.c_ulong()
+                ok = kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+                if not ok:
+                    return None
+                return exit_code.value == 259  # STILL_ACTIVE
+            finally:
+                kernel32.CloseHandle(handle)
+        except Exception:
+            return None
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return None
+
+
+def _extract_job_entity_id(doc: Mapping[str, Any]) -> str | None:
+    for candidate in (
+        doc.get("entity_id"),
+        doc.get("selection", {}).get("entity_id") if isinstance(doc.get("selection"), Mapping) else None,
+        doc.get("request", {}).get("entity_id") if isinstance(doc.get("request"), Mapping) else None,
+    ):
+        if isinstance(candidate, str) and candidate.strip():
+            return candidate.strip()
+    return None
+
+
+def _extract_job_timestamp_epoch(doc: Mapping[str, Any], fallback_mtime: float) -> float:
+    for field in ("updated_at", "heartbeat_at", "started_at", "created_at"):
+        raw = doc.get(field)
+        if isinstance(raw, (int, float)) and not isinstance(raw, bool) and math.isfinite(raw):
+            return float(raw)
+        parsed = _parse_utc_timestamp(raw)
+        if parsed is not None:
+            return parsed.timestamp()
+    return fallback_mtime
+
+
 def _scan_active_job_files(
     directory: Path,
     *,
     pattern: str,
     active_states: frozenset[str],
+    now_epoch: float | None = None,
+    stale_ttl_seconds: float = DEFAULT_STALE_JOB_TTL_SECONDS,
 ) -> list[dict[str, Any]]:
-    """Read-only scan for active preparation/delivery job files under ``state_root``."""
+    """Read-only scan for active preparation/delivery job files under ``state_root``.
+
+    Crashed or abandoned job files auto-expire cleanly when their recorded PID
+    is confirmed dead or their last-updated timestamp / file mtime exceeds
+    ``stale_ttl_seconds`` (default 30 min), preventing permanent ``dashboard_busy``
+    deadlocks.
+    """
     if not directory.is_dir():
         return []
+    ref_now = time.time() if now_epoch is None else float(now_epoch)
     found: list[dict[str, Any]] = []
     for path in sorted(directory.glob(pattern)):
         if not path.is_file():
             continue
         try:
+            file_mtime = path.stat().st_mtime
+        except OSError:
+            continue
+        try:
             doc = json.loads(path.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
-            # Fail closed when a job file is unreadable/mid-write.
+            # Auto-expire stale unreadable/corrupt job files beyond TTL; fail closed while fresh.
+            if stale_ttl_seconds > 0 and (ref_now - file_mtime) > stale_ttl_seconds:
+                _LOGGER.debug("Auto-expiring stale unreadable job file %s", path.name)
+                continue
             found.append({"job_id": path.stem, "state": "needs_original_inspection"})
             continue
         if not isinstance(doc, Mapping):
+            if stale_ttl_seconds > 0 and (ref_now - file_mtime) > stale_ttl_seconds:
+                _LOGGER.debug("Auto-expiring stale malformed job file %s", path.name)
+                continue
             found.append({"job_id": path.stem, "state": "needs_original_inspection"})
             continue
         state = str(doc.get("state") or "")
-        if state in active_states and not doc.get("finished_at"):
-            found.append({
-                "job_id": str(doc.get("job_id") or path.stem),
-                "state": state,
-            })
+        if state not in active_states or doc.get("finished_at"):
+            continue
+        pid_raw = doc.get("pid")
+        if not isinstance(pid_raw, int) or isinstance(pid_raw, bool):
+            pid_raw = doc.get("owner_pid")
+        if not isinstance(pid_raw, int) or isinstance(pid_raw, bool):
+            pid_raw = doc.get("process_pid")
+        if isinstance(pid_raw, int) and not isinstance(pid_raw, bool) and pid_raw > 0:
+            if _is_pid_alive(pid_raw) is False:
+                _LOGGER.info(
+                    "Auto-expiring active job file %s: owner PID %d is no longer running",
+                    path.name,
+                    pid_raw,
+                )
+                continue
+        job_ts = _extract_job_timestamp_epoch(doc, file_mtime)
+        if stale_ttl_seconds > 0 and (ref_now - job_ts) > stale_ttl_seconds:
+            _LOGGER.info(
+                "Auto-expiring stale job file %s (age %.0fs > TTL %.0fs)",
+                path.name,
+                ref_now - job_ts,
+                stale_ttl_seconds,
+            )
+            continue
+        entry: dict[str, Any] = {
+            "job_id": str(doc.get("job_id") or path.stem),
+            "state": state,
+        }
+        entity_id = _extract_job_entity_id(doc)
+        if entity_id:
+            entry["entity_id"] = entity_id
+        found.append(entry)
     return found
 
 
@@ -1252,6 +1339,8 @@ def _collect_active_work(
     batch_gateway: Any,
     *,
     state_root: Path | None = None,
+    now_epoch: float | None = None,
+    stale_job_ttl_seconds: float = DEFAULT_STALE_JOB_TTL_SECONDS,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     active_tasks = [
         _sanitize_active_task(row)
@@ -1266,13 +1355,44 @@ def _collect_active_work(
             state_root / "preparation-jobs",
             pattern="prepjob_*.json",
             active_states=_ACTIVE_PREP_JOB_STATES,
+            now_epoch=now_epoch,
+            stale_ttl_seconds=stale_job_ttl_seconds,
         )
         active_delivery_jobs = _scan_active_job_files(
             state_root / "delivery-jobs",
             pattern="deliveryjob_*.json",
             active_states=_ACTIVE_DELIVERY_JOB_STATES,
+            now_epoch=now_epoch,
+            stale_ttl_seconds=stale_job_ttl_seconds,
         )
     return active_tasks, active_batches, active_prep_jobs, active_delivery_jobs
+
+
+def _partition_busy_scope(
+    active_tasks: Sequence[Mapping[str, Any]],
+    active_batches: Sequence[Mapping[str, Any]],
+    active_prep_jobs: Sequence[Mapping[str, Any]],
+    active_delivery_jobs: Sequence[Mapping[str, Any]],
+) -> tuple[set[str], bool]:
+    """Return ``(busy_entity_ids, has_global_busy)``.
+
+    Active batches, indeterminate ``needs_original_inspection`` tasks/jobs, or
+    unscoped tasks/jobs (missing ``entity_id``) trigger a global
+    ``dashboard_busy`` yield; entity-scoped active runs only block their own
+    ``entity_id`` so other companies and maintenance continue.
+    """
+    busy_entities: set[str] = set()
+    has_global_busy = bool(active_batches)
+    for item in (*active_tasks, *active_prep_jobs, *active_delivery_jobs):
+        if item.get("process_state") == "needs_original_inspection" or item.get("state") == "needs_original_inspection":
+            has_global_busy = True
+            continue
+        eid = item.get("entity_id")
+        if isinstance(eid, str) and eid.strip():
+            busy_entities.add(eid.strip())
+        else:
+            has_global_busy = True
+    return busy_entities, has_global_busy
 
 
 def read_tick_history(state_root: Path) -> list[dict[str, Any]]:
@@ -1282,6 +1402,7 @@ def read_tick_history(state_root: Path) -> list[dict[str, Any]]:
 
 def _read_tick_history(state_root: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
+    seen_tick_ids: set[str] = set()
     runs_path = state_root / "iqs-background-runs.jsonl"
     if runs_path.is_file():
         try:
@@ -1294,13 +1415,68 @@ def _read_tick_history(state_root: Path) -> list[dict[str, Any]]:
                 except ValueError:
                     continue
                 if isinstance(item, dict):
+                    tid = item.get("tick_id")
+                    if isinstance(tid, str) and tid:
+                        if tid in seen_tick_ids:
+                            continue
+                        seen_tick_ids.add(tid)
                     records.append(item)
         except OSError:
             pass
     status_doc = _read_json_if_file(state_root / "iqs-background-status.json")
     if status_doc is not None:
-        records.append(status_doc)
+        tid = status_doc.get("tick_id")
+        if isinstance(tid, str) and tid and tid in seen_tick_ids:
+            pass
+        elif records and records[-1] == status_doc:
+            pass
+        else:
+            records.append(status_doc)
     return records
+
+
+def _classify_failure_cooldown(status: str, error_code: str | None = None) -> str:
+    """Classify a company tick outcome into ``'none'``, ``'transient'``, or ``'permanent'``.
+
+    - ``delivery_pending``, ``timed_out``, ``daily_budget_cap_reached``, and
+      successes NEVER enter cooldown (``'none'``).
+    - ``prepare_blocked`` / ``blocked`` (and permanent entity/data block error
+      codes) use full ``cooldown_days`` (default 3 days).
+    - Transient infra / rate-limit / timeout / config errors (``failed``,
+      ``prepare_failed``, ``execution_failed``, etc.) use short exponential
+      backoff (5m -> 30m -> 2h).
+    """
+    norm_status = str(status or "").strip()
+    norm_code = str(error_code or "").strip().lower()
+    if norm_status in _NON_COOLDOWN_STATUSES or norm_status in _SUCCESS_STATUSES:
+        return "none"
+    if norm_status not in _HARD_FAILURE_STATUSES:
+        return "none"
+    if norm_status in _PERMANENT_BLOCK_STATUSES:
+        if norm_code and any(hint in norm_code for hint in _TRANSIENT_ERROR_HINTS):
+            return "transient"
+        return "permanent"
+    # Transient failure status (failed / prepare_failed / execution_failed)
+    if norm_code and norm_code in _PERMANENT_BLOCK_ERROR_CODES:
+        return "permanent"
+    return "transient"
+
+
+def _dedup_tick_history(
+    history_records: Sequence[Mapping[str, Any]],
+) -> list[Mapping[str, Any]]:
+    deduped: list[Mapping[str, Any]] = []
+    seen_tick_ids: set[str] = set()
+    for tick in history_records:
+        if not isinstance(tick, Mapping):
+            continue
+        tid = tick.get("tick_id")
+        if isinstance(tid, str) and tid:
+            if tid in seen_tick_ids:
+                continue
+            seen_tick_ids.add(tid)
+        deduped.append(tick)
+    return deduped
 
 
 def cooled_down_entities(
@@ -1310,17 +1486,32 @@ def cooled_down_entities(
     cooldown_days: int = 3,
     stage: str | None = None,
     tick_history: Sequence[Mapping[str, Any]] | None = None,
+    transient_backoff_seconds: Sequence[int] = _TRANSIENT_BACKOFF_SECONDS,
+    demote_recent_hours: float | None = None,
 ) -> set[str]:
-    """Return entity IDs cooled down due to recent hard failures in observability logs."""
+    """Return entity IDs currently in cooldown based on observability logs.
+
+    - Permanent entity/data blocks (``prepare_blocked``, ``blocked``) cool down
+      for ``cooldown_days`` (default 3 days).
+    - Transient failures (``failed``, ``prepare_failed``, ``execution_failed``)
+      use short exponential backoff (default 5m -> 30m -> 2h based on
+      consecutive transient failures since the last success, capped by
+      ``cooldown_days``).
+    - ``delivery_pending`` / ``timed_out`` / ``daily_budget_cap_reached`` NEVER
+      trigger cooldown.
+    - When ``demote_recent_hours`` is set (used for ``cooldown_days == 0`` tail
+      demotion), returns entities with any unresolved hard failure within the
+      last ``demote_recent_hours`` hours.
+    """
     _nonnegative_int(cooldown_days, "cooldown_days")
-    if cooldown_days == 0:
+    if demote_recent_hours is None and cooldown_days == 0:
         return set()
     reference = now_utc or _utc_now()
-    cutoff = reference - timedelta(days=cooldown_days)
+    history_records = _dedup_tick_history(
+        tick_history if tick_history is not None else _read_tick_history(state_root)
+    )
 
-    latest_failure: dict[str, datetime] = {}
-    latest_success: dict[str, datetime] = {}
-    history_records = tick_history if tick_history is not None else _read_tick_history(state_root)
+    events_by_entity: dict[str, list[tuple[datetime, str, str]]] = {}
     for tick in history_records:
         tick_ts = _parse_utc_timestamp(tick.get("finished_at") or tick.get("started_at"))
         tick_stage = tick.get("active_stage") if isinstance(tick.get("active_stage"), str) else "basic"
@@ -1328,7 +1519,7 @@ def cooled_down_entities(
         if not isinstance(companies, list):
             continue
         for entry in companies:
-            if not isinstance(entry, dict):
+            if not isinstance(entry, Mapping):
                 continue
             entity_id = entry.get("entity_id")
             if not isinstance(entity_id, str) or not entity_id.strip():
@@ -1340,22 +1531,58 @@ def cooled_down_entities(
             if entry_ts is None:
                 continue
             status = str(entry.get("status") or "")
-            if status in _HARD_FAILURE_STATUSES:
-                prev = latest_failure.get(entity_id)
-                if prev is None or entry_ts > prev:
-                    latest_failure[entity_id] = entry_ts
-            elif status in _SUCCESS_STATUSES:
-                prev = latest_success.get(entity_id)
-                if prev is None or entry_ts > prev:
-                    latest_success[entity_id] = entry_ts
+            error_code = entry.get("error_code") if isinstance(entry.get("error_code"), str) else None
+            if status in _SUCCESS_STATUSES:
+                events_by_entity.setdefault(entity_id, []).append((entry_ts, "success", ""))
+            else:
+                kind = _classify_failure_cooldown(status, error_code)
+                if kind != "none":
+                    events_by_entity.setdefault(entity_id, []).append((entry_ts, kind, error_code or ""))
 
     excluded: set[str] = set()
-    for entity_id, fail_ts in latest_failure.items():
-        succ_ts = latest_success.get(entity_id)
-        if succ_ts is not None and succ_ts > fail_ts:
+    perm_cutoff = reference - timedelta(days=cooldown_days)
+    demote_cutoff = (
+        reference - timedelta(hours=float(demote_recent_hours))
+        if demote_recent_hours is not None
+        else None
+    )
+    backoff_ladder = tuple(int(s) for s in transient_backoff_seconds if int(s) > 0) or _TRANSIENT_BACKOFF_SECONDS
+    max_transient_secs = cooldown_days * 86400 if cooldown_days > 0 else max(backoff_ladder)
+
+    for entity_id, events in events_by_entity.items():
+        events.sort(key=lambda item: item[0])
+        latest_success_ts: datetime | None = None
+        for ts, kind, _ in events:
+            if kind == "success":
+                latest_success_ts = ts
+        unresolved = [
+            (ts, kind)
+            for ts, kind, _ in events
+            if kind != "success" and (latest_success_ts is None or ts >= latest_success_ts)
+        ]
+        if not unresolved:
             continue
-        if fail_ts >= cutoff:
+        if demote_cutoff is not None:
+            if unresolved[-1][0] >= demote_cutoff:
+                excluded.add(entity_id)
+            continue
+
+        # Permanent blocks use full cooldown_days window
+        perm_ts_list = [ts for ts, kind in unresolved if kind == "permanent"]
+        if perm_ts_list and perm_ts_list[-1] >= perm_cutoff:
             excluded.add(entity_id)
+            continue
+
+        # Transient failures use short exponential backoff (5m -> 30m -> 2h)
+        transient_ts_list = [ts for ts, kind in unresolved if kind == "transient"]
+        if transient_ts_list:
+            consec_count = len(transient_ts_list)
+            idx = min(consec_count - 1, len(backoff_ladder) - 1)
+            backoff_secs = min(backoff_ladder[idx], max_transient_secs)
+            latest_transient_ts = transient_ts_list[-1]
+            if (reference - latest_transient_ts) < timedelta(seconds=backoff_secs):
+                excluded.add(entity_id)
+
     return excluded
 
 
@@ -1925,6 +2152,7 @@ def _deliver_finished_undelivered_bundles(
     started_mono: float,
     tick_seconds: float,
     monotonic_fn: Callable[[], float],
+    skip_entities: frozenset[str] | set[str] = frozenset(),
 ) -> list[dict[str, Any]]:
     bundles = config.get("execution_bundles")
     if not isinstance(bundles, Mapping) or not bundles:
@@ -1941,11 +2169,13 @@ def _deliver_finished_undelivered_bundles(
         bundle = bundles[bundle_id]
         if not isinstance(bundle, Mapping):
             continue
+        entity_id = bundle.get("entity_id")
+        if isinstance(entity_id, str) and entity_id in skip_entities:
+            continue
         if exportable_scopes is not None and not _bundle_matches_exportable_scopes(
             bundle, exportable_scopes
         ):
             continue
-        entity_id = bundle.get("entity_id")
         try:
             preview = execution.preview({"bundle_id": bundle_id}, read_only=True)
         except Exception:
@@ -2020,7 +2250,12 @@ def _poll_run(
     return matched[0] if matched else default
 
 
-def _persist_observability(state_root: Path, payload: Mapping[str, Any]) -> None:
+def _persist_observability(
+    state_root: Path,
+    payload: Mapping[str, Any],
+    *,
+    cooldown_days: int = 3,
+) -> None:
     state_root.mkdir(parents=True, exist_ok=True)
     atomic_write_json(
         state_root / "iqs-background-status.json",
@@ -2033,6 +2268,15 @@ def _persist_observability(state_root: Path, payload: Mapping[str, Any]) -> None
     with runs_path.open("a", encoding="utf-8") as stream:
         stream.write(line)
         stream.flush()
+    try:
+        WorkbenchStore(state_root).record_tick_outcomes(
+            payload,
+            classify_fn=_classify_failure_cooldown,
+            cooldown_days=cooldown_days,
+            transient_backoff_seconds=_TRANSIENT_BACKOFF_SECONDS,
+        )
+    except Exception:
+        _LOGGER.debug("Optional workbench.sqlite tick mirror skipped", exc_info=True)
 
 
 def _select_canonical_subject_key(subjects: Any) -> str | None:
@@ -2145,6 +2389,20 @@ def _load_validated_config(
     root = Path(iqs_root).resolve() if iqs_root is not None else REPO_ROOT.resolve()
     config_path = Path(dashboard_config_path).resolve()
     config = DashboardConfigurationFile(config_path).load(root)
+    raw_state = config.get("state_root")
+    if isinstance(raw_state, str) and raw_state.strip():
+        state_dir = Path(raw_state.strip())
+        if state_dir.is_dir():
+            try:
+                store = WorkbenchStore(state_dir)
+                if store.exists():
+                    db_bundles = store.list_bundles()
+                    if db_bundles:
+                        merged = dict(config.get("execution_bundles") or {})
+                        merged.update(db_bundles)
+                        config["execution_bundles"] = merged
+            except Exception:
+                _LOGGER.debug("Skipping workbench.sqlite bundle merge in worker", exc_info=True)
     return root, config_path, config
 
 
@@ -2188,6 +2446,7 @@ def run_iqs_background_tick(
     target_questions: int = DEFAULT_TARGET_QUESTIONS,
     poll_interval_seconds: float = 2.0,
     drain_grace_seconds: float = 60.0,
+    stale_job_ttl_seconds: float = DEFAULT_STALE_JOB_TTL_SECONDS,
     iqs_root: Path | str | None = None,
     work_db_path: Path | str | None = None,
     observations_db_path: Path | str | None = None,
@@ -2213,6 +2472,7 @@ def run_iqs_background_tick(
     eff_cooldown_days = _nonnegative_int(cooldown_days, "cooldown_days")
     eff_poll_interval = _positive_float(poll_interval_seconds, "poll_interval_seconds")
     eff_drain_grace = _nonnegative_float(drain_grace_seconds, "drain_grace_seconds")
+    eff_stale_job_ttl = _nonnegative_float(stale_job_ttl_seconds, "stale_job_ttl_seconds")
     eff_target_questions = _positive_int(target_questions, "target_questions")
     eff_facts_batch_size = _positive_int(facts_batch_size, "facts_batch_size")
     if mode not in {"quick", "full"}:
@@ -2275,6 +2535,7 @@ def run_iqs_background_tick(
                 "settled_micros": val,
                 "reserved_micros": 0,
                 "reserved_payg_micros": 0,
+                "committed_payg_micros": val,
                 "committed_micros": val,
             }
         return read_work_db_daily_utc_spend_breakdown(
@@ -2284,44 +2545,18 @@ def run_iqs_background_tick(
         )
 
     def _today_spend() -> int:
-        return _today_spend_breakdown()["committed_micros"]
+        # Gate daily budget strictly on settled + PAYG reservations so $0-subscription
+        # models (MiniMax-M4, GLM-5.4) never trigger phantom daily_budget_cap_reached.
+        return _today_spend_breakdown()["committed_payg_micros"]
 
     def _run_body() -> dict[str, Any]:
         owner = make_owner(owner_cfg)
         execution = make_execution(exec_cfg)
         batches = _make_batch(execution)
 
-        if not dry_run:
-            active_tasks, active_batches, active_prep_jobs, active_delivery_jobs = _collect_active_work(
-                execution, batches, state_root=state_root
-            )
-            if active_tasks or active_batches or active_prep_jobs or active_delivery_jobs:
-                spend_now = _today_spend_breakdown()
-                finished_utc = now_fn()
-                return {
-                    "schema_version": STATUS_SCHEMA_VERSION,
-                    "tick_id": tick_id,
-                    "started_at": _utc_iso(started_utc),
-                    "finished_at": _utc_iso(finished_utc),
-                    "status": "dashboard_busy",
-                    "stop_reason": "dashboard_busy",
-                    "active_tasks": len(active_tasks),
-                    "active_batches": len(active_batches),
-                    "active_preparation_jobs": len(active_prep_jobs),
-                    "active_delivery_jobs": len(active_delivery_jobs),
-                    "today_spent_micros": spend_now["settled_micros"],
-                    "today_reserved_micros": spend_now["reserved_payg_micros"],
-                    "daily_cap_micros": daily_cap_micros,
-                    "today_spent_usd": _micros_to_usd(spend_now["settled_micros"]),
-                    "today_reserved_usd": _micros_to_usd(spend_now["reserved_payg_micros"]),
-                    "daily_cap_usd": _micros_to_usd(daily_cap_micros),
-                    "pending_deliveries": [],
-                    "companies": [],
-                }
-
-        # Step A.0: Reconcile stale timed-out outcome_uncertain / crashed in_flight rows,
-        # expired work_item leases, and orphaned uncertain work_items BEFORE Step A delivery
-        # and daily spend evaluation so finished partial bundles unblock and dead slots clear.
+        # Step A.0: ALWAYS run zero-cost maintenance (reconcile stale timed-out
+        # outcome_uncertain / crashed in_flight rows) even if another entity has
+        # an active run so dead concurrency slots and phantom reservations clear.
         reconciled_stale_budget: list[dict[str, Any]] = []
         last_stale_reconcile_mono = monotonic_fn()
         if not dry_run:
@@ -2333,7 +2568,26 @@ def run_iqs_background_tick(
                 )
             )
 
-        # Step A: Deliver finished undelivered bundles first (zero LLM cost, O(1) SQLite pre-filter).
+        active_tasks: list[dict[str, Any]] = []
+        active_batches: list[dict[str, Any]] = []
+        active_prep_jobs: list[dict[str, Any]] = []
+        active_delivery_jobs: list[dict[str, Any]] = []
+        busy_entities: set[str] = set()
+        has_global_busy = False
+        if not dry_run:
+            active_tasks, active_batches, active_prep_jobs, active_delivery_jobs = _collect_active_work(
+                execution,
+                batches,
+                state_root=state_root,
+                now_epoch=now_fn().timestamp(),
+                stale_job_ttl_seconds=eff_stale_job_ttl,
+            )
+            busy_entities, has_global_busy = _partition_busy_scope(
+                active_tasks, active_batches, active_prep_jobs, active_delivery_jobs
+            )
+
+        # Step A: ALWAYS deliver finished undelivered bundles (zero LLM cost,
+        # O(1) SQLite pre-filter), skipping only entities with an active run.
         pending_deliveries: list[dict[str, Any]] = []
         if not dry_run:
             pending_deliveries = _deliver_finished_undelivered_bundles(
@@ -2346,11 +2600,36 @@ def run_iqs_background_tick(
                 started_mono=started_mono,
                 tick_seconds=eff_tick_seconds,
                 monotonic_fn=monotonic_fn,
+                skip_entities=busy_entities,
             )
+
+        if not dry_run and has_global_busy:
+            spend_now = _today_spend_breakdown()
+            finished_utc = now_fn()
+            return {
+                "schema_version": STATUS_SCHEMA_VERSION,
+                "tick_id": tick_id,
+                "started_at": _utc_iso(started_utc),
+                "finished_at": _utc_iso(finished_utc),
+                "status": "dashboard_busy",
+                "stop_reason": "dashboard_busy",
+                "active_tasks": len(active_tasks),
+                "active_batches": len(active_batches),
+                "active_preparation_jobs": len(active_prep_jobs),
+                "active_delivery_jobs": len(active_delivery_jobs),
+                "today_spent_micros": spend_now["settled_micros"],
+                "today_reserved_micros": spend_now["reserved_payg_micros"],
+                "daily_cap_micros": daily_cap_micros,
+                "today_spent_usd": _micros_to_usd(spend_now["settled_micros"]),
+                "today_reserved_usd": _micros_to_usd(spend_now["reserved_payg_micros"]),
+                "daily_cap_usd": _micros_to_usd(daily_cap_micros),
+                "pending_deliveries": pending_deliveries,
+                "companies": [],
+            }
 
         # Step B: Daily UTC USD budget gate (fails closed on corrupt/unreadable work.sqlite).
         initial_spend = _today_spend_breakdown()
-        spent_micros = initial_spend["committed_micros"]
+        spent_micros = initial_spend["committed_payg_micros"]
         observations_by_entity = read_latest_entity_observations(resolved_obs_db)
         question_catalog = (
             load_active_question_bank_catalog(root, module_package_id=configured_pkg)
@@ -2362,12 +2641,15 @@ def run_iqs_background_tick(
             if isinstance(question_catalog, Mapping)
             else None
         )
+        # Pre-load tick history ONCE per tick (eliminating 6-7x JSONL re-reads).
+        tick_history = _read_tick_history(state_root)
         cooled_by_stage = {
             stage_name: cooled_down_entities(
                 state_root,
                 now_utc=started_utc,
                 cooldown_days=eff_cooldown_days,
                 stage=stage_name,
+                tick_history=tick_history,
             )
             for stage_name in STAGE_ORDER
         }
@@ -2378,6 +2660,7 @@ def run_iqs_background_tick(
                 cooldown_days=eff_cooldown_days,
                 stage=stage_name,
                 active_release_id=active_release_id,
+                tick_history=tick_history,
             )
             for stage_name in STAGE_ORDER
         }
@@ -2397,13 +2680,45 @@ def run_iqs_background_tick(
             question_catalog=question_catalog,
             routing_profiles=routing_profiles,
         )
-        eligible_plans = list(selection["eligible_plans"])
+        all_eligible_plans = list(selection["eligible_plans"])
+        if busy_entities:
+            eligible_plans = [p for p in all_eligible_plans if p["entity_id"] not in busy_entities]
+            if not dry_run and not eligible_plans and all_eligible_plans and not any(
+                item.get("delivered") is True for item in pending_deliveries
+            ):
+                spend_now = _today_spend_breakdown()
+                finished_utc = now_fn()
+                return {
+                    "schema_version": STATUS_SCHEMA_VERSION,
+                    "tick_id": tick_id,
+                    "started_at": _utc_iso(started_utc),
+                    "finished_at": _utc_iso(finished_utc),
+                    "status": "dashboard_busy",
+                    "stop_reason": "dashboard_busy",
+                    "active_tasks": len(active_tasks),
+                    "active_batches": len(active_batches),
+                    "active_preparation_jobs": len(active_prep_jobs),
+                    "active_delivery_jobs": len(active_delivery_jobs),
+                    "busy_entities": sorted(busy_entities),
+                    "today_spent_micros": spend_now["settled_micros"],
+                    "today_reserved_micros": spend_now["reserved_payg_micros"],
+                    "daily_cap_micros": daily_cap_micros,
+                    "today_spent_usd": _micros_to_usd(spend_now["settled_micros"]),
+                    "today_reserved_usd": _micros_to_usd(spend_now["reserved_payg_micros"]),
+                    "daily_cap_usd": _micros_to_usd(daily_cap_micros),
+                    "pending_deliveries": pending_deliveries,
+                    "companies": [],
+                }
+        else:
+            eligible_plans = all_eligible_plans
         if eff_cooldown_days == 0 and eligible_plans:
             recently_failed = cooled_down_entities(
                 state_root,
                 now_utc=started_utc,
                 cooldown_days=1,
                 stage=selection["active_stage"],
+                tick_history=tick_history,
+                demote_recent_hours=24.0,
             )
             if recently_failed:
                 eligible_plans = [
@@ -2651,7 +2966,13 @@ def run_iqs_background_tick(
                             need_start = False
 
                         if need_start:
-                            started_reply = execution.start({"bundle_id": bundle_id})
+                            if isinstance(execution, ExecutionGateway):
+                                started_reply = execution.start(
+                                    {"bundle_id": bundle_id},
+                                    _preview=dict(exec_preview),
+                                )
+                            else:
+                                started_reply = execution.start({"bundle_id": bundle_id})
                             run = dict((started_reply or {}).get("run") or {})
                             slot["current_bundle_id"] = bundle_id
                             slot["run"] = run
@@ -2972,6 +3293,9 @@ def run_iqs_background_tick(
         any_delivered_pending = any(item.get("delivered") is True for item in pending_deliveries)
         succeeded_count = sum(1 for item in companies_out if item.get("status") in _SUCCESS_STATUSES)
         failed_count = sum(1 for item in companies_out if item.get("status") in _HARD_FAILURE_STATUSES)
+        delivery_pending_count = sum(
+            1 for item in companies_out if item.get("status") == "delivery_pending"
+        )
         timed_out_count = sum(1 for item in companies_out if item.get("status") == "timed_out")
         budget_capped_count = sum(
             1 for item in companies_out if item.get("status") == "daily_budget_cap_reached"
@@ -3003,8 +3327,10 @@ def run_iqs_background_tick(
             tick_status = "failed"
         elif (
             companies_out
-            and (succeeded_count > 0 or any_delivered_pending)
-            and (failed_count + timed_out_count) > 0
+            and (
+                delivery_pending_count > 0
+                or ((succeeded_count > 0 or any_delivered_pending) and (failed_count + timed_out_count) > 0)
+            )
         ):
             tick_status = "partial"
         else:
@@ -3040,7 +3366,7 @@ def run_iqs_background_tick(
             "pending_deliveries": pending_deliveries,
             "companies": companies_out,
         }
-        _persist_observability(state_root, payload)
+        _persist_observability(state_root, payload, cooldown_days=eff_cooldown_days)
         return payload
 
     if dry_run:
@@ -3081,6 +3407,7 @@ def read_iqs_background_status(
     stage: str = DEFAULT_STAGE,
     ttl_hours: int | None = None,
     facts_batch_size: int = DEFAULT_FACTS_BATCH_SIZE,
+    stale_job_ttl_seconds: float = DEFAULT_STALE_JOB_TTL_SECONDS,
     iqs_root: Path | str | None = None,
     work_db_path: Path | str | None = None,
     observations_db_path: Path | str | None = None,
@@ -3095,6 +3422,7 @@ def read_iqs_background_status(
     eff_target_questions = _positive_int(target_questions, "target_questions")
     eff_cooldown_days = _nonnegative_int(cooldown_days, "cooldown_days")
     eff_facts_batch_size = _positive_int(facts_batch_size, "facts_batch_size")
+    eff_stale_job_ttl = _nonnegative_float(stale_job_ttl_seconds, "stale_job_ttl_seconds")
     if stage not in VALID_STAGES:
         raise ValueError(f"stage must be one of {VALID_STAGES}")
     root, _, config = _load_validated_config(dashboard_config_path, iqs_root=iqs_root)
@@ -3148,12 +3476,14 @@ def read_iqs_background_status(
         if isinstance(question_catalog, Mapping)
         else None
     )
+    tick_history = _read_tick_history(state_root)
     cooled_by_stage = {
         stage_name: cooled_down_entities(
             state_root,
             now_utc=observed,
             cooldown_days=eff_cooldown_days,
             stage=stage_name,
+            tick_history=tick_history,
         )
         for stage_name in STAGE_ORDER
     }
@@ -3164,6 +3494,7 @@ def read_iqs_background_status(
             cooldown_days=eff_cooldown_days,
             stage=stage_name,
             active_release_id=active_release_id,
+            tick_history=tick_history,
         )
         for stage_name in STAGE_ORDER
     }
@@ -3187,6 +3518,7 @@ def read_iqs_background_status(
             "settled_micros": spent_val,
             "reserved_micros": 0,
             "reserved_payg_micros": 0,
+            "committed_payg_micros": spent_val,
             "committed_micros": spent_val,
         }
     else:
@@ -3196,7 +3528,11 @@ def read_iqs_background_status(
             zero_cost_models=zero_cost_models,
         )
     active_tasks, active_batches, active_prep_jobs, active_delivery_jobs = _collect_active_work(
-        execution, batches, state_root=state_root
+        execution,
+        batches,
+        state_root=state_root,
+        now_epoch=observed.timestamp(),
+        stale_job_ttl_seconds=eff_stale_job_ttl,
     )
     last_tick = _read_json_if_file(state_root / "iqs-background-status.json")
 

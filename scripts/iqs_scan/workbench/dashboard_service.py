@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import secrets
+import sqlite3
 import threading
 import time
 from copy import deepcopy
@@ -27,9 +29,11 @@ from .dashboard_deployment import DashboardDeployment
 from .dashboard_iqs_link import normalize_loopback_origin
 from .dashboard_request_context import ObservedResponse, RequestContext
 from .dashboard_requests import DashboardRequest, EntityReadCache, ResultSnapshots, setup_view
+from .workbench_store import WorkbenchStore
 
 __all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
 
+_LOGGER = logging.getLogger(__name__)
 _UNSET_STAT = object()
 
 
@@ -49,6 +53,7 @@ class DashboardService:
         self._config_json = None
         self._config_revision = None
         self._config_stat_key = _UNSET_STAT
+        self._workbench_fingerprint = _UNSET_STAT
         self.__config_persisted = False
         self._deployment = None
         self._runtime_origin = None
@@ -67,12 +72,35 @@ class DashboardService:
             raise
 
     def _stat_config_file(self):
-        """Return an O(1) file-identity tuple for `self.config_path`, or None if absent."""
+        """Return an O(1) file-identity tuple for `self.config_path` + `workbench.sqlite`."""
         try:
             st = os.stat(self.config_path)
+            cfg_tok = (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
         except OSError:
-            return None
-        return (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+            cfg_tok = None
+        wb_tok = None
+        if isinstance(self.__config, dict) and self.__config.get("state_root"):
+            wb_tok = WorkbenchStore(self.__config["state_root"]).file_fingerprint()
+        return (cfg_tok, wb_tok)
+
+    def _merge_workbench_bundles(self, config: dict, *, config_sha256: str) -> tuple[dict, object]:
+        state_root = Path(config["state_root"])
+        store = WorkbenchStore(state_root)
+        json_bundles = config.get("execution_bundles") or {}
+        try:
+            if store.exists():
+                if json_bundles:
+                    store.import_bundles_if_needed(json_bundles, config_sha256=config_sha256)
+                db_bundles = store.list_bundles()
+                if db_bundles:
+                    merged = {**json_bundles, **db_bundles}
+                    if merged != json_bundles:
+                        config = {**config, "execution_bundles": merged}
+            elif json_bundles and state_root.is_dir():
+                store.import_bundles_if_needed(json_bundles, config_sha256=config_sha256)
+        except (OSError, sqlite3.Error) as error:
+            _LOGGER.debug("WorkbenchStore sync unavailable for %s: %s", state_root, error)
+        return config, store.file_fingerprint()
 
     @property
     def ui_served(self) -> bool:
@@ -93,9 +121,18 @@ class DashboardService:
                 return
         stat_before = None if snapshot_supplied else self._stat_config_file()
         snapshot = self.__settings_file.read() if not snapshot_supplied else snapshot
-        stat_after = None if snapshot_supplied else self._stat_config_file()
         revision = snapshot.sha256
-        if revision == self._config_revision and snapshot.exists == self.__config_persisted:
+        current_wb_fp = (
+            WorkbenchStore(self.__config["state_root"]).file_fingerprint()
+            if isinstance(self.__config, dict) and self.__config.get("state_root")
+            else None
+        )
+        if (
+            revision == self._config_revision
+            and snapshot.exists == self.__config_persisted
+            and current_wb_fp == self._workbench_fingerprint
+        ):
+            stat_after = None if snapshot_supplied else self._stat_config_file()
             if not snapshot_supplied and stat_before == stat_after:
                 self._config_stat_key = stat_after
             elif snapshot_supplied:
@@ -106,6 +143,7 @@ class DashboardService:
         except (ValueError, UnicodeError) as exc:
             raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
         config = validate_config(supplied, self.root)
+        config, wb_fp = self._merge_workbench_bundles(config, config_sha256=revision)
         registry_extension = self._deployment.with_added_bundles(config) if self._deployment is not None else None
         if self._deployment is not None and registry_extension is None:
             if keep_active_revision and self._commands_in_flight:
@@ -121,7 +159,9 @@ class DashboardService:
         self.__config = config
         self._config_json = json.dumps(config, ensure_ascii=False)
         self._config_revision = revision
+        self._workbench_fingerprint = wb_fp
         self.__config_persisted = snapshot.exists
+        stat_after = None if snapshot_supplied else self._stat_config_file()
         self._config_stat_key = (
             stat_after if (not snapshot_supplied and stat_before == stat_after) else _UNSET_STAT
         )
@@ -170,21 +210,53 @@ class DashboardService:
                 return {'bundle_ids':[],'question_count_total':count,'cached_question_count':count,'API_requests':0}
             if result.get('status') != 'prepared' or not isinstance(rows, list) or not rows:
                 raise ProductError('preparation_result_invalid', '原准备没有完整的执行范围集合。', 409)
-            config = {**self.__config, 'execution_bundles':dict(self.__config['execution_bundles'])}
+            existing_bundles = dict(self.__config['execution_bundles'])
+            new_bundles = {}
             ids = []
             for row in rows:
                 name, bundle = row['bundle_id'], row['execution_bundle']
-                if name in ids or name in config['execution_bundles'] and config['execution_bundles'][name] != bundle:
+                if name in ids or name in existing_bundles and existing_bundles[name] != bundle:
                     raise ProductError('prepared_bundle_conflict', '同ID原执行包已存在且内容不同。', 409)
                 ids.append(name)
-                config['execution_bundles'][name] = bundle
-            config = validate_config(config, self.root)
-            self._save_config(config)
+                new_bundles[name] = bundle
+            # Validate only the new bundles in O(1) without rewriting dashboard.local.json.
+            validated_probe = validate_config(
+                {**{k: v for k, v in self.__config.items() if k != 'execution_bundles'},
+                 'execution_bundles': new_bundles},
+                self.root,
+            )
+            validated_new = validated_probe['execution_bundles']
+            if len(existing_bundles) + len(set(validated_new) - set(existing_bundles)) > 5000:
+                raise ProductError('invalid_bundles', 'execution_bundles最多可登记5000个输入包。')
+            store = WorkbenchStore(Path(self.__config['state_root']))
+            try:
+                store.put_bundles(validated_new, source='prepare', seed_existing=existing_bundles)
+            except ValueError as error:
+                if str(error) == 'prepared_bundle_conflict':
+                    raise ProductError('prepared_bundle_conflict', '同ID原执行包已存在且内容不同。', 409) from error
+                raise ProductError('invalid_bundle', '输入包注册失败。', 400) from error
+            merged_bundles = {**existing_bundles, **validated_new}
+            config = {**self.__config, 'execution_bundles': merged_bundles}
+            registry_extension = self._deployment.with_added_bundles(config) if self._deployment is not None else None
+            if registry_extension is not None:
+                self._deployment = registry_extension
+            self.__config = config
+            self._config_json = json.dumps(config, ensure_ascii=False)
+            self._workbench_fingerprint = store.file_fingerprint()
+            self._config_stat_key = self._stat_config_file()
+            with self._status_cache_lock:
+                self._status_cache = None
             return {'bundle_ids':ids, 'question_count_total':result.get('question_count_total'),
                 **({'cached_question_count':count} if count else {}),'API_requests':0}
 
     def _save_config(self, config, *, inactive_checked=False):
         written = self.__settings_file.commit(config, expected_sha256=self._config_revision)
+        try:
+            store = WorkbenchStore(Path(config["state_root"]))
+            if store.exists():
+                store.replace_bundles(config.get("execution_bundles") or {}, source="setup")
+        except (OSError, sqlite3.Error) as error:
+            _LOGGER.debug("Optional workbench.sqlite setup sync skipped: %s", error)
         self._load(snapshot=written, inactive_checked_config=config if inactive_checked else None)
 
     def bind_runtime_origin(self, origin):

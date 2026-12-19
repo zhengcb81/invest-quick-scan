@@ -76,8 +76,11 @@ def test_async_preparation_registers_all_scopes_without_replacing_execution(tmp_
     assert execution.processes=={'old':'preserved'}
     assert set(execution.bundles)=={'company-entity','company-security'}
     assert preparer.calls==1 and job['allowed_actions']==[]
-    saved=json.loads(service.config_path.read_text(encoding='utf8'))
-    assert set(saved['execution_bundles'])==set(execution.bundles)
+    from iqs_scan.workbench.workbench_store import WorkbenchStore
+    db_bundles=WorkbenchStore(Path(service.config['state_root'])).list_bundles()
+    assert set(db_bundles)==set(execution.bundles)
+    restarted=DashboardService(tmp_path,execution_factory=Execution,prepare_factory=Prepare)
+    assert set(restarted.config['execution_bundles'])==set(execution.bundles)
     assert service.dispatch('POST',f'/api/product/prepare/jobs/{job_id}/reconcile',{})[0]==200
     assert preparer.calls==1
 

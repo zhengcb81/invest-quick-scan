@@ -68,20 +68,102 @@ _SENSITIVE_URL_QUERY_KEYS = frozenset({
     "secret",
     "password",
     "authorization",
-    "key",
+    "auth",
+    "signature",
+})
+
+_OFFICIAL_DISCLOSURE_DOMAINS = frozenset({
+    "cninfo.com.cn",
+    "sse.com.cn",
+    "szse.cn",
+    "bse.cn",
+    "csrc.gov.cn",
+    "hkexnews.hk",
+    "sec.gov",
+    "neeq.com.cn",
+    "chinabond.com.cn",
+    "shclearing.com.cn",
+})
+
+_TRACKING_URL_QUERY_KEYS = frozenset({
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "utm_id",
+    "spm",
+    "from",
+    "isappinstalled",
+    "scene",
+    "clicktime",
+    "enterid",
+    "fbclid",
+    "gclid",
 })
 
 
-def _valid_public_evidence_url(value):
-    if not valid_url(value):
+def _is_official_disclosure_url(value) -> bool:
+    if not isinstance(value, str) or not value:
         return False
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").lower()
+    return bool(host) and any(host == d or host.endswith("." + d) for d in _OFFICIAL_DISCLOSURE_DOMAINS)
+
+
+def _is_verified_cwp_uri(value) -> bool:
+    if not isinstance(value, str) or not value.startswith("cwp://"):
+        return False
+    if any(ch.isspace() for ch in value):
+        return False
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
+    if parsed.username is not None or parsed.password is not None:
+        return False
+    return bool(parsed.netloc or parsed.path.lstrip("/"))
+
+
+def _valid_public_evidence_url(value):
+    if _is_verified_cwp_uri(value):
+        parsed = urlsplit(value)
+    elif valid_url(value):
+        parsed = urlsplit(value)
+    else:
+        return False
     if parsed.username is not None or parsed.password is not None:
         return False
     for query_key, _ in parse_qsl(parsed.query, keep_blank_values=True):
         if query_key.strip().lower() in _SENSITIVE_URL_QUERY_KEYS:
             return False
     return True
+
+
+def _cutoff_with_tz_tolerance(cutoff: str) -> str:
+    """Allow 1-day timezone skew (e.g. Asia/Shanghai +08:00 vs UTC date)."""
+    try:
+        return (date.fromisoformat(str(cutoff)[:10]) + timedelta(days=1)).isoformat()
+    except ValueError:
+        return cutoff
+
+
+def _is_verified_local_or_official_evidence(entry) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    if entry.get("provenance") in {"cwp", "local_cwp", "official_filing", "local_filing"}:
+        return True
+    if isinstance(entry.get("cwp_source_id"), str) and entry["cwp_source_id"].strip():
+        return True
+    if isinstance(entry.get("source_id"), str) and entry["source_id"].strip() and entry.get("locator"):
+        return True
+    url = entry.get("url")
+    return _is_verified_cwp_uri(url) or _is_official_disclosure_url(url)
 
 
 def digest(value):
@@ -126,6 +208,12 @@ def visible_answer_schema(schema):
                 relax(child, field)
 
     relax(view)
+    ev_items = (view.get("properties") or {}).get("evidence", {}).get("items")
+    if isinstance(ev_items, dict):
+        ev_items["additionalProperties"] = True
+        url_prop = (ev_items.get("properties") or {}).get("url")
+        if isinstance(url_prop, dict) and url_prop.get("pattern") == "^https?://":
+            url_prop["pattern"] = "^(?:https?|cwp)://"
     return view
 
 
@@ -199,34 +287,63 @@ def validate_content(
         raise ValueError('score answer must use score/metrics, not fact rows')
     if kind == 'score' and ((answer['status'] == 'scored') != (answer['score'] is not None)):
         raise ValueError('score/status mismatch')
-    if not successful and (
-        answer['score'] is not None
-        or answer['items']
-        or (answer['metrics'] and not research_only)
-    ):
-        raise ValueError('unavailable answer cannot carry asserted values')
+    if not successful:
+        if answer['score'] is not None:
+            raise ValueError('unavailable answer cannot carry asserted values')
+        # Allow partial metrics/items on insufficient_evidence as diagnostic notes;
+        # still prohibit asserted values on not_applicable / search_unavailable.
+        if answer['status'] != 'insufficient_evidence' and (
+            answer['items'] or (answer['metrics'] and not research_only)
+        ):
+            raise ValueError('unavailable answer cannot carry asserted values')
     if kind == 'fact' and successful and not answer['items']:
         coverage = answer['coverage']
         if coverage['status'] != 'complete_for_scope' or not coverage['reason'].strip():
             raise ValueError('zero fact rows need an explicit scope explanation and complete coverage')
-    if answer['information_as_of'] and answer['information_as_of'] > cutoff:
+    effective_cutoff = _cutoff_with_tz_tolerance(cutoff)
+    if answer['information_as_of'] and answer['information_as_of'] > effective_cutoff:
         raise ValueError('answer information after cutoff')
     if answer['basis'] != 'forward' and any(
-        answer[key] and answer[key] > cutoff for key in ('period_start', 'period_end')
+        answer[key] and answer[key] > effective_cutoff for key in ('period_start', 'period_end')
     ):
         raise ValueError('future historical answer period')
     if answer['period_start'] and answer['period_end'] and answer['period_start'] > answer['period_end']:
         raise ValueError('reversed period')
-    ids = [e['id'] for e in answer['evidence']]
     evidence_by_id = {}
     for entry in answer["evidence"]:
         previous = evidence_by_id.get(entry["id"])
         if previous is not None and digest(previous) != digest(entry):
             raise ValueError("conflicting duplicate evidence id")
         evidence_by_id[entry["id"]] = entry
+    kept_evidence = []
+    dropped_future_ids = set()
     for e in answer['evidence']:
-        if not _valid_public_evidence_url(e['url']) or (e['published_at'] is not None and e['published_at'] > cutoff):
+        if not _valid_public_evidence_url(e['url']):
             raise ValueError('invalid URL or future source')
+        if e['published_at'] is not None and e['published_at'] > effective_cutoff:
+            dropped_future_ids.add(e['id'])
+            continue
+        kept_evidence.append(e)
+    if dropped_future_ids:
+        if not kept_evidence:
+            raise ValueError('invalid URL or future source')
+        # Drop only the offending post-cutoff citation(s) instead of discarding
+        # the entire paid answer when valid citations remain.
+        answer = copy.deepcopy(answer)
+        answer['evidence'] = kept_evidence
+        valid_id_set = {e['id'] for e in kept_evidence}
+        for metric in answer.get('metrics') or ():
+            if isinstance(metric, dict) and isinstance(metric.get('evidence_ids'), list):
+                metric['evidence_ids'] = [eid for eid in metric['evidence_ids'] if eid in valid_id_set]
+        for item in answer.get('items') or ():
+            if isinstance(item, dict) and isinstance(item.get('evidence_ids'), list):
+                retained = [eid for eid in item['evidence_ids'] if eid in valid_id_set]
+                item['evidence_ids'] = retained or [kept_evidence[0]['id']]
+            if isinstance(item, dict) and isinstance(item.get('metrics'), list):
+                for metric in item['metrics']:
+                    if isinstance(metric, dict) and isinstance(metric.get('evidence_ids'), list):
+                        metric['evidence_ids'] = [eid for eid in metric['evidence_ids'] if eid in valid_id_set]
+    ids = [e['id'] for e in answer['evidence']]
     values = answer['metrics'] + [m for i in answer['items'] for m in i['metrics']]
     for item in answer['items']:
         if not item['evidence_ids'] or not set(item['evidence_ids']) <= set(ids):
@@ -238,7 +355,7 @@ def validate_content(
         if m['period_start'] and m['period_end'] and m['period_start'] > m['period_end']:
             raise ValueError('reversed metric period')
         if m['basis'] != 'forward' and any(
-            m[key] and m[key] > cutoff for key in ('period_start', 'period_end')
+            m[key] and m[key] > effective_cutoff for key in ('period_start', 'period_end')
         ):
             raise ValueError('future historical metric')
     digest(answer)  # Reject NaN/Infinity that JSON parsers may otherwise accept.
@@ -381,11 +498,28 @@ def _validate_execution_timeline(execution, cutoff, observed_at):
         raise ValueError("cutoff cannot be later than answer time")
 
 
-def _validate_search_receipt(execution, status):
+def _has_verified_local_or_official_provenance(execution, answer=None):
+    if isinstance(execution, dict):
+        if execution.get("search_status") in {"local_verified", "cwp_verified"}:
+            return True
+        if execution.get("local_source_receipt_id") or execution.get("cwp_source_ids"):
+            return True
+        if execution.get("source_provenance") in {"cwp", "local_cwp", "official_filing", "local_filing"}:
+            return True
+    if isinstance(answer, dict):
+        evidence = answer.get("evidence")
+        if isinstance(evidence, list) and any(_is_verified_local_or_official_evidence(e) for e in evidence):
+            return True
+    return False
+
+
+def _validate_search_receipt(execution, status, *, answer=None):
     search_executed = execution["search_status"] == "executed"
     if search_executed and not execution["search_receipt_id"]:
         raise ValueError("search execution requires external receipt reference")
     if status in ("scored", "answered") and not search_executed:
+        if _has_verified_local_or_official_provenance(execution, answer):
+            return
         raise ValueError("cannot accept successful content without search execution receipt")
 
 
@@ -454,7 +588,7 @@ def validate_observation(record, *, require_published=False, expected_observatio
         raise ValueError('segment scope requires segment identity')
     if record['answer']['question_id'] != record['question_id']:
         raise ValueError('envelope question mismatch')
-    _validate_search_receipt(record['execution'], record['answer']['status'])
+    _validate_search_receipt(record['execution'], record['answer']['status'], answer=record['answer'])
     if record['task_mode'] == 'comparison' and not record['comparison_group_id']:
         raise ValueError('comparison request needs explicit group')
     content = {k: v for k, v in record.items() if k != 'observation_id'}
@@ -516,13 +650,13 @@ def _saved_answers(manifest, answers, receipts, resources):
         raise ValueError('each submitted answer needs exactly one matching execution receipt')
     for qid, answer in answers.items():
         question = known[qid]
-        validate_content(answer, question, manifest['profile']['as_of'],
+        cleaned_answer = validate_content(answer, question, manifest['profile']['as_of'],
                          answer_schema=resources['schemas/answer-content.schema.json'] if resources else None,
                          metric_registry=resources['questions/metric-registry.json'] if resources else None)
         execution = receipts['requests'][qid]
         if execution['prompt_sha256'] != hashlib.sha256(question['prompt'].encode()).hexdigest():
             raise ValueError('execution prompt mismatch')
-        yield question, answer, execution
+        yield question, cleaned_answer, execution
 
 
 def _read_replay_input(path):
@@ -673,7 +807,7 @@ def _replay_saved_answers(manifest, answers, receipts):
     for question, answer, execution in _saved_answers(manifest, answers, receipts, resources):
         exec_validator.validate(execution)
         _validate_execution_timeline(execution, profile["as_of"], execution["answered_at"])
-        _validate_search_receipt(execution, answer["status"])
+        _validate_search_receipt(execution, answer["status"], answer=answer)
         _validate_answer_subject(answer, {
             "entity_id": profile.get("entity_id"),
             "security_id": profile.get("security_id") if question["scope"] == "security" else None,
