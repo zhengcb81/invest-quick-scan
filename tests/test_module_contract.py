@@ -33,7 +33,7 @@ class ModuleContractTests(unittest.TestCase):
             question["metric_id"] = "score." + question["id"].lower()
         return module
 
-    def release(self):
+    def release(self, *, catalog_version=None):
         artifacts = {}
         records = []
         for module_id in ("common", "semiconductors"):
@@ -47,7 +47,8 @@ class ModuleContractTests(unittest.TestCase):
                 "question_semantics": [{"question_id": q["id"], "rubric_version": q["rubric_version"],
                                          "definition_sha256": mc.question_definition_sha256(q)}
                                         for q in module["questions"]]})
-        body = {"schema_version": "1.0.0", "catalog_version": self.catalog["version"],
+        body = {"schema_version": "1.0.0",
+                "catalog_version": catalog_version or self.catalog["version"],
                 "renderer_version": "1.0.0", "router_version": "1.0.0",
                 "retired_question_ids": [], "modules": records}
         return mc.seal_release(body), artifacts
@@ -84,7 +85,7 @@ class ModuleContractTests(unittest.TestCase):
         return registry, contexts
 
     def test_existing_48_modules_keep_their_shape_and_registry(self):
-        self.assertEqual(len(self.modules), 48)
+        self.assertEqual(len(self.modules), 49)
         mc.validate_registry(self.modules, self.contexts, legacy_ids=frozenset(self.modules))
 
     def test_new_module_requires_complete_registration_before_export(self):
@@ -623,7 +624,7 @@ class ModuleContractTests(unittest.TestCase):
             mc.validate_route_decision(mc.seal_route_decision(body), release)
 
     def test_frozen_legacy_route_v1_fixture_remains_readable_and_rejects_v2_fields(self):
-        release, _ = self.release()
+        release, _ = self.release(catalog_version="3.2.1")
         fixture = json.loads(
             (ROOT / "tests/fixtures/route_decision_legacy_v1.json").read_text(encoding="utf-8")
         )

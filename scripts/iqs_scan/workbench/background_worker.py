@@ -50,6 +50,7 @@ from .dashboard_service import DashboardService
 from .iqs_queries import read_latest_entity_observations_cached
 from .workbench_store import WorkbenchStore
 from .worker_catalog import (
+    DEFAULT_DIMENSION_TTL_HOURS,
     DEFAULT_TTL_HOURS,
     STAGE_ORDER,
     _HARD_FAILURE_STATUSES,
@@ -74,14 +75,17 @@ from .worker_catalog import (
     _utc_now,
     cooled_down_entities,
     load_active_question_bank_catalog,
+    read_owner_refresh_policy,
     read_owner_refresh_ttl_hours,
     recently_cached_entities,
     resolve_observations_db_path,
+    resolve_question_ttl_hours,
     resolve_work_db_path,
 )
 
 __all__ = [
     "CLEAN_EXIT_STATUSES",
+    "DEFAULT_DIMENSION_TTL_HOURS",
     "DEFAULT_FACTS_BATCH_SIZE",
     "DEFAULT_STAGE",
     "DEFAULT_TARGET_QUESTIONS",
@@ -98,6 +102,7 @@ __all__ = [
     "read_exportable_delivery_scopes",
     "read_iqs_background_status",
     "read_latest_entity_observations",
+    "read_owner_refresh_policy",
     "read_owner_refresh_ttl_hours",
     "read_tick_history",
     "read_work_db_daily_utc_spend_breakdown",
@@ -106,6 +111,7 @@ __all__ = [
     "render_windows_task_xml",
     "resolve_min_attempt_reserve_micros",
     "resolve_observations_db_path",
+    "resolve_question_ttl_hours",
     "resolve_work_db_path",
     "run_iqs_background_tick",
     "select_background_candidates",
@@ -1041,6 +1047,7 @@ def select_background_candidates(
     target_questions: int = DEFAULT_TARGET_QUESTIONS,
     stage: str = DEFAULT_STAGE,
     ttl_hours: int = DEFAULT_TTL_HOURS,
+    dimension_ttl_hours: Mapping[str, int] | None = None,
     facts_batch_size: int = DEFAULT_FACTS_BATCH_SIZE,
     now_utc: datetime | None = None,
     observations_by_entity: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
@@ -1197,9 +1204,10 @@ def select_background_candidates(
             },
         }
 
-    # --- Full observation-backed 90-day TTL + bank-upgrade + multi-stage planner ---
+    # --- Full observation-backed TTL + bank-upgrade + multi-stage planner ---
     basic_qids: list[str] = list(question_catalog.get("basic_question_ids") or ())
     basic_hashes: Mapping[str, tuple[str, str]] = question_catalog.get("basic_hashes") or {}
+    question_ttl_keys: Mapping[str, tuple[str, str]] | None = question_catalog.get("question_ttl_keys")
     has_fact_bank = bool(question_catalog.get("has_fact_bank"))
     general_fact_ids: list[str] = list(question_catalog.get("general_fact_ids") or ())
     general_fact_hashes: Mapping[str, tuple[str, str]] = question_catalog.get("general_fact_hashes") or {}
@@ -1236,6 +1244,10 @@ def select_background_candidates(
                     entity_obs,
                     expected_hashes=basic_hashes,
                     cutoff_utc=cutoff_utc,
+                    reference_utc=reference_utc,
+                    default_ttl_hours=ttl_hours,
+                    dimension_ttl_hours=dimension_ttl_hours,
+                    question_ttl_keys=question_ttl_keys,
                 )
                 if ev["bucket"] == "complete":
                     complete_count += 1
@@ -1268,6 +1280,10 @@ def select_background_candidates(
                     entity_obs,
                     expected_hashes=spec["specialized_hashes"],
                     cutoff_utc=cutoff_utc,
+                    reference_utc=reference_utc,
+                    default_ttl_hours=ttl_hours,
+                    dimension_ttl_hours=dimension_ttl_hours,
+                    question_ttl_keys=question_ttl_keys,
                 )
                 if ev["bucket"] == "complete":
                     complete_count += 1
@@ -1306,6 +1322,10 @@ def select_background_candidates(
                     entity_obs,
                     expected_hashes=target_fact_hashes,
                     cutoff_utc=cutoff_utc,
+                    reference_utc=reference_utc,
+                    default_ttl_hours=ttl_hours,
+                    dimension_ttl_hours=dimension_ttl_hours,
+                    question_ttl_keys=question_ttl_keys,
                 )
                 if ev["bucket"] == "complete":
                     complete_count += 1
@@ -1390,6 +1410,7 @@ def select_background_candidates(
         "active_stage": active_stage,
         "requested_stage": stage,
         "ttl_hours": ttl_hours,
+        "dimension_ttl_hours": dict(dimension_ttl_hours) if dimension_ttl_hours is not None else None,
         "module_package_id": question_catalog.get("module_package_id"),
         "module_release_id": question_catalog.get("module_release_id"),
         "stages": {name: stage_results[name]["summary"] for name in STAGE_ORDER},
@@ -1777,10 +1798,17 @@ def run_iqs_background_tick(
         if observations_db_path is not None
         else resolve_observations_db_path(config)
     )
-    eff_ttl_hours = (
-        read_owner_refresh_ttl_hours(config)
-        if ttl_hours is None
-        else _positive_int(ttl_hours, "ttl_hours")
+    if ttl_hours is None:
+        refresh_policy = read_owner_refresh_policy(config)
+        eff_ttl_hours = refresh_policy["ttl_hours"]
+        eff_dim_ttl_hours = refresh_policy["dimension_ttl_hours"]
+    else:
+        eff_ttl_hours = _positive_int(ttl_hours, "ttl_hours")
+        eff_dim_ttl_hours = None
+    eff_max_ttl_hours = (
+        max([eff_ttl_hours, *eff_dim_ttl_hours.values()])
+        if eff_dim_ttl_hours
+        else eff_ttl_hours
     )
     prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
     routing_profiles = (
@@ -1961,6 +1989,7 @@ def run_iqs_background_tick(
             target_questions=eff_target_questions,
             stage=stage,
             ttl_hours=eff_ttl_hours,
+            dimension_ttl_hours=eff_dim_ttl_hours,
             facts_batch_size=eff_facts_batch_size,
             now_utc=started_utc,
             observations_by_entity=observations_by_entity,
@@ -2015,7 +2044,7 @@ def run_iqs_background_tick(
                 ]
         unfinished_cutoffs = (
             read_unfinished_entity_cutoffs(
-                resolved_work_db, now_utc=started_utc, ttl_hours=eff_ttl_hours
+                resolved_work_db, now_utc=started_utc, ttl_hours=eff_max_ttl_hours
             )
             if as_of is None
             else {}
@@ -2722,10 +2751,17 @@ def read_iqs_background_status(
         if observations_db_path is not None
         else resolve_observations_db_path(config)
     )
-    eff_ttl_hours = (
-        read_owner_refresh_ttl_hours(config)
-        if ttl_hours is None
-        else _positive_int(ttl_hours, "ttl_hours")
+    if ttl_hours is None:
+        refresh_policy = read_owner_refresh_policy(config)
+        eff_ttl_hours = refresh_policy["ttl_hours"]
+        eff_dim_ttl_hours = refresh_policy["dimension_ttl_hours"]
+    else:
+        eff_ttl_hours = _positive_int(ttl_hours, "ttl_hours")
+        eff_dim_ttl_hours = None
+    eff_max_ttl_hours = (
+        max([eff_ttl_hours, *eff_dim_ttl_hours.values()])
+        if eff_dim_ttl_hours
+        else eff_ttl_hours
     )
     prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
     routing_profiles = (
@@ -2793,6 +2829,7 @@ def read_iqs_background_status(
         target_questions=eff_target_questions,
         stage=stage,
         ttl_hours=eff_ttl_hours,
+        dimension_ttl_hours=eff_dim_ttl_hours,
         facts_batch_size=eff_facts_batch_size,
         now_utc=observed,
         observations_by_entity=observations_by_entity,

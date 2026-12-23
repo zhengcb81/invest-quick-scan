@@ -1,9 +1,9 @@
 {
-  "version": "3.1.0",
+  "version": "3.2.0",
   "module_id": "industrial",
   "kind": "industries",
   "name": "工业装备与专用设备",
-  "applies_when": "资本品、专用设备、自动化装备、航空航天与国防装备的制造与销售。判定要点：以设备/项目交付与安装基数为商业模式（订单验收、质保、售后升级）；不含流程制造（化工、材料、电池、钢铁等），后者按 operating 与对应行业/主题模块评定。",
+  "applies_when": "资本品、专用设备、自动化装备、航空航天与国防装备的制造与销售。判定要点：以设备/项目交付与安装基数为商业模式（订单验收、质保、售后升级）；不含流程制造（化工、材料、电池、钢铁等），亦不含半导体专用设备（归属 semiconductors 并标注 equipment 子类型，避免与半导体模块重复）。",
   "activation": {
     "mode": "automatic",
     "required_evidence": [
@@ -12,7 +12,8 @@
     ],
     "exclude_when": [
       "流程制造（化工、材料、电池、钢铁等）",
-      "无设备或项目交付商业模式"
+      "无设备或项目交付商业模式",
+      "半导体专用设备（归属 semiconductors 并标注 equipment 子类型，不与 industrial 叠选）"
     ],
     "minimum_confidence": "medium"
   },

@@ -313,10 +313,25 @@ def read_leaderboard_observations_cached(
             placeholders = ",".join("?" for _ in COMPLETED_OBSERVATION_STATUSES)
             order_tie = "import_sequence DESC, rowid DESC" if "import_sequence" in cols else "rowid DESC"
             params: list[Any] = []
-            if selected_qid and "payload_json" in cols:
-                payload_select = "CASE WHEN question_id = ? THEN payload_json ELSE NULL END AS payload_json"
-                params.append(selected_qid)
+            if "payload_json" in cols:
+                confidence_select = (
+                    "CASE WHEN payload_json IS NOT NULL AND json_valid(payload_json) "
+                    "THEN COALESCE(json_extract(payload_json, '$.answer.confidence'), "
+                    "json_extract(payload_json, '$.confidence')) ELSE NULL END AS confidence"
+                )
+                trend_select = (
+                    "CASE WHEN payload_json IS NOT NULL AND json_valid(payload_json) "
+                    "THEN COALESCE(json_extract(payload_json, '$.answer.trend'), "
+                    "json_extract(payload_json, '$.trend')) ELSE NULL END AS trend"
+                )
+                if selected_qid:
+                    payload_select = "CASE WHEN question_id = ? THEN payload_json ELSE NULL END AS payload_json"
+                    params.append(selected_qid)
+                else:
+                    payload_select = "NULL AS payload_json"
             else:
+                confidence_select = "NULL AS confidence"
+                trend_select = "NULL AS trend"
                 payload_select = "NULL AS payload_json"
             params.extend(sorted(COMPLETED_OBSERVATION_STATUSES))
 
@@ -330,6 +345,8 @@ def read_leaderboard_observations_cached(
                     model_resolved,
                     answer_status,
                     reported_score,
+                    {confidence_select},
+                    {trend_select},
                     {payload_select},
                     ROW_NUMBER() OVER (
                         PARTITION BY entity_id, question_id
@@ -341,7 +358,7 @@ def read_leaderboard_observations_cached(
                   AND question_id IS NOT NULL AND question_id != ''
             )
             SELECT entity_id, question_id, observed_at, provider, model_resolved,
-                   answer_status, reported_score, payload_json
+                   answer_status, reported_score, confidence, trend, payload_json
             FROM ranked
             WHERE rn = 1
             """
@@ -351,6 +368,8 @@ def read_leaderboard_observations_cached(
                 qid = str(row["question_id"] or "")
                 if not eid or not qid:
                     continue
+                conf_val = row["confidence"]
+                trend_val = row["trend"]
                 rec: dict[str, Any] = {
                     "question_id": qid,
                     "observed_at": row["observed_at"],
@@ -358,6 +377,8 @@ def read_leaderboard_observations_cached(
                     "model_resolved": row["model_resolved"],
                     "answer_status": str(row["answer_status"] or ""),
                     "reported_score": _safe_float(row["reported_score"]),
+                    "confidence": conf_val if isinstance(conf_val, str) and conf_val else None,
+                    "trend": trend_val if isinstance(trend_val, str) and trend_val else None,
                 }
                 if selected_qid and qid == selected_qid:
                     rec["payload_json"] = row["payload_json"]

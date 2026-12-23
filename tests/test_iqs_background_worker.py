@@ -3177,3 +3177,109 @@ def test_tick_receipts_log_settled_spend_matching_monitor_and_keep_conservative_
     assert capped["stop_reason"] == "daily_budget_cap_reached"
     assert capped["today_spent_usd"] == 0.48931
     assert capped["today_reserved_usd"] == 0.05
+
+
+def test_dimension_tiered_ttl_and_financial_fact_exclusion_and_market_expectations(tmp_path: Path):
+    pkg_330_facts = "pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933"
+    catalog = bw.load_active_question_bank_catalog(ROOT, module_package_id=pkg_330_facts)
+    assert catalog is not None
+    assert len(catalog["basic_question_ids"]) == 36
+    assert catalog["question_ttl_keys"]["IQS_22"] == ("valuation", "common")
+    assert catalog["question_ttl_keys"]["EXP_01"] == ("valuation", "market_expectations")
+    assert catalog["question_ttl_keys"]["EXP_02"] == ("growth", "market_expectations")
+    assert catalog["question_ttl_keys"]["IQS_05"] == ("moat", "common")
+
+    # Verify per-dimension TTL resolution: valuation & market_expectations=14d, growth/cyclical=90d, moat=180d
+    assert bw.resolve_question_ttl_hours(
+        "IQS_22",
+        default_ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        question_ttl_keys=catalog["question_ttl_keys"],
+    ) == 336
+    assert bw.resolve_question_ttl_hours(
+        "EXP_02",
+        default_ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        question_ttl_keys=catalog["question_ttl_keys"],
+    ) == 336
+    assert bw.resolve_question_ttl_hours(
+        "IQS_19",
+        default_ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        question_ttl_keys=catalog["question_ttl_keys"],
+    ) == 2160
+    assert bw.resolve_question_ttl_hours(
+        "CYCLICAL_01",
+        default_ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        question_ttl_keys=catalog["question_ttl_keys"],
+    ) == 2160
+    assert bw.resolve_question_ttl_hours(
+        "IQS_05",
+        default_ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        question_ttl_keys=catalog["question_ttl_keys"],
+    ) == 4320
+
+    # Verify 30-day-old basic observations: ONLY valuation (IQS_22..24, 14d TTL) expire; moat/growth/dupont stay fresh!
+    now = datetime(2026, 12, 20, 12, 0, 0, tzinfo=timezone.utc)
+    thirty_days_ago = "2026-11-20T12:00:00Z"
+    rows = _obs_rows_for_questions(
+        "ENT_TIER",
+        catalog["basic_hashes"],
+        observed_at=thirty_days_ago,
+        pkg_id=catalog["module_package_id"],
+        release_id=catalog["module_release_id"],
+    )
+    obs_db = _create_observations_db(tmp_path / "tier.sqlite", rows)
+    loaded = bw.read_latest_entity_observations(obs_db)
+
+    class SingleOwner:
+        def universe_list(self, _u):
+            return {"members": [{"entity_id": "ENT_TIER", "membership_status": "active"}]}
+        def coverage(self):
+            return {}
+
+    sel = bw.select_background_candidates(
+        SingleOwner(),
+        universe_id="UNI_TIER",
+        stage="basic",
+        ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        now_utc=now,
+        observations_by_entity=loaded,
+        question_catalog=catalog,
+    )
+    assert sel["stale_or_upgraded_count"] == 1
+    assert set(sel["eligible_plans"][0]["question_ids"]) == {"IQS_22", "IQS_23", "IQS_24"}
+
+    # Verify routed operating company automatically includes market_expectations (EXP_01..04) + keeps FACT_04..09
+    op_profile = _sample_routing_profile("ENT_OP", industry="materials")
+    op_spec = bw._resolve_entity_profile_spec("ENT_OP", "prof_op", op_profile, catalog)
+    assert op_spec is not None
+    assert {"EXP_01", "EXP_02", "EXP_03", "EXP_04"}.issubset(set(op_spec["specialized_question_ids"]))
+    assert {"FACT_04", "FACT_06", "FACT_08"}.issubset(set(op_spec["fact_ids"]))
+
+    # Verify routed bank excludes physical supply-chain facts FACT_04..09 while keeping FACT_BANK and EXP_01..04
+    bank_profile = {
+        "entity_id": "ENT_BANK",
+        "verified_facts": [
+            {"module_id": "bank", "confidence": "high", "evidence_type": "bank_economics", "rationale": "bank", "sources": []},
+            {"module_id": "mature", "confidence": "high", "evidence_type": "lifecycle_mature", "rationale": "mature", "sources": []},
+        ],
+    }
+    bank_spec = bw._resolve_entity_profile_spec("ENT_BANK", "prof_bank", bank_profile, catalog)
+    assert bank_spec is not None
+    assert {"EXP_01", "EXP_02", "EXP_03", "EXP_04"}.issubset(set(bank_spec["specialized_question_ids"]))
+    assert "FACT_BANK" in bank_spec["fact_ids"]
+    assert not ({"FACT_04", "FACT_05", "FACT_06", "FACT_07", "FACT_08", "FACT_09"} & set(bank_spec["fact_ids"]))
+
+    # Verify owner workspace config can disable per-dimension TTL via use_dimension_ttl=false
+    ws_cfg = tmp_path / "ws_optout"
+    (ws_cfg / "config").mkdir(parents=True)
+    (ws_cfg / "config" / "quick_scan_refresh.json").write_text(
+        json.dumps({"ttl_hours": 720, "use_dimension_ttl": False}), encoding="utf-8"
+    )
+    pol = bw.read_owner_refresh_policy({"workspace_root": str(ws_cfg)})
+    assert pol == {"ttl_hours": 720, "dimension_ttl_hours": None}
+

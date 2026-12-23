@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3.0",
-  "router_version": "2.5.0",
+  "router_version": "2.6.0",
   "materiality": {
     "enter_share": 0.15,
     "retain_share": 0.1,
@@ -375,6 +375,18 @@
       "evidence_tags": [
         "exposure_listing_structure"
       ],
+      "excluded_tags": [
+        "price_decline",
+        "concept_label"
+      ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "market_expectations",
+      "axis": "common_extension",
+      "predicate": "common_extension",
+      "minimum_confidence": "medium",
+      "evidence_tags": [],
       "excluded_tags": [
         "price_decline",
         "concept_label"

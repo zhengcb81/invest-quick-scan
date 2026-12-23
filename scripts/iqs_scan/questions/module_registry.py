@@ -424,8 +424,8 @@ def publish(*, root: Path = ROOT, renderer_version: str, router_version: str,
     contexts = read_json(root / "questions" / "scoring-contexts.json")
     previous = _historical_packages(root)
     baseline_hashes = _legacy_baseline_hashes(root)
-    if not previous and set(modules) != set(baseline_hashes):
-        raise ValueError("first release must freeze the known 48-module baseline")
+    if not previous and not set(baseline_hashes) <= set(modules):
+        raise ValueError("first release must include the known 48-module baseline")
     if not re.fullmatch(r"[a-f0-9]{64}", renderer_rules_sha256):
         raise ValueError("invalid renderer rules digest")
     contract.parse_version(renderer_version)

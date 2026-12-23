@@ -40,8 +40,34 @@ __all__ = [
 ]
 
 SCORE_SEMANTICS_NOTE = (
-    "观测均分系各已评分题目的算术均值（0-10），仅供横向初筛参考，不代表 owner 正式公司评估总分。"
+    "质量分基于六维核心构念加权与置信度计算（不含杜邦/波特诊断题，任一关键否决题≤3分封顶4.5）；"
+    "吸引力分结合估值/预期(60%)与成长/拐点(40%)；观测均分为全部已评分题目算术均值。均仅供横向初筛参考，不代表 owner 正式公司评估总分。"
 )
+
+_QUALITY_WEIGHTS: dict[str, float] = {
+    "business": 20.0,
+    "moat": 20.0,
+    "execution": 15.0,
+    "financial": 20.0,
+    "governance": 15.0,
+    "resilience": 10.0,
+}
+_ATTRACTIVENESS_WEIGHTS: dict[str, float] = {
+    "valuation": 60.0,
+    "growth": 40.0,
+}
+_CONFIDENCE_WEIGHTS: dict[str, float] = {
+    "high": 1.0,
+    "medium": 0.85,
+    "low": 0.5,
+}
+_CRITICAL_VETO_THRESHOLD = 3.0
+_CRITICAL_VETO_CAP = 4.5
+_CRITICAL_CONSTRUCT_LABELS: dict[str, str] = {
+    "IQS_12": "会计可信度",
+    "IQS_13": "治理/小股东保护",
+    "IQS_16": "两年刚性兑付",
+}
 
 DIMENSION_LABELS: dict[str, str] = {
     "business": "商业模式",
@@ -96,6 +122,7 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "porter",
     "recovery",
     "common",
+    "market_expectations",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {
@@ -397,6 +424,11 @@ def _load_question_meta(
                         "dimension_label": _dimension_label(dim),
                         "stage": stage,
                         "scope": str(q.get("scope") or "entity"),
+                        "comparison_role": str(q.get("comparison_role") or "context"),
+                        "aggregation": str(q.get("aggregation") or "scored"),
+                        "critical": bool(q.get("critical", False)),
+                        "construct_id": q.get("construct_id"),
+                        "replaces": list(q.get("replaces") or ()),
                         "order": basic_order.get(qid, 10_000),
                     }
 
@@ -1359,6 +1391,129 @@ def _collect_search_aliases(
     return parts
 
 
+def _confidence_weight(confidence: Any) -> float:
+    if isinstance(confidence, str):
+        return _CONFIDENCE_WEIGHTS.get(confidence.strip().lower(), 1.0)
+    return 1.0
+
+
+def _weighted_average(pairs: Sequence[tuple[float, float]]) -> float | None:
+    total_w = sum(w for _, w in pairs if w > 0)
+    if total_w <= 0:
+        return None
+    return sum(v * w for v, w in pairs if w > 0) / total_w
+
+
+def _compute_dual_leaderboard_scores(
+    obs_map: Mapping[str, Mapping[str, Any]],
+    question_info: Mapping[str, Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Compute core quality_score (with veto cap), attractiveness_score, and trend counts."""
+    # Deduplicate core constructs so a type replacement (e.g. BANK_01 -> IQS_16)
+    # supersedes the base common question rather than double-counting.
+    active_core: dict[str, tuple[str, Mapping[str, Any], Mapping[str, Any], bool]] = {}
+    exp_valuation_pairs: list[tuple[float, float]] = []
+    exp_growth_pairs: list[tuple[float, float]] = []
+    improving_count = 0
+    deteriorating_count = 0
+
+    for qid, rec in obs_map.items():
+        meta = question_info.get(qid)
+        if not meta:
+            continue
+        is_diagnostic = (
+            meta.get("aggregation") == "diagnostic"
+            or meta.get("comparison_role") == "diagnostic"
+            or meta.get("stage") == "facts"
+        )
+        if is_diagnostic:
+            continue
+
+        trend = rec.get("trend")
+        if trend == "improving":
+            improving_count += 1
+        elif trend == "deteriorating":
+            deteriorating_count += 1
+
+        sc = rec.get("reported_score")
+        if sc is None:
+            continue
+
+        role = meta.get("comparison_role")
+        construct_id = meta.get("construct_id")
+        is_replacement = bool(meta.get("replaces"))
+        if role == "core" and isinstance(construct_id, str) and construct_id:
+            prev = active_core.get(construct_id)
+            if prev is None or (is_replacement and not prev[3]):
+                active_core[construct_id] = (qid, rec, meta, is_replacement)
+        elif meta.get("module_id") == "market_expectations":
+            w = _confidence_weight(rec.get("confidence"))
+            if meta.get("dimension") == "growth":
+                exp_growth_pairs.append((sc, w))
+            else:
+                exp_valuation_pairs.append((sc, w))
+
+    quality_by_dim: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    valuation_pairs: list[tuple[float, float]] = list(exp_valuation_pairs)
+    growth_pairs: list[tuple[float, float]] = list(exp_growth_pairs)
+    veto_flags: list[dict[str, Any]] = []
+
+    for construct_id, (qid, rec, meta, _is_rep) in active_core.items():
+        sc = rec["reported_score"]
+        w = _confidence_weight(rec.get("confidence"))
+        dim = str(meta.get("dimension") or "")
+        if dim in _QUALITY_WEIGHTS:
+            quality_by_dim[dim].append((sc, w))
+        elif dim == "valuation":
+            valuation_pairs.append((sc, w))
+        elif dim == "growth":
+            growth_pairs.append((sc, w))
+        if meta.get("critical") and sc <= _CRITICAL_VETO_THRESHOLD:
+            veto_flags.append({
+                "question_id": qid,
+                "construct_id": construct_id,
+                "label": _CRITICAL_CONSTRUCT_LABELS.get(construct_id, str(meta.get("dimension_label") or qid)),
+                "score": round(sc, 2),
+            })
+
+    veto_flags.sort(key=lambda item: (item["score"], item["question_id"]))
+
+    quality_dim_pairs: list[tuple[float, float]] = []
+    for dim, pairs in quality_by_dim.items():
+        dim_avg = _weighted_average(pairs)
+        if dim_avg is not None:
+            quality_dim_pairs.append((dim_avg, _QUALITY_WEIGHTS[dim]))
+    quality_raw = _weighted_average(quality_dim_pairs)
+    quality_uncapped = round(quality_raw, 2) if quality_raw is not None else None
+    veto_capped = bool(veto_flags) and quality_uncapped is not None and quality_uncapped > _CRITICAL_VETO_CAP
+    if quality_uncapped is None:
+        quality_score = None
+    elif veto_flags:
+        quality_score = round(min(quality_uncapped, _CRITICAL_VETO_CAP), 2)
+    else:
+        quality_score = quality_uncapped
+
+    attract_parts: list[tuple[float, float]] = []
+    val_avg = _weighted_average(valuation_pairs)
+    if val_avg is not None:
+        attract_parts.append((val_avg, _ATTRACTIVENESS_WEIGHTS["valuation"]))
+    growth_avg = _weighted_average(growth_pairs)
+    if growth_avg is not None:
+        attract_parts.append((growth_avg, _ATTRACTIVENESS_WEIGHTS["growth"]))
+    attract_raw = _weighted_average(attract_parts)
+    attractiveness_score = round(attract_raw, 2) if attract_raw is not None else None
+
+    return {
+        "quality_score": quality_score,
+        "quality_score_uncapped": quality_uncapped,
+        "attractiveness_score": attractiveness_score,
+        "veto_flags": veto_flags,
+        "veto_capped": veto_capped,
+        "improving_count": improving_count,
+        "deteriorating_count": deteriorating_count,
+    }
+
+
 def read_leaderboard(
     config: Mapping[str, Any],
     *,
@@ -1369,6 +1524,9 @@ def read_leaderboard(
     sector: str = "",
     status: str = "all",
     min_avg_score: float | None = None,
+    min_quality_score: float | None = None,
+    min_attractiveness_score: float | None = None,
+    exclude_vetoed: bool = False,
     min_scored: int | None = None,
     dimension: str = "",
     min_dimension_score: float | None = None,
@@ -1384,6 +1542,8 @@ def read_leaderboard(
         raise ProductError("invalid_query", "status 筛选条件无效。")
     if sort_by not in {
         "avg_score",
+        "quality_score",
+        "attractiveness_score",
         "answered_count",
         "latest_observed_at",
         "question_score",
@@ -1511,6 +1671,7 @@ def read_leaderboard(
             for dim_key, vals in sorted(dim_buckets.items(), key=lambda kv: _dimension_sort_key(kv[0]))
             if vals
         }
+        dual = _compute_dual_leaderboard_scores(obs_map, question_info)
 
         selected_q_obj: dict[str, Any] | None = None
         if selected_qid and selected_qid in obs_map:
@@ -1552,6 +1713,14 @@ def read_leaderboard(
         if min_avg_score is not None:
             if avg_score is None or avg_score < min_avg_score:
                 continue
+        if min_quality_score is not None:
+            if dual["quality_score"] is None or dual["quality_score"] < min_quality_score:
+                continue
+        if min_attractiveness_score is not None:
+            if dual["attractiveness_score"] is None or dual["attractiveness_score"] < min_attractiveness_score:
+                continue
+        if exclude_vetoed and dual["veto_flags"]:
+            continue
         if min_scored is not None and len(scores) < min_scored:
             continue
         if selected_dim and min_dimension_score is not None:
@@ -1582,6 +1751,13 @@ def read_leaderboard(
             "insufficient_evidence_count": insufficient_evidence_count,
             "completion_status": comp_status,
             "avg_reported_score": avg_score,
+            "quality_score": dual["quality_score"],
+            "quality_score_uncapped": dual["quality_score_uncapped"],
+            "attractiveness_score": dual["attractiveness_score"],
+            "veto_flags": dual["veto_flags"],
+            "veto_capped": dual["veto_capped"],
+            "improving_count": dual["improving_count"],
+            "deteriorating_count": dual["deteriorating_count"],
             "min_reported_score": min_score,
             "max_reported_score": max_score,
             "high_score_count": high_score_count,
@@ -1597,6 +1773,10 @@ def read_leaderboard(
     def _sort_value(item: Mapping[str, Any]) -> Any:
         if sort_by == "avg_score":
             return item["avg_reported_score"]
+        if sort_by == "quality_score":
+            return item["quality_score"]
+        if sort_by == "attractiveness_score":
+            return item["attractiveness_score"]
         if sort_by == "answered_count":
             return item["answered_count"]
         if sort_by == "latest_observed_at":

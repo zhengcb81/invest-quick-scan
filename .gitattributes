@@ -317,6 +317,8 @@ questions/industries/*.json -text whitespace=cr-at-eol
 questions/overlays/*.json -text whitespace=cr-at-eol
 questions/diagnostics/*.json -text whitespace=cr-at-eol
 questions/stages/*.json -text whitespace=cr-at-eol
+questions/common_extensions/*.json -text whitespace=cr-at-eol
+questions/releases/** -text whitespace=cr-at-eol
 questions/facts.json -text whitespace=cr-at-eol
 questions/metric-registry.json -text whitespace=cr-at-eol
 # Retired receipt-ledger and original review evidence have frozen raw hashes.

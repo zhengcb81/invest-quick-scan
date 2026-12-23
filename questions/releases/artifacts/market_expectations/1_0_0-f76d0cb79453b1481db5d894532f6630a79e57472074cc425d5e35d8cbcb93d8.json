@@ -1,0 +1,112 @@
+{
+  "version": "1.0.0",
+  "module_id": "market_expectations",
+  "kind": "common_extensions",
+  "name": "市场预期、拐点与资金信号",
+  "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，供吸引力分与决策复核使用）。",
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "公开市场一致预期、近1至2季度高频或财报经营指标、已排期事件或股东行为公告"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.3.0",
+  "questions": [
+    {
+      "id": "EXP_01",
+      "dimension": "valuation",
+      "priority": 2,
+      "question": "当前市场对公司未来1至2年收入与利润的一致预期及多空核心分歧是什么？现有公开证据更支持超预期还是低于预期？",
+      "evidence": [
+        "卖方一致预期收入与盈利区间",
+        "近期盈利预测上修或下修方向",
+        "市场核心分歧变量",
+        "公司指引或高频经营数据与一致预期的偏差",
+        "标注报价与预测日期"
+      ],
+      "anchors": {
+        "1": "一致预期隐含明显乐观假设且近期已有下修或不及预期证据，向下预期差突出",
+        "5": "公开证据与市场一致预期大体吻合，多空分歧已充分定价，缺少明确预期差",
+        "10": "市场预期偏保守或忽视关键改善，且有多项可核实公开证据支持超预期与盈利上修"
+      },
+      "metric_id": "score.exp_01",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security"
+    },
+    {
+      "id": "EXP_02",
+      "dimension": "growth",
+      "priority": 2,
+      "question": "最近1至2个季度，决定公司价值的领先经营指标方向如何变化？是否出现可验证的经营拐点？",
+      "evidence": [
+        "单季收入利润同比与环比",
+        "订单与合同负债",
+        "产品价格、毛利率与产能利用率",
+        "存货周转与应收变化",
+        "趋势improving/stable/deteriorating与绝对水平分开"
+      ],
+      "anchors": {
+        "1": "近1至2季度多项领先经营指标同步恶化，订单、价格或利用率明显承压且未见企稳",
+        "5": "近期经营指标大体平稳或好坏参半，未形成可验证的向上或向下拐点",
+        "10": "订单、价格、利用率或毛利率等多项领先指标已连续改善，形成可验证的向上拐点"
+      },
+      "metric_id": "score.exp_02",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "EXP_03",
+      "dimension": "valuation",
+      "priority": 2,
+      "question": "未来6至12个月内，有哪些已排期且可验证的关键催化剂可能改变市场认知或盈利预期？",
+      "evidence": [
+        "明确时间窗口的财报与指引节点",
+        "新品发布、客户认证或产能爬坡进度",
+        "监管审批、招标或政策落地节点",
+        "分红提升、回购注销或资产处置安排",
+        "区分已排期事件与空泛愿景"
+      ],
+      "anchors": {
+        "1": "未来6至12个月主要面对负面事件风险（业绩下修、解禁抛压、监管或失单），缺少正向催化",
+        "5": "仅有常规季报等中性节点，缺乏足以改变市场定价的明确正向催化剂",
+        "10": "存在多项已排期、高可见度且一旦兑现将直接驱动盈利上修或估值重估的正向催化剂"
+      },
+      "metric_id": "score.exp_03",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security"
+    },
+    {
+      "id": "EXP_04",
+      "dimension": "valuation",
+      "priority": 2,
+      "question": "控股股东、管理层及重要机构近期的增减持、回购、解禁与质押行为，向二级市场传递了什么信号？",
+      "evidence": [
+        "近6至12个月实控人与高管增减持记录",
+        "股份回购金额、均价与是否注销",
+        "未来6至12个月限售股解禁规模与成本",
+        "控股股东质押率变化",
+        "机构持仓或南向/北向资金变化"
+      ],
+      "anchors": {
+        "1": "内部人高位持续减持、大额解禁临近或高比例质押承压，资金与筹码信号明显偏空",
+        "5": "股东与资金行为大体中性，无显著内部人交易或筹码冲击",
+        "10": "真金白银持续回购注销或内部人高位增持、筹码结构健康，传递强烈信心信号"
+      },
+      "metric_id": "score.exp_04",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security"
+    }
+  ]
+}

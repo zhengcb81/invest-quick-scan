@@ -38,10 +38,11 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.5.0"
-"""2.5.0 makes default diagnostics mandatory at dispatch and budget boundaries,
-including unresolved classifications. Historical 2.4 decisions retain their
-original read semantics; new incomplete dispatches require a refreshed route.
+ROUTER_VERSION = "2.6.0"
+"""2.6.0 adds policy-selected automatic common_extensions (e.g. market_expectations)
+while preserving 2.5.0's mandatory basic diagnostics at dispatch and budget boundaries.
+Historical 2.4 decisions retain their original read semantics; new incomplete
+dispatches require a refreshed route.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"
@@ -453,7 +454,7 @@ def resolve_route_decision(route_input, *, package_id, route_response=None, exec
                 raise ValueError("duplicate candidate module")
             candidate_ids.add(fact["module_id"])
             if not trusted_urls or any(source["url"] not in trusted_urls for source in fact["sources"]):
-                if rules[fact["module_id"]]["predicate"] not in {"always", "default_diagnostic", "user_diagnostic", "user_lens"}:
+                if rules[fact["module_id"]]["predicate"] not in {"always", "default_diagnostic", "common_extension", "user_diagnostic", "user_lens"}:
                     unbound_sources.add(fact["module_id"])
                 continue
             facts[fact["module_id"]] = (fact, "searched_llm")
@@ -486,6 +487,9 @@ def resolve_route_decision(route_input, *, package_id, route_response=None, exec
             # R2/R-02：对所有公司必做的诊断模块恒被选中（不依赖用户点名、不依赖检索证据）
             decision(mid, "selected", "policy", "high", "default_mandatory",
                      "Mandatory diagnostic for all companies (owner ruling)")
+        elif rule["predicate"] == "common_extension":
+            decision(mid, "selected", "policy", "high", "automatic_extension",
+                     "Automatic common extension for all companies")
         elif rule["predicate"] in {"user_diagnostic", "user_lens"}:
             decision(mid, "rejected", "policy", "high", "not_requested", "No explicit user research request")
         elif mid in unbound_sources:
@@ -760,6 +764,7 @@ def validate_route_snapshot(decision, *, root=ROOT):
         if item["basis"] == "policy":
             allowed = {("always", "selected", "universal_core"),
                        ("default_diagnostic", "selected", "default_mandatory"),
+                       ("common_extension", "selected", "automatic_extension"),
                        ("user_diagnostic", "selected", "user_requested"),
                        ("user_lens", "selected", "user_requested"),
                        ("user_diagnostic", "rejected", "not_requested"), ("user_lens", "rejected", "not_requested")}

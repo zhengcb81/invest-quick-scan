@@ -973,3 +973,139 @@ def test_health_endpoint_zero_reload_and_status_ttl_cache(tmp_path: Path, monkey
     assert s4["data"]["data"]["workspace_label"] == "status-cache-invalidated"
     assert read_calls == 2
     assert owner_status_calls == 3 and exec_status_calls == 3
+
+
+def test_leaderboard_dual_scores_critical_veto_cap_and_trend_counts(tmp_path: Path):
+    ws = tmp_path / "ws_dual"
+    state_root = tmp_path / "state_dual"
+    state_root.mkdir(parents=True)
+    scan_db = ws / "data" / "quick_scan" / "quick_scan.sqlite"
+    obs_db = ws / "data" / "quick_scan" / "scan_observations.sqlite"
+    scan_db.parent.mkdir(parents=True, exist_ok=True)
+
+    con = sqlite3.connect(scan_db)
+    con.executescript(
+        """
+        CREATE TABLE entity (entity_id TEXT PRIMARY KEY, canonical_name TEXT, primary_listing_id TEXT);
+        CREATE TABLE security_listing (
+            security_id TEXT PRIMARY KEY, entity_id TEXT, ticker TEXT, exchange_raw TEXT,
+            market TEXT, is_primary INTEGER, listing_status TEXT
+        );
+        CREATE TABLE universe_membership (universe_id TEXT, entity_id TEXT, status TEXT);
+        """
+    )
+    con.executemany(
+        "INSERT INTO entity VALUES (?, ?, ?)",
+        [
+            ("ENT_CLEAN", "优质低估公司", "SEC_CLEAN"),
+            ("ENT_VETO", "触发否决公司", "SEC_VETO"),
+            ("ENT_BANK_VETO", "银行否决公司", "SEC_BANK"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO security_listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("SEC_CLEAN", "ENT_CLEAN", "600100", "SSE", "CN", 1, "active"),
+            ("SEC_VETO", "ENT_VETO", "600200", "SSE", "CN", 1, "active"),
+            ("SEC_BANK", "ENT_BANK_VETO", "600300", "SSE", "CN", 1, "active"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO universe_membership VALUES (?, ?, ?)",
+        [("UNI_DUAL", "ENT_CLEAN", "active"), ("UNI_DUAL", "ENT_VETO", "active"), ("UNI_DUAL", "ENT_BANK_VETO", "active")],
+    )
+    con.commit()
+    con.close()
+
+    def _obs_payload(score: float, *, confidence: str = "high", trend: str = "stable") -> str:
+        return json.dumps({
+            "answer": {
+                "status": "scored",
+                "score": score,
+                "confidence": confidence,
+                "trend": trend,
+                "summary": f"score={score}",
+                "evidence": [],
+            }
+        }, ensure_ascii=False)
+
+    con = sqlite3.connect(obs_db)
+    con.executescript(
+        """
+        CREATE TABLE quick_scan_observation (
+            observation_id TEXT PRIMARY KEY, entity_id TEXT, security_id TEXT, question_id TEXT,
+            scope TEXT, observed_at TEXT, information_cutoff TEXT, provider TEXT, model_resolved TEXT,
+            answer_status TEXT, reported_score REAL, review_status TEXT, publication_status TEXT,
+            import_sequence INTEGER, payload_json TEXT
+        );
+        """
+    )
+    rows = [
+        # ENT_CLEAN: high quality (business=8, moat=8), terrible diagnostic DUPONT_01=1 (MUST be excluded from quality_score),
+        # attractive valuation/expectations (IQS_22=9, EXP_01=9, IQS_19=7), 2 improving + 1 deteriorating (non-diagnostic)
+        ("c1", "ENT_CLEAN", "SEC_CLEAN", "IQS_01", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 1, _obs_payload(8, confidence="high", trend="improving")),
+        ("c2", "ENT_CLEAN", "SEC_CLEAN", "IQS_05", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 2, _obs_payload(8, confidence="high", trend="improving")),
+        ("c3", "ENT_CLEAN", "SEC_CLEAN", "DUPONT_01", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 1.0, "review_pending", "published", 3, _obs_payload(1, confidence="high", trend="deteriorating")),
+        ("c4", "ENT_CLEAN", "SEC_CLEAN", "IQS_22", "security", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 4, _obs_payload(9, confidence="high", trend="stable")),
+        ("c5", "ENT_CLEAN", "SEC_CLEAN", "EXP_01", "security", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 5, _obs_payload(9, confidence="high", trend="stable")),
+        ("c6", "ENT_CLEAN", "SEC_CLEAN", "IQS_19", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 7.0, "review_pending", "published", 6, _obs_payload(7, confidence="high", trend="deteriorating")),
+        # ENT_VETO: high moat/business (9/9) BUT IQS_12 (critical accounting) = 2 -> capped at 4.5!
+        ("v1", "ENT_VETO", "SEC_VETO", "IQS_01", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 7, _obs_payload(9, confidence="high", trend="stable")),
+        ("v2", "ENT_VETO", "SEC_VETO", "IQS_05", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 8, _obs_payload(9, confidence="high", trend="stable")),
+        ("v3", "ENT_VETO", "SEC_VETO", "IQS_12", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 2.0, "review_pending", "published", 9, _obs_payload(2, confidence="high", trend="deteriorating")),
+        ("v4", "ENT_VETO", "SEC_VETO", "IQS_22", "security", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 10, _obs_payload(4, confidence="high", trend="stable")),
+        # ENT_BANK_VETO: BANK_04 replaces critical IQS_12 with score 3.0 -> ALSO triggers critical veto cap!
+        ("b1", "ENT_BANK_VETO", "SEC_BANK", "IQS_01", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 11, _obs_payload(8, confidence="high", trend="stable")),
+        ("b2", "ENT_BANK_VETO", "SEC_BANK", "BANK_04", "entity", "2026-12-20T10:00:00Z", "2026-12-20", "glm", "glm-5.4", "scored", 3.0, "review_pending", "published", 12, _obs_payload(3, confidence="high", trend="deteriorating")),
+    ]
+    con.executemany(
+        "INSERT INTO quick_scan_observation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        rows,
+    )
+    con.commit()
+    con.close()
+
+    cfg = {
+        "workspace_root": str(ws),
+        "state_root": str(state_root),
+        "universe_id": "UNI_DUAL",
+        "prepare": {
+            "module_package_id": "pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933",
+        },
+    }
+
+    lb_qual = ins.read_leaderboard(cfg, iqs_root=ROOT, sort_by="quality_score", sort_dir="desc")
+    by_id = {row["entity_id"]: row for row in lb_qual["items"]}
+    assert [row["entity_id"] for row in lb_qual["items"]] == ["ENT_CLEAN", "ENT_VETO", "ENT_BANK_VETO"]
+
+    clean = by_id["ENT_CLEAN"]
+    assert clean["quality_score"] == 8.0
+    assert clean["quality_score_uncapped"] == 8.0
+    assert clean["veto_flags"] == []
+    assert clean["veto_capped"] is False
+    assert clean["attractiveness_score"] == 8.2  # 0.6 * 9.0 + 0.4 * 7.0
+    assert clean["improving_count"] == 2
+    assert clean["deteriorating_count"] == 1  # DUPONT_01 deteriorating is excluded
+
+    veto = by_id["ENT_VETO"]
+    assert veto["quality_score_uncapped"] == 6.67  # (9*20 + 9*20 + 2*20) / 60
+    assert veto["quality_score"] == 4.5
+    assert veto["veto_capped"] is True
+    assert len(veto["veto_flags"]) == 1
+    assert veto["veto_flags"][0]["question_id"] == "IQS_12"
+
+    bank_veto = by_id["ENT_BANK_VETO"]
+    assert bank_veto["quality_score"] == 4.5
+    assert bank_veto["veto_capped"] is True
+    assert bank_veto["veto_flags"][0]["question_id"] == "BANK_04"
+    assert bank_veto["veto_flags"][0]["construct_id"] == "IQS_12"
+
+    # exclude_vetoed filters out both vetoed companies
+    clean_only = ins.read_leaderboard(cfg, iqs_root=ROOT, exclude_vetoed=True, min_quality_score=7.0)
+    assert [row["entity_id"] for row in clean_only["items"]] == ["ENT_CLEAN"]
+
+    # sort_by attractiveness_score ranks highest attractiveness first
+    lb_attr = ins.read_leaderboard(cfg, iqs_root=ROOT, sort_by="attractiveness_score", sort_dir="desc")
+    assert lb_attr["items"][0]["entity_id"] == "ENT_CLEAN"
+    assert lb_attr["items"][1]["entity_id"] == "ENT_VETO"
+

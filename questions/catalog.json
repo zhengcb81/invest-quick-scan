@@ -1,5 +1,5 @@
 {
-  "version": "3.2.1",
+  "version": "3.3.0",
   "scope": "scored",
   "modules": [
     {
@@ -111,7 +111,7 @@
       "kind": "industries",
       "name": "工业装备与专用设备",
       "path": "questions/industries/industrial.json",
-      "applies_when": "资本品、专用设备、自动化装备、航空航天与国防装备的制造与销售。判定要点：以设备/项目交付与安装基数为商业模式（订单验收、质保、售后升级）；不含流程制造（化工、材料、电池、钢铁等），后者按 operating 与对应行业/主题模块评定。",
+      "applies_when": "资本品、专用设备、自动化装备、航空航天与国防装备的制造与销售。判定要点：以设备/项目交付与安装基数为商业模式（订单验收、质保、售后升级）；不含流程制造（化工、材料、电池、钢铁等），亦不含半导体专用设备（归属 semiconductors 并标注 equipment 子类型，避免与半导体模块重复）。",
       "question_count": 4
     },
     {
@@ -384,6 +384,14 @@
       "name": "低谷与恢复潜力诊断",
       "path": "questions/diagnostics/recovery.json",
       "applies_when": "周期下行或低谷、经营暂时困难、修复或衰退性质待辨别时追加；识别值得关注的特征，不调高当前质量分。",
+      "question_count": 4
+    },
+    {
+      "id": "market_expectations",
+      "kind": "common_extensions",
+      "name": "市场预期、拐点与资金信号",
+      "path": "questions/common_extensions/market_expectations.json",
+      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，供吸引力分与决策复核使用）。",
       "question_count": 4
     }
   ]

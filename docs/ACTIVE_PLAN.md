@@ -14,7 +14,40 @@
 | Wave 4 | `StockQAbyLLM` | `06b2ee4` | 提取 `src/storage/external_journal_read.py` 彻底打破 23 文件 `storage ↔ utils` 循环依赖至 0 环；移除 `company_agent_public_api` | 完成 |
 | Wave 5 | 三仓联验 | 收口提交 | `invest-quick-scan` + `StockQAbyLLM` + `investment-dashboard` 离线全链路验收、15 项 CLI 冒烟、洁净 wheel 安装冷恢复、PWF 收口 | 完成 |
 
+## 买方视角题库与排行榜演进（2026-12-23）
+
+### 第一阶段（已完成，不破坏主力机 `StockWiki` 历史观测）
+
+- **排行榜双分数 + 关键否决封顶 + `trend` 透出**（`invest-quick-scan` + `investment-dashboard` 同步）：
+  - `iqs_queries.py` 通过 SQLite `json_extract`（含 `json_valid` 保护）提取 `answer.confidence` 与 `answer.trend`。
+  - `dashboard_iqs_insights.py` 计算 `quality_score`（六维核心构念 `QUALITY_WEIGHTS` + 置信度加权，排除杜邦/波特诊断题）、`attractiveness_score`（估值/预期 60% + 成长/拐点 40%）、关键否决封顶（`IQS_12` / `IQS_13` / `IQS_16` 及其 `types` 替换题任一 ≤ 3 分触发 `veto_flags` 并将 `quality_score` 封顶 `4.5`）及 `improving_count` / `deteriorating_count`，同时保留 `avg_reported_score` 兼容。
+  - 同步更新 `investment-dashboard` 的 `contracts/openapi.yaml`、`backend/dashboard/generated/`、`apps/web/src/generated/openapi.ts`、adapter 与前端排行榜（默认按质量分排序，展示质量分/否决红标/吸引力分/趋势计数）。
+- **按维度分层 TTL**（`worker_catalog.py` + `background_worker.py`）：
+  - 默认分层策略：`valuation` 与 `market_expectations` 14 天（336h），`growth` / `cyclical` / `turnaround` / `distressed` / `recovery` 90 天（2160h），其余慢变量与事实题 180 天（4320h）；支持通过 `quick_scan_refresh.json` 覆盖或设置 `use_dimension_ttl: false` 回退统一 TTL。
+- **纯独立联网 `market_expectations` 扩展模块（`EXP_01..04`）**：
+  - 以 `common_extensions`（`activation.mode=automatic`，`priority=2`）自动挂载到所有路由公司的 `full` 扫与后台 `specialized` 阶段，不依赖跨仓数据注入，不改变 24 个核心构念分母。
+  - 已发布 `3.3.0` / `router 2.6.0` 不可变包（含事实库：`pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933`）；旧 `3.2.1` 包（`pkg_27576147...`）完整保留在归档中。注：切至新包将同步激活仓库既有的 `renderer 1.1.0`（暂定分规则）与 R7 schema，建议回主力机核验后再修改生产 `dashboard.local.json` 中的 `module_package_id`。
+- **零破坏路由与事实过滤**：
+  - `industrial`（`3.2.0`）适用范围明确排除半导体专用设备（归属 `semiconductors` + `equipment` 子类型）。
+  - 后台 `worker_catalog.py` 对纯金融与控股类型（`bank` / `insurer` / `capital_markets` / `holding`）自动跳过物理制造供应链事实题 `FACT_04..09`，不动 `questions/facts.json` 字节以零触发既有经营公司重答。
+
+### 第二阶段（回主力机接通 `StockWiki` 后实施）
+
+1. **实证诊断（先看真实数据再改题干）**：
+   - 从主力机 `StockWiki` 的 `scan_observations.sqlite` 拉取各题真实分数分布（核验是否存在 5–7 分压缩）、`insufficient_evidence` 比例与估值题准确度。
+2. **保留杜邦（7 题）+ 波特（5 题）必选，对其余模块实施去重与提纯**（涉及既有题干修订与新 major/minor 题库发布）：
+   - `IQS_04`：收窄至行业资本周期、退出壁垒与利润池扩张/萎缩趋势，避免与 `PORTER_01/04/05` 重复。
+   - `OPERATING_03`：作为 `types` 模块题目直接 `replaces: ["IQS_10"]`，消除一般经营公司连问三遍资本回报。
+   - `CONTROLLED_01` 与 `CONCENTRATED_01`：与 `IQS_13` / `IQS_17` 几乎逐字重复，予以退役（留 tombstone），保留各自模块 02/03 增量视角。
+   - `DISTRESSED_01` / `CYCLICAL_02` / `TURNAROUND_02`：与 `IQS_16` 分工，分别聚焦违约豁免/破产触发线、低谷成本曲线现金盈亏平衡点、修复现金跑道与扭亏节点。
+   - `MATURE_02` / `CYCLICAL_03` / `ACQUISITIVE_01`：与 `IQS_14` 分工，分别聚焦分红与回购估值纪律、逆周期 Capex 纪律、历史并购后 ROIC 与商誉减值。
+   - `IQS_20` vs `IQS_21`：拆清边界——`IQS_20` 专注增长驱动的商业验证与量价转化，`IQS_21` 专注增量资本回报（ROIIC）与再投资跑道。
+   - `CYCLICAL_04` / `DECLINING_04`：分别收窄为中周期正常化倍数（防峰值低 PE 陷阱）与 Run-off NAV 清算底线；`IQS_22` 改锚定公开可检索估值倍数（PE/PB/EV-EBITDA 对比 5 年分位与同行）+ 强制核验报价日与股本。
+   - `LISTING_STRUCTURE_03`：补充 A+H 折溢价与选股通道视角；`facts.json` 升版 `1.1.0` 将 `FACT_04..09` 正式限定到非金融/非控股类型。
+   - 行业子类型深化：优先深化半导体（设备/代工/fabless/材料）、化工材料（大宗/寡头/专用）、银行、白酒/消费的核心股价驱动 KPI。
+
 ## 后续（回到主力机 `StockWiki` 所在环境后）
 
 - 在具备本地 `StockWiki` 的主力机上运行带真实 `StockWiki` 夹具的集成测试（本机因缺少 `StockWiki` 自动 skip 了 17 项）。
 - 确认 `StockWiki` 侧无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` 的调用（本轮保留了全部 `stockwiki.quick_scan_*_cli`、`query_contract_cli`、`refresh_contract_cli` 及 SQLite 兼容）。
+- 决定何时将生产 `dashboard.local.json` 的 `prepare.module_package_id` 切换至 `3.3.0` 包 `pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933`（启用 `EXP_01..04` 与 `renderer 1.1.0`）。

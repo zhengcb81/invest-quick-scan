@@ -21,6 +21,39 @@ from ..questions import question_sets as _question_sets
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_TTL_HOURS = 2160
+DEFAULT_DIMENSION_TTL_HOURS: dict[str, int] = {
+    "valuation": 336,            # 14 days (price & multiple sensitive)
+    "market_expectations": 336,  # 14 days (module override for EXP_01..04)
+    "growth": 2160,              # 90 days (quarterly earnings cycle)
+    "business": 4320,            # 180 days (structural business model)
+    "moat": 4320,                # 180 days (structural competitive advantage)
+    "execution": 4320,           # 180 days
+    "financial": 4320,           # 180 days
+    "governance": 4320,          # 180 days
+    "resilience": 4320,          # 180 days
+    "facts": 4320,               # 180 days
+}
+_VOLATILE_MODULE_TTL_HOURS: dict[str, int] = {
+    "market_expectations": 336,  # 14 days
+    "cyclical": 2160,            # 90 days
+    "turnaround": 2160,          # 90 days
+    "distressed": 2160,          # 90 days
+    "recovery": 2160,            # 90 days
+}
+_NON_PHYSICAL_SUPPLY_CHAIN_TYPES = frozenset({
+    "bank",
+    "insurer",
+    "capital_markets",
+    "holding",
+})
+_PHYSICAL_SUPPLY_CHAIN_FACT_IDS = frozenset({
+    "FACT_04",
+    "FACT_05",
+    "FACT_06",
+    "FACT_07",
+    "FACT_08",
+    "FACT_09",
+})
 STAGE_ORDER = ("basic", "specialized", "facts")
 
 _PERMANENT_BLOCK_STATUSES = frozenset({
@@ -187,15 +220,78 @@ def read_owner_refresh_ttl_hours(
     default_ttl_hours: int = DEFAULT_TTL_HOURS,
 ) -> int:
     """Read ``ttl_hours`` from ``owner-workspace/config/quick_scan_refresh.json``."""
+    return read_owner_refresh_policy(config, default_ttl_hours=default_ttl_hours)["ttl_hours"]
+
+
+def read_owner_refresh_policy(
+    config: Mapping[str, Any],
+    *,
+    default_ttl_hours: int = DEFAULT_TTL_HOURS,
+) -> dict[str, Any]:
+    """Read refresh TTL policy (uniform fallback + per-dimension TTL map) from owner workspace."""
     _positive_int(default_ttl_hours, "default_ttl_hours")
+    ttl_hours = default_ttl_hours
+    dim_ttls: dict[str, int] | None = dict(DEFAULT_DIMENSION_TTL_HOURS)
     raw_ws = config.get("workspace_root")
     if isinstance(raw_ws, str) and raw_ws.strip():
         policy = _read_json_if_file(Path(raw_ws.strip()) / "config" / "quick_scan_refresh.json")
         if policy is not None:
             raw_ttl = policy.get("ttl_hours")
             if isinstance(raw_ttl, int) and not isinstance(raw_ttl, bool) and raw_ttl > 0:
-                return raw_ttl
-    return default_ttl_hours
+                ttl_hours = raw_ttl
+            if policy.get("use_dimension_ttl") is False:
+                dim_ttls = None
+            else:
+                raw_dim_map = policy.get("dimension_ttl_hours")
+                if isinstance(raw_dim_map, Mapping):
+                    merged = dict(DEFAULT_DIMENSION_TTL_HOURS)
+                    for key, val in raw_dim_map.items():
+                        if (
+                            isinstance(key, str)
+                            and key.strip()
+                            and isinstance(val, int)
+                            and not isinstance(val, bool)
+                            and val > 0
+                        ):
+                            merged[key.strip()] = val
+                    dim_ttls = merged
+    return {"ttl_hours": ttl_hours, "dimension_ttl_hours": dim_ttls}
+
+
+def resolve_question_ttl_hours(
+    qid: str,
+    *,
+    default_ttl_hours: int,
+    dimension_ttl_hours: Mapping[str, int] | None = None,
+    question_ttl_keys: Mapping[str, tuple[str, str]] | None = None,
+) -> int:
+    """Resolve effective TTL hours for one question ID using dimension/module tiers."""
+    if dimension_ttl_hours is None:
+        return default_ttl_hours
+    override_q = dimension_ttl_hours.get(qid)
+    if isinstance(override_q, int) and not isinstance(override_q, bool) and override_q > 0:
+        return override_q
+    meta = question_ttl_keys.get(qid) if question_ttl_keys is not None else None
+    if meta is None:
+        if qid.startswith("FACT_"):
+            val = dimension_ttl_hours.get("facts")
+            if isinstance(val, int) and not isinstance(val, bool) and val > 0:
+                return val
+        return default_ttl_hours
+    dim, mod_id = meta
+    override_mod = dimension_ttl_hours.get(mod_id)
+    if isinstance(override_mod, int) and not isinstance(override_mod, bool) and override_mod > 0:
+        return override_mod
+    dim_val = dimension_ttl_hours.get(dim)
+    resolved = (
+        dim_val
+        if isinstance(dim_val, int) and not isinstance(dim_val, bool) and dim_val > 0
+        else default_ttl_hours
+    )
+    volatile_cap = _VOLATILE_MODULE_TTL_HOURS.get(mod_id)
+    if volatile_cap is not None and volatile_cap < resolved:
+        return volatile_cap
+    return resolved
 
 
 def _default_basic_profile() -> dict[str, Any]:
@@ -263,11 +359,26 @@ def load_active_question_bank_catalog(
             )
             basic_hashes[qid] = (def_sha, sem_sha)
 
+    question_ttl_keys: dict[str, tuple[str, str]] = {}
+    for mod_id, mod in modules.items():
+        if not isinstance(mod, Mapping):
+            continue
+        for raw_q in mod.get("questions") or ():
+            qid = raw_q.get("id") if isinstance(raw_q, Mapping) else None
+            if not isinstance(qid, str) or not qid:
+                continue
+            dim = str(raw_q.get("dimension") or "").strip() or "other"
+            question_ttl_keys[qid] = (dim, str(mod_id))
+
     fact_bank = package.get("format_resources", {}).get(_module_registry.FACT_BANK_RESOURCE)
     has_fact_bank = isinstance(fact_bank, Mapping) and bool(fact_bank.get("questions"))
     general_fact_ids: list[str] = []
     general_fact_hashes: dict[str, tuple[str, str]] = {}
     if has_fact_bank:
+        for fq_raw in fact_bank.get("questions") or ():
+            fid_raw = fq_raw.get("id") if isinstance(fq_raw, Mapping) else None
+            if isinstance(fid_raw, str) and fid_raw:
+                question_ttl_keys[fid_raw] = ("facts", "facts")
         general_selected = _question_sets.manifest_contract.select_fact_questions(
             fact_bank, basic_profile, "full"
         )
@@ -291,6 +402,7 @@ def load_active_question_bank_catalog(
         "contexts": contexts,
         "basic_question_ids": basic_question_ids,
         "basic_hashes": basic_hashes,
+        "question_ttl_keys": question_ttl_keys,
         "fact_bank": fact_bank if has_fact_bank else None,
         "has_fact_bank": has_fact_bank,
         "general_fact_ids": general_fact_ids,
@@ -389,7 +501,16 @@ def _resolve_entity_profile_spec(
         "diagnostic_modules": sorted(diagnostics),
         "investment_lenses": [],
     }
-    specialized_module_ids: list[str] = [company_type, *industry_modules, stage]
+    auto_extensions = sorted(
+        mid
+        for mid, mod in modules.items()
+        if isinstance(mod, Mapping)
+        and mod.get("kind") == "common_extensions"
+        and isinstance(mod.get("activation"), Mapping)
+        and mod["activation"].get("mode") == "automatic"
+        and not mod.get("deprecated_in")
+    )
+    specialized_module_ids: list[str] = [*auto_extensions, company_type, *industry_modules, stage]
     if cycle_sensitive and "cyclical" in modules and "cyclical" not in specialized_module_ids:
         specialized_module_ids.append("cyclical")
     specialized_module_ids.extend(overlays)
@@ -426,9 +547,12 @@ def _resolve_entity_profile_spec(
         selected_facts = _question_sets.manifest_contract.select_fact_questions(
             fact_bank, profile_context, "full"
         )
+        skip_physical_chain = company_type in _NON_PHYSICAL_SUPPLY_CHAIN_TYPES
         for fq in selected_facts:
             fid = fq.get("id")
             if not isinstance(fid, str) or not fid:
+                continue
+            if skip_physical_chain and fid in _PHYSICAL_SUPPLY_CHAIN_FACT_IDS:
                 continue
             fact_ids.append(fid)
             def_sha = _module_contract.question_definition_sha256(fq)
@@ -471,6 +595,10 @@ def _evaluate_question_freshness(
     *,
     expected_hashes: Mapping[str, tuple[str, str]] | None,
     cutoff_utc: datetime,
+    reference_utc: datetime | None = None,
+    default_ttl_hours: int | None = None,
+    dimension_ttl_hours: Mapping[str, int] | None = None,
+    question_ttl_keys: Mapping[str, tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     """Classify each target question as fresh, missing, expired (>TTL), or upgraded (bank hash mismatch)."""
     obs_map = entity_obs or {}
@@ -479,6 +607,11 @@ def _evaluate_question_freshness(
     expired: list[str] = []
     upgraded: list[str] = []
     needed: list[str] = []
+    use_per_question_ttl = (
+        dimension_ttl_hours is not None
+        and reference_utc is not None
+        and default_ttl_hours is not None
+    )
     for qid in question_ids:
         obs = obs_map.get(qid)
         if obs is None:
@@ -494,8 +627,18 @@ def _evaluate_question_freshness(
                 upgraded.append(qid)
                 needed.append(qid)
                 continue
+        if use_per_question_ttl:
+            q_ttl = resolve_question_ttl_hours(
+                qid,
+                default_ttl_hours=default_ttl_hours,  # type: ignore[arg-type]
+                dimension_ttl_hours=dimension_ttl_hours,
+                question_ttl_keys=question_ttl_keys,
+            )
+            q_cutoff = reference_utc - timedelta(hours=q_ttl)  # type: ignore[operator]
+        else:
+            q_cutoff = cutoff_utc
         obs_dt = obs.get("observed_at")
-        if not isinstance(obs_dt, datetime) or obs_dt < cutoff_utc:
+        if not isinstance(obs_dt, datetime) or obs_dt < q_cutoff:
             expired.append(qid)
             needed.append(qid)
             continue

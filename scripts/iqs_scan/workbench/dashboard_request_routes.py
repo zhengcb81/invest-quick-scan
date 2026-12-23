@@ -252,6 +252,11 @@ def _read_results(request, path, query, raw_query):
             offset = int(query.get('offset', '0'))
             min_avg_raw = query.get('min_avg_score')
             min_avg = float(min_avg_raw) if min_avg_raw not in (None, '') else None
+            min_qual_raw = query.get('min_quality_score')
+            min_qual = float(min_qual_raw) if min_qual_raw not in (None, '') else None
+            min_attr_raw = query.get('min_attractiveness_score')
+            min_attr = float(min_attr_raw) if min_attr_raw not in (None, '') else None
+            exclude_vetoed = str(query.get('exclude_vetoed', '')).strip().lower() in {'1', 'true', 'yes'}
             min_scored_raw = query.get('min_scored')
             min_scored = int(min_scored_raw) if min_scored_raw not in (None, '') else None
             min_dim_raw = query.get('min_dimension_score')
@@ -272,6 +277,9 @@ def _read_results(request, path, query, raw_query):
             sector=query.get('sector', ''),
             status=query.get('status', 'all'),
             min_avg_score=min_avg,
+            min_quality_score=min_qual,
+            min_attractiveness_score=min_attr,
+            exclude_vetoed=exclude_vetoed,
             min_scored=min_scored,
             dimension=query.get('dimension', ''),
             min_dimension_score=min_dim,

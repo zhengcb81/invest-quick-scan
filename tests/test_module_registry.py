@@ -108,8 +108,8 @@ class ModuleRegistryTests(unittest.TestCase):
 
     def test_mod_02_release_is_deterministic_and_historical_archive_is_authority(self):
         first = self.publish()
-        self.assertEqual(first["modules"], 48)
-        self.assertEqual(first["questions"], 222)
+        self.assertEqual(first["modules"], 49)
+        self.assertEqual(first["questions"], 226)
         self.assertEqual(self.publish(), first)
         manifest = self.manifest(profile={**self.profile, "entity_id": "EXAMPLE_ENTITY_A"})
         self.assertEqual(manifest["module_package_id"], first["package_id"])
@@ -127,7 +127,7 @@ class ModuleRegistryTests(unittest.TestCase):
         self.assertEqual(len(qs.validate_manifest_metric_contract(manifest)), manifest["question_count"])
         with self.assertRaisesRegex(ValueError, "changed or rolled-back published module version"):
             self.publish()
-        changed["version"] = "3.1.1"
+        changed["version"] = "3.2.1"
         qs.write_json(editable, changed)
         with self.assertRaisesRegex(ValueError, "published question content is immutable"):
             self.publish()
@@ -137,7 +137,7 @@ class ModuleRegistryTests(unittest.TestCase):
         published = self.publish()
         package, modules, release, _ = registry.load_package(published["package_id"], root=self.root)
         self.assertEqual(package["package_id"], published["package_id"])
-        self.assertEqual(len(modules), 48)
+        self.assertEqual(len(modules), 49)
         self.assertEqual({entry["module_id"] for entry in release["modules"]}, set(modules))
         manifest = self.manifest("legacy", {**self.profile, "entity_id": "LEGACY_ENTITY"},
                                   package_id=package["package_id"], answer_format="standard-1")
@@ -145,7 +145,7 @@ class ModuleRegistryTests(unittest.TestCase):
         observation = self._first_standard_observation(manifest)
         self.assertEqual(observation["question_id"], manifest["questions"][0]["id"])
         catalog, validated_modules = registry.validate_source_registry(root=self.root)
-        self.assertEqual(len(catalog["modules"]), 48)
+        self.assertEqual(len(catalog["modules"]), 49)
         self.assertEqual(set(validated_modules), set(modules))
 
     def test_mod_17_committed_3_0_0_release_archive_remains_readable(self):
@@ -320,8 +320,8 @@ class ModuleRegistryTests(unittest.TestCase):
         self._edit_catalog_module("semiconductors", second_major)
         latest = self.publish()
         self.assertEqual(latest["questions"], baseline["questions"])
-        self.assertEqual(len(registry.load_package(middle["package_id"], root=self.root)[1]), 48)
-        self.assertEqual(len(registry.load_package(baseline["package_id"], root=self.root)[1]), 48)
+        self.assertEqual(len(registry.load_package(middle["package_id"], root=self.root)[1]), 49)
+        self.assertEqual(len(registry.load_package(baseline["package_id"], root=self.root)[1]), 49)
         release = registry.load_current(root=self.root)[2]
         self.assertEqual(release["retired_question_ids"], ["SEMICONDUCTORS_01", "SEMI_SUCCESSOR_01"])
 
@@ -399,7 +399,7 @@ class ModuleRegistryTests(unittest.TestCase):
         # Stored release and questions remain readable even when the local
         # renderer implementation cannot verify an old prompt.
         _, modules, _, _ = registry.load_package(published["package_id"], root=self.root)
-        self.assertEqual(len(modules), 48)
+        self.assertEqual(len(modules), 49)
 
     def test_new_renderer_keeps_original_prompt_reader_and_tamper_detection(self):
         from iqs_scan.questions import question_prompts
@@ -621,12 +621,12 @@ class ModuleRegistryTests(unittest.TestCase):
             catalog["modules"].append({"id": module_id, "kind": kind, "name": module_id,
                                        "path": reference, "applies_when": module["applies_when"],
                                        "question_count": 1})
-        catalog["version"] = "3.3.0"
+        catalog["version"] = "3.4.0"
         qs.write_json(catalog_path, catalog)
         contexts_path = self.root / "questions/scoring-contexts.json"
         contexts = qs.read_json(contexts_path)
-        contexts["lenses"] = {"pricing_lens": "明确用户投资视角，不进入核心分母。"}
-        contexts["common_extensions"] = {"universal_extension": "新增通用观察，不改变24核心构念。"}
+        contexts.setdefault("lenses", {})["pricing_lens"] = "明确用户投资视角，不进入核心分母。"
+        contexts.setdefault("common_extensions", {})["universal_extension"] = "新增通用观察，不改变24核心构念。"
         qs.write_json(contexts_path, contexts)
         self.publish()
         automatic = self.manifest("automatic", base_profile)

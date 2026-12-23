@@ -29,6 +29,12 @@
 - **61 道结构化事实题**：`questions/facts.json`（61 题）、`background_worker` `facts` stage 与 `query_facts_contract.py` 完整保留。
 - **主力机 `StockWiki`（本次未改）**：完整保留 `stockwiki.quick_scan_*_cli` 协议、`query_contract_cli` / `refresh_contract_cli` 及 `observations.sqlite` / `scan.sqlite` / `work.sqlite` 兼容；回到主力机后仅需在 `StockWiki` 侧对照验证一次联调即可。
 
+### 买方视角题库与排行榜第一阶段升级（2026-12-23，已完成）
+
+- **排行榜双分数 + 关键否决封顶 + `trend` 透出**：`iqs_queries.py` 通过 SQLite `json_extract` 提取 `confidence`/`trend`；`dashboard_iqs_insights.py` 计算核心加权 `quality_score`（排除杜邦/波特诊断题，`IQS_12/13/16` 及其类型替换题 ≤3 分触发红标并封顶 `4.5`）、`attractiveness_score`（估值/预期 60% + 成长/拐点 40%）与 `improving_count`/`deteriorating_count`，并与 `investment-dashboard` OpenAPI 契约/适配器/前端同步。
+- **按维度分层 TTL**：`valuation` / `market_expectations` 14 天，`growth` / `cyclical` / `turnaround` / `distressed` / `recovery` 90 天，慢变量与事实题 180 天（可经 `quick_scan_refresh.json` 覆盖）。
+- **独立联网 `market_expectations` 模块（`EXP_01..04`）**：`common_extensions` 自动挂接（`priority=2`），连同 `industrial` 排除半导体设备、`3.3.0` / `router 2.6.0` 不可变包（`pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933`）发布；后台对纯金融/控股跳过物理供应链事实题 `FACT_04..09`。第二阶段去重与实证核验已登记至 `docs/ACTIVE_PLAN.md`。
+
 ### 离线验收摘要
 
 - `compileall -q scripts`：PASS；Tarjan 循环依赖：`0`。

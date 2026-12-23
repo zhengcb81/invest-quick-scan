@@ -1498,7 +1498,7 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         quick = self.compose_route(self.route(), 'quick')
         full = self.compose_route(self.route(input_changes={'requested_mode': 'full'}), 'full')
         self.assertEqual(quick['question_count'], 40)
-        self.assertEqual(full['question_count'], 46)
+        self.assertEqual(full['question_count'], 50)
         self.assertEqual(quick['method_id'], full['method_id'])
         self.assertEqual(quick['replacements'], {'IQS_03': 'OPERATING_02', 'IQS_11': 'OPERATING_01'})
 
@@ -1506,7 +1506,7 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         facts = self.normal('mature') + [self.fact('cyclical', cycle_position='trough')]
         quick = self.compose_route(self.route(facts), 'quick')
         full = self.compose_route(self.route(facts, input_changes={'requested_mode': 'full'}), 'full')
-        self.assertEqual((quick['question_count'], full['question_count']), (46, 54))
+        self.assertEqual((quick['question_count'], full['question_count']), (46, 58))
         self.assertEqual(quick['profile']['stage'], 'mature')
         self.assertEqual(quick['method_id'], full['method_id'])
         self.assertEqual(len([q for q in quick['questions'] if q['module_id'] == 'recovery']), 4)
