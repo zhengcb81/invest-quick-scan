@@ -137,6 +137,10 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "common",
     "market_expectations",
     "moat_archetypes",
+    "middleman_deep",
+    "critical_part_deep",
+    "razor_blade_deep",
+    "network_deep",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {
@@ -1055,7 +1059,10 @@ def _compute_stage_summaries_fast(
     """Compute basic/specialized/facts stage progress in milliseconds without re-compiling routing."""
     from datetime import timedelta
 
-    from .worker_catalog import _evaluate_question_freshness
+    from .worker_catalog import (
+        _evaluate_question_freshness,
+        expand_specialized_spec_with_triggered_lenses,
+    )
 
     cutoff_utc = observed_dt - timedelta(hours=ttl_hours)
     sorted_eids = sorted(set(universe_members))
@@ -1091,8 +1098,9 @@ def _compute_stage_summaries_fast(
                 spec = profile_specs.get(eid)
                 if not spec or not spec.get("specialized_question_ids"):
                     continue
-                qids = list(spec["specialized_question_ids"])
-                hashes = spec.get("specialized_hashes") or {}
+                qids, hashes, _ = expand_specialized_spec_with_triggered_lenses(
+                    spec, entity_obs, question_catalog
+                )
             else:  # facts
                 if not has_fact_bank:
                     continue

@@ -1,5 +1,5 @@
 {
-  "version": "3.4.0",
+  "version": "3.5.0",
   "scope": "scored",
   "modules": [
     {
@@ -401,6 +401,38 @@
       "path": "questions/common_extensions/moat_archetypes.json",
       "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，也不惩罚无此类特征的优秀公司）。仅当公司核心/实质业务真实存在对应商业模式原型时评分，不适用必须返回 not_applicable。",
       "question_count": 4
+    },
+    {
+      "id": "middleman_deep",
+      "kind": "lenses",
+      "name": "深挖·友好中介与代理人推荐定价权",
+      "path": "questions/lenses/middleman_deep.json",
+      "applies_when": "当 ARCH_01（友好中介雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验中介分散度、绑定合规性与溢价留存。",
+      "question_count": 3
+    },
+    {
+      "id": "critical_part_deep",
+      "kind": "lenses",
+      "name": "深挖·复杂系统低成本关键部件",
+      "path": "questions/lenses/critical_part_deep.json",
+      "applies_when": "当 ARCH_02（低占比关键部件雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验BOM占比与失效倍率、主机厂年降压榨及提价兑现。",
+      "question_count": 3
+    },
+    {
+      "id": "razor_blade_deep",
+      "kind": "lenses",
+      "name": "深挖·高值耗材与装机后服务年金",
+      "path": "questions/lenses/razor_blade_deep.json",
+      "applies_when": "当 ARCH_03（高值耗材/售后雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验装机利用率、封闭防副厂壁垒及后端毛利与控费韧性。",
+      "question_count": 3
+    },
+    {
+      "id": "network_deep",
+      "kind": "lenses",
+      "name": "深挖·双边与三边网络效应",
+      "path": "questions/lenses/network_deep.json",
+      "applies_when": "当 ARCH_04（网络效应雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验网络拓扑边界、多归属与防跳单及Take-rate与监管天花板。",
+      "question_count": 3
     }
   ]
 }

@@ -52,6 +52,8 @@ from .workbench_store import WorkbenchStore
 from .worker_catalog import (
     DEFAULT_DIMENSION_TTL_HOURS,
     DEFAULT_TTL_HOURS,
+    MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
+    MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS,
     STAGE_ORDER,
     _HARD_FAILURE_STATUSES,
     _NON_COOLDOWN_STATUSES,
@@ -74,12 +76,14 @@ from .worker_catalog import (
     _resolve_entity_profile_spec,
     _utc_now,
     cooled_down_entities,
+    expand_specialized_spec_with_triggered_lenses,
     load_active_question_bank_catalog,
     read_owner_refresh_policy,
     read_owner_refresh_ttl_hours,
     recently_cached_entities,
     resolve_observations_db_path,
     resolve_question_ttl_hours,
+    resolve_triggered_archetype_lenses,
     resolve_work_db_path,
 )
 
@@ -1274,11 +1278,18 @@ def select_background_candidates(
             elif stage_name == "specialized":
                 if spec is None or not spec["specialized_question_ids"]:
                     continue
+                target_spec_qids, target_spec_hashes, triggered_lenses = (
+                    expand_specialized_spec_with_triggered_lenses(
+                        spec,
+                        entity_obs,
+                        question_catalog,
+                    )
+                )
                 applicable_count += 1
                 ev = _evaluate_question_freshness(
-                    spec["specialized_question_ids"],
+                    target_spec_qids,
                     entity_obs,
-                    expected_hashes=spec["specialized_hashes"],
+                    expected_hashes=target_spec_hashes,
                     cutoff_utc=cutoff_utc,
                     reference_utc=reference_utc,
                     default_ttl_hours=ttl_hours,
@@ -1301,6 +1312,8 @@ def select_background_candidates(
                     "expired_count": len(ev["expired"]),
                     "upgraded_count": len(ev["upgraded"]),
                 }
+                if triggered_lenses:
+                    plan["enabled_lenses"] = list(triggered_lenses)
             else:  # facts
                 if not has_fact_bank:
                     continue
@@ -1628,12 +1641,15 @@ def _prepare_company(
     mode: str,
     profile_id: str | None = None,
     question_ids: Sequence[str] | None = None,
+    enabled_lenses: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     request: dict[str, Any] = {"entity_id": entity_id, "as_of": as_of, "mode": mode}
     if isinstance(profile_id, str) and profile_id.strip():
         request["profile_id"] = profile_id.strip()
     if question_ids:
         request["question_ids"] = list(question_ids)
+    if enabled_lenses:
+        request["enabled_lenses"] = list(enabled_lenses)
     preview = preparer.bank_preview(request)
     if not isinstance(preview, dict):
         raise ValueError("prepare_preview_invalid")
@@ -2395,6 +2411,7 @@ def run_iqs_background_tick(
                             mode=plan_mode,
                             profile_id=plan_profile_id,
                             question_ids=plan_question_ids,
+                            enabled_lenses=plan.get("enabled_lenses"),
                         )
                         if apply_result is None:
                             gaps_out = _safe_codes(preview.get("gaps"))

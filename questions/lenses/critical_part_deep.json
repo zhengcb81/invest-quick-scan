@@ -1,0 +1,90 @@
+{
+  "version": "1.0.0",
+  "module_id": "critical_part_deep",
+  "kind": "lenses",
+  "name": "深挖·复杂系统低成本关键部件",
+  "applies_when": "当 ARCH_02（低占比关键部件雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验BOM占比与失效倍率、主机厂年降压榨及提价兑现。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "ARCH_02 识别属低成本高失效代价关键部件，或研究者显式启用关键部件深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.5.0",
+  "questions": [
+    {
+      "id": "CRITPART_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "BOM 成本占比与失效代价倍率量化：公司核心产品在下游整机、产线或终产品总成本（BOM）中的真实占比有多低？一旦失效导致的停机、整批报废、召回、安全或合规停产损失，与该部件本身售价之间的倍率不对称性有多强？",
+      "evidence": [
+        "在客户整机、产线或终产品总BOM中的实际成本占比披露或行业测算",
+        "单次失效引发的停机损失、良率报废、召回或安全合规赔偿金额",
+        "失效代价与部件单价之间的保守倍率估算",
+        "历史零故障运行记录或重大质量失效事故的客户反应"
+      ],
+      "anchors": {
+        "1": "占总成本比例偏高（>10%）或失效仅造成轻微维修不便，客户有很强动力比价替代",
+        "5": "成本占比适中（约5%至10%）或系统可容错/冗余备份，价格弹性一般",
+        "10": "占总BOM极低（通常<1%至3%）而失效代价达数十倍至上百倍，采购方理性决策几乎拒绝低价替代"
+      },
+      "metric_id": "score.critpart_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "CRITPART_02",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "认证锁定与主机厂年降压榨检验：该部件是否通过专有配方、非标定制与长周期强制认证（适航/Fab产线/车规/核电/药包等）形成独供或绝对主供？还是因下游主机厂极度集中、强推二供三供与持续年降，沦为“很关键但赚辛苦加工费”的环节？",
+      "evidence": [
+        "行业强制资质认证与客户产线/BOM导入验证周期（通常需≥1至3年）",
+        "专有非标定制程度 vs 公开通用行业标准",
+        "独供/主供份额 vs 客户强制多源采购（Dual-sourcing）比例",
+        "前五大客户集中度、合同年降条款与实际降价幅度",
+        "剔除周期波动后的长期毛利率与现金回款质量"
+      ],
+      "anchors": {
+        "1": "虽属关键件但已标准化或下游OEM极度集中、强推二供并年年压价年降，毛利薄且账期受挤压",
+        "5": "具备一定认证周期与先发优势，但已有合格二供跟进，客户议价仍能阶段性压低价格",
+        "10": "专有非标且认证壁垒极高，客户结构分散或呈独供/绝对主供地位，无需承受强制年降并长期维持高毛利"
+      },
+      "metric_id": "score.critpart_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "CRITPART_03",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "跨周期提价兑现与技术路线迭代绕过风险：公司在通胀、原料涨价或常规调价中，是否已有多次顺利提价或完整传导成本的历史验证？下游系统未来5至10年的架构演进（如电动化、高度集成化、新工艺）会放大还是直接取消该部件的需求？",
+      "evidence": [
+        "过去3至5年产品均价（ASP）变化及上游原料涨价传导速度",
+        "多周期毛利率稳定性与对冲能力",
+        "下游技术架构演进对单机/单线价值量（Content per system）的增减方向",
+        "是否存在系统集成或新工艺直接绕过、淘汰该部件的结构性风险"
+      ],
+      "anchors": {
+        "1": "历史长期被动降价，且下游新技术架构正在减少甚至取消该部件（面临结构性淘汰）",
+        "5": "大致能传导成本但缺乏主动提价能力，技术路线演进对单机价值量影响中性",
+        "10": "有清晰历史温和提价与顺畅传导记录，且下游系统升级持续提升该部件复杂度与单机价值量"
+      },
+      "metric_id": "score.critpart_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

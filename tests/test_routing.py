@@ -162,7 +162,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.7.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.8.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -249,6 +249,23 @@ class RoutingTests(RoutingFixture):
                 for q in full_chosen
                 if q["module_id"] == "moat_archetypes"
             )
+        )
+        # Registered deep-dive archetype lenses stay off by default and activate cleanly via enabled_lenses
+        for lens_id in ("middleman_deep", "critical_part_deep", "razor_blade_deep", "network_deep"):
+            self.assertEqual(self.item(decision, lens_id)["decision"], "rejected")
+            self.assertEqual(self.item(decision, lens_id)["reason_code"], "not_requested")
+            self.assertNotIn(lens_id, decision["dispatch_plan"]["eligible_module_ids"])
+        with_lens = self.route(user_policy={"enabled_lenses": ["middleman_deep"]})
+        self.assertEqual(self.item(with_lens, "middleman_deep")["decision"], "selected")
+        self.assertEqual(self.item(with_lens, "middleman_deep")["reason_code"], "user_requested")
+        lens_chosen, _, _ = selection.select_questions_for_route(
+            routing.profile_from_route(with_lens), "full", modules,
+            with_lens["dispatch_plan"]["eligible_module_ids"],
+            with_lens["dispatch_plan"]["mandatory_question_ids"],
+        )
+        self.assertEqual(
+            [q["id"] for q in lens_chosen if q["module_id"] == "middleman_deep"],
+            ["MIDDLEMAN_01", "MIDDLEMAN_02", "MIDDLEMAN_03"],
         )
 
     def test_unclassified_route_keeps_all_basic_diagnostics_mandatory(self):
@@ -851,7 +868,7 @@ class RoutingTests(RoutingFixture):
             mc._validate(mc.ROUTE_SCHEMA, snapshot)
 
     def test_policy_covers_all48_and_frozen_artifact_not_mutable_source(self):
-        self.assertEqual(len(self.policy["rules"]), 50)
+        self.assertEqual(len(self.policy["rules"]), 54)
         self.assertFalse((self.root / "questions/releases/current.json").exists())
         source = self.root / "questions/routing-policy.v2.json"
         changed = copy.deepcopy(self.policy); changed["materiality"]["enter_share"] = .3
@@ -904,14 +921,14 @@ class RoutingTests(RoutingFixture):
                       introduced_in="1.0.0", activation={"mode": "manual", "required_evidence": ["User request"],
                       "exclude_when": [], "minimum_confidence": "high"})
         path = self.root / "questions/lenses/fixture_lens.json"
-        path.parent.mkdir(parents=True)
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(module), encoding="utf8")
         catalog_path = self.root / "questions/catalog.json"
         catalog = json.loads(catalog_path.read_text(encoding="utf8"))
         catalog["modules"].append({"id": "fixture_lens", "kind": "lenses", "name": "Fixture lens",
                                    "path": "questions/lenses/fixture_lens.json", "question_count": 1,
                                    "applies_when": "Explicit user lens"})
-        catalog["version"] = "3.5.0"
+        catalog["version"] = "3.6.0"
         catalog_path.write_text(json.dumps(catalog), encoding="utf8")
         policy = copy.deepcopy(self.policy)
         major, minor, _ = map(int, self.policy['router_version'].split('.'))
@@ -926,7 +943,7 @@ class RoutingTests(RoutingFixture):
         next(r for r in policy["rules"] if r["module_id"] == "fixture_lens")["minimum_confidence"] = "high"
         contexts_path = self.root / "questions/scoring-contexts.json"
         contexts = json.loads(contexts_path.read_text(encoding="utf8"))
-        contexts["lenses"] = {"fixture_lens": "Fixture evidence and user research perspective"}
+        contexts.setdefault("lenses", {})["fixture_lens"] = "Fixture evidence and user research perspective"
         contexts_path.write_text(json.dumps(contexts), encoding="utf8")
         self.package_id = registry.publish(**kwargs)["package_id"]
         self.policy = registry.load_routing_policy(self.package_id, root=self.root)

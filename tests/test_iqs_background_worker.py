@@ -3300,3 +3300,223 @@ def test_dimension_tiered_ttl_and_financial_fact_exclusion_and_market_expectatio
     pol = bw.read_owner_refresh_policy({"workspace_root": str(ws_cfg)})
     assert pol == {"ttl_hours": 720, "dimension_ttl_hours": None}
 
+
+def test_radar_hit_triggers_conditional_archetype_deep_dive_lenses_only(tmp_path: Path):
+    from iqs_scan.questions import question_sets as qs
+    from iqs_scan.questions import routing as route_engine
+    from iqs_scan.workbench.dashboard_prepare import DashboardPrepareError, PrepareGateway
+
+    pkg_350_facts = "pkg_553998864d33a333db3210c14f054f930a499371f930aa78d0d1c2a4e97ddaf6"
+    cat = bw.load_active_question_bank_catalog(ROOT, module_package_id=pkg_350_facts)
+    assert cat is not None
+
+    # All 12 deep-dive lens questions resolve to 180d (4320h) TTL
+    for qid in (
+        "MIDDLEMAN_01", "MIDDLEMAN_02", "MIDDLEMAN_03",
+        "CRITPART_01", "CRITPART_02", "CRITPART_03",
+        "RAZOR_01", "RAZOR_02", "RAZOR_03",
+        "NETWORK_01", "NETWORK_02", "NETWORK_03",
+    ):
+        assert bw.resolve_question_ttl_hours(
+            qid,
+            default_ttl_hours=2160,
+            dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+            question_ttl_keys=cat["question_ttl_keys"],
+        ) == 4320
+
+    profiles = {
+        "prof_hit": _sample_routing_profile("ENT_HIT", industry="materials"),
+        "prof_none": _sample_routing_profile("ENT_NONE", industry="materials"),
+        "prof_done": _sample_routing_profile("ENT_DONE", industry="materials"),
+    }
+    spec_hit = bw._resolve_entity_profile_spec("ENT_HIT", "prof_hit", profiles["prof_hit"], cat)
+    spec_none = bw._resolve_entity_profile_spec("ENT_NONE", "prof_none", profiles["prof_none"], cat)
+    spec_done = bw._resolve_entity_profile_spec("ENT_DONE", "prof_done", profiles["prof_done"], cat)
+    assert spec_hit is not None and spec_none is not None and spec_done is not None
+
+    # Base specialized plan never includes deep-dive lenses before radar hit
+    assert not (set(spec_hit["specialized_question_ids"]) & {"MIDDLEMAN_01", "CRITPART_01", "RAZOR_01", "NETWORK_01"})
+
+    now = datetime(2026, 12, 23, 12, 0, 0, tzinfo=timezone.utc)
+    fresh_ts = "2026-12-22T12:00:00Z"
+
+    def _spec_rows(eid: str, spec_obj: dict, radar_overrides: dict[str, tuple[str, float | None]]) -> list[tuple]:
+        out = []
+        for idx, (qid, (def_sha, sem_sha)) in enumerate(spec_obj["specialized_hashes"].items(), 1):
+            status, score = radar_overrides.get(qid, ("scored", 7.0))
+            payload = json.dumps({
+                "question_definition_sha256": def_sha,
+                "question_semantic_sha256": sem_sha,
+                "module_package_id": cat["module_package_id"],
+                "module_release_id": cat["module_release_id"],
+            })
+            out.append((
+                f"obs_{eid}_{idx}", eid, qid, fresh_ts, status, score, idx, payload,
+            ))
+        return out
+
+    # Pre-compute canonical CRITPART_01..03 hashes via compose_from_route to prove exact fingerprint match
+    route_input = {
+        "entity_id": "ENT_DONE",
+        "identity_ref": "fixture:ENT_DONE",
+        "company": "Done Co",
+        "ticker": "600003",
+        "exchange": "SSE",
+        "as_of": "2026-12-23",
+        "security_id": "SEC_DONE",
+        "requested_mode": "full",
+        "verified_facts": profiles["prof_done"]["verified_facts"],
+    }
+    decision = route_engine.resolve_route_decision(
+        route_input,
+        package_id=pkg_350_facts,
+        user_policy={"enabled_lenses": ["critical_part_deep"]},
+        now_utc="2026-12-23T12:00:00Z",
+        root=ROOT,
+    )
+    out_dir = tmp_path / "compose_done"
+    qs.compose_from_route(
+        decision,
+        out_dir,
+        now_utc="2026-12-23T12:00:00Z",
+        expected_route_decision_id=decision["decision_id"],
+        answer_format="standard-1",
+        root=ROOT,
+    )
+    manifest_done = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    manifest_crit = {
+        q["id"]: (q["definition_sha256"], q["semantic_sha256"])
+        for q in manifest_done["questions"]
+        if q["module_id"] == "critical_part_deep"
+    }
+    assert set(manifest_crit) == {"CRITPART_01", "CRITPART_02", "CRITPART_03"}
+
+    obs_db = tmp_path / "radar_obs.sqlite"
+    con = sqlite3.connect(obs_db)
+    con.execute(
+        """
+        CREATE TABLE quick_scan_observation (
+            observation_id TEXT PRIMARY KEY,
+            entity_id TEXT,
+            question_id TEXT,
+            observed_at TEXT,
+            answer_status TEXT,
+            reported_score REAL,
+            import_sequence INTEGER,
+            payload_json TEXT
+        )
+        """
+    )
+    all_rows = []
+    # ENT_HIT: ARCH_01=9.0 & ARCH_03=6.0 trigger middleman_deep + razor_blade_deep; ARCH_02=N/A & ARCH_04=3.0 do NOT
+    all_rows.extend(_spec_rows("ENT_HIT", spec_hit, {
+        "ARCH_01": ("scored", 9.0),
+        "ARCH_02": ("not_applicable", None),
+        "ARCH_03": ("scored", 6.0),
+        "ARCH_04": ("scored", 3.0),
+    }))
+    # ENT_NONE: all radar questions N/A or <=4 -> 0 extra questions queued
+    all_rows.extend(_spec_rows("ENT_NONE", spec_none, {
+        "ARCH_01": ("not_applicable", None),
+        "ARCH_02": ("not_applicable", None),
+        "ARCH_03": ("scored", 4.0),
+        "ARCH_04": ("not_applicable", None),
+    }))
+    # ENT_DONE: ARCH_02=8.0 + CRITPART_01..03 already completed with exact compose_from_route hashes -> complete!
+    all_rows.extend(_spec_rows("ENT_DONE", spec_done, {
+        "ARCH_01": ("not_applicable", None),
+        "ARCH_02": ("scored", 8.0),
+        "ARCH_03": ("not_applicable", None),
+        "ARCH_04": ("not_applicable", None),
+    }))
+    for idx, (qid, (def_sha, sem_sha)) in enumerate(sorted(manifest_crit.items()), 100):
+        all_rows.append((
+            f"obs_ENT_DONE_{idx}", "ENT_DONE", qid, fresh_ts, "scored", 8.0, idx,
+            json.dumps({
+                "question_definition_sha256": def_sha,
+                "question_semantic_sha256": sem_sha,
+                "module_package_id": cat["module_package_id"],
+                "module_release_id": cat["module_release_id"],
+            }),
+        ))
+    con.executemany(
+        "INSERT INTO quick_scan_observation VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        all_rows,
+    )
+    con.commit()
+    con.close()
+
+    loaded = bw.read_latest_entity_observations(obs_db)
+    assert loaded is not None
+    assert loaded["ENT_HIT"]["ARCH_01"]["reported_score"] == 9.0
+
+    class MultiOwner:
+        def universe_list(self, _u):
+            return {
+                "members": [
+                    {"entity_id": "ENT_HIT", "membership_status": "active"},
+                    {"entity_id": "ENT_NONE", "membership_status": "active"},
+                    {"entity_id": "ENT_DONE", "membership_status": "active"},
+                ]
+            }
+
+        def coverage(self):
+            return {}
+
+    sel = bw.select_background_candidates(
+        MultiOwner(),
+        universe_id="UNI_RADAR",
+        stage="specialized",
+        ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        now_utc=now,
+        observations_by_entity=loaded,
+        question_catalog=cat,
+        routing_profiles=profiles,
+    )
+    assert sel["scanned_complete"] == 2  # ENT_NONE (no triggers) + ENT_DONE (deep-dive fresh with byte-exact hashes)
+    assert len(sel["eligible_plans"]) == 1
+    hit_plan = sel["eligible_plans"][0]
+    assert hit_plan["entity_id"] == "ENT_HIT"
+    assert hit_plan["enabled_lenses"] == ["middleman_deep", "razor_blade_deep"]
+    assert hit_plan["question_ids"] == [
+        "MIDDLEMAN_01", "MIDDLEMAN_02", "MIDDLEMAN_03",
+        "RAZOR_01", "RAZOR_02", "RAZOR_03",
+    ]
+
+    # Verify _prepare_company forwards enabled_lenses cleanly
+    seen_requests: list[dict] = []
+
+    class _FakePreparer:
+        def bank_preview(self, req):
+            seen_requests.append(dict(req))
+            return {"can_apply": True, "preview_id": "prepare_" + "a" * 32, "preview_token": "tok"}
+
+        def apply(self, payload):
+            return {"status": "prepared", **payload}
+
+    bw._prepare_company(
+        _FakePreparer(),
+        entity_id="ENT_HIT",
+        as_of="2026-12-23",
+        mode="full",
+        profile_id="prof_hit",
+        question_ids=hit_plan["question_ids"],
+        enabled_lenses=hit_plan["enabled_lenses"],
+    )
+    assert seen_requests[0]["enabled_lenses"] == ["middleman_deep", "razor_blade_deep"]
+    assert seen_requests[0]["question_ids"] == hit_plan["question_ids"]
+
+    # Verify PrepareGateway rejects invalid enabled_lenses payloads cleanly
+    preparer = PrepareGateway({"iqs_root": str(ROOT), "state_root": str(tmp_path), "prepare": {}})
+    for bad_lenses in ("middleman_deep", [""], ["middleman_deep", "middleman_deep"]):
+        with pytest.raises(DashboardPrepareError) as exc_info:
+            preparer.bank_preview({
+                "entity_id": "ENT_HIT",
+                "as_of": "2026-12-23",
+                "mode": "full",
+                "enabled_lenses": bad_lenses,
+            })
+        assert exc_info.value.code == "enabled_lenses_invalid"
+
+

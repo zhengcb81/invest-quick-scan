@@ -142,6 +142,7 @@ def _query_latest_entity_observations(
     placeholders = ",".join("?" for _ in COMPLETED_OBSERVATION_STATUSES)
     order_tie = "import_sequence DESC, rowid DESC" if "import_sequence" in columns else "rowid DESC"
     has_payload = "payload_json" in columns
+    score_select = "reported_score" if "reported_score" in columns else "NULL AS reported_score"
     if has_payload:
         json_select = (
             "CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.question_definition_sha256') END AS def_sha, "
@@ -159,6 +160,7 @@ def _query_latest_entity_observations(
             question_id,
             observed_at,
             answer_status,
+            {score_select},
             {json_select},
             ROW_NUMBER() OVER (
                 PARTITION BY entity_id, question_id
@@ -169,7 +171,7 @@ def _query_latest_entity_observations(
           AND entity_id IS NOT NULL AND entity_id != ''
           AND question_id IS NOT NULL AND question_id != ''
     )
-    SELECT entity_id, question_id, observed_at, answer_status, def_sha, sem_sha, pkg_id, rel_id
+    SELECT entity_id, question_id, observed_at, answer_status, reported_score, def_sha, sem_sha, pkg_id, rel_id
     FROM ranked
     WHERE rn = 1
     """
@@ -191,6 +193,7 @@ def _query_latest_entity_observations(
         latest.setdefault(entity_id, {})[question_id] = {
             "observed_at": obs_dt,
             "answer_status": str(row["answer_status"]),
+            "reported_score": _safe_float(row["reported_score"]),
             "definition_sha256": raw_def if isinstance(raw_def, str) and raw_def else None,
             "semantic_sha256": raw_sem if isinstance(raw_sem, str) and raw_sem else None,
             "module_package_id": raw_pkg if isinstance(raw_pkg, str) and raw_pkg else None,

@@ -620,11 +620,14 @@ class PrepareGateway:
                 paths.append(Path(admission["budget_policy_file"]))
         for path in paths:
             files[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
-        return _sha({"deployment": {key: self.config.get(key) for key in keys},
-                     "options": options, "selected_profile": selected_profile, "native_input_file_hashes": files})
+        binding_doc = {"deployment": {key: self.config.get(key) for key in keys},
+                       "options": options, "selected_profile": selected_profile, "native_input_file_hashes": files}
+        if selection.get("enabled_lenses"):
+            binding_doc["enabled_lenses"] = list(selection["enabled_lenses"])
+        return _sha(binding_doc)
 
     def bank_preview(self, payload):
-        if not isinstance(payload, dict) or set(payload) - {"entity_id", "as_of", "mode", "subject_key", "profile_id", "scope_selector", "security_id", "question_ids"}:
+        if not isinstance(payload, dict) or set(payload) - {"entity_id", "as_of", "mode", "subject_key", "profile_id", "scope_selector", "security_id", "question_ids", "enabled_lenses"}:
             raise DashboardPrepareError("selection_invalid", "Select only an entity, cutoff, mode and registered profile")
         entity_id, as_of = payload.get("entity_id"), payload.get("as_of")
         if not isinstance(entity_id, str) or not re.fullmatch(r"ENT_[A-Za-z0-9_-]{1,100}", entity_id):
@@ -646,6 +649,13 @@ class PrepareGateway:
         if subset is not None and (not isinstance(subset,list) or not subset or any(not isinstance(q,str) or not q for q in subset)
             or len(set(subset))!=len(subset)):
             raise DashboardPrepareError('question_subset_invalid','Select a nonempty, unique question subset from this company bank')
+        enabled_lenses = payload.get("enabled_lenses")
+        if enabled_lenses is not None and (
+            not isinstance(enabled_lenses, list)
+            or any(not isinstance(m, str) or not m.strip() for m in enabled_lenses)
+            or len(set(enabled_lenses)) != len(enabled_lenses)
+        ):
+            raise DashboardPrepareError("enabled_lenses_invalid", "Select unique non-empty registered lens module IDs")
         if subset is not None and parse_recovery_refs(self.config.get("prepare", {})) is not None:
             raise DashboardPrepareError('question_subset_recovery_conflict','A question subset cannot replace an original controlled-recovery selection')
         warnings = []
@@ -694,8 +704,18 @@ class PrepareGateway:
             package, _, _, _ = module_registry.load_package(package_id, root=code_root)
             fact_bank = package['format_resources'].get(module_registry.FACT_BANK_RESOURCE, {})
             fact_ids = [q['id'] for q in fact_bank.get('questions', []) if q['id'] in subset] or None
+        effective_user_policy = copy.deepcopy(profile.get("user_policy")) if isinstance(profile.get("user_policy"), dict) else None
+        if enabled_lenses:
+            if effective_user_policy is None:
+                effective_user_policy = {"enabled_lenses": list(enabled_lenses)}
+            else:
+                existing_lenses = effective_user_policy.get("enabled_lenses")
+                if existing_lenses is None:
+                    effective_user_policy["enabled_lenses"] = list(enabled_lenses)
+                elif isinstance(existing_lenses, list):
+                    effective_user_policy["enabled_lenses"] = list(dict.fromkeys([*existing_lenses, *enabled_lenses]))
         route = routing.resolve_route_decision(route_input, package_id=package_id,
-            user_policy=profile.get("user_policy"), now_utc=now, root=code_root)
+            user_policy=effective_user_policy, now_utc=now, root=code_root)
         directory.mkdir(parents=True, exist_ok=False)
         try:
             proposed = directory / "proposed-bank"

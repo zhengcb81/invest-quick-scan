@@ -54,6 +54,13 @@ _PHYSICAL_SUPPLY_CHAIN_FACT_IDS = frozenset({
     "FACT_08",
     "FACT_09",
 })
+MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE = 5.0
+MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS: dict[str, str] = {
+    "ARCH_01": "middleman_deep",
+    "ARCH_02": "critical_part_deep",
+    "ARCH_03": "razor_blade_deep",
+    "ARCH_04": "network_deep",
+}
 STAGE_ORDER = ("basic", "specialized", "facts")
 
 _PERMANENT_BLOCK_STATUSES = frozenset({
@@ -571,6 +578,88 @@ def _resolve_entity_profile_spec(
         "fact_ids": fact_ids,
         "fact_hashes": fact_hashes,
     }
+
+
+def resolve_triggered_archetype_lenses(
+    entity_obs: Mapping[str, Mapping[str, Any]] | None,
+    catalog: Mapping[str, Any] | None,
+    *,
+    min_score: float = MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
+) -> list[str]:
+    """Return sorted deep-dive lens IDs unlocked by scored ARCH_01..04 radar hits."""
+    if not entity_obs or not isinstance(catalog, Mapping):
+        return []
+    modules = catalog.get("modules")
+    if not isinstance(modules, Mapping):
+        return []
+    triggered: list[str] = []
+    for radar_qid, lens_id in MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS.items():
+        if lens_id not in modules:
+            continue
+        obs = entity_obs.get(radar_qid)
+        if not isinstance(obs, Mapping) or obs.get("answer_status") != "scored":
+            continue
+        raw_score = obs.get("reported_score")
+        if raw_score is None or isinstance(raw_score, bool):
+            continue
+        try:
+            score_val = float(raw_score)
+        except (TypeError, ValueError):
+            continue
+        if score_val >= min_score:
+            triggered.append(lens_id)
+    return sorted(set(triggered))
+
+
+def expand_specialized_spec_with_triggered_lenses(
+    spec: Mapping[str, Any],
+    entity_obs: Mapping[str, Mapping[str, Any]] | None,
+    catalog: Mapping[str, Any] | None,
+    *,
+    min_score: float = MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
+) -> tuple[list[str], dict[str, tuple[str, str]], list[str]]:
+    """Expand an entity's specialized question IDs/hashes only for radar-triggered lenses."""
+    base_qids = list(spec.get("specialized_question_ids") or ())
+    base_hashes: dict[str, tuple[str, str]] = dict(spec.get("specialized_hashes") or {})
+    triggered = resolve_triggered_archetype_lenses(entity_obs, catalog, min_score=min_score)
+    if not triggered or not isinstance(catalog, Mapping):
+        return base_qids, base_hashes, []
+    modules = catalog.get("modules")
+    package = catalog.get("package")
+    release = catalog.get("release")
+    contexts = catalog.get("contexts")
+    if not isinstance(modules, Mapping) or package is None or release is None or contexts is None:
+        return base_qids, base_hashes, []
+
+    base_ctx = spec.get("profile_context")
+    lens_profile = {
+        **(dict(base_ctx) if isinstance(base_ctx, Mapping) else {}),
+        "investment_lenses": sorted(
+            set((base_ctx or {}).get("investment_lenses") or ()) | set(triggered)
+            if isinstance(base_ctx, Mapping)
+            else set(triggered)
+        ),
+    }
+    for lens_id in triggered:
+        mod = modules.get(lens_id)
+        if not isinstance(mod, Mapping):
+            continue
+        for raw_q in sorted(mod.get("questions") or (), key=lambda item: str(item.get("id") or "")):
+            qid = raw_q.get("id")
+            if not isinstance(qid, str) or not qid or qid in base_hashes:
+                continue
+            base_qids.append(qid)
+            def_sha = _module_contract.question_definition_sha256(raw_q)
+            sem_sha = _question_sets.question_fingerprint(
+                {**raw_q, "module_id": lens_id},
+                lens_profile,
+                contexts,
+                package,
+                release,
+                "standard-1",
+            )
+            base_hashes[qid] = (def_sha, sem_sha)
+    return base_qids, base_hashes, triggered
 
 
 def _index_entity_routing_profiles(
