@@ -50,4 +50,4 @@
 
 - 在具备本地 `StockWiki` 的主力机上运行带真实 `StockWiki` 夹具的集成测试（本机因缺少 `StockWiki` 自动 skip 了 17 项）。
 - 确认 `StockWiki` 侧无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` 的调用（本轮保留了全部 `stockwiki.quick_scan_*_cli`、`query_contract_cli`、`refresh_contract_cli` 及 SQLite 兼容）。
-- 决定何时将生产 `dashboard.local.json` 的 `prepare.module_package_id` 切换至 `3.3.0` 包 `pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933`（启用 `EXP_01..04` 与 `renderer 1.1.0`）。
+- **升级策略（已拍板：方案 1）**：拉取代码后先确认生产 `dashboard.local.json` 中 `prepare.module_package_id` 固定为 `pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129`（旧 `3.2.1` 包），无痛启用双分数排行榜、否决封顶、`trend`、分层 TTL 与金融跳过 `FACT_04..09`；待完成上述第二阶段实证诊断、题干去重与行业深化后，再**一次性**切换至最终新包，避免两次重扫。
