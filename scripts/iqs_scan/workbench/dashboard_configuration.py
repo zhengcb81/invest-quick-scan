@@ -92,6 +92,17 @@ def validate_config(value, root):
     result = {**defaults(root), **value}
     if result['schema_version'] != '1.0.0':
         raise ProductError('unsupported_config_version', '不支持该连接配置版本。')
+    resolved_cache: dict[str, str] = {}
+
+    def _resolve_local(item: str) -> str:
+        cached = resolved_cache.get(item)
+        if cached is not None:
+            return cached
+        path = Path(item)
+        resolved = str((Path(root) / path if not path.is_absolute() else path).resolve())
+        resolved_cache[item] = resolved
+        return resolved
+
     for key in PATH_KEYS:
         item = result.get(key)
         if item is None:
@@ -99,8 +110,7 @@ def validate_config(value, root):
         if not isinstance(item, str) or '\0' in item or len(item)>4096 or '://' in item:
             raise ProductError('invalid_path', f'{key}必须为本机路径。')
         if item:
-            path = Path(item)
-            result[key] = str((Path(root)/path if not path.is_absolute() else path).resolve())
+            result[key] = _resolve_local(item)
     for kind in ('execution_bundles', 'import_bundles'):
         if not isinstance(result[kind], dict):
             raise ProductError('invalid_bundles', '注册输入必须是以bundle_id为键的对象。')
@@ -120,8 +130,7 @@ def validate_config(value, root):
                 item = bundle[key]
                 if not isinstance(item, str) or not item or '\0' in item or '://' in item:
                     raise ProductError('invalid_bundle_path', f'{name}.{key}须为本机文件引用。')
-                path = Path(item)
-                normalized[name][key] = str((Path(root)/path if not path.is_absolute() else path).resolve())
+                normalized[name][key] = _resolve_local(item)
         result[kind] = normalized
     if not valid_timeout_seconds(result['timeout_seconds']):
         raise ProductError('invalid_timeout', f'超时范围为1至{TIMEOUT_SECONDS_MAX}秒。')

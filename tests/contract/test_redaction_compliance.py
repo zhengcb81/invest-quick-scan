@@ -64,19 +64,18 @@ def test_exception_diagnostic_keeps_redacted_summary_and_tail_traceback():
             assert required in diag["traceback_tail"]
 
 
-def test_feedback_owner_logs_runtime_errors_and_never_prints_raw_secret_to_stdout(tmp_path):
+def test_owner_job_cli_logs_runtime_errors_and_never_prints_raw_secret_to_stdout(tmp_path):
     runs = tmp_path / "runs"
     runs.mkdir()
-    db = tmp_path / "owner.sqlite"
-    secret = "synth_feedback_owner_secret_776655"
-    # Inject a ValueError containing an Authorization secret through the owner command.
+    secret = "synth_owner_job_cli_secret_776655"
+    # Inject a ValueError containing an Authorization secret through the active owner_job_cli.
     code = (
         "import sys; sys.path.insert(0, 'scripts'); "
-        "from iqs_scan.tools import feedback_owner; "
-        f"feedback_owner._payload = lambda *_a, **_k: (_ for _ in ()).throw("
+        "from iqs_scan.execution import owner_job_cli; "
+        f"owner_job_cli._request = lambda *_a, **_k: (_ for _ in ()).throw("
         f"ValueError('Authorization: Bearer {secret}')); "
-        "raise SystemExit(feedback_owner.main("
-        f"['--db', {str(db)!r}, '--runs-root', {str(runs)!r}, 'triage']))"
+        "raise SystemExit(owner_job_cli.main("
+        "['--origin', 'http://127.0.0.1:8766', '--operation', 'list-jobs']))"
     )
     env = {
         **os.environ,
@@ -95,17 +94,17 @@ def test_feedback_owner_logs_runtime_errors_and_never_prints_raw_secret_to_stdou
         timeout=20,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    assert proc.returncode == 2
+    assert proc.returncode == 1
     assert secret not in proc.stdout
     assert secret not in proc.stderr
     reply = json.loads(proc.stdout)
-    assert reply == {"code": "invalid_request"}
+    assert reply["ok"] is False and reply["error"]["code"] == "transport_error"
     log = runs / "dashboard-runtime" / "runtime-failures.jsonl"
     assert log.is_file()
     raw_log = log.read_text(encoding="utf-8")
     assert secret not in raw_log
     records = [json.loads(line) for line in raw_log.splitlines() if line.strip()]
-    assert any(rec.get("step_id") == "feedback.owner" and rec.get("summary") for rec in records)
+    assert any(rec.get("step_id") == "job.cli.transport" and rec.get("summary") for rec in records)
 
 
 def test_redaction_resists_quadratic_redos_chains():

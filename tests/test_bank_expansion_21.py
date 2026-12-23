@@ -29,7 +29,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from iqs_scan.foundation import module_contract as mc  # noqa: E402
 from iqs_scan.questions import question_sets as qs  # noqa: E402
-from iqs_scan.tools import scoring_rubrics as sr  # noqa: E402
 
 
 def _load_common():
@@ -234,7 +233,7 @@ class RequiredBasicCoverageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='basic-cli-') as temporary:
             output = Path(temporary) / 'scan'
             done = subprocess.run(
-                [sys.executable, '-B', str(ROOT / 'scripts/compose_company_bank.py'),
+                [sys.executable, '-B', str(ROOT / 'scripts/question_sets.py'), 'compose',
                  '--profile', str(ROOT / 'examples/profile.json'),
                  '--mode', 'full', '--out-dir', str(output), '--now-utc', '2026-10-25T12:00:00Z'],
                 stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8',
@@ -528,52 +527,6 @@ class ExpandedLibraryIntegrationTests(unittest.TestCase):
         summary = qs.summarize(rows, "core-constructs-v1", core_ids=qs._manifest_core_ids(manifest))
         self.assertIsNone(summary["quality_score"])
         self.assertIn("IQS_99", {q["id"] for q in summary["critical_issues"]})
-
-
-class RubricDerivationTests(unittest.TestCase):
-    """AC-05: the rubric denominator follows the released core set."""
-
-    def _rubric(self, modules, *, version="1.0.0"):
-        common = modules["common"]["questions"]
-        return {"schema_version": "1.0.0", "version": version,
-                "method_id": "core-constructs-v1-operating", "owner": "iqs",
-                "cohort": "operating", "valid_from_utc": "2026-09-30T00:00:00Z",
-                "valid_until_utc": None, "calibration_sample_refs": [],
-                "minimum_check_level": "execution_verified",
-                "dimension_min_coverage": 0.7, "quality_min_coverage": 0.8,
-                "quality_weights": dict(qs.QUALITY_WEIGHTS), "supersedes": None,
-                "core_basket": [{"construct_id": q["construct_id"], "question_id": q["id"],
-                                 "question_definition_sha256": mc.digest(q),
-                                 "dimension": q["dimension"], "scope": q["scope"],
-                                 "rubric_version": q["rubric_version"]} for q in common],
-                "critical_extensions": []}
-
-    def test_basket_dimensions_are_derived_when_no_core_map_is_supplied(self):
-        _, modules = qs.load_library()
-        rubric = sr.seal_rubric(self._rubric(modules))
-        self.assertEqual(len(rubric["core_basket"]), 24)
-
-    def test_rubric_accepts_a_core_map_from_the_released_bank(self):
-        _, modules = qs.load_library()
-        core_map = {q["construct_id"]: q["dimension"] for q in modules["common"]["questions"]}
-        rubric = sr.seal_rubric(self._rubric(modules), core_constructs=core_map)
-        self.assertEqual(len(rubric["core_basket"]), len(core_map))
-
-    def test_rubric_rejects_a_basket_that_differs_from_the_released_core(self):
-        _, modules = qs.load_library()
-        core_map = {q["construct_id"]: q["dimension"] for q in modules["common"]["questions"]}
-        body = self._rubric(modules)
-        body["core_basket"] = body["core_basket"][:-1]
-        with self.assertRaises(ValueError):
-            sr.seal_rubric(body, core_constructs=core_map)
-
-    def test_rubric_rejects_a_dimension_that_contradicts_the_released_map(self):
-        _, modules = qs.load_library()
-        core_map = {q["construct_id"]: q["dimension"] for q in modules["common"]["questions"]}
-        body = self._rubric(modules)
-        body["core_basket"][0]["dimension"] = "valuation"
-        with self.assertRaisesRegex(ValueError, "dimension"):
-            sr.seal_rubric(body, core_constructs=core_map)
 
 
 if __name__ == "__main__":

@@ -1163,7 +1163,6 @@ def test_setup_full_put_and_concurrent_revision_over_loopback(tmp_path, monkeypa
 
 def test_preexisting_large_setup_reopens_in_launcher_snapshot_and_http(tmp_path, monkeypatch, capsys):
     from iqs_scan.workbench.open_dashboard import installed_main
-    from iqs_scan.workbench.workbench_snapshot_cli import main as snapshot_main
 
     monkeypatch.delenv("IQS_DASHBOARD_SETUP_MAX_BYTES", raising=False)
     monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
@@ -1176,14 +1175,8 @@ def test_preexisting_large_setup_reopens_in_launcher_snapshot_and_http(tmp_path,
     assert status == 200
     prior = original.config_path.read_bytes()
     assert len(prior) > 1024 * 1024
-    ui = tmp_path / "ui"
-    (ui / "src/app").mkdir(parents=True)
-    (ui / "src/app/index.html").write_text("IQS fixture", encoding="utf-8")
-    assert installed_main(["--data-root", str(root), "--ui-root", str(ui), "--plan"]) == 0
+    assert installed_main(["--data-root", str(root), "--plan"]) == 0
     assert json.loads(capsys.readouterr().out)["writes"] is False
-    output = tmp_path / "snapshot.json"
-    assert snapshot_main(["--data-root", str(root), "--output", str(output)]) == 0
-    assert json.loads(capsys.readouterr().out)["status"] == "written" and output.is_file()
 
     reopened = DashboardService(root)
     with _isolated_endpoint(reopened, root) as endpoint:

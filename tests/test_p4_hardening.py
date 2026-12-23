@@ -12,8 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-from iqs_scan.execution import owner_job_cli, thin_compare, thin_median
-from iqs_scan.experiments import batching_benchmark
+from iqs_scan.execution import owner_job_cli
 from iqs_scan.foundation import json_io, runtime_log
 from iqs_scan.foundation.api import (
     DEFAULT_SETTINGS,
@@ -30,7 +29,6 @@ from iqs_scan.foundation.api import (
     replace_after_readers_close,
     write_json,
 )
-from iqs_scan.tools import one_click, status_report
 from iqs_scan.workbench import (
     dashboard_configuration,
     dashboard_delivery,
@@ -39,7 +37,6 @@ from iqs_scan.workbench import (
     dashboard_jobs,
     dashboard_prepare,
     open_dashboard,
-    view_quick_scan,
 )
 
 # ---------------------------------------------------------------------------
@@ -82,7 +79,7 @@ def test_dashboard_defaults_honor_explicit_env_overrides(tmp_path, monkeypatch):
     assert result["model_policy_path"] == str(qa / "llm_apis.json")
 
 
-def test_open_dashboard_does_not_guess_sibling_ui_lab_when_env_unset(tmp_path, monkeypatch, capsys):
+def test_open_dashboard_runs_api_only_without_sibling_ui_lab(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("IQS_UI_ROOT", raising=False)
     monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
     root = tmp_path / "iqs"
@@ -93,54 +90,10 @@ def test_open_dashboard_does_not_guess_sibling_ui_lab_when_env_unset(tmp_path, m
 
     code = open_dashboard.main(["--data-root", str(root), "--plan"], default_data_root=root)
     captured = capsys.readouterr()
-    assert code == 2
-    assert "--ui-root" in captured.err and "IQS_UI_ROOT" in captured.err
-
-
-def test_open_dashboard_honors_iqs_ui_root_env(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
-    root = tmp_path / "iqs"
-    root.mkdir()
-    ui = tmp_path / "explicit-ui"
-    (ui / "src" / "app").mkdir(parents=True)
-    (ui / "src" / "app" / "index.html").write_text("<!doctype html>", encoding="utf-8")
-    monkeypatch.setenv("IQS_UI_ROOT", str(ui))
-
-    code = open_dashboard.main(["--data-root", str(root), "--plan"], default_data_root=root)
-    captured = capsys.readouterr()
     assert code == 0, captured.err
     payload = json.loads(captured.out)
-    assert Path(payload["ui_static_root"]) == (ui / "src" / "app").resolve()
-
-
-def test_view_quick_scan_does_not_guess_sibling_viewer_lab_when_env_unset(tmp_path, monkeypatch, capsys):
-    monkeypatch.delenv("IQS_VIEWER_ROOT", raising=False)
-    bundle = tmp_path / "bundle.json"
-    bundle.write_text("{}", encoding="utf-8")
-
-    code = view_quick_scan.main(["--bundle", str(bundle)])
-    captured = capsys.readouterr()
-    assert code == 2
-    assert "--viewer-root" in captured.err and "IQS_VIEWER_ROOT" in captured.err
-
-
-def test_batching_benchmark_does_not_guess_sibling_stockqa_when_env_unset(tmp_path, monkeypatch):
-    monkeypatch.delenv("IQS_STOCKQA_ROOT", raising=False)
-    with pytest.raises(ValueError, match="stockqa_root_required"):
-        batching_benchmark.resolve_stockqa_root()
-
-    explicit_env = tmp_path / "env-qa"
-    explicit_env.mkdir()
-    monkeypatch.setenv("IQS_STOCKQA_ROOT", str(explicit_env))
-    assert batching_benchmark.resolve_stockqa_root() == explicit_env.resolve()
-
-    explicit_arg = tmp_path / "arg-qa"
-    explicit_arg.mkdir()
-    assert batching_benchmark.resolve_stockqa_root(explicit_arg) == explicit_arg.resolve()
-
-    for blank in ("", "   ", "\t\n"):
-        with pytest.raises(ValueError, match="stockqa_root_required"):
-            batching_benchmark.resolve_stockqa_root(blank)
+    assert payload["api_only"] is True
+    assert payload["ui_static_root"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -377,113 +330,6 @@ def test_dashboard_prepare_module_package_id_parameterized_and_fail_fast(tmp_pat
         "prepare": {"module_package_id": cfg_pkg},
     })
     assert configured._resolve_module_package_id(required=True) == cfg_pkg
-
-
-def test_thin_compare_and_thin_median_accept_arbitrary_dates_and_names(tmp_path, monkeypatch):
-    monkeypatch.delenv("IQS_THIN_SCAN_DATE", raising=False)
-    monkeypatch.delenv("IQS_THIN_SCAN_GLOB", raising=False)
-    runs = tmp_path / "runs"
-    for name, score in (
-        ("thin-scan-demo-2026-12-08", 6),
-        ("thin-scan-demo-retest-2026-12-08", 8),
-        ("thin-scan-other-2026-11-01", 4),
-    ):
-        run_dir = runs / name
-        run_dir.mkdir(parents=True)
-        (run_dir / "answers.json").write_text(json.dumps({
-            "company": "DemoCorp" if "demo" in name else "OtherCorp",
-            "meta": {"cost_micros": 1000},
-            "answers": [
-                {"question_id": "IQS_01", "question": "Q1", "core": True, "status": "scored", "score": score},
-            ],
-        }), encoding="utf-8")
-
-    names_file = tmp_path / "names.json"
-    names_file.write_text(json.dumps({"thin-scan-demo-2026-12-08": "Custom Demo Name"}), encoding="utf-8")
-    out = tmp_path / "compare"
-    assert thin_compare.main([
-        "--runs", str(runs), "--out", str(out), "--date", "2026-12-08", "--names-file", str(names_file),
-    ]) == 0
-    html_text = (out / "compare.html").read_text(encoding="utf-8")
-    assert "Custom Demo Name" in html_text
-    assert "OtherCorp" not in html_text
-
-    md_path = tmp_path / "median.md"
-    assert thin_median.main(["--runs", str(runs), "--markdown", str(md_path), "--date", "2026-12-08"]) == 0
-    md_text = md_path.read_text(encoding="utf-8")
-    assert "| DemoCorp | 2 | 1/1 | 7.0 |" in md_text
-    assert "OtherCorp" not in md_text
-
-    # Env vars via IQSSettings work and whitespace env values are treated as unset.
-    monkeypatch.setenv("IQS_THIN_SCAN_DATE", "2026-12-08")
-    monkeypatch.setenv("IQS_THIN_SCAN_GLOB", "   ")
-    out_env = tmp_path / "compare-env"
-    assert thin_compare.main(["--runs", str(runs), "--out", str(out_env)]) == 0
-    assert "OtherCorp" not in (out_env / "compare.html").read_text(encoding="utf-8")
-    md_env = tmp_path / "median-env.md"
-    assert thin_median.main(["--runs", str(runs), "--markdown", str(md_env)]) == 0
-    assert "| DemoCorp | 2 | 1/1 | 7.0 |" in md_env.read_text(encoding="utf-8")
-
-
-def test_status_report_fails_fast_without_required_args_and_accepts_explicit_paths(tmp_path, monkeypatch):
-    for var in (
-        "IQS_STATUS_DASHBOARD_DIR",
-        "IQS_STATUS_WORKSPACE_DIR",
-        "IQS_STATUS_ACCEPTANCE_DIR",
-        "IQS_STATUS_THIN_SCAN_DIR",
-        "IQS_STATUS_SCORED_REVIEW",
-    ):
-        monkeypatch.delenv(var, raising=False)
-    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
-
-    with pytest.raises(SystemExit) as missing:
-        status_report.main([])
-    assert missing.value.code == 2
-
-    dash = tmp_path / "dash"
-    (dash / "coverage-gaps").mkdir(parents=True)
-    (dash / "financial-check").mkdir(parents=True)
-    (dash / "provenance-check").mkdir(parents=True)
-    (dash / "roster-status.json").write_text(json.dumps({
-        "entities": 1, "verified": 1, "by_next_action": {"has_observations": 1},
-    }), encoding="utf-8")
-    (dash / "coverage-gaps" / "gaps.json").write_text(json.dumps({
-        "waiting_owner_admission": 0, "subject_ready": 1, "by_market": {"US": 1},
-    }), encoding="utf-8")
-    (dash / "financial-check" / "check.json").write_text(json.dumps({
-        "observations": 1, "mechanical_pass": 1, "mechanical_fail": 0,
-    }), encoding="utf-8")
-    (dash / "provenance-check" / "check.json").write_text(json.dumps({
-        "observations": 1, "pass": 1, "fail": 0, "research_only": 0,
-    }), encoding="utf-8")
-
-    ws = tmp_path / "ws"
-    db_path = ws / "data" / "quick_scan" / "scan_observations.sqlite"
-    db_path.parent.mkdir(parents=True)
-    with closing(sqlite3.connect(db_path)) as conn:
-        conn.execute("CREATE TABLE quick_scan_observation(question_id TEXT, import_sequence INTEGER)")
-        conn.execute("INSERT INTO quick_scan_observation VALUES ('IQS_01', 1)")
-        conn.commit()
-
-    out = tmp_path / "status.md"
-    assert status_report.main([
-        "--dashboard-dir", str(dash),
-        "--workspace", str(ws),
-        "--output", str(out),
-    ]) == 0
-    rendered = out.read_text(encoding="utf-8")
-    assert "2026-10-18" not in rendered
-    assert "IQS_01(#1)" in rendered
-
-
-def test_one_click_missing_explicit_preflight_fails_fast(tmp_path, monkeypatch):
-    monkeypatch.setenv("IQS_FEEDBACK_RUNS_ROOT", str(tmp_path / "feedback"))
-    with pytest.raises(SystemExit) as refused:
-        one_click.main([
-            "--workspace", str(tmp_path),
-            "--preflight-check", str(tmp_path / "missing-preflight.json"),
-        ])
-    assert refused.value.code == 2
 
 
 # ---------------------------------------------------------------------------

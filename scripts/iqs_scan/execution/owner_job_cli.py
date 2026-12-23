@@ -28,6 +28,7 @@ from ..foundation.api import (
     operation_scope,
     operation_state_root,
     record_operation_failure,
+    redact_diagnostic_text,
 )
 
 WIRE_PROTOCOL = "iqs-job/1"
@@ -191,7 +192,7 @@ def main(argv=None):
         record_operation_failure(exc, "job.cli.transport", directory=diagnostics_root,
                                  code="transport_error")
         print(_emit(_envelope(error={"code": "transport_error",
-              "message": str(exc)[:500], "details": {}}), args.pretty))
+              "message": redact_diagnostic_text(str(exc))[:500], "details": {}}), args.pretty))
         return 1
     if envelope is None:
         record_operation_failure(None, "job.cli.response", directory=diagnostics_root,

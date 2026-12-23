@@ -17,23 +17,19 @@ workbench = ["jsonschema>=4.18", "referencing>=0.31"]
 [project.scripts]
 iqs-temporal-assess = "iqs_scan.workbench.iqs_temporal_vendor.cli:main"
 iqs-query = "iqs_scan.query.query_contract_cli:main"
-iqs-snapshot = "iqs_scan.workbench.workbench_snapshot_cli:main"
 iqs-thin-scan = "iqs_scan.execution.thin_scan:installed_main"
 iqs-workbench = "iqs_scan.workbench.open_dashboard:installed_main"
 
 [tool.setuptools]
 packages = [
     "iqs_scan",
-    "iqs_scan.acceptance",
     "iqs_scan.answers",
     "iqs_scan.execution",
-    "iqs_scan.experiments",
     "iqs_scan.foundation",
     "iqs_scan.providers",
     "iqs_scan.query",
     "iqs_scan.questions",
     "iqs_scan.schema_assets",
-    "iqs_scan.tools",
     "iqs_scan.workbench",
     "iqs_scan.workbench.iqs_temporal_vendor",
 ]
@@ -47,7 +43,6 @@ packages = [
 [tool.setuptools.package-data]
 "iqs_scan.schema_assets" = ["*.json", "quick_scan/*.json"]
 "iqs_scan.workbench.iqs_temporal_vendor" = ["*.json"]
-"iqs_scan.experiments" = ["*.json"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "W", "I"]
