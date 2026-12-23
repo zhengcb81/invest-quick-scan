@@ -15,7 +15,6 @@ from ..foundation.api import DEFAULT_SETTINGS, record_operation_failure
 from ._background_process import run_background
 from .dashboard_company_projection import ProjectionError, read_company_assessment
 from .dashboard_json import decode_owner_json
-from .dashboard_temporal import build_entity_view
 
 PROTOCOL = "iqs.dashboard.owner/1.0.0"
 REQUEST_PROTOCOL = "stockwiki.quick_scan_dashboard_request/1.0.0"
@@ -402,8 +401,12 @@ def _temporal_view(reply, entity_id):
                or row.get("observation_id") != key for key, row in reply["observations"].items())):
         raise DashboardOwnerError("owner_response_invalid", "StockWiki returned invalid entity view inputs", 502)
     _require_entity_detail(reply["detail"], entity_id)
-    return build_entity_view(reply["detail"], reply["observations"].get, entity_id=entity_id,
-                             now_utc=datetime.now(timezone.utc).isoformat())
+    return {
+        "protocol": "iqs.company_research_view/1.0.0",
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "entity": reply["detail"],
+        "observations": reply["observations"],
+    }
 
 
 def worker_main():

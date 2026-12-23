@@ -14,7 +14,7 @@ import hashlib
 import json
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from .dashboard_assessment_views import pin_company_result_route
@@ -38,10 +38,6 @@ from .dashboard_membership_request import (
     membership_request_read as read_membership_request,
 )
 
-if TYPE_CHECKING:  # pragma: no cover - typing only
-    from .dashboard_requests import DashboardRequest
-
-
 UNMATCHED = object()
 
 
@@ -51,7 +47,7 @@ def setup_view(config, revision, path):
 
 
 # ------------------------------------------------------------------ dispatch
-def dispatch_request(request: DashboardRequest, method: str, target: str, body: Any) -> Any:
+def dispatch_request(request: Any, method: str, target: str, body: Any) -> Any:
     """Resolve one captured request through the typed domain handlers."""
     parsed = urlsplit(target)
     path = parsed.path.removeprefix('/api/product/').rstrip('/')

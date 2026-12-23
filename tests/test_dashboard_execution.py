@@ -324,27 +324,6 @@ def test_read_only_inspection_needs_no_new_dispatch_permission_or_model_config(d
     assert not (runtime/'calls.txt').exists()
 
 
-def test_shared_company_config_is_bound_and_forwarded_only_for_execution(deployment):
-    config, runtime, bundle = deployment
-    gateway = ExecutionGateway(config)
-    output = runtime/'output.json'
-    assert '--shared-company-config' not in gateway._command(bundle, Path(config['stockqa_root']), output)
-    shared = runtime/'shared-company.json'
-    put(shared, {'schema_version':'1.0.0','evidence_boards':[]})
-    bundle['shared_company_config'] = str(shared)
-    before = gateway._fingerprint(bundle)
-    command = gateway._command(bundle, Path(config['stockqa_root']), output)
-    assert command[command.index('--shared-company-config')+1] == str(shared)
-    recovery = gateway._command(bundle, Path(config['stockqa_root']), output, recovery=True)
-    assert recovery[recovery.index('--shared-company-config') + 1] == str(shared)
-    assert '--recover-checkpoints' in recovery and '--seal-deliveries' in recovery
-    assert '--spend-authorization' not in recovery
-    put(shared, {'schema_version':'1.0.0','evidence_boards':[{'changed':True}]})
-    assert gateway._fingerprint(bundle) != before
-    shared.unlink()
-    assert 'shared_company_config' in gateway._deployment(bundle)[-1]
-
-
 @pytest.mark.parametrize('request_entity', ['ENT_TEST', 'ENT_OTHER'])
 def test_read_only_work_inspection_does_not_require_new_scan_inputs(deployment, monkeypatch, request_entity):
     config, runtime, bundle = deployment
@@ -1373,14 +1352,11 @@ def test_unrelated_unreadable_reference_is_local_warning_not_global_outage(deplo
 
 def test_paid_seal_uses_original_locator_after_switching_future_config(deployment):
     config, runtime, bundle = deployment
-    original = put(runtime/'original-shared.json', {'original_state': 'only locator'})
-    bundle['shared_company_config'] = original
     gateway = ExecutionGateway(config)
     started = gateway.start({'bundle_id': 'test'})
     run_id = started['run']['run_id']
     wait_done(gateway, run_id)
-    bundle.update(shared_company_config=str(runtime/'different-future-shared.json'),
-                  pack_size=-1, max_output_tokens=-1, thinking='invalid-new-setting')
+    bundle.update(pack_size=-1, max_output_tokens=-1, thinking='invalid-new-setting')
     bundle['admission_config'] = str(runtime/'different-future-admission.json')
     bundle['inspection_request'] = str(runtime/'different-future-request.json')
     result = gateway.control(run_id, 'seal')
@@ -1388,7 +1364,6 @@ def test_paid_seal_uses_original_locator_after_switching_future_config(deploymen
     wait_done(gateway, run_id)
     record = json.loads((gateway.state_root/(run_id+'.json')).read_text(encoding='utf8'))
     command = json.loads(Path(record['result_path']).read_text(encoding='utf8'))['argv']
-    assert command[command.index('--shared-company-config')+1] == original
     assert command[command.index('--refresh-admission-config')+1] == started['run']['recovery_inputs']['admission_config']
     assert '--question-pack-size' not in command and '--max-output-tokens' not in command
     assert '--thinking-enabled' not in command
@@ -1416,7 +1391,7 @@ def test_pending_native_delivery_ignores_future_scan_controls_but_keeps_original
         value['entries'][0].pop('delivery_scope', None)
         value['entries'][0]['bundle_fingerprint'] = original_full['bundle_fingerprint']
         jobs._persist(jobs._path(job_id), value)
-    bundle.update(work_lease_seconds=-1, pack_size=-1, shared_company_config='future-shared.json')
+    bundle.update(work_lease_seconds=-1, pack_size=-1)
     admission = json.loads(Path(bundle['admission_config']).read_text())
     Path(admission['budget_policy_file']).unlink()
     jobs.control(job_id, 'resume')
@@ -1571,29 +1546,13 @@ def test_seal_uses_background_original_cli_without_credentials_new_spend_or_budg
     assert not Path(bundle['spend_authorization']).exists()
 
 
-def test_shared_seal_keeps_original_scope_and_passes_frozen_replay_inputs(deployment):
-    gateway, run_id, path = sealable_reference(deployment, statuses=('leased',))
-    config, runtime, bundle = deployment
-    bundle.update(shared_company_config=put(runtime/'shared.json', {'synthetic': True}),
-                  pack_size=1, max_output_tokens=16384, thinking=True)
-    value = json.loads(path.read_text())
-    value['bundle_fingerprint'] = gateway._fingerprint(bundle)
-    put(path, value)
-    gateway._seal_preflight(value, bundle)
-    command = gateway._command(bundle, Path(config['stockqa_root']), runtime/'out.json', recovery=True)
-    assert command[command.index('--shared-company-config')+1] == bundle['shared_company_config']
-    assert '--seal-deliveries' in command and '--recover-checkpoints' in command
-    assert '--spend-authorization' not in command
-    assert '--max-output-tokens' not in command and '--thinking-enabled' not in command
-
-
 def test_paid_seal_ignores_later_new_send_settings_and_missing_budget(deployment):
     gateway, run_id, path = sealable_reference(deployment)
     _, runtime, bundle = deployment
     # The original run/fingerprint stays unchanged; only future-send settings change.
     original_record = json.loads(path.read_text())
     bundle.update(pack_size=19, max_output_tokens=32000, thinking=True,
-                  work_lease_seconds=7200, shared_company_config=str(runtime/'future-shared.json'),
+                  work_lease_seconds=7200,
                   search_policy=str(runtime/'future-search.json'))
     put(Path(bundle['spend_authorization']), {'future_grant': True})
     admission = json.loads(Path(bundle['admission_config']).read_text())

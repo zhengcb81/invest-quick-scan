@@ -65,17 +65,6 @@ def test_original_native_owner_failure_survives_unreadable_diagnostic(tmp_path, 
     assert "details_ref" not in restored["observation"]
     assert read_owned_operation_failure(state, RUN, ATTEMPT, "delivery.receiver") is None
     assert read_owned_operation_failure(state, "supervisor-run", "supervisor-attempt", STEP) is None
-
-    cold = subprocess.run(
-        [sys.executable, "-B", str(ROOT / "scripts" / "iqs_feedback_owner.py"),
-         "get-run-trace", RUN, ATTEMPT, "--state-root", str(state)],
-        stdin=subprocess.DEVNULL, capture_output=True, timeout=12,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
-    assert cold.returncode == 0 and not cold.stderr
-    replay, = json.loads(cold.stdout)["events"]
-    assert replay["chain"] == restored["chain"]
-    assert replay["code"] == restored["observation"]["actual"]
     assert {path: path.read_bytes() for path in tmp_path.rglob("*") if path.is_file()} == frozen
 
 

@@ -609,7 +609,7 @@ class PrepareGateway:
             owner_policy = _owner_prepare(self.config, 'policy', {})
         files = {owner_policy['path']:owner_policy['sha256']}
         paths = []
-        for key in ("admission_config", "search_policy", "shared_company_config"):
+        for key in ("admission_config", "search_policy"):
             if self.options.get(key):
                 paths.append(Path(self.options[key]))
         if self.options.get("runtime_dir"):
@@ -769,9 +769,6 @@ class PrepareGateway:
                 record['cached_result']=cached
             record["execution_question_ids"] = recovery["execution_question_ids"] if recovery else requested
             record["execution_question_count"] = len(record["execution_question_ids"])
-            if self.options.get('shared_company_config'):
-                _new_raw(directory/'shared-company-config.json', Path(self.options['shared_company_config']).read_bytes())
-                record['files']['shared-company-config.json'] = hashlib.sha256((directory/'shared-company-config.json').read_bytes()).hexdigest()
             if recovery:
                 record["files"]["recovery-projection-request.json"] = hashlib.sha256((directory / "recovery-projection-request.json").read_bytes()).hexdigest()
             record["preview_token"] = _sha(record)
@@ -1368,8 +1365,6 @@ def _prepare_scope(config, directory, record, selected_questions, target, subjec
     bundle.update(execution_question_ids=list(work), execution_question_count=len(work))
     if options.get("search_policy"):
         bundle["search_policy"] = options["search_policy"]
-    if options.get('shared_company_config'):
-        bundle['shared_company_config'] = str(directory.parent/'shared-company-config.json')
     if 'work_lease_seconds' in options:
         bundle['work_lease_seconds'] = options['work_lease_seconds']
     if subject_ref["scope"] == "security":

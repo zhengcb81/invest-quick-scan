@@ -26,7 +26,6 @@ from tempfile import TemporaryDirectory
 import pytest
 
 from iqs_scan.workbench.dashboard_job_records import PROTOCOL
-from iqs_scan.workbench.iqs_temporal_vendor import load_observation_clock_policies
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS = os.name == "nt"
@@ -37,8 +36,6 @@ _PASS_ENV = (
     "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "TEMP", "TMP",
     "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
 )
-
-CATALOG, BINDINGS = load_observation_clock_policies()
 
 COMMAND_ID = "command-" + "b" * 32
 RUN_ID = "run-" + "c" * 32
@@ -186,9 +183,9 @@ print(json.dumps({"entry": specifier, "callable": True}))
 """
 
 
-def test_all_five_project_script_entrypoints_import_from_the_wheel(install):
+def test_all_project_script_entrypoints_import_from_the_wheel(install):
     scripts = project_scripts()
-    assert len(scripts) == 5
+    assert len(scripts) == 3
     for name, specifier in sorted(scripts.items()):
         console = install["bin_dir"] / ((name + ".exe") if WINDOWS else name)
         assert console.is_file(), f"console script missing: {console}"
@@ -203,49 +200,21 @@ def _write_cli_fixtures(tmp_path: Path) -> dict[str, Path]:
     empty.mkdir()
     data_root = tmp_path / "data"
     data_root.mkdir()
-    ui_root = tmp_path / "ui" / "src" / "app"
-    ui_root.mkdir(parents=True)
-    (ui_root / "index.html").write_text("<html><body>workbench</body></html>", encoding="utf-8")
-    entry, binding = CATALOG["IQS_01"], BINDINGS["IQS_01"]
-    observation = {
-        "observation_id": "OBS_B03", "entity_id": "ENT_B03", "identity_revision": 1,
-        "scope": "entity", "field_id": entry["field_id"], "question_id": "IQS_01",
-        "question_version": "1.0.0", "question_semantic_sha256": "a" * 64,
-        "question_definition_sha256": binding["definition_sha256"],
-        "module_package_id": "synthetic-package",
-        "module_release_id": binding["module_release_id"],
-        "template_version": "1.0.0", "information_cutoff": "2026-11-01",
-        "observed_at": "2026-11-01T09:00:00Z", "event_invalidated_at": None,
-        "execution": {"provider": "synthetic", "model_resolved": "synthetic"},
-        "answer": {"status": "scored", "information_as_of": "2026-11-01", "evidence": []},
-    }
-    observation_path = tmp_path / "observation.json"
-    observation_path.write_text(json.dumps(observation), encoding="utf-8")
     query_path = tmp_path / "query.json"
     query_path.write_text("{}", encoding="utf-8")
     questions_path = tmp_path / "questions.json"
     questions_path.write_text(json.dumps(
         {"questions": [{"id": "IQS_01", "question": "What does the company do?", "core": True}]}),
         encoding="utf-8")
-    return {"cwd": empty, "data": data_root, "observation": observation_path,
+    return {"cwd": empty, "data": data_root,
             "query": query_path, "questions": questions_path}
 
 
-def test_all_five_installed_commands_actually_run_with_empty_cwd(install, tmp_path):
+def test_all_installed_commands_actually_run_with_empty_cwd(install, tmp_path):
     """No command may be accepted because of .is_file(); each one must exit 0."""
     fixtures = _write_cli_fixtures(tmp_path)
     empty, data_root = fixtures["cwd"], fixtures["data"]
     expected = set(project_scripts())
-
-    temporal = run([install["bin_dir"] / ("iqs-temporal-assess.exe" if WINDOWS else "iqs-temporal-assess"),
-                    "--input", fixtures["observation"], "--now", "2026-11-01T12:00:00Z"],
-                   cwd=empty)
-    assert temporal.returncode == 0, stderr_of(temporal)[-1500:]
-    temporal_report = json.loads(temporal.stdout)
-    decision = temporal_report["decision"]
-    assert isinstance(decision, str) and decision, temporal_report
-    assert "clock_assessments" in temporal_report
-    expected.discard("iqs-temporal-assess")
 
     query = run([install["bin_dir"] / ("iqs-query.exe" if WINDOWS else "iqs-query"),
                  "--input", fixtures["query"], "--operation", "facts-capabilities"], cwd=empty)
@@ -253,14 +222,6 @@ def test_all_five_installed_commands_actually_run_with_empty_cwd(install, tmp_pa
     query_report = json.loads(query.stdout)
     assert isinstance(query_report, dict) and query_report
     expected.discard("iqs-query")
-
-    snapshot = run([install["bin_dir"] / ("iqs-snapshot.exe" if WINDOWS else "iqs-snapshot"),
-                    "--plan", "--data-root", data_root,
-                    "--output", tmp_path / "snapshot.json"], cwd=empty)
-    assert snapshot.returncode == 0, stderr_of(snapshot)[-1500:]
-    snapshot_report = json.loads(snapshot.stdout)
-    assert snapshot_report["reads_owner"] is False and snapshot_report["writes"] is False
-    expected.discard("iqs-snapshot")
 
     thin = run([install["bin_dir"] / ("iqs-thin-scan.exe" if WINDOWS else "iqs-thin-scan"),
                 "--dry-run", "--company", "B03 Co", "--out", tmp_path / "thin-out",
@@ -272,7 +233,7 @@ def test_all_five_installed_commands_actually_run_with_empty_cwd(install, tmp_pa
     expected.discard("iqs-thin-scan")
 
     workbench = run([install["bin_dir"] / ("iqs-workbench.exe" if WINDOWS else "iqs-workbench"),
-                     "--plan", "--ui-root", tmp_path / "ui", "--data-root", data_root],
+                     "--plan", "--data-root", data_root],
                     cwd=empty)
     assert workbench.returncode == 0, stderr_of(workbench)[-1500:]
     workbench_report = json.loads(workbench.stdout)

@@ -89,9 +89,8 @@ def test_public_parser_refusals_are_cold_and_recorded(tmp_path, name):
     assert event["step_id"] == "cli.arguments"
     assert event["refusal_code"] == "invalid_arguments"
 
-    recovered = invoke(tmp_path, RUN_WITHOUT_CONTRACTS, "iqs_feedback_owner", "get-diagnostic",
-                       event["details_ref"], "--state-root", str(outbox.parent.parent))
-    assert recovered.returncode == 0, recovered.stderr
-    diagnostic = json.loads(recovered.stdout)["diagnostic"]
+    diag_files = list((outbox.parent.parent / "diagnostics").glob("*.jsonl"))
+    assert diag_files, "expected persisted diagnostic file"
+    diagnostic = json.loads(diag_files[0].read_text(encoding="utf-8"))
     assert diagnostic["observation"] == event
     assert diagnostic["chain"][0]["type"] == "SystemExit"

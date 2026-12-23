@@ -155,7 +155,7 @@ def _process_created_after(pid, observed_at):
 
 _RECOVERY_FIELDS = ('entity_id', 'company', 'confirmation_id', 'questions',
     'manifest', 'identity_snapshot', 'c06_authority', 'owner_config', 'admission_config',
-    'inspection_request', 'shared_company_config', 'security_scope_id',
+    'inspection_request', 'security_scope_id',
     'native_work_selection', 'native_work_selection_sha256')
 _DYNAMIC_RUNTIME_FIELDS = frozenset({'runtime_dir', 'provider', 'pack_size', 'thinking', 'max_output_tokens'})
 _SCOPE_FIELDS = ('company_preparation_id', 'scope', 'scope_id', 'security_id', 'expected_scope_bindings')
@@ -308,13 +308,11 @@ class ExecutionGateway:
                 missing.append("inspection_request_invalid")
         if not recovery and bundle.get("search_policy") and (not Path(bundle["search_policy"]).is_absolute() or not Path(bundle["search_policy"]).is_file()):
             missing.append("search_policy")
-        if not recovery and bundle.get('shared_company_config') and not Path(bundle['shared_company_config']).is_file():
-            missing.append('shared_company_config')
         return root, runtime, admission, sorted(set(missing))
 
     def _hash_bundle_inputs(self, bundle):
         inputs = {}
-        for name in ("questions", "manifest", "identity_snapshot", "c06_authority", "owner_config", "admission_config", "inspection_request", "search_policy", "shared_company_config", "native_work_selection"):
+        for name in ("questions", "manifest", "identity_snapshot", "c06_authority", "owner_config", "admission_config", "inspection_request", "search_policy", "native_work_selection"):
             if name in bundle:
                 try:
                     raw = Path(bundle[name]).read_bytes()
@@ -774,8 +772,6 @@ class ExecutionGateway:
             command.extend(['--work-lease-seconds', str(bundle['work_lease_seconds'])])
         if not recovery and bundle.get("search_policy"):
             command.extend(["--search-policy", str(bundle["search_policy"])])
-        if bundle.get('shared_company_config'):
-            command.extend(['--shared-company-config', str(bundle['shared_company_config'])])
         if bundle.get("security_scope_id"):
             command.extend(["--security-scope-id", str(bundle["security_scope_id"])])
         return command

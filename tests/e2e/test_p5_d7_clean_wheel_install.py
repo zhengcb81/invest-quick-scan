@@ -46,7 +46,6 @@ import e2e_p5_support as support
 import pytest
 
 from iqs_scan.workbench.dashboard_job_records import PROTOCOL
-from iqs_scan.workbench.iqs_temporal_vendor import load_observation_clock_policies
 
 WORKTREE = Path(__file__).resolve().parents[2]
 WINDOWS = os.name == "nt"
@@ -79,18 +78,15 @@ _EXTRA_PACKAGES = (
 #: Members the published wheel must carry to be runnable on its own.
 _EXPECTED_WHEEL_MEMBERS = (
     "iqs_scan/__init__.py",
+    "iqs_scan/answers/answer_validation.py",
     "iqs_scan/execution/thin_scan.py",
     "iqs_scan/foundation/api.py",
     "iqs_scan/query/query_contract_cli.py",
     "iqs_scan/schema_assets/__init__.py",
     "iqs_scan/schema_assets/observation.schema.json",
     "iqs_scan/schema_assets/quick_scan/query-facts-v2.8.schema.json",
-    "iqs_scan/tools/scan_summary.py",
     "iqs_scan/workbench/dashboard_job_records.py",
-    "iqs_scan/workbench/iqs_temporal_vendor/cli.py",
-    "iqs_scan/workbench/iqs_temporal_vendor/time-policy-catalog.json",
     "iqs_scan/workbench/open_dashboard.py",
-    "iqs_scan/workbench/workbench_snapshot_cli.py",
 )
 
 THIN_COMPANY = "D7 Clean Co"
@@ -176,25 +172,27 @@ print(json.dumps({
 """
 
 #: Step 2 of the installed main chain: consume the wheel-produced answers file
-#: through the installed ``iqs_scan.tools.scan_summary`` module.
+#: through the installed ``iqs_scan.answers`` package.
 CONSUME_PROGRAM = """
 import json, sys
 from pathlib import Path
 
 import iqs_scan
-from iqs_scan.tools.scan_summary import summarise
+from iqs_scan.answers.api import API_PROTOCOL
 
 run_dir = Path(sys.argv[1])
-report = summarise(run_dir)
 document = json.loads((run_dir / "answers.json").read_text(encoding="utf-8"))
+answers = document["answers"]
+scored = sum(1 for a in answers if a.get("status") == "scored")
+insufficient = sum(1 for a in answers if a.get("status") == "insufficient_evidence")
 print(json.dumps({
-    "questions": report["questions"],
-    "scored": report["scored"],
-    "insufficient": report["insufficient"],
-    "coverage_pct": report["coverage_pct"],
-    "company": report["company"],
-    "ids": [answer["question_id"] for answer in document["answers"]],
-    "statuses": sorted({answer["status"] for answer in document["answers"]}),
+    "api_protocol": API_PROTOCOL,
+    "questions": len(answers),
+    "scored": scored,
+    "insufficient": insufficient,
+    "company": document["company"],
+    "ids": [answer["question_id"] for answer in answers],
+    "statuses": sorted({answer["status"] for answer in answers}),
     "module_file": iqs_scan.__file__,
     "prefix": sys.prefix,
 }))
@@ -452,35 +450,14 @@ def _probe_interpreter(install: dict, env: dict[str, str], *, isolated: bool) ->
     return _json_stdout(result)
 
 
-def _observation_document() -> dict:
-    """A synthetic observation bound to the packaged IQS_01 clock policy."""
-    catalog, bindings = load_observation_clock_policies()
-    entry, binding = catalog["IQS_01"], bindings["IQS_01"]
-    return {
-        "observation_id": "OBS_D7", "entity_id": "ENT_D7", "identity_revision": 1,
-        "scope": "entity", "field_id": entry["field_id"], "question_id": "IQS_01",
-        "question_version": "1.0.0", "question_semantic_sha256": "a" * 64,
-        "question_definition_sha256": binding["definition_sha256"],
-        "module_package_id": "synthetic-package",
-        "module_release_id": binding["module_release_id"],
-        "template_version": "1.0.0", "information_cutoff": "2026-11-01",
-        "observed_at": "2026-11-01T09:00:00Z", "event_invalidated_at": None,
-        "execution": {"provider": "synthetic", "model_resolved": "synthetic"},
-        "answer": {"status": "scored", "information_as_of": "2026-11-01", "evidence": []},
-    }
-
-
 def _write_cli_fixtures(base: Path) -> dict[str, Path]:
-    """Write every synthetic input the five installed commands consume."""
+    """Write every synthetic input the installed commands consume."""
     data_root = base / "data"
     data_root.mkdir(parents=True, exist_ok=True)
     return {
         "data": data_root,
-        "ui": support.write_ui_root(base / "ui"),
-        "observation": support.write_json(base / "observation.json", _observation_document()),
         "query": support.write_json(base / "query.json", {}),
         "questions": support.write_json(base / "questions.json", {"questions": list(_QUESTIONS)}),
-        "snapshot": base / "snapshot.json",
         "thin_out": base / "thin-out",
     }
 
@@ -488,21 +465,13 @@ def _write_cli_fixtures(base: Path) -> dict[str, Path]:
 def _execute_project_scripts(
     install: dict, fixtures: dict[str, Path], env: dict[str, str],
 ) -> dict:
-    """Really run all five installed console scripts from the empty cwd."""
+    """Really run all installed console scripts from the empty cwd."""
     empty_cwd = Path(install["empty_cwd"])
     venv_python = Path(install["venv_python"])
     commands = {
-        "iqs-temporal-assess": [
-            _console(install, "iqs-temporal-assess"),
-            "--input", fixtures["observation"], "--now", "2026-11-01T12:00:00Z",
-        ],
         "iqs-query": [
             _console(install, "iqs-query"),
             "--input", fixtures["query"], "--operation", "facts-capabilities",
-        ],
-        "iqs-snapshot": [
-            _console(install, "iqs-snapshot"),
-            "--plan", "--data-root", fixtures["data"], "--output", fixtures["snapshot"],
         ],
         "iqs-thin-scan": [
             _console(install, "iqs-thin-scan"),
@@ -511,7 +480,7 @@ def _execute_project_scripts(
         ],
         "iqs-workbench": [
             _console(install, "iqs-workbench"),
-            "--plan", "--ui-root", fixtures["ui"], "--data-root", fixtures["data"],
+            "--plan", "--data-root", fixtures["data"],
         ],
     }
     results = {}
@@ -568,7 +537,7 @@ def test_clean_wheel_contains_the_expected_modules_and_the_workbench_extra_impor
     assert not [name for name in names if name.startswith("tests/")], (
         "the published wheel must not ship the test suite")
     scripts = _project_scripts()
-    assert len(scripts) == 5, scripts
+    assert len(scripts) == 3, scripts
     for name, specifier in sorted(scripts.items()):
         assert f"{name} = {specifier}" in entry_points, (name, entry_points)
 
@@ -622,11 +591,11 @@ def test_isolated_interpreter_from_the_empty_cwd_cannot_import_the_repo(install)
 # ---------------------------------------------------------------------------
 
 @pytest.mark.e2e_offline
-def test_all_five_console_scripts_run_from_an_empty_cwd(install, tmp_path):
+def test_all_console_scripts_run_from_an_empty_cwd(install, tmp_path):
     """No command may be accepted because of ``.is_file()``; each must exit 0."""
     scripts = _project_scripts()
     assert sorted(scripts) == [
-        "iqs-query", "iqs-snapshot", "iqs-temporal-assess", "iqs-thin-scan", "iqs-workbench",
+        "iqs-query", "iqs-thin-scan", "iqs-workbench",
     ]
     env = _child_env()
     _assert_sanitised_env(env)
@@ -640,20 +609,11 @@ def test_all_five_console_scripts_run_from_an_empty_cwd(install, tmp_path):
     results = _execute_project_scripts(install, fixtures, env)
     assert set(results) == set(scripts), "some [project.scripts] entry never ran"
 
-    temporal = support.machine_stdout(results["iqs-temporal-assess"],
-                                      context="iqs-temporal-assess")
-    assert isinstance(temporal["decision"], str) and temporal["decision"], temporal
-    assert "clock_assessments" in temporal, temporal
-
     query = support.machine_stdout(results["iqs-query"], context="iqs-query")
     assert isinstance(query, dict) and query, query
     assert query["operation"] == "facts-capabilities", query
     assert query["status"] == "validated", query
     assert isinstance(query["result"], dict) and query["result"], query
-
-    snapshot = support.machine_stdout(results["iqs-snapshot"], context="iqs-snapshot")
-    assert snapshot["reads_owner"] is False, snapshot
-    assert snapshot["writes"] is False, snapshot
 
     thin = support.machine_stdout(results["iqs-thin-scan"], context="iqs-thin-scan")
     assert thin["company"] == THIN_COMPANY, thin

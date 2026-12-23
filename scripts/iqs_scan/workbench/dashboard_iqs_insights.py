@@ -358,7 +358,7 @@ def _load_question_meta(
     basic_target_count = DEFAULT_TARGET_QUESTIONS
 
     try:
-        from .background_worker import load_active_question_bank_catalog
+        from .worker_catalog import load_active_question_bank_catalog
 
         catalog = load_active_question_bank_catalog(iqs_root, module_package_id=pkg_id)
     except Exception:
@@ -933,7 +933,7 @@ def _get_or_warm_profile_specs(
 
     def _warm() -> dict[str, dict[str, Any]] | None:
         try:
-            from .background_worker import (
+            from .worker_catalog import (
                 _index_entity_routing_profiles,
                 _resolve_entity_profile_spec,
             )
@@ -1009,7 +1009,7 @@ def _compute_stage_summaries_fast(
     """Compute basic/specialized/facts stage progress in milliseconds without re-compiling routing."""
     from datetime import timedelta
 
-    from .background_worker import _evaluate_question_freshness
+    from .worker_catalog import _evaluate_question_freshness
 
     cutoff_utc = observed_dt - timedelta(hours=ttl_hours)
     sorted_eids = sorted(set(universe_members))
@@ -1117,7 +1117,7 @@ def read_background_monitor(
     daily_usd_cap: float = 2.00,
 ) -> dict[str, Any]:
     """Return enriched, pathless, secret-free background progress monitor payload (sub-second, zero subprocesses)."""
-    from .background_worker import (
+    from .worker_catalog import (
         STAGE_ORDER,
         cooled_down_entities,
         read_owner_refresh_ttl_hours,
@@ -1399,7 +1399,7 @@ def read_leaderboard(
     if min_scored is not None and (isinstance(min_scored, bool) or min_scored < 0):
         raise ProductError("invalid_query", "min_scored 筛选条件无效。")
 
-    from .background_worker import resolve_observations_db_path
+    from .worker_catalog import resolve_observations_db_path
 
     eff_universe_id = universe_id or str(config.get("universe_id") or "default")
     scan_db = _resolve_scan_db_path(config)
@@ -1692,7 +1692,7 @@ def read_company_answers(
     if not isinstance(entity_id, str) or not _ENTITY_ID_RE.fullmatch(entity_id):
         raise ProductError("invalid_entity_id", "公司标识无效。")
 
-    from .background_worker import resolve_observations_db_path
+    from .worker_catalog import resolve_observations_db_path
 
     scan_db = _resolve_scan_db_path(config)
     obs_db = resolve_observations_db_path(config)

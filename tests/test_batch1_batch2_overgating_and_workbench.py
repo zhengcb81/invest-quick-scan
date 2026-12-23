@@ -33,7 +33,6 @@ from iqs_scan.workbench import dashboard_iqs_insights as ins  # noqa: E402
 from iqs_scan.workbench import dashboard_return_bridge as rb  # noqa: E402
 from iqs_scan.workbench import iqs_queries  # noqa: E402
 from iqs_scan.workbench.dashboard_service import DashboardService  # noqa: E402
-from iqs_scan.workbench.iqs_temporal_vendor import assess as temporal_assess  # noqa: E402
 from iqs_scan.workbench.workbench_store import WorkbenchStore, migrate_workbench_state  # noqa: E402
 
 
@@ -539,101 +538,6 @@ def test_item4_split_cooldown_transient_backoff_permanent_3d_and_delivery_pendin
         },
     ]
     assert bw.cooled_down_entities(state_root, now_utc=t4 + timedelta(minutes=6), tick_history=hist_reset) == set()
-
-
-def test_item4_temporal_assess_reuses_across_4tier_provider_model_failover():
-    from iqs_scan.workbench.iqs_temporal_vendor import (
-        load_observation_clock_policies,
-        resolve_policy,
-    )
-
-    catalog, bindings = load_observation_clock_policies()
-    policy = catalog["IQS_01"]
-    binding = bindings[policy["question_id"]]
-    selection = resolve_policy("legacy-min-ttl/1.0.0", ttl_hours=2160)
-    question_policy = {**policy, "policy_selection": selection}
-
-    base_obs = {
-        "observation_id": "obs_1",
-        "observed_at": "2026-12-18T10:00:00Z",
-        "entity_id": "ENT_1",
-        "identity_revision": 1,
-        "scope": "entity",
-        "question_id": policy["question_id"],
-        "field_id": policy["field_id"],
-        "question_version": "1.0.0",
-        "question_definition_sha256": binding["definition_sha256"],
-        "question_semantic_sha256": "a" * 64,
-        "module_package_id": "pkg_1",
-        "module_release_id": binding["module_release_id"],
-        "template_version": "1.0.0",
-        "information_cutoff": "2026-12-18",
-        "event_invalidated_at": None,
-        "execution": {
-            "provider": "minimax",
-            "model_resolved": "MiniMax-M4",
-        },
-        "answer": {
-            "status": "scored",
-            "score": 8,
-            "information_as_of": "2026-12-18",
-            "basis": "trailing",
-            "evidence": [],
-        },
-    }
-    common_context = {
-        "entity_id": "ENT_1",
-        "identity_revision": 1,
-        "scope": "entity",
-        "scope_id": "ENT_1",
-        "question_id": policy["question_id"],
-        "question_version": "1.0.0",
-        "question_definition_sha256": binding["definition_sha256"],
-        "question_semantic_sha256": "a" * 64,
-        "module_package_id": "pkg_1",
-        "module_release_id": binding["module_release_id"],
-        "template_version": "1.0.0",
-        "minimum_check_level": "unverified_model_output",
-    }
-
-    # Failover from MiniMax-M4 -> GLM-5.4 / MiMo / DeepSeek MUST reuse the fresh observation!
-    for prov, mod in (
-        ("glm", "glm-5.4"),
-        ("mimo", "mimo-v2.6-pro"),
-        ("deepseek", "deepseek-flash"),
-    ):
-        decision = temporal_assess.assess_reuse(
-            base_obs,
-            question_policy,
-            now_utc="2026-12-19T10:00:00Z",
-            information_cutoff="2026-12-19",
-            context={**common_context, "provider": prov, "model": mod},
-        )
-        assert decision["decision"] == "reuse_candidate", (prov, mod, decision)
-        assert "provider_changed" not in decision["reason_codes"]
-        assert "model_changed" not in decision["reason_codes"]
-
-    # PiT safety preserved: observation from AFTER requested cutoff MUST NOT be reused
-    pit_decision = temporal_assess.assess_reuse(
-        base_obs,
-        question_policy,
-        now_utc="2026-12-19T10:00:00Z",
-        information_cutoff="2026-12-17",
-        context={**common_context, "provider": "glm", "model": "glm-5.4"},
-    )
-    assert pit_decision["decision"] == "blocked_context"
-    assert "cutoff_changed" in pit_decision["reason_codes"]
-
-    # Rubric/definition change still blocks reuse
-    rubric_decision = temporal_assess.assess_reuse(
-        base_obs,
-        question_policy,
-        now_utc="2026-12-19T10:00:00Z",
-        information_cutoff="2026-12-19",
-        context={**common_context, "question_definition_sha256": "b" * 64, "provider": "glm", "model": "glm-5.4"},
-    )
-    assert rubric_decision["decision"] == "blocked_context"
-    assert "semantic_change" in rubric_decision["reason_codes"]
 
 
 # ---------------------------------------------------------------------------

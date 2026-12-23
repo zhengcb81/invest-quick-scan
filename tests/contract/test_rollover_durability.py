@@ -50,7 +50,6 @@ def _worker_cmd_factory(worker_idx: int, log_dir: Path, events_per_worker: int):
 
 
 def test_rollover_durability_r01_through_r05(tmp_path):
-    snapshot_plan_out = tmp_path / "plan-snapshot.json"
     base_env = {
         **os.environ,
         "PYTHONPATH": str(ROOT / "scripts"),
@@ -62,18 +61,16 @@ def test_rollover_durability_r01_through_r05(tmp_path):
         sys.executable,
         "-X",
         "utf8",
-        str(ROOT / "scripts" / "workbench_snapshot_cli.py"),
+        str(ROOT / "scripts" / "open_dashboard.py"),
         "--data-root",
         str(ROOT),
-        "--output",
-        str(snapshot_plan_out),
         "--plan",
     ]
     r05_failure_cmd = [
         sys.executable,
         "-X",
         "utf8",
-        str(ROOT / "scripts" / "scan_result_check.py"),
+        str(ROOT / "scripts" / "query_contract_cli.py"),
         "--unknown-rollover-probe",
     ]
 
@@ -97,7 +94,7 @@ def test_rollover_durability_r01_through_r05(tmp_path):
     assert set(result["scenarios"].keys()) == {"R01", "R02", "R03", "R04", "R05"}
 
 
-def test_dual_readonly_feedback_owner_real_subprocess_preserves_protocol_and_no_console_windows(tmp_path):
+def test_dual_readonly_owner_job_cli_preserves_protocol_and_no_console_windows(tmp_path):
     base_env = {**os.environ, "PYTHONPATH": str(ROOT / "scripts")}
     base_env.pop("RESEARCH_FEEDBACK_OUT", None)
     blocked_runs = tmp_path / "blocked_runs"
@@ -106,11 +103,11 @@ def test_dual_readonly_feedback_owner_real_subprocess_preserves_protocol_and_no_
         "-B",
         "-X",
         "utf8",
-        str(ROOT / "scripts" / "iqs_feedback_owner.py"),
-        "--runs-root",
-        str(blocked_runs),
-        "get-diagnostic",
-        "iqs:diagnostic/not-valid",
+        str(ROOT / "scripts" / "owner_job_cli.py"),
+        "--origin",
+        "http://example.invalid:8766",
+        "--operation",
+        "list-jobs",
     ]
 
     def _run_probe():
@@ -127,5 +124,6 @@ def test_dual_readonly_feedback_owner_real_subprocess_preserves_protocol_and_no_
     assert monitor["new_visible_windows"] == 0
     outcome = monitor["result"]
     assert outcome.returncode == 2
-    assert json.loads(outcome.stdout) == {"code": "invalid_diagnostic_reference"}
+    reply = json.loads(outcome.stdout)
+    assert reply["ok"] is False and reply["error"]["code"] == "origin_invalid"
     assert "tracking incomplete" in outcome.stderr or "runtime log write failed" in outcome.stderr

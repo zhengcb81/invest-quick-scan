@@ -406,7 +406,7 @@ def test_new_scan_settings_do_not_change_the_sealed_delivery_destination():
                    stockwiki_root='different-wiki-code',stockqa_root='different-qa-code',
                    stockwiki_python='different-wiki-python',stockqa_python='different-qa-python',iqs_release_root='different-code',
                    batch={'max_concurrency':3},timeout_seconds=120)
-    changed['prepare'].update(pack_size=4,thinking=True,shared_company_config='shared-B')
+    changed['prepare'].update(pack_size=4,thinking=True)
     assert delivery_deployment_fingerprint(changed)==first
 
 

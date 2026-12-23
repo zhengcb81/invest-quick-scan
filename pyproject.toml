@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "iqs-scan"
 version = "0.1.0"
-description = "Company quick scan offline capability packages: temporal reuse rules, dashboard time shadow and the foundation public contract"
+description = "Company quick scan offline question bank, validation, and local dashboard API service"
 requires-python = ">=3.11"
 dependencies = []
 
@@ -15,7 +15,6 @@ dependencies = []
 workbench = ["jsonschema>=4.18", "referencing>=0.31"]
 
 [project.scripts]
-iqs-temporal-assess = "iqs_scan.workbench.iqs_temporal_vendor.cli:main"
 iqs-query = "iqs_scan.query.query_contract_cli:main"
 iqs-thin-scan = "iqs_scan.execution.thin_scan:installed_main"
 iqs-workbench = "iqs_scan.workbench.open_dashboard:installed_main"
@@ -31,7 +30,6 @@ packages = [
     "iqs_scan.questions",
     "iqs_scan.schema_assets",
     "iqs_scan.workbench",
-    "iqs_scan.workbench.iqs_temporal_vendor",
 ]
 
 # The public schemas/ paths remain canonical for source and published references.
@@ -42,7 +40,6 @@ packages = [
 
 [tool.setuptools.package-data]
 "iqs_scan.schema_assets" = ["*.json", "quick_scan/*.json"]
-"iqs_scan.workbench.iqs_temporal_vendor" = ["*.json"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "W", "I"]
