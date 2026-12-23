@@ -5,7 +5,7 @@ the code under test, and no case substitutes an in-process fake for a physical
 fault:
 
 * The dual-destination cases use the spec v2.0.0 fixture
-  :func:`tools.anti_trick_gate_spec.fixtures.run_dual_readonly_fault`, which places a
+  :func:`tests.support.fixtures.run_dual_readonly_fault`, which places a
   real read-only *regular file* where a log directory is expected, so the primary
   and the fallback destination both fail at the OS level (on Windows a directory
   ``os.chmod`` does not deny writes; the fixture's file blocker does).
@@ -30,8 +30,8 @@ from pathlib import Path
 import e2e_p5_support as support
 import pytest
 
-from tools.anti_trick_gate_spec.compliance_redaction import REDACTION_VECTORS
-from tools.anti_trick_gate_spec.fixtures import (
+from tests.support.compliance_redaction import REDACTION_VECTORS
+from tests.support.fixtures import (
     DualReadonlyFaultResult,
     create_readonly_dir_blocker,
     remove_readonly_dir_blocker,
@@ -103,7 +103,7 @@ COMPLIANCE_REPORT_DRIVER = textwrap.dedent(
     import json
 
     from iqs_scan.foundation.api import redact_diagnostic_text
-    from tools.anti_trick_gate_spec.compliance_redaction import assert_redaction_compliance
+    from tests.support.compliance_redaction import assert_redaction_compliance
 
     report = assert_redaction_compliance(redact_diagnostic_text)
     print(json.dumps({

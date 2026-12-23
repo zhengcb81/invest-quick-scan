@@ -15,7 +15,7 @@ from iqs_scan.foundation.api import (
     redacted_output_lines,
     run_cli_entrypoint,
 )
-from tools.anti_trick_gate_spec.compliance_redaction import (
+from tests.support.compliance_redaction import (
     BENIGN_CASES,
     REDACTION_VECTORS,
     assert_redaction_compliance,

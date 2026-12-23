@@ -68,7 +68,7 @@ class CompactIdentityProfileTests(unittest.TestCase):
     def test_native_unknown_country_is_preserved_without_relaxing_legacy_write(self):
         # Synthetic nullable-jurisdiction case, not a replacement owner golden.
         # Exact issuer/listing/source joins are still checked by validate_file.
-        original = json.loads((ROOT / "docs/implementation/contracts/goldens/stockwiki-real-alphabet-2026-10-07.json").read_bytes())
+        original = json.loads((ROOT / "tests/fixtures/goldens/stockwiki-real-alphabet-2026-10-07.json").read_bytes())
         result, status = self.validate(original)
         self.assertEqual(status, 0, result)
         request = copy.deepcopy(original)
@@ -82,7 +82,7 @@ class CompactIdentityProfileTests(unittest.TestCase):
         self.assertEqual(status, 2, result)
 
     def test_original_owner_receipt_aliases_and_lifecycle_are_preserved(self):
-        directory = ROOT / "docs/implementation/contracts/goldens"
+        directory = ROOT / "tests/fixtures/goldens"
         manifest = json.loads((directory / "stockwiki-real-identity-2026-10-07.manifest.json").read_bytes())
         for entry in manifest["cases"]:
             original = json.loads((directory / entry["path"]).read_bytes())

@@ -18,11 +18,11 @@ def test_thin_default_cli_covers_dynamic_basic_and_preserves_explicit_legacy(tmp
         command = [sys.executable, '-B', '-X', 'utf8', str(ROOT/'scripts/thin_scan.py'),
                    '--company', 'dry-run-only', '--out', str(out), '--dry-run']
         if mode == 'legacy':
-            command += ['--questions', str(ROOT/'docs/implementation/questions-24.json')]
+            command += ['--questions', str(ROOT/'tests/fixtures/questions-24.json')]
         done = subprocess.run(command, cwd=tmp_path, capture_output=True, text=True, encoding='utf8', timeout=30)
         assert done.returncode == 0, done.stderr
         doc = json.loads((out/'answers.json').read_text(encoding='utf8'))
-        want = expected if mode == 'basic' else {q['id'] for q in json.loads((ROOT/'docs/implementation/questions-24.json').read_text(encoding='utf8'))['questions']}
+        want = expected if mode == 'basic' else {q['id'] for q in json.loads((ROOT/'tests/fixtures/questions-24.json').read_text(encoding='utf8'))['questions']}
         assert {a['question_id'] for a in doc['answers']} == want
         assert doc['meta']['calls'] == doc['meta']['searches'] == 0
         assert doc['bank'] is None and doc['importable'] is False

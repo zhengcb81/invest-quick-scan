@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 CLI = ROOT / "scripts/identity_contract_cli.py"
 PROFILE = "stockwiki-g2b/1.0.0"
-GOLDENS = ROOT / "docs/implementation/contracts/goldens"
+GOLDENS = ROOT / "tests/fixtures/goldens"
 MANIFEST = GOLDENS / "stockwiki-real-identity-2026-10-07.manifest.json"
 FROZEN_SCHEMAS = {
     # Frozen Git blob (LF); the existing Windows worktree uses CRLF, whose

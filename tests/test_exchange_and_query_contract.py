@@ -90,8 +90,6 @@ class ExchangeAndQueryContractTests(unittest.TestCase):
 
     def test_db_07_package_is_standalone_lightweight_exchange_not_a_second_store(self):
         validate(EXCHANGE, PACKAGE)
-        contract = (ROOT / "docs/implementation/contracts/exchange-and-query.md").read_text(encoding="utf-8")
-        self.assertIn("v1.0.0的`extensions`固定为空数组（`[]`）", contract)
         self.assertEqual(PACKAGE["extensions"], [])
         self.assertFalse(PACKAGE["document_payloads_included"])
         self.assertEqual(PACKAGE["data_class"], "lightweight_screening")

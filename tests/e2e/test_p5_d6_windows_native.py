@@ -29,7 +29,7 @@ from pathlib import Path
 import e2e_p5_support as support
 import pytest
 
-from tools.anti_trick_gate_spec.fixtures import (
+from tests.support.fixtures import (
     assert_no_new_console_windows,
     run_multiprocess_rotation_race,
 )

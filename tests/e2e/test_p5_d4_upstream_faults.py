@@ -29,7 +29,7 @@ from urllib.parse import urlsplit
 import e2e_p5_support as support
 import pytest
 
-from tools.anti_trick_gate_spec.fixtures import LocalLoopbackStub
+from tests.support.fixtures import LocalLoopbackStub
 
 #: Credential variable the synthetic route file names; its value is synthetic.
 SEARCH_KEY_ENV = "IQS_P5_D4_SYNTHETIC_KEY"

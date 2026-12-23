@@ -41,7 +41,7 @@ from pathlib import Path
 import e2e_p5_support as support
 import pytest
 
-from tools.anti_trick_gate_spec.fixtures import LocalLoopbackStub, check_recovery
+from tests.support.fixtures import LocalLoopbackStub, check_recovery
 
 #: Interpreter that runs every helper; the pytest interpreter, i.e. the venv.
 PYTHON = sys.executable

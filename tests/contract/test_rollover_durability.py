@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 
 from iqs_scan.foundation.api import RotatingJsonlWriter
-from tools.anti_trick_gate_spec.compliance_rollover import assert_rollover_durability
-from tools.anti_trick_gate_spec.fixtures import (
+from tests.support.compliance_rollover import assert_rollover_durability
+from tests.support.fixtures import (
     assert_no_new_console_windows,
     run_dual_readonly_fault,
 )
