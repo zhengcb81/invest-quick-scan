@@ -24,9 +24,9 @@
   - 同步更新 `investment-dashboard` 的 `contracts/openapi.yaml`、`backend/dashboard/generated/`、`apps/web/src/generated/openapi.ts`、adapter 与前端排行榜（默认按质量分排序，展示质量分/否决红标/吸引力分/趋势计数）。
 - **按维度分层 TTL**（`worker_catalog.py` + `background_worker.py`）：
   - 默认分层策略：`valuation` 与 `market_expectations` 14 天（336h），`growth` / `cyclical` / `turnaround` / `distressed` / `recovery` 90 天（2160h），其余慢变量与事实题 180 天（4320h）；支持通过 `quick_scan_refresh.json` 覆盖或设置 `use_dimension_ttl: false` 回退统一 TTL。
-- **纯独立联网 `market_expectations` 扩展模块（`EXP_01..04`）**：
-  - 以 `common_extensions`（`activation.mode=automatic`，`priority=2`）自动挂载到所有路由公司的 `full` 扫与后台 `specialized` 阶段，不依赖跨仓数据注入，不改变 24 个核心构念分母。
-  - 已发布 `3.3.0` / `router 2.6.0` 不可变包（含事实库：`pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933`）；旧 `3.2.1` 包（`pkg_27576147...`）完整保留在归档中。注：切至新包将同步激活仓库既有的 `renderer 1.1.0`（暂定分规则）与 R7 schema，建议回主力机核验后再修改生产 `dashboard.local.json` 中的 `module_package_id`。
+- **纯独立联网 `market_expectations`（`EXP_01..04`）与 `moat_archetypes`（`ARCH_01..04`）扩展模块**：
+  - `market_expectations`（`3.3.0`）与 `moat_archetypes`（`3.4.0`，覆盖四大跨行业复利护城河原型：友好中介 `ARCH_01`、复杂系统低占比关键部件 `ARCH_02`、高值耗材与装机后服务年金 `ARCH_03`、单边/双边/三边网络效应 `ARCH_04`）均以 `common_extensions`（`activation.mode=automatic`，`priority=2`）自动挂载到所有路由公司的 `full` 扫与后台 `specialized` 阶段，不依赖跨仓注入，不改变 24 个核心构念分母；其中 `moat_archetypes` 为 `diagnostic` 扩展（180 天 TTL），不适用必须返回 `not_applicable`（零惩罚），已评分项由 IQS 与 `investment-dashboard` 排行榜自动提炼为【已验真 `≥7` / 部分 `5-6` / 伪原型警示 `≤4`】徽章并支持按原型与门槛一键筛选。
+  - 已发布 `3.4.0` / `router 2.7.0` 不可变包（library 包：`pkg_40dbf87e517641d907ad796f1702da09a576be9995bb974a8f63573dbf47c7b0`；routing 包：`pkg_393891577a4389e0695b92a65a682f2740fc05eb4284f90b3f3cfdc923697ca6`；含事实库：`pkg_8d5c273d43056eb8eb91c66d5450ea5b9206145f81c6c7e8f1d42aa9e874ea0b`）；旧 `3.2.1` 包（`pkg_27576147...`）与 `3.3.0` 包完整保留在归档中。注：切至新包将同步激活仓库既有的 `renderer 1.1.0`（暂定分规则）与 R7 schema，仍按方案 1 待回主力机完成第二阶段后再统一修改生产 `dashboard.local.json` 中的 `module_package_id`。
 - **零破坏路由与事实过滤**：
   - `industrial`（`3.2.0`）适用范围明确排除半导体专用设备（归属 `semiconductors` + `equipment` 子类型）。
   - 后台 `worker_catalog.py` 对纯金融与控股类型（`bank` / `insurer` / `capital_markets` / `holding`）自动跳过物理制造供应链事实题 `FACT_04..09`，不动 `questions/facts.json` 字节以零触发既有经营公司重答。
@@ -44,7 +44,7 @@
    - `IQS_20` vs `IQS_21`：拆清边界——`IQS_20` 专注增长驱动的商业验证与量价转化，`IQS_21` 专注增量资本回报（ROIIC）与再投资跑道。
    - `CYCLICAL_04` / `DECLINING_04`：分别收窄为中周期正常化倍数（防峰值低 PE 陷阱）与 Run-off NAV 清算底线；`IQS_22` 改锚定公开可检索估值倍数（PE/PB/EV-EBITDA 对比 5 年分位与同行）+ 强制核验报价日与股本。
    - `LISTING_STRUCTURE_03`：补充 A+H 折溢价与选股通道视角；`facts.json` 升版 `1.1.0` 将 `FACT_04..09` 正式限定到非金融/非控股类型。
-   - 行业子类型深化：优先深化半导体（设备/代工/fabless/材料）、化工材料（大宗/寡头/专用）、银行、白酒/消费的核心股价驱动 KPI。
+   - 行业子类型深化：优先深化半导体（设备补足腔室耗材/售后、材料补足低 BOM 占比长认证视角）、化工材料（区分大宗周期原料 vs 专用配方/友好中介零售型建材）、资本市场（`exchange_clearing` 补足双边/三边流动性网络效应）、银行、白酒/消费的核心股价驱动 KPI。
 
 ## 后续（回到主力机 `StockWiki` 所在环境后）
 

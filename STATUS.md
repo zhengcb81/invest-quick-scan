@@ -33,7 +33,7 @@
 
 - **排行榜双分数 + 关键否决封顶 + `trend` 透出**：`iqs_queries.py` 通过 SQLite `json_extract` 提取 `confidence`/`trend`；`dashboard_iqs_insights.py` 计算核心加权 `quality_score`（排除杜邦/波特诊断题，`IQS_12/13/16` 及其类型替换题 ≤3 分触发红标并封顶 `4.5`）、`attractiveness_score`（估值/预期 60% + 成长/拐点 40%）与 `improving_count`/`deteriorating_count`，并与 `investment-dashboard` OpenAPI 契约/适配器/前端同步。
 - **按维度分层 TTL**：`valuation` / `market_expectations` 14 天，`growth` / `cyclical` / `turnaround` / `distressed` / `recovery` 90 天，慢变量与事实题 180 天（可经 `quick_scan_refresh.json` 覆盖）。
-- **独立联网 `market_expectations` 模块（`EXP_01..04`）**：`common_extensions` 自动挂接（`priority=2`），连同 `industrial` 排除半导体设备、`3.3.0` / `router 2.6.0` 不可变包（`pkg_c02ef60ffde19af1252a8259cae6bafd275190f33f483f18828e9bef656ba933`）发布；后台对纯金融/控股跳过物理供应链事实题 `FACT_04..09`。第二阶段去重与实证核验已登记至 `docs/ACTIVE_PLAN.md`。
+- **独立联网 `market_expectations`（`EXP_01..04`）与 `moat_archetypes`（`ARCH_01..04`）模块**：`common_extensions` 自动挂接（`priority=2`），覆盖市场预期/拐点/资金信号与四大跨行业复利护城河原型（友好中介、低占比关键部件、高值耗材/售后、多边网络效应；不适用返回 `not_applicable` 且不进入 24 核心分母，180 天 TTL；IQS 与 `investment-dashboard` 排行榜自动提炼徽章并支持按原型与门槛筛选）。连同 `industrial` 排除半导体设备、`3.4.0` / `router 2.7.0` 不可变包（library：`pkg_40dbf87e517641d907ad796f1702da09a576be9995bb974a8f63573dbf47c7b0`；routing：`pkg_393891577a4389e0695b92a65a682f2740fc05eb4284f90b3f3cfdc923697ca6`；含事实库：`pkg_8d5c273d43056eb8eb91c66d5450ea5b9206145f81c6c7e8f1d42aa9e874ea0b`）发布；旧 `3.2.1` 包与 `3.3.0` 包完整保留；后台对纯金融/控股跳过物理供应链事实题 `FACT_04..09`。第二阶段去重与实证核验已登记至 `docs/ACTIVE_PLAN.md`。
 
 ### 离线验收摘要
 

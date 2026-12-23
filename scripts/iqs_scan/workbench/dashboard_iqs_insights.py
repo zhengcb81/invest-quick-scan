@@ -32,6 +32,7 @@ DEFAULT_TARGET_QUESTIONS = 36
 
 __all__ = [
     "DIMENSION_LABELS",
+    "MOAT_ARCHETYPES",
     "SECTOR_LABELS",
     "read_background_monitor",
     "read_company_answers",
@@ -40,9 +41,21 @@ __all__ = [
 ]
 
 SCORE_SEMANTICS_NOTE = (
-    "质量分基于六维核心构念加权与置信度计算（不含杜邦/波特诊断题，任一关键否决题≤3分封顶4.5）；"
+    "质量分基于六维核心构念加权与置信度计算（不含杜邦/波特/原型诊断题，任一关键否决题≤3分封顶4.5）；"
     "吸引力分结合估值/预期(60%)与成长/拐点(40%)；观测均分为全部已评分题目算术均值。均仅供横向初筛参考，不代表 owner 正式公司评估总分。"
 )
+
+MOAT_ARCHETYPES: tuple[dict[str, str], ...] = (
+    {"archetype": "friendly_middleman", "question_id": "ARCH_01", "label": "友好中介"},
+    {"archetype": "critical_component", "question_id": "ARCH_02", "label": "低占比关键部件"},
+    {"archetype": "razor_blade", "question_id": "ARCH_03", "label": "高值耗材/售后"},
+    {"archetype": "network_effects", "question_id": "ARCH_04", "label": "多边网络效应"},
+)
+_MOAT_ARCHETYPE_FILTER_VALUES = frozenset(
+    {"any_verified", *(item["archetype"] for item in MOAT_ARCHETYPES)}
+)
+_ARCHETYPE_VERIFIED_MIN = 7.0
+_ARCHETYPE_TRAP_MAX = 4.0
 
 _QUALITY_WEIGHTS: dict[str, float] = {
     "business": 20.0,
@@ -123,6 +136,7 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "recovery",
     "common",
     "market_expectations",
+    "moat_archetypes",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {
@@ -1514,6 +1528,36 @@ def _compute_dual_leaderboard_scores(
     }
 
 
+def _extract_moat_archetypes(
+    obs_map: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Extract scored moat-archetype observations (skipping not_applicable/unscored)."""
+    found: list[dict[str, Any]] = []
+    for spec in MOAT_ARCHETYPES:
+        rec = obs_map.get(spec["question_id"])
+        if not rec or rec.get("answer_status") != "scored":
+            continue
+        sc = rec.get("reported_score")
+        if sc is None:
+            continue
+        score_val = round(float(sc), 2)
+        if score_val >= _ARCHETYPE_VERIFIED_MIN:
+            tier = "verified"
+        elif score_val <= _ARCHETYPE_TRAP_MAX:
+            tier = "trap"
+        else:
+            tier = "partial"
+        found.append({
+            "archetype": spec["archetype"],
+            "question_id": spec["question_id"],
+            "label": spec["label"],
+            "score": score_val,
+            "tier": tier,
+        })
+    found.sort(key=lambda item: (-item["score"], item["question_id"]))
+    return found
+
+
 def read_leaderboard(
     config: Mapping[str, Any],
     *,
@@ -1527,6 +1571,8 @@ def read_leaderboard(
     min_quality_score: float | None = None,
     min_attractiveness_score: float | None = None,
     exclude_vetoed: bool = False,
+    moat_archetype: str = "",
+    min_archetype_score: float | None = None,
     min_scored: int | None = None,
     dimension: str = "",
     min_dimension_score: float | None = None,
@@ -1540,6 +1586,15 @@ def read_leaderboard(
     """Build cross-company observation ranking and filter view strictly read-only."""
     if status not in {"all", "has_answers", "complete", "incomplete", "unscanned"}:
         raise ProductError("invalid_query", "status 筛选条件无效。")
+    arch_filter = moat_archetype.strip().lower()
+    if arch_filter and arch_filter not in _MOAT_ARCHETYPE_FILTER_VALUES:
+        raise ProductError("invalid_query", "moat_archetype 筛选条件无效。")
+    if min_archetype_score is not None and (
+        isinstance(min_archetype_score, bool)
+        or not math.isfinite(min_archetype_score)
+        or not 0.0 <= min_archetype_score <= 10.0
+    ):
+        raise ProductError("invalid_query", "min_archetype_score 筛选条件无效。")
     if sort_by not in {
         "avg_score",
         "quality_score",
@@ -1593,6 +1648,8 @@ def read_leaderboard(
     markets_seen: set[str] = set()
     sector_counts: dict[str, int] = defaultdict(int)
     dimensions_seen: set[str] = set()
+    archetype_verified_counts: dict[str, int] = defaultdict(int)
+    archetype_scored_counts: dict[str, int] = defaultdict(int)
     companies_with_answers = 0
     rows_built: list[dict[str, Any]] = []
 
@@ -1672,6 +1729,11 @@ def read_leaderboard(
             if vals
         }
         dual = _compute_dual_leaderboard_scores(obs_map, question_info)
+        comp_archetypes = _extract_moat_archetypes(obs_map)
+        for tag in comp_archetypes:
+            archetype_scored_counts[tag["archetype"]] += 1
+            if tag["tier"] == "verified":
+                archetype_verified_counts[tag["archetype"]] += 1
 
         selected_q_obj: dict[str, Any] | None = None
         if selected_qid and selected_qid in obs_map:
@@ -1721,6 +1783,22 @@ def read_leaderboard(
                 continue
         if exclude_vetoed and dual["veto_flags"]:
             continue
+        if arch_filter:
+            threshold = (
+                min_archetype_score
+                if min_archetype_score is not None
+                else _ARCHETYPE_VERIFIED_MIN
+            )
+            if arch_filter == "any_verified":
+                if not any(tag["score"] >= threshold for tag in comp_archetypes):
+                    continue
+            else:
+                matched_tag = next(
+                    (tag for tag in comp_archetypes if tag["archetype"] == arch_filter),
+                    None,
+                )
+                if matched_tag is None or matched_tag["score"] < threshold:
+                    continue
         if min_scored is not None and len(scores) < min_scored:
             continue
         if selected_dim and min_dimension_score is not None:
@@ -1758,6 +1836,7 @@ def read_leaderboard(
             "veto_capped": dual["veto_capped"],
             "improving_count": dual["improving_count"],
             "deteriorating_count": dual["deteriorating_count"],
+            "moat_archetypes": comp_archetypes,
             "min_reported_score": min_score,
             "max_reported_score": max_score,
             "high_score_count": high_score_count,
@@ -1842,6 +1921,16 @@ def read_leaderboard(
         {"sector": sec, "label": SECTOR_LABELS.get(sec, sec), "count": count}
         for sec, count in sorted(sector_counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
+    available_moat_archetypes = [
+        {
+            "archetype": spec["archetype"],
+            "question_id": spec["question_id"],
+            "label": spec["label"],
+            "verified_count": archetype_verified_counts.get(spec["archetype"], 0),
+            "scored_count": archetype_scored_counts.get(spec["archetype"], 0),
+        }
+        for spec in MOAT_ARCHETYPES
+    ]
 
     return {
         "schema_version": "iqs-leaderboard/1",
@@ -1855,6 +1944,7 @@ def read_leaderboard(
         "offset": offset,
         "available_markets": sorted(markets_seen, key=lambda m: (_MARKET_PRIORITY.get(m, 9), m)),
         "available_sectors": available_sectors,
+        "available_moat_archetypes": available_moat_archetypes,
         "available_dimensions": available_dimensions,
         "available_questions": available_questions,
         "items": page_items,

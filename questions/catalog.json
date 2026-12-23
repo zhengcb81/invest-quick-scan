@@ -1,5 +1,5 @@
 {
-  "version": "3.3.0",
+  "version": "3.4.0",
   "scope": "scored",
   "modules": [
     {
@@ -392,6 +392,14 @@
       "name": "市场预期、拐点与资金信号",
       "path": "questions/common_extensions/market_expectations.json",
       "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，供吸引力分与决策复核使用）。",
+      "question_count": 4
+    },
+    {
+      "id": "moat_archetypes",
+      "kind": "common_extensions",
+      "name": "复利护城河原型识别与验真",
+      "path": "questions/common_extensions/moat_archetypes.json",
+      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，也不惩罚无此类特征的优秀公司）。仅当公司核心/实质业务真实存在对应商业模式原型时评分，不适用必须返回 not_applicable。",
       "question_count": 4
     }
   ]

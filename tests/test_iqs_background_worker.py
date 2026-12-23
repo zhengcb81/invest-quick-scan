@@ -3274,6 +3274,23 @@ def test_dimension_tiered_ttl_and_financial_fact_exclusion_and_market_expectatio
     assert "FACT_BANK" in bank_spec["fact_ids"]
     assert not ({"FACT_04", "FACT_05", "FACT_06", "FACT_07", "FACT_08", "FACT_09"} & set(bank_spec["fact_ids"]))
 
+    # Verify 3.4.0 facts-enabled package routes moat_archetypes (ARCH_01..04) into specialized with 180d TTL
+    pkg_340_facts = "pkg_8d5c273d43056eb8eb91c66d5450ea5b9206145f81c6c7e8f1d42aa9e874ea0b"
+    cat_340 = bw.load_active_question_bank_catalog(ROOT, module_package_id=pkg_340_facts)
+    assert cat_340 is not None
+    assert len(cat_340["basic_question_ids"]) == 36
+    for arch_qid in ("ARCH_01", "ARCH_02", "ARCH_03", "ARCH_04"):
+        assert cat_340["question_ttl_keys"][arch_qid] == ("moat", "moat_archetypes")
+        assert bw.resolve_question_ttl_hours(
+            arch_qid,
+            default_ttl_hours=2160,
+            dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+            question_ttl_keys=cat_340["question_ttl_keys"],
+        ) == 4320
+    op_spec_340 = bw._resolve_entity_profile_spec("ENT_OP", "prof_op", op_profile, cat_340)
+    assert op_spec_340 is not None
+    assert {"ARCH_01", "ARCH_02", "ARCH_03", "ARCH_04"}.issubset(set(op_spec_340["specialized_question_ids"]))
+
     # Verify owner workspace config can disable per-dimension TTL via use_dimension_ttl=false
     ws_cfg = tmp_path / "ws_optout"
     (ws_cfg / "config").mkdir(parents=True)

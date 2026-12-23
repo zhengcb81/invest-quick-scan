@@ -38,11 +38,11 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.6.0"
-"""2.6.0 adds policy-selected automatic common_extensions (e.g. market_expectations)
-while preserving 2.5.0's mandatory basic diagnostics at dispatch and budget boundaries.
-Historical 2.4 decisions retain their original read semantics; new incomplete
-dispatches require a refreshed route.
+ROUTER_VERSION = "2.7.0"
+"""2.7.0 adds automatic common_extension moat_archetypes (ARCH_01..04) alongside
+2.6.0's market_expectations while preserving 2.5.0's mandatory basic diagnostics
+at dispatch and budget boundaries. Historical 2.4 decisions retain their original
+read semantics; new incomplete dispatches require a refreshed route.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"

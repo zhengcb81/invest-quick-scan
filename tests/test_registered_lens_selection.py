@@ -45,7 +45,7 @@ class RegisteredLensSelectionTests(RoutingFixture):
         catalog["modules"].append({"id": module_id, "kind": "lenses", "name": f"Fixture lens {module_id}",
                                    "path": f"questions/lenses/{module_id}.json", "question_count": 1,
                                    "applies_when": "Explicit user lens"})
-        catalog["version"] = "3.3.0"
+        catalog["version"] = "3.5.0"
         catalog_path.write_text(json.dumps(catalog), encoding="utf8")
         contexts_path = self.root / "questions/scoring-contexts.json"
         contexts = json.loads(contexts_path.read_text(encoding="utf8"))

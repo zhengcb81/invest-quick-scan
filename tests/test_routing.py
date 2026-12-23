@@ -129,10 +129,10 @@ class RoutingFixture(unittest.TestCase):
 
     @staticmethod
     def selected(decision):
-        # R3/2.6：dupont/porter（default_diagnostic）与 market_expectations（common_extension）
+        # R3/2.7：dupont/porter（default_diagnostic）与 market_expectations/moat_archetypes（common_extension）
         # 均由政策恒选，不属于"证据驱动选择"，由专门测试断言。
         return {d["module_id"] for d in decision["module_decisions"]
-                if d["decision"] == "selected"} - {"dupont", "porter", "market_expectations"}
+                if d["decision"] == "selected"} - {"dupont", "porter", "market_expectations", "moat_archetypes"}
 
     @staticmethod
     def item(decision, mid):
@@ -162,7 +162,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.6.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.7.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -220,11 +220,12 @@ class RoutingTests(RoutingFixture):
 
     def test_automatic_common_extension_is_selected_by_policy_and_included_in_full_mode(self):
         decision = self.route()
-        item = self.item(decision, "market_expectations")
-        self.assertEqual(item["decision"], "selected")
-        self.assertEqual(item["basis"], "policy")
-        self.assertEqual(item["reason_code"], "automatic_extension")
-        self.assertIn("market_expectations", decision["dispatch_plan"]["eligible_module_ids"])
+        for mid in ("market_expectations", "moat_archetypes"):
+            item = self.item(decision, mid)
+            self.assertEqual(item["decision"], "selected")
+            self.assertEqual(item["basis"], "policy")
+            self.assertEqual(item["reason_code"], "automatic_extension")
+            self.assertIn(mid, decision["dispatch_plan"]["eligible_module_ids"])
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         profile = routing.profile_from_route(decision)
         quick_chosen, _, _ = selection.select_questions_for_route(
@@ -233,10 +234,21 @@ class RoutingTests(RoutingFixture):
         full_chosen, _, _ = selection.select_questions_for_route(
             profile, "full", modules, decision["dispatch_plan"]["eligible_module_ids"],
             decision["dispatch_plan"]["mandatory_question_ids"])
-        self.assertFalse(any(q["module_id"] == "market_expectations" for q in quick_chosen))
+        self.assertFalse(any(q["module_id"] in {"market_expectations", "moat_archetypes"} for q in quick_chosen))
         self.assertEqual(
             [q["id"] for q in full_chosen if q["module_id"] == "market_expectations"],
             ["EXP_01", "EXP_02", "EXP_03", "EXP_04"],
+        )
+        self.assertEqual(
+            [q["id"] for q in full_chosen if q["module_id"] == "moat_archetypes"],
+            ["ARCH_01", "ARCH_02", "ARCH_03", "ARCH_04"],
+        )
+        self.assertTrue(
+            all(
+                q["comparison_role"] == "diagnostic" and q["aggregation"] == "diagnostic"
+                for q in full_chosen
+                if q["module_id"] == "moat_archetypes"
+            )
         )
 
     def test_unclassified_route_keeps_all_basic_diagnostics_mandatory(self):
@@ -839,7 +851,7 @@ class RoutingTests(RoutingFixture):
             mc._validate(mc.ROUTE_SCHEMA, snapshot)
 
     def test_policy_covers_all48_and_frozen_artifact_not_mutable_source(self):
-        self.assertEqual(len(self.policy["rules"]), 49)
+        self.assertEqual(len(self.policy["rules"]), 50)
         self.assertFalse((self.root / "questions/releases/current.json").exists())
         source = self.root / "questions/routing-policy.v2.json"
         changed = copy.deepcopy(self.policy); changed["materiality"]["enter_share"] = .3
@@ -899,7 +911,7 @@ class RoutingTests(RoutingFixture):
         catalog["modules"].append({"id": "fixture_lens", "kind": "lenses", "name": "Fixture lens",
                                    "path": "questions/lenses/fixture_lens.json", "question_count": 1,
                                    "applies_when": "Explicit user lens"})
-        catalog["version"] = "3.3.0"
+        catalog["version"] = "3.5.0"
         catalog_path.write_text(json.dumps(catalog), encoding="utf8")
         policy = copy.deepcopy(self.policy)
         major, minor, _ = map(int, self.policy['router_version'].split('.'))

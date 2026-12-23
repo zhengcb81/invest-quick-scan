@@ -1109,3 +1109,165 @@ def test_leaderboard_dual_scores_critical_veto_cap_and_trend_counts(tmp_path: Pa
     assert lb_attr["items"][0]["entity_id"] == "ENT_CLEAN"
     assert lb_attr["items"][1]["entity_id"] == "ENT_VETO"
 
+
+def test_leaderboard_moat_archetype_badges_filters_and_diagnostic_isolation(tmp_path: Path):
+    ws = tmp_path / "ws_arch"
+    state_root = tmp_path / "state_arch"
+    state_root.mkdir(parents=True)
+    scan_db = ws / "data" / "quick_scan" / "quick_scan.sqlite"
+    obs_db = ws / "data" / "quick_scan" / "scan_observations.sqlite"
+    scan_db.parent.mkdir(parents=True, exist_ok=True)
+
+    con = sqlite3.connect(scan_db)
+    con.executescript(
+        """
+        CREATE TABLE entity (entity_id TEXT PRIMARY KEY, canonical_name TEXT, primary_listing_id TEXT);
+        CREATE TABLE security_listing (
+            security_id TEXT PRIMARY KEY, entity_id TEXT, ticker TEXT, exchange_raw TEXT,
+            market TEXT, is_primary INTEGER, listing_status TEXT
+        );
+        CREATE TABLE universe_membership (universe_id TEXT, entity_id TEXT, status TEXT);
+        """
+    )
+    con.executemany(
+        "INSERT INTO entity VALUES (?, ?, ?)",
+        [
+            ("ENT_PIPE", "伟星示例管业", "SEC_PIPE"),
+            ("ENT_TRAP", "伪中介回扣公司", "SEC_TRAP"),
+            ("ENT_PLAIN", "普通制造业", "SEC_PLAIN"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO security_listing VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("SEC_PIPE", "ENT_PIPE", "002372", "SZSE", "CN", 1, "active"),
+            ("SEC_TRAP", "ENT_TRAP", "600999", "SSE", "CN", 1, "active"),
+            ("SEC_PLAIN", "ENT_PLAIN", "600888", "SSE", "CN", 1, "active"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO universe_membership VALUES (?, ?, ?)",
+        [("UNI_ARCH", "ENT_PIPE", "active"), ("UNI_ARCH", "ENT_TRAP", "active"), ("UNI_ARCH", "ENT_PLAIN", "active")],
+    )
+    con.commit()
+    con.close()
+
+    def _p(status: str, score: float | None, trend: str = "stable") -> str:
+        return json.dumps({
+            "answer": {
+                "status": status,
+                "score": score,
+                "confidence": "high",
+                "trend": trend,
+                "summary": f"{status}:{score}",
+                "evidence": [],
+            }
+        }, ensure_ascii=False)
+
+    con = sqlite3.connect(obs_db)
+    con.executescript(
+        """
+        CREATE TABLE quick_scan_observation (
+            observation_id TEXT PRIMARY KEY, entity_id TEXT, security_id TEXT, question_id TEXT,
+            scope TEXT, observed_at TEXT, information_cutoff TEXT, provider TEXT, model_resolved TEXT,
+            answer_status TEXT, reported_score REAL, review_status TEXT, publication_status TEXT,
+            import_sequence INTEGER, payload_json TEXT
+        );
+        """
+    )
+    rows = [
+        # ENT_PIPE: core IQS_05=8.0, verified ARCH_01=9.0 + partial ARCH_02=5.5 + not_applicable ARCH_04
+        ("p1", "ENT_PIPE", "SEC_PIPE", "IQS_05", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 1, _p("scored", 8.0, "improving")),
+        ("p2", "ENT_PIPE", "SEC_PIPE", "ARCH_01", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 2, _p("scored", 9.0, "deteriorating")),
+        ("p3", "ENT_PIPE", "SEC_PIPE", "ARCH_02", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 5.5, "review_pending", "published", 3, _p("scored", 5.5, "stable")),
+        ("p4", "ENT_PIPE", "SEC_PIPE", "ARCH_04", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "not_applicable", None, "review_pending", "published", 4, _p("not_applicable", None)),
+        # ENT_TRAP: core IQS_05=7.0, trap ARCH_01=2.0 (must NOT pollute quality_score=7.0!) + verified ARCH_03=8.0
+        ("t1", "ENT_TRAP", "SEC_TRAP", "IQS_05", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 7.0, "review_pending", "published", 5, _p("scored", 7.0)),
+        ("t2", "ENT_TRAP", "SEC_TRAP", "ARCH_01", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 2.0, "review_pending", "published", 6, _p("scored", 2.0)),
+        ("t3", "ENT_TRAP", "SEC_TRAP", "ARCH_03", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 7, _p("scored", 8.0)),
+        # ENT_PLAIN: core IQS_05=7.5, all archetypes not_applicable
+        ("n1", "ENT_PLAIN", "SEC_PLAIN", "IQS_05", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "scored", 7.5, "review_pending", "published", 8, _p("scored", 7.5)),
+        ("n2", "ENT_PLAIN", "SEC_PLAIN", "ARCH_01", "entity", "2026-12-23T10:00:00Z", "2026-12-23", "glm", "glm-5.4", "not_applicable", None, "review_pending", "published", 9, _p("not_applicable", None)),
+    ]
+    con.executemany(
+        "INSERT INTO quick_scan_observation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        rows,
+    )
+    con.commit()
+    con.close()
+
+    cfg = {
+        "workspace_root": str(ws),
+        "state_root": str(state_root),
+        "universe_id": "UNI_ARCH",
+        "prepare": {
+            "module_package_id": "pkg_8d5c273d43056eb8eb91c66d5450ea5b9206145f81c6c7e8f1d42aa9e874ea0b",
+        },
+    }
+
+    lb_all = ins.read_leaderboard(cfg, iqs_root=ROOT, sort_by="quality_score", sort_dir="desc")
+    by_id = {row["entity_id"]: row for row in lb_all["items"]}
+
+    # Diagnostic isolation: ARCH_01..04 do not alter core quality_score or trend counts
+    assert by_id["ENT_PIPE"]["quality_score"] == 8.0
+    assert by_id["ENT_PIPE"]["improving_count"] == 1
+    assert by_id["ENT_PIPE"]["deteriorating_count"] == 0
+    assert by_id["ENT_TRAP"]["quality_score"] == 7.0
+    assert by_id["ENT_PLAIN"]["moat_archetypes"] == []
+
+    # Badge extraction skips not_applicable and sorts highest score first
+    assert by_id["ENT_PIPE"]["moat_archetypes"] == [
+        {"archetype": "friendly_middleman", "question_id": "ARCH_01", "label": "友好中介", "score": 9.0, "tier": "verified"},
+        {"archetype": "critical_component", "question_id": "ARCH_02", "label": "低占比关键部件", "score": 5.5, "tier": "partial"},
+    ]
+    assert by_id["ENT_TRAP"]["moat_archetypes"] == [
+        {"archetype": "razor_blade", "question_id": "ARCH_03", "label": "高值耗材/售后", "score": 8.0, "tier": "verified"},
+        {"archetype": "friendly_middleman", "question_id": "ARCH_01", "label": "友好中介", "score": 2.0, "tier": "trap"},
+    ]
+
+    # Universe-wide archetype counts
+    avail = {a["archetype"]: a for a in lb_all["available_moat_archetypes"]}
+    assert avail["friendly_middleman"]["verified_count"] == 1
+    assert avail["friendly_middleman"]["scored_count"] == 2
+    assert avail["critical_component"]["verified_count"] == 0
+    assert avail["critical_component"]["scored_count"] == 1
+    assert avail["razor_blade"]["verified_count"] == 1
+    assert avail["network_effects"]["scored_count"] == 0
+
+    # Filters: any_verified (>=7 default), specific archetype (>=7 default), specific with min=0 (includes trap)
+    any_ver = ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype="any_verified", sort_by="quality_score")
+    assert [row["entity_id"] for row in any_ver["items"]] == ["ENT_PIPE", "ENT_TRAP"]
+
+    fm_ver = ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype="friendly_middleman")
+    assert [row["entity_id"] for row in fm_ver["items"]] == ["ENT_PIPE"]
+
+    fm_all = ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype="friendly_middleman", min_archetype_score=0.0)
+    assert {row["entity_id"] for row in fm_all["items"]} == {"ENT_PIPE", "ENT_TRAP"}
+
+    cc_partial = ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype="critical_component", min_archetype_score=5.0)
+    assert [row["entity_id"] for row in cc_partial["items"]] == ["ENT_PIPE"]
+
+    with pytest.raises(ins.ProductError):
+        ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype="unknown_archetype")
+    with pytest.raises(ins.ProductError):
+        ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype="friendly_middleman", min_archetype_score=11.0)
+
+    # HTTP route layer forwards moat_archetype & min_archetype_score cleanly
+    from iqs_scan.workbench.dashboard_service import DashboardService
+
+    cfg_path = tmp_path / "dash_arch.json"
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+    svc = DashboardService(ROOT, config_path=cfg_path)
+    code_ok, wire_ok = svc.dispatch(
+        "GET",
+        "/api/product/leaderboard?moat_archetype=friendly_middleman&min_archetype_score=0",
+    )
+    assert code_ok == 200
+    assert {row["entity_id"] for row in wire_ok["data"]["items"]} == {"ENT_PIPE", "ENT_TRAP"}
+    code_ver, wire_ver = svc.dispatch("GET", "/api/product/leaderboard?moat_archetype=any_verified")
+    assert code_ver == 200
+    assert [row["entity_id"] for row in wire_ver["data"]["items"]] == ["ENT_PIPE", "ENT_TRAP"]
+    code_bad, _ = svc.dispatch("GET", "/api/product/leaderboard?moat_archetype=bogus")
+    assert code_bad == 400
+
+
