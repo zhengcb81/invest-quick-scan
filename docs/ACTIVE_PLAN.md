@@ -57,8 +57,8 @@
 
 ## 回到主力机（`StockWiki` + 外部 LLM 环境）按顺序执行清单
 
-1. **Step 1 — 零破坏拉取与跨仓联调验证**：
-   - 拉取四仓最新代码（`company-wiki`、`invest-quick-scan`、`StockQAbyLLM`、`investment-dashboard`）；先确认生产 `dashboard.local.json` 中 `prepare.module_package_id` 仍锁定为旧 `3.2.1` 包（`pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129`），无痛启用双分数排行榜、否决封顶、`trend`、`lens_alerts` 红/黄预警、分层 TTL 与金融跳过 `FACT_04..09`。
+1. **Step 1 — 零破坏拉取、前端重建与跨仓联调验证**：
+   - 拉取四仓最新代码（`company-wiki`、`invest-quick-scan`、`StockQAbyLLM`、`investment-dashboard`）；因离线开发机未装 `node_modules`，拉取后在 `investment-dashboard/apps/web` 执行一次前端重建（`npm run build` 或重启 Vite dev）并补跑 `vitest` / FastAPI 路由测试，即可启用排行榜与单公司详情页的双分数、7 原型、`lens_alerts` 红/黄预警及点击下钻；先确认生产 `dashboard.local.json` 中 `prepare.module_package_id` 仍锁定为旧 `3.2.1` 包（`pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129`），无痛启用上述视图升级、分层 TTL 与金融跳过 `FACT_04..09`。
    - 补跑本机因缺少 `StockWiki` 跳过的集成测试：IQS 17 项 `StockWiki` 夹具测试、`StockQAbyLLM` `tests/composition/`，以及 `company-wiki` 与 `StockWiki` / `rfa` 的跨仓联调；确认 `StockWiki` 无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` 的残留调用。
 2. **Step 2 — 外部 LLM 60 家红绿对抗实盘 + `StockWiki` 实证诊断**：
    - 按 `docs/RED_GREEN_BENCHMARK.md` 执行 `scripts/red_green_benchmark.py prepare-live`（建议先 `--sample-per-group 6` 12 家冒烟，再跑全量 60 家；Pass 1 → Pass 2 自动触发透镜）→ `evaluate-live` → `compare`，对比主力机各外部 LLM 模型的 AUC、8 类陷阱拦截率、`compression_audit`（5–7 分压缩检测）、`hindsight_leakage_audit`（历史 `as_of` 越界泄漏审计）与 `per_question_discrimination`（单题区分力排名）。

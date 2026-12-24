@@ -2236,6 +2236,9 @@ def read_company_answers(
         for dim_key, vals in sorted(dim_buckets.items(), key=lambda kv: _dimension_sort_key(kv[0]))
         if vals
     }
+    dual = _compute_dual_leaderboard_scores(latest_by_qid, question_info)
+    comp_archetypes = _extract_moat_archetypes(latest_by_qid)
+    comp_lens_alerts = _extract_lens_alerts(latest_by_qid, question_info)
     dimension_summary = [
         {
             "dimension": dim_key,
@@ -2288,6 +2291,15 @@ def read_company_answers(
         "scored_count": len(scores),
         "insufficient_evidence_count": insufficient_evidence_count,
         "avg_reported_score": round(sum(scores) / len(scores), 2) if scores else None,
+        "quality_score": dual["quality_score"],
+        "quality_score_uncapped": dual["quality_score_uncapped"],
+        "attractiveness_score": dual["attractiveness_score"],
+        "veto_flags": dual["veto_flags"],
+        "veto_capped": dual["veto_capped"],
+        "improving_count": dual["improving_count"],
+        "deteriorating_count": dual["deteriorating_count"],
+        "moat_archetypes": comp_archetypes,
+        "lens_alerts": comp_lens_alerts,
         "dimension_scores": dimension_scores,
         "dimension_summary": dimension_summary,
         "missing_basic_questions": missing_basic_questions,

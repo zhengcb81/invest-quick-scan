@@ -1035,7 +1035,7 @@ def test_leaderboard_dual_scores_critical_veto_cap_and_trend_counts(tmp_path: Pa
         CREATE TABLE quick_scan_observation (
             observation_id TEXT PRIMARY KEY, entity_id TEXT, security_id TEXT, question_id TEXT,
             scope TEXT, observed_at TEXT, information_cutoff TEXT, provider TEXT, model_resolved TEXT,
-            answer_status TEXT, reported_score REAL, review_status TEXT, publication_status TEXT,
+            answer_status TEXT, reported_score REAL, qualification_status TEXT, publication_status TEXT,
             import_sequence INTEGER, payload_json TEXT
         );
         """
@@ -1170,7 +1170,7 @@ def test_leaderboard_moat_archetype_badges_filters_and_diagnostic_isolation(tmp_
         CREATE TABLE quick_scan_observation (
             observation_id TEXT PRIMARY KEY, entity_id TEXT, security_id TEXT, question_id TEXT,
             scope TEXT, observed_at TEXT, information_cutoff TEXT, provider TEXT, model_resolved TEXT,
-            answer_status TEXT, reported_score REAL, review_status TEXT, publication_status TEXT,
+            answer_status TEXT, reported_score REAL, qualification_status TEXT, publication_status TEXT,
             import_sequence INTEGER, payload_json TEXT
         );
         """
@@ -1495,7 +1495,7 @@ def test_leaderboard_surfaces_lens_alerts_and_supports_exclude_lens_alerts_filte
         CREATE TABLE quick_scan_observation (
             observation_id TEXT PRIMARY KEY, entity_id TEXT, security_id TEXT, question_id TEXT,
             scope TEXT, observed_at TEXT, information_cutoff TEXT, provider TEXT, model_resolved TEXT,
-            answer_status TEXT, reported_score REAL, review_status TEXT, publication_status TEXT,
+            answer_status TEXT, reported_score REAL, qualification_status TEXT, publication_status TEXT,
             import_sequence INTEGER, payload_json TEXT
         );
         """
@@ -1585,6 +1585,19 @@ def test_leaderboard_surfaces_lens_alerts_and_supports_exclude_lens_alerts_filte
     code, wire = svc.dispatch("GET", "/api/product/leaderboard?exclude_lens_alerts=true")
     assert code == 200
     assert [row["entity_id"] for row in wire["data"]["items"]] == ["ENT_CLEAN"]
+
+    # Company detail answers endpoint exposes identical quality/veto/archetype/lens_alerts parity
+    detail_trap = ins.read_company_answers(cfg, "ENT_SLOW_TRAP", iqs_root=ROOT)
+    assert detail_trap["quality_score"] == by_id["ENT_SLOW_TRAP"]["quality_score"]
+    assert detail_trap["veto_flags"] == []
+    assert detail_trap["veto_capped"] is False
+    assert detail_trap["moat_archetypes"] == []
+    assert detail_trap["lens_alerts"] == by_id["ENT_SLOW_TRAP"]["lens_alerts"]
+
+    code_det, wire_det = svc.dispatch("GET", "/api/product/company/answers?id=ENT_REDFLAG")
+    assert code_det == 200
+    assert wire_det["data"]["lens_alerts"] == by_id["ENT_REDFLAG"]["lens_alerts"]
+    assert wire_det["data"]["quality_score"] == by_id["ENT_REDFLAG"]["quality_score"]
 
 
 
