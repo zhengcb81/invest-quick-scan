@@ -16,7 +16,7 @@
 | Tarjan 循环依赖 | `1` 组（5 文件环） | **`0`** | 清零 |
 | 离线测试收集 | — | `1,954` collected, `0` errors | 全部可收集 |
 
-### 提交记录（本地 `master`，未推送）
+### 提交记录（已同步推送至 `origin/master`）
 
 - Wave 0 (`1f90b144`)：归档基线 Tag `archive/pre-simplification-2026-12-23`，清理 `docs/implementation/`（301.94 MB）、`docs/plans/`、`runs/` 快照、`tools/anti_trick_gate_spec/` 与旧 PWF，迁移 3 个纯 stdlib 测试辅助至 `tests/support/` 与有效夹具至 `tests/fixtures/`。
 - Wave 1 (`5f4844ff`)：删除零调用死子包（`experiments/`、`tools/`、`acceptance/`），退役 `shared_company_*` 与旧独立 UI（`workbench_snapshot*`、`view_quick_scan`），`open_dashboard.py` 默认以 API-only 模式服务 `investment-dashboard`，删除 71 个死顶层 shim、9 个无用 Schema、`owner_tests/` 与 67 个过时测试；顺带修复 `owner_job_cli.py` 异常消息脱敏与 `dashboard_configuration.py` 路径 `resolve()` 重复系统调用瓶颈。
@@ -26,7 +26,7 @@
 
 - **`investment-dashboard`**：全部 17 个 `/api/product/*` HTTP 路由 + `scripts/owner_job_cli.py`（`iqs-job/1`）+ `dashboard_return_bridge.py` 100% 保持兼容（Dashboard 侧 219 项离线 IQS/QuickScan/Universe/M8-Job 测试全绿）。
 - **`StockQAbyLLM`**：`scripts/answer_validation.py`（`iqs.answer-validation-api/1.1.0`）与 `main_with_llm.py` / 6 个 `quick_scan_*_cli` 协作边界保持兼容（详见 `C:\Projects\StockQAbyLLM\STATUS.md`）。
-- **61 道结构化事实题**：`questions/facts.json`（61 题）、`background_worker` `facts` stage 与 `query_facts_contract.py` 完整保留。
+- **62 道结构化事实题**：`questions/facts.json`（`1.1.0`，62 题，含 `FACT_AEROSPACE_DEFENSE`）、`background_worker` `facts` stage 与 `query_facts_contract.py` 完整保留。
 - **主力机 `StockWiki`（本次未改）**：完整保留 `stockwiki.quick_scan_*_cli` 协议、`query_contract_cli` / `refresh_contract_cli` 及 `observations.sqlite` / `scan.sqlite` / `work.sqlite` 兼容；回到主力机后仅需在 `StockWiki` 侧对照验证一次联调即可。
 
 ### 买方视角题库与排行榜第一阶段升级（2026-12-23 ~ 2026-12-24，Wave A 已完成）

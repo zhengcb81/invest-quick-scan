@@ -52,11 +52,20 @@
    - `MATURE_02` / `CYCLICAL_03` / `ACQUISITIVE_01`：与 `IQS_14` 分工，分别聚焦分红与回购估值纪律、逆周期 Capex 纪律、历史并购后 ROIC 与商誉减值。
    - `IQS_20` vs `IQS_21`：拆清边界——`IQS_20` 专注增长驱动的商业验证与量价转化，`IQS_21` 专注增量资本回报（ROIIC）与再投资跑道。
    - `CYCLICAL_04` / `DECLINING_04`：分别收窄为中周期正常化倍数（防峰值低 PE 陷阱）与 Run-off NAV 清算底线；`IQS_22` 改锚定公开可检索估值倍数（PE/PB/EV-EBITDA 对比 5 年分位与同行）+ 强制核验报价日与股本。
-   - `LISTING_STRUCTURE_03`：补充 A+H 折溢价与选股通道视角；`facts.json` 升版 `1.1.0` 将 `FACT_04..09` 正式限定到非金融/非控股类型。
-   - 行业子类型深化：优先深化半导体（设备补足腔室耗材/售后、材料补足低 BOM 占比长认证视角）、化工材料（区分大宗周期原料 vs 专用配方/友好中介零售型建材）、资本市场（`exchange_clearing` 补足双边/三边流动性网络效应）、银行、白酒/消费的核心股价驱动 KPI。
+   - `LISTING_STRUCTURE_03`：补充 A+H 折溢价与选股通道视角；`facts.json` 升版 `1.2.0` 将 `FACT_04..09` 正式限定到非金融/非控股类型（`1.1.0` 已在 Wave A 补齐 `FACT_AEROSPACE_DEFENSE`）。
+   - 剩余行业子类型深化：半导体（设备/材料/代工/封测）、医疗（创新药/医院与 CXO）、高端白酒与奢侈品、交易所与金融数据 6 套子类型透镜已在 Wave A（`3.6.0`）上线；Wave B 补齐剩余 `materials`（大宗周期原料 vs 专用配方/友好中介零售型建材）与 `bank` 核心股价驱动 KPI，并在生产 `dashboard.local.json` 中为重点公司标注 `routing_profiles[*].business_subtype` 以自动激活上述子类型透镜。
 
-## 后续（回到主力机 `StockWiki` 所在环境后）
+## 回到主力机（`StockWiki` + 外部 LLM 环境）按顺序执行清单
 
-- 在具备本地 `StockWiki` 的主力机上运行带真实 `StockWiki` 夹具的集成测试（本机因缺少 `StockWiki` 自动 skip 了 17 项）。
-- 确认 `StockWiki` 侧无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` 的调用（本轮保留了全部 `stockwiki.quick_scan_*_cli`、`query_contract_cli`、`refresh_contract_cli` 及 SQLite 兼容）。
-- **升级策略（已拍板：方案 1）**：拉取代码后先确认生产 `dashboard.local.json` 中 `prepare.module_package_id` 固定为 `pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129`（旧 `3.2.1` 包），无痛启用双分数排行榜、否决封顶、`trend`、分层 TTL 与金融跳过 `FACT_04..09`；待完成上述第二阶段实证诊断、题干去重与行业深化后，再**一次性**切换至最终新包，避免两次重扫。
+1. **Step 1 — 零破坏拉取与跨仓联调验证**：
+   - 拉取四仓最新代码（`company-wiki`、`invest-quick-scan`、`StockQAbyLLM`、`investment-dashboard`）；先确认生产 `dashboard.local.json` 中 `prepare.module_package_id` 仍锁定为旧 `3.2.1` 包（`pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129`），无痛启用双分数排行榜、否决封顶、`trend`、`lens_alerts` 红/黄预警、分层 TTL 与金融跳过 `FACT_04..09`。
+   - 补跑本机因缺少 `StockWiki` 跳过的集成测试：IQS 17 项 `StockWiki` 夹具测试、`StockQAbyLLM` `tests/composition/`，以及 `company-wiki` 与 `StockWiki` / `rfa` 的跨仓联调；确认 `StockWiki` 无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` 的残留调用。
+2. **Step 2 — 外部 LLM 60 家红绿对抗实盘 + `StockWiki` 实证诊断**：
+   - 按 `docs/RED_GREEN_BENCHMARK.md` 执行 `scripts/red_green_benchmark.py prepare-live`（建议先 `--sample-per-group 6` 12 家冒烟，再跑全量 60 家；Pass 1 → Pass 2 自动触发透镜）→ `evaluate-live` → `compare`，对比主力机各外部 LLM 模型的 AUC、8 类陷阱拦截率、`compression_audit`（5–7 分压缩检测）、`hindsight_leakage_audit`（历史 `as_of` 越界泄漏审计）与 `per_question_discrimination`（单题区分力排名）。
+   - 同步分析 `StockWiki` 现有 `scan_observations.sqlite` 的真实分数分布、缺证率与估值准确度。
+3. **Step 3 — `StockWiki` 侧校准与纵向趋势升级**：
+   - 若实证确认 LLM 存在 5–7 分压缩导致 `≤ 3.0` 硬否决线失灵，在 `StockWiki` 侧引入横截面分位校准/去压缩；
+   - 基于 `StockWiki` 历史多期 `scan_observations.sqlite` 引入跨期恶化趋势追踪（`T-2 -> T-1 -> T0`），补强对无造假慢失血陷阱（如 Intel / WBA / IBM / 东阿阿胶）的预警；
+   - 在生产 `dashboard.local.json` 的 `prepare.routing_profiles[*]` 为半导体/医疗/高端白酒/交易所公司补充顶层 `business_subtype` 字段，激活 `v3.6.0` 已上线的 6 套子类型透镜。
+4. **Step 4 — Wave B 既有题干修订与一次性生产切包（已拍板：方案 1）**：
+   - 结合 Step 2 的单题区分力与实盘红绿对抗报告，一次性实施上述 Wave B 既有题干去重、估值/周期重锚、`facts.json 1.2.0` 与剩余子类型深化，发布最终不可变新包后**一次性**切换生产 `dashboard.local.json` 中的 `prepare.module_package_id`（同步激活 `renderer 1.1.0` 暂定分规则与 R7 schema），避免两次重扫。
