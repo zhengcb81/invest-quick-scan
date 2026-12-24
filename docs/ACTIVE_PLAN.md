@@ -42,8 +42,8 @@
 
 ### 第二阶段（回主力机接通 `StockWiki` 后实施）
 
-1. **实证诊断（先看真实数据再改题干，重点核查 18 家历史对照回测暴露的 LLM 5–7 分压缩风险）**：
-   - 从主力机 `StockWiki` 的 `scan_observations.sqlite` 拉取各题真实分数分布（重点统计 1–4 分与 8–10 分出现频率，核验 LLM 是否存在 5–7 分压缩导致 `≤ 3.0` 硬否决线失灵）、`insufficient_evidence` 比例与估值题准确度；若确认压缩，在 `StockWiki` 侧引入横截面分位校准与跨期多季度恶化趋势追踪（`T-2 -> T-1 -> T0`）。
+1. **实证诊断与外部 LLM 红绿对抗实盘评测（先看真实数据再改题干）**：
+   - 使用新增的 60 家三地历史红绿对抗评测体系（`scripts/red_green_benchmark.py`，详见 `docs/RED_GREEN_BENCHMARK.md`）在主力机用外部 LLM 跑两段式历史 `as_of` 实盘评测（`prepare-live pass1 -> pass2 -> evaluate-live -> compare`），并同步从 `StockWiki` 的 `scan_observations.sqlite` 拉取各题真实分数分布（重点统计 1–4 分与 8–10 分出现频率，通过 `compression_audit` 核验 LLM 是否存在 5–7 分压缩、通过 `hindsight_leakage_audit` 核验时间截止日泄漏率、通过 `per_question_discrimination` 排名定位高/低区分力单题）；若确认压缩，在 `StockWiki` 侧引入横截面分位校准与跨期多季度恶化趋势追踪（`T-2 -> T-1 -> T0`）。
 2. **保留杜邦（7 题）+ 波特（5 题）必选，对其余模块实施去重与提纯**（涉及既有题干修订与新 major/minor 题库发布）：
    - `IQS_04`：收窄至行业资本周期、退出壁垒与利润池扩张/萎缩趋势，避免与 `PORTER_01/04/05` 重复。
    - `OPERATING_03`：作为 `types` 模块题目直接 `replaces: ["IQS_10"]`，消除一般经营公司连问三遍资本回报。
