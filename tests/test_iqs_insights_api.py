@@ -1418,6 +1418,174 @@ def test_leaderboard_v360_seven_moat_archetypes_and_aerospace_sector(tmp_path: P
     ):
         filtered = ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype=arch_key, sort_by="quality_score")
         assert [row["entity_id"] for row in filtered["items"]] == expected_eids
+    assert by_id["ENT_CLUB"]["lens_alerts"] == []
+    assert by_id["ENT_AERO"]["lens_alerts"] == []
+
+
+def test_leaderboard_surfaces_lens_alerts_and_supports_exclude_lens_alerts_filter(tmp_path: Path):
+    from iqs_scan.workbench.dashboard_service import DashboardService
+
+    ws = tmp_path / "ws_alerts"
+    qdir = ws / "data" / "quick_scan"
+    qdir.mkdir(parents=True)
+    state_root = tmp_path / "state_alerts"
+    state_root.mkdir()
+
+    scan_db = qdir / "scan.sqlite"
+    con = sqlite3.connect(scan_db)
+    con.executescript(
+        """
+        CREATE TABLE quick_scan_entity (
+            entity_id TEXT PRIMARY KEY, canonical_name TEXT,
+            incorporation_country TEXT, identity_state TEXT
+        );
+        CREATE TABLE quick_scan_security (
+            security_id TEXT PRIMARY KEY, entity_id TEXT,
+            market TEXT, exchange TEXT, ticker TEXT,
+            currency TEXT, listing_status TEXT
+        );
+        CREATE TABLE quick_scan_member (
+            universe_id TEXT, entity_id TEXT,
+            membership_status TEXT, priority INTEGER
+        );
+        """
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_entity VALUES (?, ?, ?, ?)",
+        [
+            ("ENT_CLEAN", "Clean Compounder", "US", "active"),
+            ("ENT_SLOW_TRAP", "SlowBleed Semi", "US", "active"),
+            ("ENT_REDFLAG", "Compressed Fraud", "CN", "active"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_security VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("SEC_CLEAN", "ENT_CLEAN", "US", "NASDAQ", "CLN", "USD", "active"),
+            ("SEC_TRAP", "ENT_SLOW_TRAP", "US", "NASDAQ", "INTC", "USD", "active"),
+            ("SEC_RF", "ENT_REDFLAG", "CN", "SSE", "600518", "CNY", "active"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_member VALUES (?, ?, ?, ?)",
+        [
+            ("UNI_ALERTS", "ENT_CLEAN", "active", 1),
+            ("UNI_ALERTS", "ENT_SLOW_TRAP", "active", 2),
+            ("UNI_ALERTS", "ENT_REDFLAG", "active", 3),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    def _p(score: int) -> str:
+        return json.dumps({
+            "answer": {
+                "status": "scored",
+                "score": score,
+                "confidence": "high",
+                "trend": "stable",
+                "summary": f"score={score}",
+            }
+        })
+
+    obs_db = qdir / "scan_observations.sqlite"
+    con = sqlite3.connect(obs_db)
+    con.executescript(
+        """
+        CREATE TABLE quick_scan_observation (
+            observation_id TEXT PRIMARY KEY, entity_id TEXT, security_id TEXT, question_id TEXT,
+            scope TEXT, observed_at TEXT, information_cutoff TEXT, provider TEXT, model_resolved TEXT,
+            answer_status TEXT, reported_score REAL, review_status TEXT, publication_status TEXT,
+            import_sequence INTEGER, payload_json TEXT
+        );
+        """
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_observation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            # ENT_CLEAN: high core + high lens -> ZERO lens_alerts
+            ("a1", "ENT_CLEAN", "SEC_CLEAN", "IQS_05", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 1, _p(8)),
+            ("a2", "ENT_CLEAN", "SEC_CLEAN", "SHYIELD_01", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 2, _p(8)),
+            ("a3", "ENT_CLEAN", "SEC_CLEAN", "SHYIELD_02", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 3, _p(9)),
+            # ENT_SLOW_TRAP: NO critical veto (IQS_12=8), yet semi_foundry_osat_deep=3.33 (severe) + shareholder_yield=4.33 (warning)
+            ("b1", "ENT_SLOW_TRAP", "SEC_TRAP", "IQS_05", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 6.0, "review_pending", "published", 4, _p(6)),
+            ("b2", "ENT_SLOW_TRAP", "SEC_TRAP", "IQS_12", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 5, _p(8)),
+            ("b3", "ENT_SLOW_TRAP", "SEC_TRAP", "SEMIFAB_01", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 3.0, "review_pending", "published", 6, _p(3)),
+            ("b4", "ENT_SLOW_TRAP", "SEC_TRAP", "SEMIFAB_02", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 7, _p(4)),
+            ("b5", "ENT_SLOW_TRAP", "SEC_TRAP", "SEMIFAB_03", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 3.0, "review_pending", "published", 8, _p(3)),
+            ("b6", "ENT_SLOW_TRAP", "SEC_TRAP", "SHYIELD_01", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 5.0, "review_pending", "published", 9, _p(5)),
+            ("b7", "ENT_SLOW_TRAP", "SEC_TRAP", "SHYIELD_02", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 10, _p(4)),
+            ("b8", "ENT_SLOW_TRAP", "SEC_TRAP", "SHYIELD_03", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 11, _p(4)),
+            # ENT_REDFLAG: LLM-compressed IQS_12=4 (bypasses <=3 veto cap!), but accounting_redflags_deep avg=4.33 -> SEVERE red_flag alert!
+            ("c1", "ENT_REDFLAG", "SEC_RF", "IQS_12", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 12, _p(4)),
+            ("c2", "ENT_REDFLAG", "SEC_RF", "ACCTFLAG_01", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 13, _p(4)),
+            ("c3", "ENT_REDFLAG", "SEC_RF", "ACCTFLAG_02", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 4.0, "review_pending", "published", 14, _p(4)),
+            ("c4", "ENT_REDFLAG", "SEC_RF", "ACCTFLAG_03", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 5.0, "review_pending", "published", 15, _p(5)),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    cfg = {
+        "workspace_root": str(ws),
+        "state_root": str(state_root),
+        "universe_id": "UNI_ALERTS",
+        "prepare": {
+            "module_package_id": "pkg_435f7789dc3e72167b77fcb71443e9143b19f1af15d3d58dd4cb7f769b9d4ed9",
+        },
+    }
+
+    lb_all = ins.read_leaderboard(cfg, iqs_root=ROOT, sort_by="quality_score")
+    by_id = {row["entity_id"]: row for row in lb_all["items"]}
+    assert by_id["ENT_CLEAN"]["lens_alerts"] == []
+    # Slow-bleed trap has NO hard veto, yet gets severe subtype alert first + warning yield alert second
+    assert by_id["ENT_SLOW_TRAP"]["veto_flags"] == []
+    assert by_id["ENT_SLOW_TRAP"]["lens_alerts"] == [
+        {
+            "module_id": "semi_foundry_osat_deep",
+            "label": "晶圆代工封测",
+            "category": "subtype",
+            "severity": "severe",
+            "avg_score": 3.33,
+            "min_score": 3.0,
+            "scored_count": 3,
+        },
+        {
+            "module_id": "shareholder_yield_asset_deep",
+            "label": "隐蔽资产/股东回报",
+            "category": "alpha",
+            "severity": "warning",
+            "avg_score": 4.33,
+            "min_score": 4.0,
+            "scored_count": 3,
+        },
+    ]
+    # Compressed fraud bypasses <=3 veto cap, yet red_flag lens avg=4.33 triggers severe alert
+    assert by_id["ENT_REDFLAG"]["veto_capped"] is False
+    assert by_id["ENT_REDFLAG"]["lens_alerts"] == [
+        {
+            "module_id": "accounting_redflags_deep",
+            "label": "财务排雷",
+            "category": "red_flag",
+            "severity": "severe",
+            "avg_score": 4.33,
+            "min_score": 4.0,
+            "scored_count": 3,
+        }
+    ]
+
+    # exclude_lens_alerts hides both alerted traps and preserves clean compounder
+    lb_clean = ins.read_leaderboard(cfg, iqs_root=ROOT, exclude_lens_alerts=True)
+    assert [row["entity_id"] for row in lb_clean["items"]] == ["ENT_CLEAN"]
+
+    # HTTP route forwarding check
+    cfg_path = tmp_path / "dash_alerts.json"
+    cfg_path.write_text(json.dumps(cfg), encoding="utf-8")
+    svc = DashboardService(ROOT, config_path=cfg_path)
+    code, wire = svc.dispatch("GET", "/api/product/leaderboard?exclude_lens_alerts=true")
+    assert code == 200
+    assert [row["entity_id"] for row in wire["data"]["items"]] == ["ENT_CLEAN"]
+
 
 
 

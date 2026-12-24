@@ -39,9 +39,9 @@
   - **新增 14 套条件触发 3 题透镜（共 18 套透镜、54 题，常规无关公司 0 增题/0 开销）**：
     - 3 套新增复利原型深挖：`scale_shared_deep`、`toll_pricing_deep`、`workflow_lockin_deep`（`ARCH_05..07 ≥ 5.0` 触发）；
     - 3 套核心红旗排雷：`accounting_redflags_deep`（`IQS_12` 构念及类型替换题 `≤ 4.0`）、`governance_redflags_deep`（`IQS_13 ≤ 4.0`）、`solvency_stress_deep`（`IQS_16` 构念及类型替换题 `≤ 4.0`），90 天 TTL；
-    - 2 套跨行业 Alpha 透镜：`global_expansion_deep`（`cross_border` 叠加触发）、`shareholder_yield_asset_deep`（`IQS_22` 构念及类型替换题 `≥ 8.0` 深度价值触发）；
+    - 2 套跨行业 Alpha 透镜：`global_expansion_deep`（`cross_border` 叠加触发）、`shareholder_yield_asset_deep`（`IQS_22` 构念及类型替换题 `≥ 7.0` 深度价值/假便宜甄别触发）；
     - 6 套高异质性行业子类型透镜：`semi_equip_mat_deep`（半导体设备/材料）、`semi_foundry_osat_deep`（晶圆代工/封测）、`pharma_biotech_deep`（创新药/Biotech）、`healthcare_services_cxo_deep`（医疗服务/CXO）、`premium_baijiu_luxury_deep`（高端白酒/奢侈品，新增 `consumer.baijiu_luxury` 子类型）、`exchange_data_infra_deep`（交易所/清算/金融数据基础设施）。
-  - **声明式触发配置 `questions/lens-triggers.json`**：取代 `worker_catalog.py` 硬编码字典，统一管理 `observation_triggers`（支持 `question_id` 与 `construct_id` 跨类型替换题匹配）、`subtype_lenses` 与 `overlay_lenses`，通过原生 `enabled_lenses` 透传至 `background_worker` → `dashboard_prepare` → `routing`。
+  - **声明式触发配置 `questions/lens-triggers.json` 与排行榜透镜预警 `lens_alerts`**：取代 `worker_catalog.py` 硬编码字典，统一管理 `observation_triggers`（支持 `question_id` 与 `construct_id` 跨类型替换题匹配）、`subtype_lenses` 与 `overlay_lenses`，通过原生 `enabled_lenses` 透传至 `background_worker` → `dashboard_prepare` → `routing`；排行榜（IQS + `investment-dashboard`）在不改动 `quality_score` 核心分母的前提下，将已触发透镜的低分项（均分 `≤ 4.5` 或最低单题 `≤ 3.0`）直接透出为 `lens_alerts` 红/黄预警徽章并支持 `exclude_lens_alerts` 过滤，有效补防无造假慢失血陷阱与 LLM 5–7 分压缩场景。
   - **已发布 `3.6.0` / `router 2.9.0` 不可变包**：library：`pkg_8bf4e69e9004feadebbc937d9d1e1de07aca6e5f929942b6fe4012f853df8917`；routing：`pkg_854ea6ff63f4c2aa3bdfbaa38c121723d5909ed943d01e8a7becba965b51b3c1`；含事实库：`pkg_435f7789dc3e72167b77fcb71443e9143b19f1af15d3d58dd4cb7f769b9d4ed9`。旧 `3.2.1`/`3.3.0`/`3.4.0`/`3.5.0` 包完整保留；后台对纯金融/控股跳过物理供应链事实题 `FACT_04..09`。Wave B（既有题干去重与 `StockWiki` 实证核验）已登记至 `docs/ACTIVE_PLAN.md`。
 
 ### 离线验收摘要

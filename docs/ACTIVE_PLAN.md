@@ -34,7 +34,7 @@
       - 3 套核心红旗排雷（90 天 TTL）：`accounting_redflags_deep`（`ACCTFLAG_01..03`）、`governance_redflags_deep`（`GOVFLAG_01..03`）、`solvency_stress_deep`（`SOLVENCY_01..03`）；
       - 2 套跨行业 Alpha 透镜：`global_expansion_deep`（`GLOBALEX_01..03`）、`shareholder_yield_asset_deep`（`SHYIELD_01..03`）；
       - 6 套高异质性行业子类型透镜：`semi_equip_mat_deep`、`semi_foundry_osat_deep`、`pharma_biotech_deep`、`healthcare_services_cxo_deep`、`premium_baijiu_luxury_deep`（新增 `consumer.baijiu_luxury` 子类型）、`exchange_data_infra_deep`。
-    - 新增声明式触发规则文件 `questions/lens-triggers.json`（`observation_triggers` 支持 `question_id` 与跨类型替换题 `construct_id` 匹配 + `subtype_lenses` + `overlay_lenses`），由 `worker_catalog.resolve_triggered_lenses` 统一解析并通过原生 `enabled_lenses` 链路驱动 `background_worker` 与 `dashboard_prepare`（受 `MAX_TRIGGERED_LENSES = 8` 安全上限保护，红旗排雷优先）。
+    - 新增声明式触发规则文件 `questions/lens-triggers.json`（`observation_triggers` 支持 `question_id` 与跨类型替换题 `construct_id` 匹配，含回测校准后的 `IQS_22 ≥ 7.0` 深度价值与假便宜排查阈值 + `subtype_lenses` + `overlay_lenses`），由 `worker_catalog.resolve_triggered_lenses` 统一解析并通过原生 `enabled_lenses` 链路驱动 `background_worker` 与 `dashboard_prepare`（受 `MAX_TRIGGERED_LENSES = 8` 安全上限保护，红旗排雷优先）；并在 IQS 与 `investment-dashboard` 排行榜直接透出 `lens_alerts`（已触发透镜均分 `≤ 4.5` 或最低单题 `≤ 3.0` 的红/黄预警徽章，配 `exclude_lens_alerts` 筛查开关，不改 `quality_score` 核心分母）。
   - 已发布 `3.6.0` / `router 2.9.0` 不可变包（library 包：`pkg_8bf4e69e9004feadebbc937d9d1e1de07aca6e5f929942b6fe4012f853df8917`；routing 包：`pkg_854ea6ff63f4c2aa3bdfbaa38c121723d5909ed943d01e8a7becba965b51b3c1`；含事实库：`pkg_435f7789dc3e72167b77fcb71443e9143b19f1af15d3d58dd4cb7f769b9d4ed9`）；旧 `3.2.1` / `3.3.0` / `3.4.0` / `3.5.0` 包完整保留在归档中。注：切至新包将同步激活仓库既有的 `renderer 1.1.0`（暂定分规则）与 R7 schema，仍按方案 1 待回主力机完成第二阶段（Wave B）后再统一修改生产 `dashboard.local.json` 中的 `module_package_id`。
 - **零破坏路由与事实过滤**：
   - `industrial`（`3.2.0`）适用范围明确排除半导体专用设备（归属 `semiconductors` + `equipment` 子类型）。
@@ -42,8 +42,8 @@
 
 ### 第二阶段（回主力机接通 `StockWiki` 后实施）
 
-1. **实证诊断（先看真实数据再改题干）**：
-   - 从主力机 `StockWiki` 的 `scan_observations.sqlite` 拉取各题真实分数分布（核验是否存在 5–7 分压缩）、`insufficient_evidence` 比例与估值题准确度。
+1. **实证诊断（先看真实数据再改题干，重点核查 18 家历史对照回测暴露的 LLM 5–7 分压缩风险）**：
+   - 从主力机 `StockWiki` 的 `scan_observations.sqlite` 拉取各题真实分数分布（重点统计 1–4 分与 8–10 分出现频率，核验 LLM 是否存在 5–7 分压缩导致 `≤ 3.0` 硬否决线失灵）、`insufficient_evidence` 比例与估值题准确度；若确认压缩，在 `StockWiki` 侧引入横截面分位校准与跨期多季度恶化趋势追踪（`T-2 -> T-1 -> T0`）。
 2. **保留杜邦（7 题）+ 波特（5 题）必选，对其余模块实施去重与提纯**（涉及既有题干修订与新 major/minor 题库发布）：
    - `IQS_04`：收窄至行业资本周期、退出壁垒与利润池扩张/萎缩趋势，避免与 `PORTER_01/04/05` 重复。
    - `OPERATING_03`：作为 `types` 模块题目直接 `replaces: ["IQS_10"]`，消除一般经营公司连问三遍资本回报。

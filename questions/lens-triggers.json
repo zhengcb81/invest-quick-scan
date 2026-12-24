@@ -86,9 +86,9 @@
       "id": "iqs_22_deep_value_yield",
       "construct_id": "IQS_22",
       "op": ">=",
-      "threshold": 8.0,
+      "threshold": 7.0,
       "lens_id": "shareholder_yield_asset_deep",
-      "reason": "估值安全边际突出（≥8分），自动触发3题隐蔽资产折价/分拆与高股息回购释放深挖"
+      "reason": "估值安全边际突出（≥7分，兼顾LLM压缩下的真深度价值与假便宜陷阱甄别），自动触发3题隐蔽资产折价/分拆与高股息回购释放深挖"
     }
   ],
   "subtype_lenses": {

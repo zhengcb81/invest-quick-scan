@@ -257,6 +257,7 @@ def _read_results(request, path, query, raw_query):
             min_attr_raw = query.get('min_attractiveness_score')
             min_attr = float(min_attr_raw) if min_attr_raw not in (None, '') else None
             exclude_vetoed = str(query.get('exclude_vetoed', '')).strip().lower() in {'1', 'true', 'yes'}
+            exclude_lens_alerts = str(query.get('exclude_lens_alerts', '')).strip().lower() in {'1', 'true', 'yes'}
             min_arch_raw = query.get('min_archetype_score')
             min_arch = float(min_arch_raw) if min_arch_raw not in (None, '') else None
             min_scored_raw = query.get('min_scored')
@@ -282,6 +283,7 @@ def _read_results(request, path, query, raw_query):
             min_quality_score=min_qual,
             min_attractiveness_score=min_attr,
             exclude_vetoed=exclude_vetoed,
+            exclude_lens_alerts=exclude_lens_alerts,
             moat_archetype=query.get('moat_archetype', ''),
             min_archetype_score=min_arch,
             min_scored=min_scored,

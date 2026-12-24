@@ -3626,7 +3626,7 @@ def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tm
 
     assert bw.resolve_triggered_lenses(
         plain_cons_spec,
-        _obs({"IQS_12": 3.0, "IQS_13": 4.0, "IQS_16": 2.0, "IQS_22": 9.0}),
+        _obs({"IQS_12": 3.0, "IQS_13": 4.0, "IQS_16": 2.0, "IQS_22": 7.0}),
         cat,
     ) == [
         "accounting_redflags_deep",
@@ -3634,11 +3634,13 @@ def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tm
         "shareholder_yield_asset_deep",
         "solvency_stress_deep",
     ]
+    # IQS_22 == 6.0 does NOT trigger shareholder_yield_asset_deep (threshold is >= 7.0)
+    assert bw.resolve_triggered_lenses(plain_cons_spec, _obs({"IQS_22": 6.0}), cat) == []
 
     # Construct-ID matching works transparently through type-replacement question IDs (BANK_01/04/06)
     assert bw.resolve_triggered_lenses(
         bank_spec,
-        _obs({"BANK_04": 3.0, "BANK_01": 4.0, "BANK_06": 8.0, "IQS_13": 8.0}),
+        _obs({"BANK_04": 3.0, "BANK_01": 4.0, "BANK_06": 7.0, "IQS_13": 8.0}),
         cat,
     ) == [
         "accounting_redflags_deep",

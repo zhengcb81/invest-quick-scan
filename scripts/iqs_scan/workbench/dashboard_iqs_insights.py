@@ -32,6 +32,7 @@ DEFAULT_TARGET_QUESTIONS = 36
 
 __all__ = [
     "DIMENSION_LABELS",
+    "LENS_ALERT_LABELS",
     "MOAT_ARCHETYPES",
     "SECTOR_LABELS",
     "read_background_monitor",
@@ -59,6 +60,31 @@ _MOAT_ARCHETYPE_FILTER_VALUES = frozenset(
 )
 _ARCHETYPE_VERIFIED_MIN = 7.0
 _ARCHETYPE_TRAP_MAX = 4.0
+
+LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
+    "accounting_redflags_deep": ("财务排雷", "red_flag"),
+    "governance_redflags_deep": ("治理排雷", "red_flag"),
+    "solvency_stress_deep": ("偿债排雷", "red_flag"),
+    "semi_equip_mat_deep": ("半导体设备材料", "subtype"),
+    "semi_foundry_osat_deep": ("晶圆代工封测", "subtype"),
+    "pharma_biotech_deep": ("创新药管线", "subtype"),
+    "healthcare_services_cxo_deep": ("医疗服务/CXO", "subtype"),
+    "premium_baijiu_luxury_deep": ("高端酒/奢侈品", "subtype"),
+    "exchange_data_infra_deep": ("交易所/数据设施", "subtype"),
+    "global_expansion_deep": ("出海扩张", "alpha"),
+    "shareholder_yield_asset_deep": ("隐蔽资产/股东回报", "alpha"),
+    "middleman_deep": ("深挖·友好中介", "archetype"),
+    "critical_part_deep": ("深挖·关键部件", "archetype"),
+    "razor_blade_deep": ("深挖·高值耗材", "archetype"),
+    "network_deep": ("深挖·网络效应", "archetype"),
+    "scale_shared_deep": ("深挖·规模共享", "archetype"),
+    "toll_pricing_deep": ("深挖·提价收费站", "archetype"),
+    "workflow_lockin_deep": ("深挖·工作流锁定", "archetype"),
+}
+_LENS_ALERT_AVG_MAX = 4.5
+_LENS_ALERT_MIN_MAX = 3.0
+_LENS_SEVERE_AVG_MAX = 3.5
+_LENS_SEVERE_MIN_MAX = 2.0
 
 _QUALITY_WEIGHTS: dict[str, float] = {
     "business": 20.0,
@@ -455,6 +481,7 @@ def _load_question_meta(
                         "question_id": qid,
                         "question_text": str(q.get("question") or qid),
                         "module_id": str(mod_id),
+                        "module_kind": str(mod.get("kind") or ""),
                         "module_name": mod_name,
                         "dimension": dim,
                         "dimension_label": _dimension_label(dim),
@@ -1584,6 +1611,64 @@ def _extract_moat_archetypes(
     return found
 
 
+def _extract_lens_alerts(
+    obs_map: Mapping[str, Mapping[str, Any]],
+    question_info: Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    """Surface low-scoring triggered lenses (red-flag/subtype/alpha/archetype) without altering quality_score."""
+    grouped: dict[str, list[float]] = defaultdict(list)
+    fallback_names: dict[str, str] = {}
+    for qid, rec in obs_map.items():
+        if rec.get("answer_status") != "scored":
+            continue
+        sc = rec.get("reported_score")
+        if sc is None:
+            continue
+        meta = question_info.get(qid)
+        if not meta:
+            continue
+        mod_id = str(meta.get("module_id") or "")
+        if not mod_id:
+            continue
+        if mod_id not in LENS_ALERT_LABELS and meta.get("module_kind") != "lenses":
+            continue
+        grouped[mod_id].append(float(sc))
+        if mod_id not in fallback_names:
+            fallback_names[mod_id] = str(meta.get("module_name") or mod_id)
+
+    alerts: list[dict[str, Any]] = []
+    for mod_id, vals in grouped.items():
+        avg_sc = round(sum(vals) / len(vals), 2)
+        min_sc = round(min(vals), 2)
+        if avg_sc > _LENS_ALERT_AVG_MAX and min_sc > _LENS_ALERT_MIN_MAX:
+            continue
+        label, category = LENS_ALERT_LABELS.get(
+            mod_id, (fallback_names.get(mod_id, mod_id), "subtype")
+        )
+        is_severe = (
+            avg_sc <= _LENS_SEVERE_AVG_MAX
+            or min_sc <= _LENS_SEVERE_MIN_MAX
+            or (category == "red_flag" and avg_sc <= _LENS_ALERT_AVG_MAX)
+        )
+        alerts.append({
+            "module_id": mod_id,
+            "label": label,
+            "category": category,
+            "severity": "severe" if is_severe else "warning",
+            "avg_score": avg_sc,
+            "min_score": min_sc,
+            "scored_count": len(vals),
+        })
+    alerts.sort(
+        key=lambda item: (
+            0 if item["severity"] == "severe" else 1,
+            item["avg_score"],
+            item["module_id"],
+        )
+    )
+    return alerts
+
+
 def read_leaderboard(
     config: Mapping[str, Any],
     *,
@@ -1597,6 +1682,7 @@ def read_leaderboard(
     min_quality_score: float | None = None,
     min_attractiveness_score: float | None = None,
     exclude_vetoed: bool = False,
+    exclude_lens_alerts: bool = False,
     moat_archetype: str = "",
     min_archetype_score: float | None = None,
     min_scored: int | None = None,
@@ -1756,6 +1842,7 @@ def read_leaderboard(
         }
         dual = _compute_dual_leaderboard_scores(obs_map, question_info)
         comp_archetypes = _extract_moat_archetypes(obs_map)
+        comp_lens_alerts = _extract_lens_alerts(obs_map, question_info)
         for tag in comp_archetypes:
             archetype_scored_counts[tag["archetype"]] += 1
             if tag["tier"] == "verified":
@@ -1808,6 +1895,8 @@ def read_leaderboard(
             if dual["attractiveness_score"] is None or dual["attractiveness_score"] < min_attractiveness_score:
                 continue
         if exclude_vetoed and dual["veto_flags"]:
+            continue
+        if exclude_lens_alerts and comp_lens_alerts:
             continue
         if arch_filter:
             threshold = (
@@ -1863,6 +1952,7 @@ def read_leaderboard(
             "improving_count": dual["improving_count"],
             "deteriorating_count": dual["deteriorating_count"],
             "moat_archetypes": comp_archetypes,
+            "lens_alerts": comp_lens_alerts,
             "min_reported_score": min_score,
             "max_reported_score": max_score,
             "high_score_count": high_score_count,
