@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3.0",
-  "router_version": "2.8.0",
+  "router_version": "2.9.0",
   "materiality": {
     "enter_share": 0.15,
     "retain_share": 0.1,
@@ -20,12 +20,37 @@
   },
   "rules": [
     {
+      "module_id": "accounting_redflags_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "acquisitive",
       "axis": "attribute",
       "predicate": "attribute_evidence",
       "minimum_confidence": "medium",
       "evidence_tags": [
         "exposure_acquisitive"
+      ],
+      "excluded_tags": [
+        "price_decline",
+        "concept_label"
+      ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "aerospace_defense",
+      "axis": "industry",
+      "predicate": "industry_evidence",
+      "minimum_confidence": "medium",
+      "evidence_tags": [
+        "business_activity"
       ],
       "excluded_tags": [
         "price_decline",
@@ -281,6 +306,39 @@
       "mandatory_question_ids": []
     },
     {
+      "module_id": "exchange_data_infra_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "global_expansion_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "governance_redflags_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "hardware",
       "axis": "industry",
       "predicate": "industry_evidence",
@@ -306,6 +364,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "healthcare_services_cxo_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -509,6 +578,17 @@
       "mandatory_question_ids": []
     },
     {
+      "module_id": "pharma_biotech_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "porter",
       "axis": "diagnostic",
       "predicate": "default_diagnostic",
@@ -540,6 +620,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "premium_baijiu_luxury_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -659,6 +750,17 @@
       "mandatory_question_ids": []
     },
     {
+      "module_id": "scale_shared_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "scaling",
       "axis": "lifecycle",
       "predicate": "lifecycle_evidence",
@@ -670,6 +772,28 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "semi_equip_mat_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "semi_foundry_osat_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -687,6 +811,17 @@
       "mandatory_question_ids": []
     },
     {
+      "module_id": "shareholder_yield_asset_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "software",
       "axis": "industry",
       "predicate": "industry_evidence",
@@ -698,6 +833,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "solvency_stress_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -726,6 +872,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "toll_pricing_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -782,6 +939,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "workflow_lockin_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     }
   ],

@@ -225,7 +225,7 @@ def test_active_published_v11_release_composes_and_exports_context_only(tmp_path
     assert qs.API_PROTOCOL == "iqs.question-composition-api/1.1.0"
     assert question_manifest.API_PROTOCOL == "iqs.question-manifest-api/1.1.0"
     assert questions_api.API_PROTOCOL == "iqs.questions-api/1.1.0"
-    assert len(contexts) == 17
+    assert len(contexts) == 21
     assert {question["metric_contract"]["aggregation_role"] for question in contexts} == {
         "context_only"
     }
@@ -358,9 +358,16 @@ def test_v2_fact_question_uses_information_only_and_no_score_construct(tmp_path)
     baseline.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / "schemas" / "quick_scan" / "module-legacy-baseline.json", baseline)
     old_package_id = "pkg_ca11c5c3340cfd45b9dd3babd7f9c0ea60df82c6a489e3a46eb5a2a80fed561e"
-    package, _, _, _ = module_registry.load_package(old_package_id, root=release_root)
+    package, old_modules, _, _ = module_registry.load_package(old_package_id, root=release_root)
     body = {key: value for key, value in package.items() if key != "package_id"}
-    bank = qs.read_json(ROOT / "questions" / "facts.json")
+    raw_bank = qs.read_json(ROOT / "questions" / "facts.json")
+    bank = {
+        **raw_bank,
+        "questions": [
+            q for q in raw_bank["questions"]
+            if all(k in old_modules for kind in ("types", "industries", "stages") for k in q.get("applies", {}).get(kind, ()))
+        ],
+    }
     body["format_resources"] = {
         **body["format_resources"],
         "questions/facts.json": bank,
@@ -498,9 +505,16 @@ def test_v2_projection_drift_recovery_rejects_fact_metric_contract_and_relations
     baseline.parent.mkdir(parents=True)
     shutil.copyfile(ROOT / "schemas" / "quick_scan" / "module-legacy-baseline.json", baseline)
     old_package_id = "pkg_ca11c5c3340cfd45b9dd3babd7f9c0ea60df82c6a489e3a46eb5a2a80fed561e"
-    package, _, _, _ = module_registry.load_package(old_package_id, root=release_root)
+    package, old_modules, _, _ = module_registry.load_package(old_package_id, root=release_root)
     body = {key: value for key, value in package.items() if key != "package_id"}
-    bank = qs.read_json(ROOT / "questions" / "facts.json")
+    raw_bank = qs.read_json(ROOT / "questions" / "facts.json")
+    bank = {
+        **raw_bank,
+        "questions": [
+            q for q in raw_bank["questions"]
+            if all(k in old_modules for kind in ("types", "industries", "stages") for k in q.get("applies", {}).get(kind, ()))
+        ],
+    }
     body["format_resources"] = {
         **body["format_resources"],
         "questions/facts.json": bank,

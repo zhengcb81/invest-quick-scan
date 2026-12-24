@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "pharma_biotech_deep",
+  "kind": "lenses",
+  "name": "深挖·创新药与生物科技管线经济性",
+  "applies_when": "当行业为 healthcare 且子类型为 drug_developer 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验核心管线头对头临床优势与PoS、专利悬崖与支付准入及BD出海与研发转化率。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "healthcare.drug_developer 子类型触发，或研究者显式启用创新药与生物科技深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.6.0",
+  "questions": [
+    {
+      "id": "PHARMA_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "核心管线头对头临床差异化（FIC/BIC）与风险调整峰值销售（rNPV/PoS）：核心已上市及在研品种相较当前标准疗法（SoC）和同靶点竞品，在硬临床终点（OS/PFS/疗效持续性/安全性）上是否具有清晰可验证的优势？市场给予的峰值销售与研发成功概率（PoS）假设是否经得起流行病学与竞争格局推敲？",
+      "evidence": [
+        "核心品种关键临床试验（尤其头对头三期数据）的主要终点统计显著性与临床获益幅度",
+        "同靶点/同适应症全球及国内已上市与三期在研竞品数量（拥挤度与先发/同类最优地位）",
+        "目标患者人群基数、诊断率、治疗渗透率与年治疗费用测算的合理峰值销售区间",
+        "早期单臂/替代终点数据外推至确证性三期临床的失败风险评估"
+      ],
+      "anchors": {
+        "1": "核心管线扎堆高度内卷靶点、缺乏头对头优效证据或高度依赖早期未验证假设，临床失败或上市即红海风险极高",
+        "5": "具备一定差异化特征或明确适应症需求，但竞品环伺、疗效优势有限，峰值销售高度依赖商业化执行",
+        "10": "核心品种具备确凿的全球首创（FIC）或显著头对头同类最优（BIC）临床数据，高临床未满足需求与清晰的商业峰值支撑"
+      },
+      "metric_id": "score.pharma_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "PHARMA_02",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "专利悬崖（LOE）、医保谈判/集采降价与商业化放量兑现：未来3至5年核心现金牛品种是否面临化合物专利到期（LOE）、仿制药/生物类似药替代或集采冲击？新获批品种进入医保谈判（NRDL）或海外PBM商保准入后的以价换量弹性、医院准入速度和销售费用率是否支撑利润兑现？",
+      "evidence": [
+        "核心收入来源品种的核心化合物/晶型专利到期时间表及新管线接续缺口测算",
+        "医保谈判（NRDL）/集中带量采购降价幅度与放量后的净销售额及毛利净变动",
+        "美国/欧洲市场商业保险（PBM）处方目录覆盖进度、净价折扣（Gross-to-Net）与真实处方量趋势",
+        "商业化团队铺设后的销售费用率演变及核心大单品盈亏平衡进度"
+      ],
+      "anchors": {
+        "1": "核心主力产品即将在3年内遭遇严重专利悬崖或集采腰斩且无强力接续管线，或新药上市后进院/准入受阻放量远低于预期",
+        "5": "存在一定集采/降价或中期专利到期压力，需依赖新管线加速放量对冲，商业化变现效率尚在验证中",
+        "10": "核心大单品专利保护期长（>7年）或接续梯队强劲，进院与医保/商保放量势头迅猛且销售费用率持续优化"
+      },
+      "metric_id": "score.pharma_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "PHARMA_03",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "研发投入转化率（R&D ROI）、BD出海授权背书与现金跑道纪律：公司过去5年的巨额研发投入是否真正产出高价值临床/商业化资产，还是沉没于低效重复立项？是否有跨国大药企（MNC）真金白银首付款（Upfront）的License-out授权背书，且当前现金储备能否安全覆盖关键里程碑而不被迫低价融资摊薄？",
+      "evidence": [
+        "过去5年累计研发投入 vs 获批新药/成功达成高首付BD交易的资产价值产出比",
+        "对外授权（License-out）的不可退还首付款（Upfront）金额、合作方实力（头部MNC）及后续海外临床推进进度",
+        "研发管线果断止损（Kill early）纪律 vs 盲目铺摊子烧钱的记录",
+        "账面自由现金及经营造血相对年度净烧钱率（Net Burn）的现金跑道（月数）"
+      ],
+      "anchors": {
+        "1": "高额研发长期无实质突破或屡次三期失败却拒绝止损，现金跑道不足18个月且依赖不断折价增发摊薄股东",
+        "5": "研发体系有一定产出并能维持常规现金安全，但全球化BD变现能力或R&D投资回报率仍有待持续检验",
+        "10": "平台型研发转化率极高、多次获头部MNC高额首付授权背书且造血/现金跑道充沛，能实现自我造血滚动创新"
+      },
+      "metric_id": "score.pharma_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "workflow_lockin_deep",
+  "kind": "lenses",
+  "name": "深挖·深度工作流嵌入与生态标准锁定",
+  "applies_when": "当 ARCH_07（深度流程嵌入与生态标准雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验迁移成本、存量扩张（NDR）及AI/开源颠覆防御。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "ARCH_07 识别存在深度工作流或生态标准锁定，或研究者显式启用工作流锁定深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.6.0",
+  "questions": [
+    {
+      "id": "WORKFLOW_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "核心业务嵌入深度与真实迁移代价：产品是停留在可随时替换的边缘展示/协作层，还是作为客户核心生产、研发、财务、交易或底层计算的“记录系统（System of Record）”深度绑定历史数据、定制代码与全员习惯？",
+      "evidence": [
+        "系统在客户关键业务中的角色（System of Record / 底层标准 vs 边缘工具）",
+        "总客户留存率（GRR）与头部客户多年留存记录",
+        "真实切换周期（月/年）、实施顾问成本、业务中断风险与数据迁移难度",
+        "行业内第三方插件、开发者工具链及高校/职业认证人才生态密度"
+      ],
+      "anchors": {
+        "1": "仅属轻量边缘工具，数据可一键导出、缺乏生态与流程沉淀，客户随时低成本切换",
+        "5": "有一定流程粘性与数据留存，但大型客户仍可借助云迁移或集成商在1年内完成替换",
+        "10": "深度锁死客户命脉工作流并沉淀庞大历史数据、定制脚本与开发者/人才生态，GRR极高且替换几乎等同重构核心系统"
+      },
+      "metric_id": "score.workflow_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "WORKFLOW_02",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "存量客户内生扩张（NDR）与续约提价权：在不靠烧钱拉新客户的情况下，公司能否持续通过存量客户增购模块、用量扩张（Usage-based）和温和年度提价实现净收入留存率（NDR > 105%–120%）？收费模式是“按人头（Seat-based）”还是“按用量/价值”？",
+      "evidence": [
+        "近3至5年净收入留存率（NDR/NRR）与客单价（ARPU/ACV）变化趋势",
+        "续约提价记录及客户对提价的接受度",
+        "多模块交叉销售渗透率（单客户使用产品模块数）",
+        "计费单位结构：按席位（易受AI减员冲击）vs 按用量/交易额/核心算力价值"
+      ],
+      "anchors": {
+        "1": "NDR持续低于100%，老客缩席位、降档或流失严重，续约只能靠打折挽留",
+        "5": "存量基本稳住（NDR约100%至105%），但增购模块或提价空间有限，高度依赖纯席位收费",
+        "10": "NDR长期稳健高于110%，多模块渗透与温和提价顺畅，计费模式与客户核心用量/价值深度挂钩"
+      },
+      "metric_id": "score.workflow_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "WORKFLOW_03",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI 智能体、开源与云巨头捆绑的绕过/颠覆风险：面对生成式 AI（AI Agent 绕过传统 UI 或削减人工席位）、开源替代、或底层云/生态巨头免费捆绑，公司是会借机成为 AI 落地必经底座并提价，还是会被削薄成低毛利后台管道？",
+      "evidence": [
+        "AI功能/智能体商业化付费进展与对ARPU/席位数的净影响",
+        "核心数据权限、合规审计壁垒能否阻止外部AI Agent直接绕过",
+        "开源社区或微软/AWS/大厂免费捆绑方案对核心客户的实际分流案例",
+        "研发投入（含AI基础设施成本）对毛利率的净影响"
+      ],
+      "anchors": {
+        "1": "核心交互或席位逻辑正被AI智能体、开源或云巨头免费捆绑直接瓦解，客户缩减席位且毛利率下滑",
+        "5": "短期迁移壁垒仍在，但AI商业化变现尚未抵消席位压缩或大厂捆绑的潜在压力",
+        "10": "掌握不可绕过的核心数据与执行权限底座，已将AI转化为实质提价/增量变现引擎，越迭代锁定越深"
+      },
+      "metric_id": "score.workflow_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

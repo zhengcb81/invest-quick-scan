@@ -1,0 +1,128 @@
+{
+  "version": "1.0.0",
+  "description": "声明式条件透镜触发规则（L3 观测触发 + 行业子类型触发 + 风险叠加触发）。无关公司零额外题数，命中信号自动按需深挖。",
+  "observation_triggers": [
+    {
+      "id": "arch_01_middleman",
+      "question_id": "ARCH_01",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "middleman_deep",
+      "reason": "友好中介雷达命中，触发3题中介分散度/合规/溢价留存深挖"
+    },
+    {
+      "id": "arch_02_critical_part",
+      "question_id": "ARCH_02",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "critical_part_deep",
+      "reason": "低占比关键部件雷达命中，触发3题BOM失效倍率/年降压榨/提价深挖"
+    },
+    {
+      "id": "arch_03_razor_blade",
+      "question_id": "ARCH_03",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "razor_blade_deep",
+      "reason": "高值耗材/售后雷达命中，触发3题装机利用率/封闭防副厂/后端毛利深挖"
+    },
+    {
+      "id": "arch_04_network",
+      "question_id": "ARCH_04",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "network_deep",
+      "reason": "网络效应雷达命中，触发3题拓扑边界/多归属跳单/Take-rate监管深挖"
+    },
+    {
+      "id": "arch_05_scale_shared",
+      "question_id": "ARCH_05",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "scale_shared_deep",
+      "reason": "规模经济共享雷达命中，触发3题成本结构/毛利克制/复购周转飞轮深挖"
+    },
+    {
+      "id": "arch_06_toll_pricing",
+      "question_id": "ARCH_06",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "toll_pricing_deep",
+      "reason": "稀缺特许与无痛提价收费站雷达命中，触发3题提价弹性/通胀资本税/监管边界深挖"
+    },
+    {
+      "id": "arch_07_workflow_lockin",
+      "question_id": "ARCH_07",
+      "op": ">=",
+      "threshold": 5.0,
+      "lens_id": "workflow_lockin_deep",
+      "reason": "深度流程嵌入与标准锁定雷达命中，触发3题迁移成本/NDR扩张/AI与开源颠覆防御深挖"
+    },
+    {
+      "id": "iqs_12_accounting_redflags",
+      "construct_id": "IQS_12",
+      "op": "<=",
+      "threshold": 4.0,
+      "lens_id": "accounting_redflags_deep",
+      "reason": "会计可信度构念亮红灯（≤4分），自动触发3题财务排雷深挖（含林奇存货应收红旗）"
+    },
+    {
+      "id": "iqs_13_governance_redflags",
+      "construct_id": "IQS_13",
+      "op": "<=",
+      "threshold": 4.0,
+      "lens_id": "governance_redflags_deep",
+      "reason": "公司治理/小股东保护构念亮红灯（≤4分），自动触发3题治理与利益输送排雷深挖"
+    },
+    {
+      "id": "iqs_16_solvency_stress",
+      "construct_id": "IQS_16",
+      "op": "<=",
+      "threshold": 4.0,
+      "lens_id": "solvency_stress_deep",
+      "reason": "两年刚性兑付构念亮红灯（≤4分），自动触发3题债务到期墙与重整摊薄排雷深挖"
+    },
+    {
+      "id": "iqs_22_deep_value_yield",
+      "construct_id": "IQS_22",
+      "op": ">=",
+      "threshold": 8.0,
+      "lens_id": "shareholder_yield_asset_deep",
+      "reason": "估值安全边际突出（≥8分），自动触发3题隐蔽资产折价/分拆与高股息回购释放深挖"
+    }
+  ],
+  "subtype_lenses": {
+    "semiconductors.equipment": [
+      "semi_equip_mat_deep"
+    ],
+    "semiconductors.materials": [
+      "semi_equip_mat_deep"
+    ],
+    "semiconductors.foundry": [
+      "semi_foundry_osat_deep"
+    ],
+    "semiconductors.osat": [
+      "semi_foundry_osat_deep"
+    ],
+    "healthcare.drug_developer": [
+      "pharma_biotech_deep"
+    ],
+    "healthcare.hospital": [
+      "healthcare_services_cxo_deep"
+    ],
+    "healthcare.research_services": [
+      "healthcare_services_cxo_deep"
+    ],
+    "consumer.baijiu_luxury": [
+      "premium_baijiu_luxury_deep"
+    ],
+    "capital_markets.exchange_clearing": [
+      "exchange_data_infra_deep"
+    ]
+  },
+  "overlay_lenses": {
+    "cross_border": [
+      "global_expansion_deep"
+    ]
+  }
+}

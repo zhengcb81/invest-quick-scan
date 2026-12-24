@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "response_kind": "fact",
   "description": "独立非评分问题，未知不等于不存在；只保留短结构化信息与URL。",
   "questions": [
@@ -543,6 +543,22 @@
       "applies": {
         "industries": [
           "industrial"
+        ]
+      },
+      "max_items": 12
+    },
+    {
+      "id": "FACT_AEROSPACE_DEFENSE",
+      "field_id": "facts.context.aerospace_defense",
+      "module_id": "aerospace_defense",
+      "priority": 1,
+      "question": "列军工整机/航发/导弹/航电/航天或民航核心分系统定位、型号周期、审价机制、合同负债与MRO后市场。",
+      "relations": [
+        "has_operating_context"
+      ],
+      "applies": {
+        "industries": [
+          "aerospace_defense"
         ]
       },
       "max_items": 12

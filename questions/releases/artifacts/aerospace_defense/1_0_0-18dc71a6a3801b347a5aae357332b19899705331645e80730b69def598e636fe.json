@@ -1,0 +1,110 @@
+{
+  "version": "1.0.0",
+  "module_id": "aerospace_defense",
+  "kind": "industries",
+  "name": "国防军工与航空航天",
+  "applies_when": "军工整机、航发、导弹/雷达/航电系统、卫星航天及民航航空航天核心分系统与大修服务；以型号批产周期、审价定价机制、合同负债与后市场MRO为核心驱动，区别于一般工业装备。",
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "军工装备、航空航天核心分系统或航天发射/运营主营业务收入与资质披露"
+    ],
+    "exclude_when": [
+      "仅含少量军工概念标签或非实质性军民品配套"
+    ],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.6.0",
+  "questions": [
+    {
+      "id": "AEROSPACE_DEFENSE_01",
+      "dimension": "moat",
+      "priority": 1,
+      "question": "核心型号卡位、适航/军工资质与单一/主供壁垒能否支撑长期稳定份额？",
+      "evidence": [
+        "核心主战装备、民航适航（FAA/EASA/CAAC）或关键分系统型号定型与列装卡位",
+        "总装厂、院所体系或Tier-1唯一/主供地位 vs 竞标多供比例",
+        "新进入者跨越研发定型与资质认证的周期壁垒",
+        "主力型号所处生命周期（研制/爬坡批产/成熟/换代淘汰）"
+      ],
+      "anchors": {
+        "1": "处于低壁垒通用配套或面临多源低价竞标，主力型号老化且缺乏接替梯队",
+        "5": "已进入主力型号配套但份额分散或需持续应对新进入者竞价",
+        "10": "卡位高景气长周期核心型号的唯一或绝对主供环节，资质与技术壁垒极难撼动"
+      },
+      "metric_id": "score.aerospace_defense_01",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AEROSPACE_DEFENSE_02",
+      "dimension": "business",
+      "priority": 1,
+      "question": "军品审价/定价机制与民航/出口业务结构，是否允许公司把收入增长真实转化为利润率与自由现金流？",
+      "evidence": [
+        "成本加成审价比例 vs 市场化定价/固定总价合同及审价追溯调价风险",
+        "高毛利耗材件（如航发叶片/导弹消耗品）与全生命周期后市场大修（MRO）收入占比",
+        "合同负债（预收款）、应收票据/账款账龄与真实经营现金流回款节奏",
+        "军贸出口或民航大飞机等高附加值增量敞口"
+      ],
+      "anchors": {
+        "1": "利润率被成本加成死死封顶或频繁遭追溯审价调减，且长期靠大额应收票据挂账、现金流极差",
+        "5": "利润率基本稳定但受单一买方回款节奏波动影响明显，后市场或市场化定价占比仍低",
+        "10": "定价机制有利且具备高毛利消耗品/MRO后市场或出口增量，预收与回款节奏健康、盈利与现金高度兑现"
+      },
+      "metric_id": "score.aerospace_defense_02",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AEROSPACE_DEFENSE_03",
+      "dimension": "growth",
+      "priority": 2,
+      "question": "国防预算方向、五年计划/订单排期与在手合同负债，是否验证未来3至5年的实质放量路径？",
+      "evidence": [
+        "国防/航天重点投向与公司核心型号匹配度",
+        "合同负债、预付款项与存货（原材料/在产品）等领先排产指标趋势",
+        "在手订单（Backlog）覆盖年数与产能爬坡交付进度",
+        "区分已定型批产订单与尚在早期预研的远期愿景"
+      ],
+      "anchors": {
+        "1": "核心赛道预算缩减、主力型号订货断档或合同负债与排产指标连续下行",
+        "5": "需求总体平稳但订单释放节奏存在较强计划性与跨年波动",
+        "10": "核心型号进入明确批产放量期，合同负债、备产存货与在手订单形成连续可核验的增长链条"
+      },
+      "metric_id": "score.aerospace_defense_03",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AEROSPACE_DEFENSE_04",
+      "dimension": "resilience",
+      "priority": 2,
+      "question": "单一买方采购延迟、质量/适航事故与出口管制供应链风险是否可控？",
+      "evidence": [
+        "前五大军方/主机厂客户集中度与采购延期历史抗压表现",
+        "重大质量召回、适航停飞或发射失败责任与保险/质保缓冲",
+        "关键上游特种材料、元器件或航电系统的自主可控与备选供应进度",
+        "地缘制裁、实体清单与军贸出口许可限制的影响评估"
+      ],
+      "anchors": {
+        "1": "单一客户延期即可引发业绩雪崩或现金危机，且存在无法替代的断供或重大质量适航隐患",
+        "5": "存在客户集中与阶段性交付延期压力，但资产负债表与供应链具备基本缓冲",
+        "10": "多型号与后市场结构平滑采购周期，核心供应链自主可控且质量体系经长期高标准验证"
+      },
+      "metric_id": "score.aerospace_defense_04",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

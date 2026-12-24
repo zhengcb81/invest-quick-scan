@@ -1271,3 +1271,153 @@ def test_leaderboard_moat_archetype_badges_filters_and_diagnostic_isolation(tmp_
     assert code_bad == 400
 
 
+def test_leaderboard_v360_seven_moat_archetypes_and_aerospace_sector(tmp_path: Path):
+    ws = tmp_path / "ws_v360"
+    qdir = ws / "data" / "quick_scan"
+    qdir.mkdir(parents=True)
+    state_root = tmp_path / "state_v360"
+    state_root.mkdir()
+
+    scan_db = qdir / "scan.sqlite"
+    con = sqlite3.connect(scan_db)
+    con.executescript(
+        """
+        CREATE TABLE quick_scan_entity (
+            entity_id TEXT PRIMARY KEY,
+            canonical_name TEXT,
+            incorporation_country TEXT,
+            identity_state TEXT
+        );
+        CREATE TABLE quick_scan_security (
+            security_id TEXT PRIMARY KEY,
+            entity_id TEXT,
+            market TEXT,
+            exchange TEXT,
+            ticker TEXT,
+            currency TEXT,
+            listing_status TEXT
+        );
+        CREATE TABLE quick_scan_member (
+            universe_id TEXT,
+            entity_id TEXT,
+            membership_status TEXT,
+            priority INTEGER
+        );
+        """
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_entity VALUES (?, ?, ?, ?)",
+        [
+            ("ENT_CLUB", "ScaleClub Co", "US", "active"),
+            ("ENT_AERO", "AeroDefense Co", "CN", "active"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_security VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("SEC_CLUB", "ENT_CLUB", "US", "NASDAQ", "CLUB", "USD", "active"),
+            ("SEC_AERO", "ENT_AERO", "CN", "SSE", "600893", "CNY", "active"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_member VALUES (?, ?, ?, ?)",
+        [
+            ("UNI_360", "ENT_CLUB", "active", 1),
+            ("UNI_360", "ENT_AERO", "active", 2),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    def _p(status: str, score: int | None) -> str:
+        return json.dumps({
+            "answer": {
+                "status": status,
+                "score": score,
+                "confidence": "high",
+                "trend": "stable",
+                "summary": f"summary {status}",
+            }
+        })
+
+    obs_db = qdir / "scan_observations.sqlite"
+    con = sqlite3.connect(obs_db)
+    con.executescript(
+        """
+        CREATE TABLE quick_scan_observation (
+            observation_id TEXT PRIMARY KEY,
+            entity_id TEXT,
+            security_id TEXT,
+            question_id TEXT,
+            scope TEXT,
+            observed_at TEXT,
+            information_cutoff TEXT,
+            provider TEXT,
+            model_resolved TEXT,
+            answer_status TEXT,
+            reported_score REAL,
+            review_status TEXT,
+            publication_status TEXT,
+            import_sequence INTEGER,
+            payload_json TEXT
+        );
+        """
+    )
+    con.executemany(
+        "INSERT INTO quick_scan_observation VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("c1", "ENT_CLUB", "SEC_CLUB", "IQS_05", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 1, _p("scored", 8)),
+            ("c2", "ENT_CLUB", "SEC_CLUB", "ARCH_05", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 9.0, "review_pending", "published", 2, _p("scored", 9)),
+            ("c3", "ENT_CLUB", "SEC_CLUB", "ARCH_06", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 7.0, "review_pending", "published", 3, _p("scored", 7)),
+            ("a1", "ENT_AERO", "SEC_AERO", "IQS_05", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 7.0, "review_pending", "published", 4, _p("scored", 7)),
+            ("a2", "ENT_AERO", "SEC_AERO", "ARCH_07", "entity", "2026-12-24T10:00:00Z", "2026-12-24", "glm", "glm-5.4", "scored", 8.0, "review_pending", "published", 5, _p("scored", 8)),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    cfg = {
+        "workspace_root": str(ws),
+        "state_root": str(state_root),
+        "universe_id": "UNI_360",
+        "prepare": {
+            "module_package_id": "pkg_435f7789dc3e72167b77fcb71443e9143b19f1af15d3d58dd4cb7f769b9d4ed9",
+            "routing_profiles": {
+                "prof_aero": {
+                    "entity_id": "ENT_AERO",
+                    "verified_facts": [
+                        {"module_id": "aerospace_defense", "confidence": "high"},
+                    ],
+                },
+            },
+        },
+    }
+
+    lb = ins.read_leaderboard(cfg, iqs_root=ROOT, sort_by="quality_score", sort_dir="desc")
+    assert [a["archetype"] for a in lb["available_moat_archetypes"]] == [
+        "friendly_middleman",
+        "critical_component",
+        "razor_blade",
+        "network_effects",
+        "scale_shared",
+        "toll_pricing",
+        "workflow_lockin",
+    ]
+    by_id = {row["entity_id"]: row for row in lb["items"]}
+    assert by_id["ENT_AERO"]["sector"] == "aerospace_defense"
+    assert by_id["ENT_AERO"]["sector_label"] == "国防军工与航空航天"
+    assert by_id["ENT_CLUB"]["quality_score"] == 8.0
+    assert [t["archetype"] for t in by_id["ENT_CLUB"]["moat_archetypes"]] == ["scale_shared", "toll_pricing"]
+    assert [t["archetype"] for t in by_id["ENT_AERO"]["moat_archetypes"]] == ["workflow_lockin"]
+
+    for arch_key, expected_eids in (
+        ("scale_shared", ["ENT_CLUB"]),
+        ("toll_pricing", ["ENT_CLUB"]),
+        ("workflow_lockin", ["ENT_AERO"]),
+        ("any_verified", ["ENT_CLUB", "ENT_AERO"]),
+    ):
+        filtered = ins.read_leaderboard(cfg, iqs_root=ROOT, moat_archetype=arch_key, sort_by="quality_score")
+        assert [row["entity_id"] for row in filtered["items"]] == expected_eids
+
+
+

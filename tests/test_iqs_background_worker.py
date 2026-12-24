@@ -3520,3 +3520,190 @@ def test_radar_hit_triggers_conditional_archetype_deep_dive_lenses_only(tmp_path
         assert exc_info.value.code == "enabled_lenses_invalid"
 
 
+def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tmp_path: Path):
+    from iqs_scan.questions import question_sets as qs
+    from iqs_scan.questions import routing as route_engine
+
+    pkg_360_facts = "pkg_435f7789dc3e72167b77fcb71443e9143b19f1af15d3d58dd4cb7f769b9d4ed9"
+    cat = bw.load_active_question_bank_catalog(ROOT, module_package_id=pkg_360_facts)
+    assert cat is not None
+    assert "lens_triggers" in cat and "construct_to_qids" in cat
+
+    # TTL tiers: ARCH_05..07 & subtype lenses = 180d (4320h), red-flag lenses = 90d (2160h), SHYIELD_01 (valuation) = 14d (336h)
+    for qid in ("ARCH_05", "ARCH_06", "ARCH_07", "SCALESHR_01", "TOLLPRIC_01", "WORKFLOW_01", "SEMIEQ_01"):
+        assert bw.resolve_question_ttl_hours(
+            qid,
+            default_ttl_hours=2160,
+            dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+            question_ttl_keys=cat["question_ttl_keys"],
+        ) == 4320
+    for qid in ("ACCTFLAG_01", "GOVFLAG_01", "SOLVENCY_01", "SOLVENCY_03"):
+        assert bw.resolve_question_ttl_hours(
+            qid,
+            default_ttl_hours=2160,
+            dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+            question_ttl_keys=cat["question_ttl_keys"],
+        ) == 2160
+    assert bw.resolve_question_ttl_hours(
+        "SHYIELD_01",
+        default_ttl_hours=2160,
+        dimension_ttl_hours=bw.DEFAULT_DIMENSION_TTL_HOURS,
+        question_ttl_keys=cat["question_ttl_keys"],
+    ) == 336
+
+    # Aerospace & defense industry routes AEROSPACE_DEFENSE_01..04 + FACT_AEROSPACE_DEFENSE
+    aero_profile = _sample_routing_profile("ENT_AERO", industry="aerospace_defense")
+    aero_spec = bw._resolve_entity_profile_spec("ENT_AERO", "prof_aero", aero_profile, cat)
+    assert aero_spec is not None
+    assert {"AEROSPACE_DEFENSE_01", "AEROSPACE_DEFENSE_02", "AEROSPACE_DEFENSE_03", "AEROSPACE_DEFENSE_04"}.issubset(
+        set(aero_spec["specialized_question_ids"])
+    )
+    assert {"ARCH_05", "ARCH_06", "ARCH_07"}.issubset(set(aero_spec["specialized_question_ids"]))
+    assert "FACT_AEROSPACE_DEFENSE" in aero_spec["fact_ids"]
+
+    # Layer 1 (subtype_lenses) + Layer 2 (overlay_lenses)
+    def _mk_spec(eid: str, ctype: str, ind: str | None, subtype: str | None = None, overlays: list[str] | None = None):
+        def _src(tag: str) -> list[dict]:
+            return [{
+                "title": f"Filing {tag}",
+                "url": f"https://example.invalid/{tag}",
+                "published_at": "2026-12-01",
+                "entity_id": eid,
+                "claim": tag,
+            }]
+        facts: list[dict] = [
+            {"module_id": ctype, "confidence": "high", "evidence_type": f"{ctype}_economics", "rationale": ctype, "sources": _src(ctype)},
+            {"module_id": "mature", "confidence": "high", "evidence_type": "lifecycle_mature", "rationale": "mature", "sources": _src("mature")},
+        ]
+        if ind:
+            facts.append({
+                "module_id": ind,
+                "confidence": "high",
+                "evidence_type": "business_activity",
+                "materiality": {"revenue_share": 0.8},
+                "rationale": ind,
+                "sources": _src(ind),
+            })
+        for ov in overlays or ():
+            facts.append({
+                "module_id": ov,
+                "confidence": "high",
+                "evidence_type": f"exposure_{ov}",
+                "rationale": ov,
+                "sources": _src(ov),
+            })
+        profile_entry: dict = {"entity_id": eid, "verified_facts": facts}
+        if subtype:
+            profile_entry["business_subtype"] = subtype
+        return bw._resolve_entity_profile_spec(eid, f"prof_{eid}", profile_entry, cat), facts
+
+    semi_eq_spec, semi_eq_facts = _mk_spec("ENT_SEMIEQ", "operating", "semiconductors", subtype="equipment", overlays=["cross_border"])
+    semi_fab_spec, _ = _mk_spec("ENT_SEMIFAB", "operating", "semiconductors", subtype="foundry")
+    baijiu_spec, _ = _mk_spec("ENT_BAIJIU", "operating", "consumer", subtype="baijiu_luxury")
+    plain_cons_spec, _ = _mk_spec("ENT_PLAIN_C", "operating", "consumer")
+    pharma_spec, _ = _mk_spec("ENT_PHARMA", "operating", "healthcare", subtype="drug_developer")
+    cxo_spec, _ = _mk_spec("ENT_CXO", "operating", "healthcare", subtype="research_services")
+    exch_spec, _ = _mk_spec("ENT_EXCH", "capital_markets", None, subtype="exchange_clearing")
+    bank_spec, _ = _mk_spec("ENT_BANK_RF", "bank", None)
+
+    assert bw.resolve_triggered_lenses(semi_eq_spec, None, cat) == ["global_expansion_deep", "semi_equip_mat_deep"]
+    assert bw.resolve_triggered_lenses(semi_fab_spec, None, cat) == ["semi_foundry_osat_deep"]
+    assert bw.resolve_triggered_lenses(baijiu_spec, None, cat) == ["premium_baijiu_luxury_deep"]
+    assert bw.resolve_triggered_lenses(plain_cons_spec, None, cat) == []
+    assert bw.resolve_triggered_lenses(pharma_spec, None, cat) == ["pharma_biotech_deep"]
+    assert bw.resolve_triggered_lenses(cxo_spec, None, cat) == ["healthcare_services_cxo_deep"]
+    assert bw.resolve_triggered_lenses(exch_spec, None, cat) == ["exchange_data_infra_deep"]
+
+    # Layer 3 (observation_triggers): ARCH_05..07 + construct_id red-flags + deep value
+    def _obs(scores: dict[str, float]) -> dict[str, dict]:
+        return {qid: {"answer_status": "scored", "reported_score": val} for qid, val in scores.items()}
+
+    assert bw.resolve_triggered_lenses(
+        plain_cons_spec,
+        _obs({"ARCH_05": 8.0, "ARCH_06": 5.0, "ARCH_07": 4.0}),
+        cat,
+    ) == ["scale_shared_deep", "toll_pricing_deep"]
+
+    assert bw.resolve_triggered_lenses(
+        plain_cons_spec,
+        _obs({"IQS_12": 3.0, "IQS_13": 4.0, "IQS_16": 2.0, "IQS_22": 9.0}),
+        cat,
+    ) == [
+        "accounting_redflags_deep",
+        "governance_redflags_deep",
+        "shareholder_yield_asset_deep",
+        "solvency_stress_deep",
+    ]
+
+    # Construct-ID matching works transparently through type-replacement question IDs (BANK_01/04/06)
+    assert bw.resolve_triggered_lenses(
+        bank_spec,
+        _obs({"BANK_04": 3.0, "BANK_01": 4.0, "BANK_06": 8.0, "IQS_13": 8.0}),
+        cat,
+    ) == [
+        "accounting_redflags_deep",
+        "shareholder_yield_asset_deep",
+        "solvency_stress_deep",
+    ]
+
+    # Capping safety: even if >8 lenses match simultaneously, cap cleanly at MAX_TRIGGERED_LENSES=8 keeping all 3 red flags
+    many_obs = _obs({
+        "ARCH_01": 7.0, "ARCH_02": 7.0, "ARCH_03": 7.0, "ARCH_04": 7.0,
+        "ARCH_05": 8.0, "ARCH_06": 9.0, "ARCH_07": 9.0,
+        "IQS_12": 2.0, "IQS_13": 2.0, "IQS_16": 2.0, "IQS_22": 9.0,
+    })
+    capped = bw.resolve_triggered_lenses(semi_eq_spec, many_obs, cat)
+    assert len(capped) == bw.MAX_TRIGGERED_LENSES == 8
+    assert {"accounting_redflags_deep", "governance_redflags_deep", "solvency_stress_deep"}.issubset(set(capped))
+
+    # Exact byte-for-byte fingerprint parity with compose_from_route across multi-layer triggered lenses
+    multi_obs = _obs({"ARCH_07": 8.0, "IQS_12": 3.0})
+    expanded_qids, expanded_hashes, triggered_lenses = bw.expand_specialized_spec_with_triggered_lenses(
+        semi_eq_spec, multi_obs, cat
+    )
+    assert triggered_lenses == [
+        "accounting_redflags_deep",
+        "global_expansion_deep",
+        "semi_equip_mat_deep",
+        "workflow_lockin_deep",
+    ]
+    route_input = {
+        "entity_id": "ENT_SEMIEQ",
+        "identity_ref": "fixture:ENT_SEMIEQ",
+        "company": "SemiEquip Co",
+        "ticker": "688001",
+        "exchange": "SSE",
+        "as_of": "2026-12-24",
+        "security_id": "SEC_SEMIEQ",
+        "requested_mode": "full",
+        "verified_facts": semi_eq_facts,
+    }
+    decision = route_engine.resolve_route_decision(
+        route_input,
+        package_id=pkg_360_facts,
+        user_policy={"enabled_lenses": triggered_lenses},
+        now_utc="2026-12-24T12:00:00Z",
+        root=ROOT,
+    )
+    out_dir = tmp_path / "compose_v360"
+    qs.compose_from_route(
+        decision,
+        out_dir,
+        now_utc="2026-12-24T12:00:00Z",
+        expected_route_decision_id=decision["decision_id"],
+        answer_format="standard-1",
+        root=ROOT,
+    )
+    manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    manifest_lenses = {
+        q["id"]: (q["definition_sha256"], q["semantic_sha256"])
+        for q in manifest["questions"]
+        if q["module_id"] in set(triggered_lenses)
+    }
+    assert len(manifest_lenses) == 12
+    for qid, expected_pair in manifest_lenses.items():
+        assert qid in expanded_qids
+        assert expanded_hashes[qid] == expected_pair
+
+
+

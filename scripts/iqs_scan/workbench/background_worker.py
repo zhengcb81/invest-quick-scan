@@ -52,6 +52,7 @@ from .workbench_store import WorkbenchStore
 from .worker_catalog import (
     DEFAULT_DIMENSION_TTL_HOURS,
     DEFAULT_TTL_HOURS,
+    MAX_TRIGGERED_LENSES,
     MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
     MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS,
     STAGE_ORDER,
@@ -78,12 +79,14 @@ from .worker_catalog import (
     cooled_down_entities,
     expand_specialized_spec_with_triggered_lenses,
     load_active_question_bank_catalog,
+    load_lens_triggers,
     read_owner_refresh_policy,
     read_owner_refresh_ttl_hours,
     recently_cached_entities,
     resolve_observations_db_path,
     resolve_question_ttl_hours,
     resolve_triggered_archetype_lenses,
+    resolve_triggered_lenses,
     resolve_work_db_path,
 )
 

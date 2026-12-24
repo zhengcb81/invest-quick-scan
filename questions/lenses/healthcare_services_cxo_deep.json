@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "healthcare_services_cxo_deep",
+  "kind": "lenses",
+  "name": "深挖·医疗服务连锁与医药研发外包（CXO）",
+  "applies_when": "当行业为 healthcare 且子类型为 hospital 或 research_services 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验单院/单产能爬坡与医保控费免疫度、在手订单漏斗及核心人才与合规尾部风险。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "healthcare.hospital 或 healthcare.research_services 子类型触发，或研究者显式启用医疗服务与CXO深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.6.0",
+  "questions": [
+    {
+      "id": "HCSVC_01",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "单院/单产能爬坡经济性、自费高端占比与医保控费（DRG/DIP）免疫度：若为医疗服务机构，新院区/科室的盈亏平衡周期、成熟院区坪效/单床产出以及非医保自费与消费医疗占比有多高，能否抵御DRG/DIP控费？若为CXO，临床前到商业化生产（CMO）的“跟随分子”漏斗转化率与产能利用率是否扎实？",
+      "evidence": [
+        "（医院）成熟院区 vs 次新院区利润率、新院盈亏平衡周期、单床/单诊室营收与自费项目占比",
+        "（医院）DRG/DIP付费改革或集采耗材对核心科室客单价与毛利率的实测影响",
+        "（CXO）分子漏斗结构（临床前/一期/二期/三期/商业化CMO项目数与收入占比）及单项目ARPU",
+        "（CXO）实验室/反应釜/生产基地产能利用率及新投产基地爬坡进度"
+      ],
+      "anchors": {
+        "1": "新院/新产能长期亏损拖累、高度暴露于医保控费压价或困在低端CRO同质化价格战中，单位经济性恶化",
+        "5": "核心院区或优势CXO环节盈利尚可，但新产能爬坡或医保/价格压力令整体利润率承压波动",
+        "10": "单院/单产能标准化复制与爬坡极快、自费高端或高粘性商业化CMO分子漏斗占比高，具备显著抗控费与高利润率特征"
+      },
+      "metric_id": "score.hcsvc_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "HCSVC_02",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "下游投融资景气/区域支付能力、在手订单（Backlog）质量与地缘风险敞口：对于CXO，剔除大额一次性订单后的在手未完成订单（Backlog）真实增速、新签订单价格折扣、订单取消率及欧美客户结构与地缘法案冲击有多大？对于医院，区域医保结余与人口消费力能否支撑同店增长与异地复制？",
+      "evidence": [
+        "（CXO）在手订单（Backlog）同比增速、订单出货比（Book-to-Bill）及新签订单毛利率变化",
+        "（CXO）客户结构（全球前20大MNC vs 早期Biotech占比）与美国/欧洲地缘政策法案实质订单影响",
+        "（医院）同店门诊/住院人次及客单价同比增速、异地并购/自建扩张的真实ROIC",
+        "应收账款周转天数（尤其医保结算回款或Biotech客户坏账计提）变化"
+      ],
+      "anchors": {
+        "1": "在手订单萎缩或被迫大幅降价抢单、面临重大地缘断供/客户流失风险，或医院同店客流下滑且并购扩张屡屡失手",
+        "5": "需求随生物医药投融资或消费环境阶段性承压，订单/客流温和企稳但价格竞争或地缘不确定性仍未完全出清",
+        "10": "在手订单强劲且高质量（高比例头部MNC或旺盛内生医疗需求）、回款扎实、异地复制或全球产能布局有效对冲单一区域风险"
+      },
+      "metric_id": "score.hcsvc_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "HCSVC_03",
+      "dimension": "governance",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "核心医生/科学家人才梯队绑定与医疗安全/合规尾部风险：业务交付是否过度依赖少数名医/关键科学家个人，抑或已建成可复制的标准化诊疗/研发体系与长效股权激励？在医疗事故、医保合规飞检、FDA/NMPA现场检查（cGMP/GLP数据完整性）上是否存在一票否决式的重大合规尾部风险？",
+      "evidence": [
+        "核心主任医师/骨干科学家流失率、内部培养梯队及合伙人/股权激励覆盖面",
+        "近3年是否发生重大医疗纠纷、虚假宣传处罚或医保飞检违规扣款/暂停定点记录",
+        "（CXO）FDA、EMA、NMPA等权威监管机构近年现场检查通过率（无483重大缺陷/警告信）",
+        "商誉占净资产比例（针对频繁并购医院或实验室的机构）及历史并购标的合规整合记录"
+      ],
+      "anchors": {
+        "1": "严重依赖个人名医/核心高管且流失频发，或曾出现重大医疗安全事故、医保骗保处罚、FDA警告信等系统性合规雷区",
+        "5": "整体运营合规且人才基本稳定，但在快速并购扩张或跨区域管理中存在局部质控与商誉减值隐忧",
+        "10": "高度标准化的质控体系与深度绑定的人才梯队、全球监管检查零重大缺陷记录、无严重商誉与合规尾部隐患"
+      },
+      "metric_id": "score.hcsvc_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

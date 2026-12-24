@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "solvency_stress_deep",
+  "kind": "lenses",
+  "name": "排雷·偿债压力与破产重整深查",
+  "applies_when": "当两年刚性兑付构念 IQS_16（或其类型替换题如 BANK_01/INSURER_01/CAPITAL_MARKETS_02/PROPERTY_OWNER_02/PROPERTY_DEVELOPER_01/HOLDING_01/PRE_REVENUE_01）评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，深度测算债务到期墙、违约触发线与普通股剩余价值。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "IQS_16 或其类型替换题评分≤4分触发偿债排雷，或研究者显式启用偿债压力深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.6.0",
+  "questions": [
+    {
+      "id": "SOLVENCY_01",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "未来12至24个月债务到期墙、受限现金与违约触发线：扣除受限资金、监管预售监管资金及子公司无法上缴现金后，母公司自由可用现金加上已签约不可撤销授信，面对未来12至24个月到期刚性本息、回售权和财务契约（Covenant）的真实缺口有多大？",
+      "evidence": [
+        "按季度/半年拆分的刚性到期债务（含债券回售、可转债到期、信托/非标与刚性资本开支）",
+        "非受限自由现金余额（母公司口径 vs 合并口径）与未动用承诺授信真实可得性",
+        "银行贷款或债券契约（净负债/EBITDA、利息覆盖倍数）当前距离违约触发线的缓冲空间",
+        "表外明股实债、子公司担保追索与商票逾期记录"
+      ],
+      "anchors": {
+        "1": "未来12个月内存在巨大刚性现金缺口、已出现逾期/商票违约或随时触发交叉违约，再融资渠道基本冰封",
+        "5": "现金紧平衡且高度依赖银行续贷、展期或资产处置，若经营继续恶化将触及契约红线",
+        "10": "经细口径测算，自由现金与已落实资金足以平稳跨过未来24个月到期墙，无隐性表外触发雷"
+      },
+      "metric_id": "score.solvency_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "SOLVENCY_02",
+      "dimension": "valuation",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "债权清偿顺位、折价变现底线与普通股重整摊薄风险：在悲观清盘或司法重整情景下，各类抵押债权、优先债、永续债、少数股东权益排在普通股之前占去多少资产？现有普通股股东面临“归零/90%以上债转股稀释”的概率有多高？",
+      "evidence": [
+        "资本结构清偿顺位明细（抵押/质押有息债、无担保债、永续债、优先股、少数权益）",
+        "核心资产的可变现公允价值（折价变现情景）vs 优先求偿权总额",
+        "历史上同行业或同地区类似困境企业重整方案对老股东的典型除权稀释比例",
+        "债券二级市场交易价格或隐含违约收益率传递的信用定价信号"
+      ],
+      "anchors": {
+        "1": "优先债权已超过资产保守变现价值或债券已深度折价交易，重整下现有普通股大概率归零或被毁灭性稀释",
+        "5": "资产底线大致覆盖债务但缓冲薄，一旦被迫低价债转股或折价增发，老股东仍将承受重大永久稀释",
+        "10": "核心资产可变现底线远超全部优先求偿权，即便压力情景下也具备高安全垫且无需毁灭性稀释"
+      },
+      "metric_id": "score.solvency_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "SOLVENCY_03",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "自救动作有效性、核心资产处置与外部输血真实落地度：管理层采取的止血自救措施（砍非核心Capex、出售非核心资产回血、展期降息、引入战投或大股东真金白银输血）有多少已实际签约到账，而非停留在口头方案？",
+      "evidence": [
+        "已实际落地的资产出售回款、展期协议、债务豁免或战投/大股东增资到账金额",
+        "核心主业造血能力（EBITDA/经营现金流）是否已停止失血或开始企稳",
+        "止血过程中是否被迫甩卖了唯一会下金蛋的核心优质资产（饮鸩止渴）",
+        "外部支持方（国资/集团/银行团）的真实救助意愿与先例"
+      ],
+      "anchors": {
+        "1": "自救停留在口头或已被迫贱卖核心主业资产，核心业务仍在失血且无可靠外部输血落地",
+        "5": "部分展期或资产处置正在推进，争取到了喘息时间，但主业造血恢复尚待证实",
+        "10": "真金白银回血与债务重组已实质落地、保留了核心造血资产且经营现金流拐点已经出现"
+      },
+      "metric_id": "score.solvency_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

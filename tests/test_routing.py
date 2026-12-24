@@ -162,7 +162,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.8.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.9.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -241,7 +241,7 @@ class RoutingTests(RoutingFixture):
         )
         self.assertEqual(
             [q["id"] for q in full_chosen if q["module_id"] == "moat_archetypes"],
-            ["ARCH_01", "ARCH_02", "ARCH_03", "ARCH_04"],
+            ["ARCH_01", "ARCH_02", "ARCH_03", "ARCH_04", "ARCH_05", "ARCH_06", "ARCH_07"],
         )
         self.assertTrue(
             all(
@@ -250,8 +250,15 @@ class RoutingTests(RoutingFixture):
                 if q["module_id"] == "moat_archetypes"
             )
         )
-        # Registered deep-dive archetype lenses stay off by default and activate cleanly via enabled_lenses
-        for lens_id in ("middleman_deep", "critical_part_deep", "razor_blade_deep", "network_deep"):
+        # All 18 registered lenses stay off by default and activate cleanly via enabled_lenses
+        for lens_id in (
+            "middleman_deep", "critical_part_deep", "razor_blade_deep", "network_deep",
+            "scale_shared_deep", "toll_pricing_deep", "workflow_lockin_deep",
+            "accounting_redflags_deep", "governance_redflags_deep", "solvency_stress_deep",
+            "global_expansion_deep", "shareholder_yield_asset_deep",
+            "semi_equip_mat_deep", "semi_foundry_osat_deep", "pharma_biotech_deep",
+            "healthcare_services_cxo_deep", "premium_baijiu_luxury_deep", "exchange_data_infra_deep",
+        ):
             self.assertEqual(self.item(decision, lens_id)["decision"], "rejected")
             self.assertEqual(self.item(decision, lens_id)["reason_code"], "not_requested")
             self.assertNotIn(lens_id, decision["dispatch_plan"]["eligible_module_ids"])
@@ -868,7 +875,7 @@ class RoutingTests(RoutingFixture):
             mc._validate(mc.ROUTE_SCHEMA, snapshot)
 
     def test_policy_covers_all48_and_frozen_artifact_not_mutable_source(self):
-        self.assertEqual(len(self.policy["rules"]), 54)
+        self.assertEqual(len(self.policy["rules"]), 69)
         self.assertFalse((self.root / "questions/releases/current.json").exists())
         source = self.root / "questions/routing-policy.v2.json"
         changed = copy.deepcopy(self.policy); changed["materiality"]["enter_share"] = .3
@@ -928,7 +935,7 @@ class RoutingTests(RoutingFixture):
         catalog["modules"].append({"id": "fixture_lens", "kind": "lenses", "name": "Fixture lens",
                                    "path": "questions/lenses/fixture_lens.json", "question_count": 1,
                                    "applies_when": "Explicit user lens"})
-        catalog["version"] = "3.6.0"
+        catalog["version"] = "3.7.0"
         catalog_path.write_text(json.dumps(catalog), encoding="utf8")
         policy = copy.deepcopy(self.policy)
         major, minor, _ = map(int, self.policy['router_version'].split('.'))

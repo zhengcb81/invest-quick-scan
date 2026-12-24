@@ -50,6 +50,9 @@ MOAT_ARCHETYPES: tuple[dict[str, str], ...] = (
     {"archetype": "critical_component", "question_id": "ARCH_02", "label": "低占比关键部件"},
     {"archetype": "razor_blade", "question_id": "ARCH_03", "label": "高值耗材/售后"},
     {"archetype": "network_effects", "question_id": "ARCH_04", "label": "多边网络效应"},
+    {"archetype": "scale_shared", "question_id": "ARCH_05", "label": "规模经济共享"},
+    {"archetype": "toll_pricing", "question_id": "ARCH_06", "label": "稀缺特许/提价收费站"},
+    {"archetype": "workflow_lockin", "question_id": "ARCH_07", "label": "深度工作流/标准锁定"},
 )
 _MOAT_ARCHETYPE_FILTER_VALUES = frozenset(
     {"any_verified", *(item["archetype"] for item in MOAT_ARCHETYPES)}
@@ -97,6 +100,7 @@ _DIMENSION_ORDER: list[str] = list(DIMENSION_LABELS.keys())
 SECTOR_LABELS: dict[str, str] = {
     "consumer": "消费品",
     "industrial": "工业制造",
+    "aerospace_defense": "国防军工与航空航天",
     "materials": "化工与材料",
     "semiconductors": "半导体",
     "hardware": "科技硬件",
@@ -141,6 +145,20 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "critical_part_deep",
     "razor_blade_deep",
     "network_deep",
+    "scale_shared_deep",
+    "toll_pricing_deep",
+    "workflow_lockin_deep",
+    "accounting_redflags_deep",
+    "governance_redflags_deep",
+    "solvency_stress_deep",
+    "global_expansion_deep",
+    "shareholder_yield_asset_deep",
+    "semi_equip_mat_deep",
+    "semi_foundry_osat_deep",
+    "pharma_biotech_deep",
+    "healthcare_services_cxo_deep",
+    "premium_baijiu_luxury_deep",
+    "exchange_data_infra_deep",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {

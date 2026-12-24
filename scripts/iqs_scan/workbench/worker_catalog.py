@@ -34,11 +34,14 @@ DEFAULT_DIMENSION_TTL_HOURS: dict[str, int] = {
     "facts": 4320,               # 180 days
 }
 _VOLATILE_MODULE_TTL_HOURS: dict[str, int] = {
-    "market_expectations": 336,  # 14 days
-    "cyclical": 2160,            # 90 days
-    "turnaround": 2160,          # 90 days
-    "distressed": 2160,          # 90 days
-    "recovery": 2160,            # 90 days
+    "market_expectations": 336,       # 14 days
+    "cyclical": 2160,                 # 90 days
+    "turnaround": 2160,               # 90 days
+    "distressed": 2160,               # 90 days
+    "recovery": 2160,                 # 90 days
+    "accounting_redflags_deep": 2160, # 90 days (quarterly red-flag forensics)
+    "governance_redflags_deep": 2160, # 90 days
+    "solvency_stress_deep": 2160,     # 90 days
 }
 _NON_PHYSICAL_SUPPLY_CHAIN_TYPES = frozenset({
     "bank",
@@ -54,13 +57,23 @@ _PHYSICAL_SUPPLY_CHAIN_FACT_IDS = frozenset({
     "FACT_08",
     "FACT_09",
 })
+MAX_TRIGGERED_LENSES = 8
 MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE = 5.0
 MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS: dict[str, str] = {
     "ARCH_01": "middleman_deep",
     "ARCH_02": "critical_part_deep",
     "ARCH_03": "razor_blade_deep",
     "ARCH_04": "network_deep",
+    "ARCH_05": "scale_shared_deep",
+    "ARCH_06": "toll_pricing_deep",
+    "ARCH_07": "workflow_lockin_deep",
 }
+_RED_FLAG_LENS_IDS = frozenset({
+    "accounting_redflags_deep",
+    "governance_redflags_deep",
+    "solvency_stress_deep",
+})
+_LENS_TRIGGERS_RELPATH = Path("questions") / "lens-triggers.json"
 STAGE_ORDER = ("basic", "specialized", "facts")
 
 _PERMANENT_BLOCK_STATUSES = frozenset({
@@ -367,6 +380,7 @@ def load_active_question_bank_catalog(
             basic_hashes[qid] = (def_sha, sem_sha)
 
     question_ttl_keys: dict[str, tuple[str, str]] = {}
+    construct_to_qids_sets: dict[str, set[str]] = {}
     for mod_id, mod in modules.items():
         if not isinstance(mod, Mapping):
             continue
@@ -376,6 +390,16 @@ def load_active_question_bank_catalog(
                 continue
             dim = str(raw_q.get("dimension") or "").strip() or "other"
             question_ttl_keys[qid] = (dim, str(mod_id))
+            cid = raw_q.get("construct_id")
+            if isinstance(cid, str) and cid.strip():
+                construct_to_qids_sets.setdefault(cid.strip(), set()).add(qid)
+            for rep in raw_q.get("replaces") or ():
+                if isinstance(rep, str) and rep.strip():
+                    construct_to_qids_sets.setdefault(rep.strip(), set()).add(qid)
+    construct_to_qids: dict[str, list[str]] = {
+        cid: sorted(qids) for cid, qids in construct_to_qids_sets.items()
+    }
+    lens_triggers = load_lens_triggers(root)
 
     fact_bank = package.get("format_resources", {}).get(_module_registry.FACT_BANK_RESOURCE)
     has_fact_bank = isinstance(fact_bank, Mapping) and bool(fact_bank.get("questions"))
@@ -410,6 +434,8 @@ def load_active_question_bank_catalog(
         "basic_question_ids": basic_question_ids,
         "basic_hashes": basic_hashes,
         "question_ttl_keys": question_ttl_keys,
+        "construct_to_qids": construct_to_qids,
+        "lens_triggers": lens_triggers,
         "fact_bank": fact_bank if has_fact_bank else None,
         "has_fact_bank": has_fact_bank,
         "general_fact_ids": general_fact_ids,
@@ -442,7 +468,12 @@ def _resolve_entity_profile_spec(
     cycle_sensitive: bool | None = None
     cycle_position = "unknown"
     recovery_review = False
-    business_subtype: str | None = None
+    raw_profile_sub = profile_entry.get("business_subtype")
+    business_subtype: str | None = (
+        raw_profile_sub.strip()
+        if isinstance(raw_profile_sub, str) and raw_profile_sub.strip()
+        else None
+    )
 
     for fact in verified_facts:
         if not isinstance(fact, Mapping):
@@ -501,7 +532,7 @@ def _resolve_entity_profile_spec(
         "company_type": company_type,
         "industry_modules": industry_modules,
         "stage": stage,
-        "business_subtype": business_subtype,
+        "business_subtype": None,
         "cycle_sensitive": cycle_sensitive,
         "recovery_review": recovery_review,
         "overlays": overlays,
@@ -571,6 +602,7 @@ def _resolve_entity_profile_spec(
     return {
         "entity_id": entity_id,
         "profile_id": profile_id,
+        "business_subtype": business_subtype,
         "profile_context": profile_context,
         "specialized_module_ids": specialized_module_ids,
         "specialized_question_ids": specialized_qids,
@@ -580,13 +612,97 @@ def _resolve_entity_profile_spec(
     }
 
 
+def _default_lens_triggers() -> dict[str, Any]:
+    return {
+        "version": "1.0.0",
+        "observation_triggers": [
+            {
+                "id": f"default_{qid.lower()}",
+                "question_id": qid,
+                "op": ">=",
+                "threshold": MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
+                "lens_id": lens_id,
+            }
+            for qid, lens_id in MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS.items()
+        ],
+        "subtype_lenses": {},
+        "overlay_lenses": {},
+    }
+
+
+def load_lens_triggers(iqs_root: Path | str) -> dict[str, Any]:
+    """Load declarative conditional lens trigger rules from ``questions/lens-triggers.json``."""
+    raw = _read_json_if_file(Path(iqs_root) / _LENS_TRIGGERS_RELPATH)
+    if not isinstance(raw, Mapping):
+        return _default_lens_triggers()
+    obs_rules = raw.get("observation_triggers")
+    subtype_map = raw.get("subtype_lenses")
+    overlay_map = raw.get("overlay_lenses")
+    return {
+        "version": str(raw.get("version") or "1.0.0"),
+        "observation_triggers": [
+            dict(item) for item in obs_rules if isinstance(item, Mapping)
+        ] if isinstance(obs_rules, list) else [],
+        "subtype_lenses": {
+            str(k): [str(v) for v in vals if isinstance(v, str) and v.strip()]
+            for k, vals in subtype_map.items()
+            if isinstance(k, str) and k.strip() and isinstance(vals, list)
+        } if isinstance(subtype_map, Mapping) else {},
+        "overlay_lenses": {
+            str(k): [str(v) for v in vals if isinstance(v, str) and v.strip()]
+            for k, vals in overlay_map.items()
+            if isinstance(k, str) and k.strip() and isinstance(vals, list)
+        } if isinstance(overlay_map, Mapping) else {},
+    }
+
+
+def _compare_threshold(score: float, op: str, threshold: float) -> bool:
+    if op == ">=":
+        return score >= threshold
+    if op == "<=":
+        return score <= threshold
+    if op == ">":
+        return score > threshold
+    if op == "<":
+        return score < threshold
+    if op == "==":
+        return score == threshold
+    return False
+
+
+def _construct_to_qids_from_catalog(catalog: Mapping[str, Any]) -> Mapping[str, Sequence[str]]:
+    cached = catalog.get("construct_to_qids")
+    if isinstance(cached, Mapping):
+        return cached
+    modules = catalog.get("modules")
+    if not isinstance(modules, Mapping):
+        return {}
+    mapping: dict[str, set[str]] = {}
+    for mod in modules.values():
+        if not isinstance(mod, Mapping):
+            continue
+        for raw_q in mod.get("questions") or ():
+            if not isinstance(raw_q, Mapping):
+                continue
+            qid = raw_q.get("id")
+            if not isinstance(qid, str) or not qid:
+                continue
+            cid = raw_q.get("construct_id")
+            if isinstance(cid, str) and cid.strip():
+                mapping.setdefault(cid.strip(), set()).add(qid)
+            for rep in raw_q.get("replaces") or ():
+                if isinstance(rep, str) and rep.strip():
+                    mapping.setdefault(rep.strip(), set()).add(qid)
+    return {cid: sorted(qids) for cid, qids in mapping.items()}
+
+
 def resolve_triggered_archetype_lenses(
     entity_obs: Mapping[str, Mapping[str, Any]] | None,
     catalog: Mapping[str, Any] | None,
     *,
     min_score: float = MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
 ) -> list[str]:
-    """Return sorted deep-dive lens IDs unlocked by scored ARCH_01..04 radar hits."""
+    """Return sorted deep-dive lens IDs unlocked by scored ARCH_01..07 radar hits."""
     if not entity_obs or not isinstance(catalog, Mapping):
         return []
     modules = catalog.get("modules")
@@ -611,6 +727,130 @@ def resolve_triggered_archetype_lenses(
     return sorted(set(triggered))
 
 
+def resolve_triggered_lenses(
+    spec: Mapping[str, Any] | None,
+    entity_obs: Mapping[str, Mapping[str, Any]] | None,
+    catalog: Mapping[str, Any] | None,
+    *,
+    min_archetype_score: float | None = None,
+) -> list[str]:
+    """Evaluate declarative ``lens-triggers.json`` rules (subtypes + overlays + observations)."""
+    if not isinstance(catalog, Mapping):
+        return []
+    modules = catalog.get("modules")
+    if not isinstance(modules, Mapping):
+        return []
+    triggers = catalog.get("lens_triggers")
+    if not isinstance(triggers, Mapping):
+        triggers = _default_lens_triggers()
+
+    priorities: dict[str, tuple[int, float, str]] = {}
+
+    def _record(lens_id: str, tier: int, score_sort: float = 0.0) -> None:
+        if lens_id not in modules:
+            return
+        mod = modules.get(lens_id)
+        if not isinstance(mod, Mapping) or mod.get("kind") != "lenses":
+            return
+        rank = (tier, score_sort, lens_id)
+        prev = priorities.get(lens_id)
+        if prev is None or rank < prev:
+            priorities[lens_id] = rank
+
+    # 1. Industry / company-type business_subtype triggers
+    ctx = spec.get("profile_context") if isinstance(spec, Mapping) else None
+    if isinstance(ctx, Mapping):
+        subtype_map = triggers.get("subtype_lenses")
+        raw_sub = spec.get("business_subtype") if isinstance(spec, Mapping) else None
+        if not (isinstance(raw_sub, str) and raw_sub.strip()):
+            raw_sub = ctx.get("business_subtype")
+        if isinstance(subtype_map, Mapping) and isinstance(raw_sub, str) and raw_sub.strip():
+            sub_clean = raw_sub.strip()
+            parents: list[str] = []
+            ctype = ctx.get("company_type")
+            if isinstance(ctype, str) and ctype.strip():
+                parents.append(ctype.strip())
+            for ind in ctx.get("industry_modules") or ():
+                if isinstance(ind, str) and ind.strip():
+                    parents.append(ind.strip())
+            for parent in parents:
+                for lens_id in subtype_map.get(f"{parent}.{sub_clean}") or ():
+                    _record(lens_id, tier=1)
+
+        # 2. Overlay triggers (e.g., cross_border -> global_expansion_deep)
+        overlay_map = triggers.get("overlay_lenses")
+        if isinstance(overlay_map, Mapping):
+            for ov in ctx.get("overlays") or ():
+                if not isinstance(ov, str) or not ov.strip():
+                    continue
+                for lens_id in overlay_map.get(ov.strip()) or ():
+                    _record(lens_id, tier=2)
+
+    # 3. Observation triggers (ARCH_01..07 radars, critical red-flag constructs, deep value)
+    if entity_obs:
+        obs_rules = triggers.get("observation_triggers")
+        construct_to_qids = _construct_to_qids_from_catalog(catalog)
+        if isinstance(obs_rules, list):
+            for rule in obs_rules:
+                if not isinstance(rule, Mapping):
+                    continue
+                lens_id = rule.get("lens_id")
+                if not isinstance(lens_id, str) or lens_id not in modules:
+                    continue
+                op = str(rule.get("op") or ">=").strip()
+                raw_thr = rule.get("threshold")
+                if raw_thr is None or isinstance(raw_thr, bool):
+                    continue
+                try:
+                    threshold = float(raw_thr)
+                except (TypeError, ValueError):
+                    continue
+
+                qid_rule = rule.get("question_id")
+                cid_rule = rule.get("construct_id")
+                if (
+                    min_archetype_score is not None
+                    and isinstance(qid_rule, str)
+                    and qid_rule in MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS
+                    and op == ">="
+                ):
+                    threshold = float(min_archetype_score)
+
+                candidate_qids: list[str] = []
+                if isinstance(qid_rule, str) and qid_rule.strip():
+                    candidate_qids = [qid_rule.strip()]
+                elif isinstance(cid_rule, str) and cid_rule.strip():
+                    cid_clean = cid_rule.strip()
+                    mapped = list(construct_to_qids.get(cid_clean) or ())
+                    candidate_qids = mapped if mapped else [cid_clean]
+                if not candidate_qids:
+                    continue
+
+                for qid in candidate_qids:
+                    obs = entity_obs.get(qid)
+                    if not isinstance(obs, Mapping) or obs.get("answer_status") != "scored":
+                        continue
+                    raw_score = obs.get("reported_score")
+                    if raw_score is None or isinstance(raw_score, bool):
+                        continue
+                    try:
+                        score_val = float(raw_score)
+                    except (TypeError, ValueError):
+                        continue
+                    if _compare_threshold(score_val, op, threshold):
+                        if lens_id in _RED_FLAG_LENS_IDS:
+                            _record(lens_id, tier=0, score_sort=score_val)
+                        elif isinstance(cid_rule, str) and cid_rule.strip():
+                            _record(lens_id, tier=2, score_sort=-score_val)
+                        else:
+                            _record(lens_id, tier=3, score_sort=-score_val)
+
+    if len(priorities) <= MAX_TRIGGERED_LENSES:
+        return sorted(priorities)
+    capped = sorted(priorities.items(), key=lambda item: item[1])[:MAX_TRIGGERED_LENSES]
+    return sorted(lens_id for lens_id, _ in capped)
+
+
 def expand_specialized_spec_with_triggered_lenses(
     spec: Mapping[str, Any],
     entity_obs: Mapping[str, Mapping[str, Any]] | None,
@@ -618,10 +858,15 @@ def expand_specialized_spec_with_triggered_lenses(
     *,
     min_score: float = MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
 ) -> tuple[list[str], dict[str, tuple[str, str]], list[str]]:
-    """Expand an entity's specialized question IDs/hashes only for radar-triggered lenses."""
+    """Expand an entity's specialized question IDs/hashes for declaratively triggered lenses."""
     base_qids = list(spec.get("specialized_question_ids") or ())
     base_hashes: dict[str, tuple[str, str]] = dict(spec.get("specialized_hashes") or {})
-    triggered = resolve_triggered_archetype_lenses(entity_obs, catalog, min_score=min_score)
+    triggered = resolve_triggered_lenses(
+        spec,
+        entity_obs,
+        catalog,
+        min_archetype_score=min_score,
+    )
     if not triggered or not isinstance(catalog, Mapping):
         return base_qids, base_hashes, []
     modules = catalog.get("modules")

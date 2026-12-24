@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "semi_foundry_osat_deep",
+  "kind": "lenses",
+  "name": "深挖·晶圆代工与封装测试重资产制造",
+  "applies_when": "当行业为 semiconductors 且子类型为 foundry 或 osat 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验制程/先进封装良率壁垒、稼动率与折旧剪刀差及逆周期Capex全周期ROIC。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "semiconductors.foundry 或 semiconductors.osat 子类型触发，或研究者显式启用晶圆代工与封测深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.6.0",
+  "questions": [
+    {
+      "id": "SEMIFAB_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "先进制程/特色工艺/先进封装良率壁垒与客户生态锁定：公司在核心工艺平台（先进逻辑、车规高压BCD/功率特色工艺或CoWoS/Chiplet先进封装）的量产良率爬坡速度、PDK/IP设计协同生态与大客户粘性是否形成显著代差？能否跳出成熟制程同质化价格战泥潭？",
+      "evidence": [
+        "先进制程或先进封装（2.5D/3D/Chiplet）及高壁垒特色工艺收入占比与ASP（等效晶圆单价）趋势",
+        "关键节点量产良率与量产进度相较直接竞争对手的领先或落后幅度",
+        "设计生态（PDK、基础IP库、EDA协同认证）带来的客户流片迁移成本",
+        "成熟制程或传统封测在供过于求时期的降价幅度与毛利率守稳能力"
+      ],
+      "anchors": {
+        "1": "集中在同质化成熟制程或低端传统封测，良率与工艺无差异化，行业供过于求时被迫大幅降价陷入微利或亏损",
+        "5": "在部分特色工艺或中高端封测具备一定良率与客户口碑，但仍受大宗产能投放冲击，ASP缺乏独立定价权",
+        "10": "在先进制程、高壁垒特色工艺或先进封装上建立起难以逾越的良率与设计生态护城河，享有强势ASP溢价与极高客户锁定"
+      },
+      "metric_id": "score.semifab_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "SEMIFAB_02",
+      "dimension": "financial",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "产能利用率（稼动率）盈亏平衡线与巨额折旧剪刀差：当半导体周期下行、产能利用率滑落至70%甚至更低时，刚性设备折旧、洁净室能耗与固定人工对毛利率和现金流的侵蚀有多剧烈？折旧年限政策是否审慎，是否通过长约（LTA）与预收款平滑波动？",
+      "evidence": [
+        "近3至5年季度产能利用率（Utilization Rate）与毛利率的弹性敏感度",
+        "折旧摊销费用占营收及营业成本比例，以及机台折旧年限与全球头部同业对比（是否拉长折旧美化利润）",
+        "长约锁价/锁量（LTA）覆盖比例及客户预付款对新建产能的资金支持",
+        "周期低谷季度的经营现金流（EBITDA）是否仍为正且能覆盖维护性开支"
+      ],
+      "anchors": {
+        "1": "盈亏平衡稼动率极高，周期稍一转弱即毛利骤降转亏，且依赖拉长折旧年限掩盖真实资本损耗",
+        "5": "重资产折旧压力明显、周期低谷利润大幅收窄，但EBITDA仍能维持正向且折旧政策总体合规",
+        "10": "折旧政策审慎保守（甚至已大量折旧完毕）、产品结构高端且具长约保护，即便在行业低谷稼动率下依然维持强劲毛利与自由现金流"
+      },
+      "metric_id": "score.semifab_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "SEMIFAB_03",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "逆周期资本开支纪律、扩产节奏与全周期ROIC验证：重资产半导体制造最怕“永远赚不到自由现金流的吞金兽”。过去1至2轮完整周期中，管理层是顺周期高位盲目扩产、频繁再融资摊薄股东，还是严格按客户需求匹配Capex并在全周期维度跑出高于资金成本的ROIC？",
+      "evidence": [
+        "过去5至10年累计资本开支（Capex）vs 累计经营现金流（OCF）及累计自由现金流（FCF）",
+        "完整半导体周期平均 ROIC vs 加权平均资本成本（WACC）",
+        "近5年股权增发/可转债融资与政府补贴对扩产资金的依赖程度",
+        "行业过剩期主动放缓或削减 Capex 的历史执行纪律证据"
+      ],
+      "anchors": {
+        "1": "长期沦为重资产吞金兽：全周期累计FCF大幅为负、ROIC长期低于资本成本，持续靠股权融资或举债续命扩产",
+        "5": "景气高峰期现金流较好但低谷期资本开支拖累显著，全周期ROIC勉强覆盖资本成本",
+        "10": "资本开支精准匹配高回报节点需求，全周期平均ROIC远超资本成本，能依靠内生经营现金流同时支撑扩产与持续股东回报"
+      },
+      "metric_id": "score.semifab_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}
