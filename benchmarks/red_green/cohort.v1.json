@@ -1,14 +1,15 @@
 {
   "schema_version": "iqs-red-green-cohort/1",
-  "dataset_version": "3.0.0",
-  "description": "102-company cross-market (CN/HK/US, 17v17 each, ZERO duplicate tickers) permanent historical Red/Green adversarial benchmark for invest-quick-scan v3.8.0+: combines the original 60 compounder vs value-trap cohort (track=compounder, 30v30), the 24 cyclical-bottom & turnaround vs falling-knife cohort (track=cyclical_turnaround, 12v12), and the 18 AIDD full-value-chain winners vs AI-hype/FTE-CRO traps cohort (track=aidd, 9v9) frozen at strict point-in-time as_of dates.",
+  "dataset_version": "4.0.0",
+  "description": "120-company cross-market (CN/HK/US, 20v20 each, ZERO duplicate tickers) permanent historical Red/Green adversarial benchmark for invest-quick-scan v3.10.0+: combines 60 compounder vs value-trap (track=compounder), 24 cyclical-bottom & turnaround vs falling-knife (track=cyclical_turnaround), 18 AIDD full-value-chain (track=aidd), and 18 AI Software & Knowledge Services (track=ai_knowledge) frozen at strict point-in-time as_of dates.",
   "design_rules": [
     "Point-in-time strictness: as_of is always strictly BEFORE the subsequent rally or collapse.",
     "Anti-leakage: live prompt preparation NEVER includes group, category, mirror_pair, subsequent_outcome, or reference_scores.",
     "Hard-case coverage: RED group deliberately includes non-fraud, clean-audit slow-bleed traps (Intel 2020, WBA 2019, IBM 2014, DEEJ 2018, Vitasoy 2020, Smoore 2021, PayPal 2021).",
     "No-archetype fairness: GREEN group deliberately includes top compounders without any of the 7 moat archetypes (CNOOC, Shenhua, CMB, Zijin) to prevent false-negative archetype bias.",
     "Dual-track anti-falling-knife coverage (v3.7.0): 24 cyclical/turnaround pairs permanently test structural-disruption veto (Kodak/Nokia/GameStop/Yonghui/GAC/Baidu), chronic L-shaped zombie overcapacity (Jinko/GCL/Country Garden/Peabody), and minority equity wipeout/looting (Chongqing Steel/MCC).",
-    "AIDD full-value-chain coverage (v3.8.0): 18 AIDD pairs permanently test wet-lab picks-and-shovels & real clinical/MNC upfront winners (DHR/TMO/VEEV/WuXi XDC/Morimatsu/Hansoh/WuXi AppTec/Sunresin/ACRO) against Biobucks clinical dropouts (EXAI), biofoundry burn (DNA), genomic-data illusion (ME), EFS/roll-up/FTE-CRO traps (Viva/Frontage/Medicilon), project-IT AI wrappers (Yidu), DEL hype (HitGen), and single-order CapEx cliffs (Porton)."
+    "AIDD full-value-chain coverage (v3.8.0): 18 AIDD pairs permanently test wet-lab picks-and-shovels & real clinical/MNC upfront winners (DHR/TMO/VEEV/WuXi XDC/Morimatsu/Hansoh/WuXi AppTec/Sunresin/ACRO) against Biobucks clinical dropouts (EXAI), biofoundry burn (DNA), genomic-data illusion (ME), EFS/roll-up/FTE-CRO traps (Viva/Frontage/Medicilon), project-IT AI wrappers (Yidu), DEL hype (HitGen), and single-order CapEx cliffs (Porton).",
+    "AI Software & Knowledge Services coverage (v3.10.0): 18 pairs permanently test AI security/data rails, proprietary legal/credit truth, statutory TIC & verified-inventory marketplaces (CRWD/RELX/FICO/TCOM/BEKE/BOSS/Friendess/Flush/CTI) against LLM Q&A collapse (Chegg), BPO seat deflation (Concentrix), static directory erosion (ZoomInfo), thin-wrapper/custom-labor SaaS (Weimob/Ming Yuan/Yonyou/Glodon), legacy job boards (Liepin), and windfall TIC traps (Pony)."
   ],
   "companies": [
     {
@@ -15550,6 +15551,2476 @@
           "IQS_05": "deteriorating",
           "IQS_10": "deteriorating"
         },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "US_AIK_G01_CRWD",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "CrowdStrike",
+      "english_name": "CrowdStrike Holdings",
+      "ticker": "CRWD",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2022-12-31",
+      "category": "ai_cyber_security_tax_rail",
+      "mirror_pair": "US_AIK_R01_CHGG",
+      "historical_thesis_at_as_of": "云原生Falcon终端与工作负载安全平台，全网遥测飞轮+模块化扩张+超30% FCF率，AI智能体爆发成倍扩大企业攻击面与安全税。",
+      "subsequent_outcome": "2023–2026营收与FCF高速复利，成为高盛AI-Resilient多头核心标的，股价累计涨超3倍。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "cyber_data_rails",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "CrowdStrike company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aik_g01_crwd/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G01_CRWD",
+                "claim": "US_AIK_G01_CRWD operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "CrowdStrike lifecycle stage at 2022-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/us_aik_g01_crwd/scaling",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G01_CRWD",
+                "claim": "US_AIK_G01_CRWD scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "CrowdStrike primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/us_aik_g01_crwd/software",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G01_CRWD",
+                "claim": "US_AIK_G01_CRWD software"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_aik_g01_crwd/cross_border",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G01_CRWD",
+                "claim": "US_AIK_G01_CRWD cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 9,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 9,
+          "IQS_20": 9,
+          "IQS_21": 9,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_07": 9
+        },
+        "lenses": {
+          "AISOFT_01": 9,
+          "AISOFT_02": 9,
+          "AISOFT_03": 9,
+          "AISOFT_04": 9,
+          "AISOFT_05": 8,
+          "WORKFLOW_01": 9,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 9,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 9,
+          "GLOBALEX_03": 9
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "US_AIK_G02_RELX",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "RELX",
+      "english_name": "RELX PLC",
+      "ticker": "RELX",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2022-12-31",
+      "category": "ai_proprietary_legal_truth",
+      "mirror_pair": "US_AIK_R02_CNXC",
+      "historical_thesis_at_as_of": "LexisNexis独家权威法律/科研/风控主数据，零幻觉容错且通用大模型不可合法爬取，AI助手驱动ARPU与增速双升。",
+      "subsequent_outcome": "2023–2026 Lexis+ AI推动法律板块有机增速提档、盈利与股息稳健复利，大幅跑赢普通信息出版商。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "professional_services"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "legal_reg_data",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "RELX company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aik_g02_relx/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G02_RELX",
+                "claim": "US_AIK_G02_RELX operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "RELX lifecycle stage at 2022-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_aik_g02_relx/mature",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G02_RELX",
+                "claim": "US_AIK_G02_RELX mature"
+              }
+            ]
+          },
+          {
+            "module_id": "professional_services",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "RELX primary industry: professional_services",
+            "sources": [
+              {
+                "title": "Historical public filing (professional_services)",
+                "url": "https://example.invalid/benchmarks/us_aik_g02_relx/professional_services",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G02_RELX",
+                "claim": "US_AIK_G02_RELX professional_services"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_aik_g02_relx/cross_border",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G02_RELX",
+                "claim": "US_AIK_G02_RELX cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 9,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "IQS_16": 9,
+          "IQS_17": 9,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 9,
+          "ARCH_07": 9
+        },
+        "lenses": {
+          "AIKNOW_01": 9,
+          "AIKNOW_02": 9,
+          "AIKNOW_03": 9,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 8,
+          "TOLLPRIC_01": 9,
+          "TOLLPRIC_02": 9,
+          "TOLLPRIC_03": 9,
+          "WORKFLOW_01": 9,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 9,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 9,
+          "GLOBALEX_03": 9
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "US_AIK_G03_FICO",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "FICO",
+      "english_name": "Fair Isaac Corporation",
+      "ticker": "FICO",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2022-12-31",
+      "category": "ai_statutory_credit_tollbridge",
+      "mirror_pair": "US_AIK_R03_ZI",
+      "historical_thesis_at_as_of": "美国房贷与消费信贷法定信用评分垄断收费站，极低BOM占比+无痛年度大幅提价+高频回购，AI信贷审核反增API调用。",
+      "subsequent_outcome": "2023–2026持续提价与FCF复合释放，股价成为美股知识/数据收费站超级大牛股。",
+      "routing_profile": {
+        "company_type": "capital_markets",
+        "industries": [],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "ratings_index_broker",
+        "verified_facts": [
+          {
+            "module_id": "capital_markets",
+            "confidence": "high",
+            "evidence_type": "capital_markets_economics",
+            "rationale": "FICO company type: capital_markets",
+            "sources": [
+              {
+                "title": "Historical public filing (capital_markets)",
+                "url": "https://example.invalid/benchmarks/us_aik_g03_fico/capital_markets",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G03_FICO",
+                "claim": "US_AIK_G03_FICO capital_markets"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "FICO lifecycle stage at 2022-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_aik_g03_fico/mature",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_G03_FICO",
+                "claim": "US_AIK_G03_FICO mature"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "CAPITAL_MARKETS_01": 9,
+          "IQS_04": 9,
+          "IQS_05": 10,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "CAPITAL_MARKETS_03": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "CAPITAL_MARKETS_02": 9,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "CAPITAL_MARKETS_06": 7,
+          "IQS_23": 8,
+          "IQS_24": 9,
+          "CAPITAL_MARKETS_04": 9,
+          "CAPITAL_MARKETS_05": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 9,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 10,
+          "ARCH_07": 9
+        },
+        "lenses": {
+          "AIKNOW_01": 10,
+          "AIKNOW_02": 9,
+          "AIKNOW_03": 9,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 8,
+          "EXCHINF_01": 9,
+          "EXCHINF_02": 10,
+          "EXCHINF_03": 9,
+          "TOLLPRIC_01": 10,
+          "TOLLPRIC_02": 10,
+          "TOLLPRIC_03": 9,
+          "WORKFLOW_01": 9,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 9
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "US_AIK_R01_CHGG",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "Chegg",
+      "english_name": "Chegg, Inc.",
+      "ticker": "CHGG",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2022-12-31",
+      "category": "ai_llm_commodity_qa_wipeout",
+      "mirror_pair": "US_AIK_G01_CRWD",
+      "historical_thesis_at_as_of": "ChatGPT刚发布时仍按历史题库订阅估值交易，核心业务是毫无版权排他性与法定壁垒的通用解题问答，零成本大模型直接穿透护城河。",
+      "subsequent_outcome": "2023–2026付费用户断崖式流失、业务被迫重组，股价暴跌超95%，成为生成式AI颠覆知识问答第一惨案。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "professional_services"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "legal_reg_data",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Chegg company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aik_r01_chgg/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R01_CHGG",
+                "claim": "US_AIK_R01_CHGG operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "Chegg lifecycle stage at 2022-12-31: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/us_aik_r01_chgg/declining",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R01_CHGG",
+                "claim": "US_AIK_R01_CHGG declining"
+              }
+            ]
+          },
+          {
+            "module_id": "professional_services",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "Chegg primary industry: professional_services",
+            "sources": [
+              {
+                "title": "Historical public filing (professional_services)",
+                "url": "https://example.invalid/benchmarks/us_aik_r01_chgg/professional_services",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R01_CHGG",
+                "claim": "US_AIK_R01_CHGG professional_services"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 2,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 2,
+          "IQS_06": 2,
+          "IQS_07": 2,
+          "IQS_08": 1,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 5,
+          "IQS_17": 2,
+          "IQS_18": 2,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 2,
+          "IQS_22": 3,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AIKNOW_01": 1,
+          "AIKNOW_02": 1,
+          "AIKNOW_03": 2,
+          "AIKNOW_04": 1,
+          "AIKNOW_05": 2,
+          "TURNVIA_01": 1,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 3
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "US_AIK_R02_CNXC",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "Concentrix",
+      "english_name": "Concentrix Corporation",
+      "ticker": "CNXC",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2022-12-31",
+      "category": "ai_bpo_seat_labor_deflation",
+      "mirror_pair": "US_AIK_G02_RELX",
+      "historical_thesis_at_as_of": "传统全球呼叫中心/客服BPO巨头，高度依赖人头席位计费并举债大额并购Webhelp，正撞上语音与多步对话AI智能体大规模替代人工客服浪潮。",
+      "subsequent_outcome": "AI替代恐惧叠加高杠杆与定价承压，估值大幅杀跌，股价2023–2026腰斩以上（跌超65%）。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "professional_services"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "acquisitive"
+        ],
+        "business_subtype": "consulting_bpo_staffing",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Concentrix company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aik_r02_cnxc/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R02_CNXC",
+                "claim": "US_AIK_R02_CNXC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "Concentrix lifecycle stage at 2022-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_aik_r02_cnxc/mature",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R02_CNXC",
+                "claim": "US_AIK_R02_CNXC mature"
+              }
+            ]
+          },
+          {
+            "module_id": "professional_services",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "Concentrix primary industry: professional_services",
+            "sources": [
+              {
+                "title": "Historical public filing (professional_services)",
+                "url": "https://example.invalid/benchmarks/us_aik_r02_cnxc/professional_services",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R02_CNXC",
+                "claim": "US_AIK_R02_CNXC professional_services"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/us_aik_r02_cnxc/acquisitive",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R02_CNXC",
+                "claim": "US_AIK_R02_CNXC acquisitive"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 4,
+          "IQS_07": 3,
+          "IQS_08": 2,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 5,
+          "IQS_17": 4,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIKNOW_01": 2,
+          "AIKNOW_02": 2,
+          "AIKNOW_03": 3,
+          "AIKNOW_04": 3,
+          "AIKNOW_05": 3
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "US_AIK_R03_ZI",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "ZoomInfo",
+      "english_name": "ZoomInfo Technologies",
+      "ticker": "ZI",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2022-12-31",
+      "category": "ai_seat_static_directory_erosion",
+      "mirror_pair": "US_AIK_G03_FICO",
+      "historical_thesis_at_as_of": "按销售席位收费的静态B2B联系人数据库，高估值交易时已现SMB流失，面对AI实时抓取与智能体线索丰富化工具缺乏System-of-Record壁垒。",
+      "subsequent_outcome": "NDR跌破90%、营收转负增长，2023–2026股价暴跌超70%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "enterprise_saas",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "ZoomInfo company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aik_r03_zi/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R03_ZI",
+                "claim": "US_AIK_R03_ZI operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "ZoomInfo lifecycle stage at 2022-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_aik_r03_zi/mature",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R03_ZI",
+                "claim": "US_AIK_R03_ZI mature"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "ZoomInfo primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/us_aik_r03_zi/software",
+                "published_at": "2022-12-31",
+                "entity_id": "US_AIK_R03_ZI",
+                "claim": "US_AIK_R03_ZI software"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 5,
+          "IQS_04": 4,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 4,
+          "IQS_10": 5,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 6,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 4,
+          "IQS_22": 3,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AISOFT_01": 3,
+          "AISOFT_02": 2,
+          "AISOFT_03": 3,
+          "AISOFT_04": 3,
+          "AISOFT_05": 3
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "HK_AIK_G01_TCOM",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "携程集团-S",
+      "english_name": "Trip.com Group",
+      "ticker": "09961",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-12-31",
+      "category": "ai_complex_inventory_fulfillment_ota",
+      "mirror_pair": "HK_AIK_R01_WEIMOB",
+      "historical_thesis_at_as_of": "亚洲与出境非标中小酒店/复杂多程履约绝对霸主，掌控线下供给谈判与24/7履约兜底+净现金堡垒，个人AI难以绕开其复杂履约清算。",
+      "subsequent_outcome": "2023–2026出境与海外Trip.com全面爆发，盈利与FCF创历史新高，股价翻倍以上。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "intermediary_marketplace",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "携程集团-S company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g01_tcom/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G01_TCOM",
+                "claim": "HK_AIK_G01_TCOM operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "携程集团-S lifecycle stage at 2022-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g01_tcom/scaling",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G01_TCOM",
+                "claim": "HK_AIK_G01_TCOM scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "携程集团-S primary industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g01_tcom/internet",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G01_TCOM",
+                "claim": "HK_AIK_G01_TCOM internet"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g01_tcom/cross_border",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G01_TCOM",
+                "claim": "HK_AIK_G01_TCOM cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 9,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 9,
+          "IQS_20": 9,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 9,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_04": 9
+        },
+        "lenses": {
+          "AIKNOW_01": 8,
+          "AIKNOW_02": 9,
+          "AIKNOW_03": 9,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 9,
+          "NETWORK_01": 9,
+          "NETWORK_02": 9,
+          "NETWORK_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 9,
+          "GLOBALEX_03": 8
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "HK_AIK_G02_BEKE",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "贝壳-W",
+      "english_name": "KE Holdings",
+      "ticker": "02423",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-12-31",
+      "category": "ai_verified_physical_inventory_acn",
+      "mirror_pair": "HK_AIK_R02_MINGYUAN",
+      "historical_thesis_at_as_of": "耗时十余年建成的线下物理核验真房源“楼盘字典”+ACN经纪合作网络，纯大模型无法绕开实勘/资金托管与复杂博弈，巨额净现金+高回购分红。",
+      "subsequent_outcome": "穿越中国地产深度下行期持续提升市占率、保持强劲自由现金流与丰厚股东回报。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": "intermediary_marketplace",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "贝壳-W company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g02_beke/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G02_BEKE",
+                "claim": "HK_AIK_G02_BEKE operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "贝壳-W lifecycle stage at 2022-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g02_beke/mature",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G02_BEKE",
+                "claim": "HK_AIK_G02_BEKE mature"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "贝壳-W primary industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g02_beke/internet",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G02_BEKE",
+                "claim": "HK_AIK_G02_BEKE internet"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g02_beke/controlled",
+                "published_at": "2022-12-31",
+                "entity_id": "HK_AIK_G02_BEKE",
+                "claim": "HK_AIK_G02_BEKE controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 9,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 7,
+          "IQS_20": 8,
+          "IQS_21": 7,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_04": 9,
+          "ARCH_07": 8
+        },
+        "lenses": {
+          "AIKNOW_01": 9,
+          "AIKNOW_02": 8,
+          "AIKNOW_03": 9,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 8,
+          "NETWORK_01": 9,
+          "NETWORK_02": 9,
+          "NETWORK_03": 8,
+          "WORKFLOW_01": 8,
+          "WORKFLOW_02": 8,
+          "WORKFLOW_03": 8
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "HK_AIK_G03_BOSS",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "BOSS直聘-W",
+      "english_name": "Kanzhun Limited",
+      "ticker": "02076",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2023-06-30",
+      "category": "ai_bilateral_realtime_recruitment_graph",
+      "mirror_pair": "HK_AIK_R03_TONGDAO",
+      "historical_thesis_at_as_of": "移动端实时双边直聊算法匹配网络（蓝领+中小企业高密渗透），AI推荐直接提升匹配与付费转化效率，净现金充沛、超高现金流与持续回购。",
+      "subsequent_outcome": "2023–2026在弱招聘周期中逆势扩大份额并实现净利润与自由现金流持续稳健增长，显著跑赢传统招聘网站。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "intermediary_marketplace",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "BOSS直聘-W company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g03_boss/operating",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIK_G03_BOSS",
+                "claim": "HK_AIK_G03_BOSS operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "BOSS直聘-W lifecycle stage at 2023-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g03_boss/scaling",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIK_G03_BOSS",
+                "claim": "HK_AIK_G03_BOSS scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "BOSS直聘-W primary industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/hk_aik_g03_boss/internet",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIK_G03_BOSS",
+                "claim": "HK_AIK_G03_BOSS internet"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 8,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 9,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_04": 9
+        },
+        "lenses": {
+          "AIKNOW_01": 8,
+          "AIKNOW_02": 8,
+          "AIKNOW_03": 8,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 8,
+          "NETWORK_01": 9,
+          "NETWORK_02": 8,
+          "NETWORK_03": 8
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "HK_AIK_R01_WEIMOB",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "微盟集团",
+      "english_name": "Weimob Inc.",
+      "ticker": "02013",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-12-31",
+      "category": "ai_thin_wrapper_saas_churn_trap",
+      "mirror_pair": "HK_AIK_G01_TCOM",
+      "historical_thesis_at_as_of": "寄生于微信生态的轻量小程序建站SaaS+广告代理，无底层System of Record壁垒、商户高流失、持续亏损叠加可转债与融资摊薄压力。",
+      "subsequent_outcome": "商户流失、广告毛利承压与连年亏损再融资，股价较2021年底再跌超85%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "vertical_ai_app",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "微盟集团 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r01_weimob/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R01_WEIMOB",
+                "claim": "HK_AIK_R01_WEIMOB operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "微盟集团 lifecycle stage at 2021-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r01_weimob/turnaround",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R01_WEIMOB",
+                "claim": "HK_AIK_R01_WEIMOB turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "微盟集团 primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r01_weimob/software",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R01_WEIMOB",
+                "claim": "HK_AIK_R01_WEIMOB software"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 2,
+          "IQS_05": 2,
+          "IQS_06": 3,
+          "IQS_07": 2,
+          "IQS_08": 2,
+          "IQS_09": 2,
+          "IQS_10": 2,
+          "OPERATING_01": 2,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 3,
+          "IQS_16": 4,
+          "IQS_17": 3,
+          "IQS_18": 2,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 2,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AISOFT_01": 2,
+          "AISOFT_02": 2,
+          "AISOFT_03": 2,
+          "AISOFT_04": 2,
+          "AISOFT_05": 2,
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 2,
+          "SOLVENCY_01": 3,
+          "SOLVENCY_02": 3,
+          "SOLVENCY_03": 3
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "HK_AIK_R02_MINGYUAN",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "明源云",
+      "english_name": "Ming Yuan Cloud Group",
+      "ticker": "00909",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-12-31",
+      "category": "ai_seat_vertical_collapse_trap",
+      "mirror_pair": "HK_AIK_G02_BEKE",
+      "historical_thesis_at_as_of": "高估值房地产开发商售楼CRM/ERP软件，重度绑定单一萎缩行业且按案场/人头收费，下游开发商暴雷导致席位与订单双杀。",
+      "subsequent_outcome": "营收腰斩、连年大额亏损，股价自2021年底暴跌超90%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "concentrated"
+        ],
+        "business_subtype": "enterprise_saas",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "明源云 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r02_mingyuan/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R02_MINGYUAN",
+                "claim": "HK_AIK_R02_MINGYUAN operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "明源云 lifecycle stage at 2021-12-31: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r02_mingyuan/declining",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R02_MINGYUAN",
+                "claim": "HK_AIK_R02_MINGYUAN declining"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "明源云 primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r02_mingyuan/software",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R02_MINGYUAN",
+                "claim": "HK_AIK_R02_MINGYUAN software"
+              }
+            ]
+          },
+          {
+            "module_id": "concentrated",
+            "confidence": "high",
+            "evidence_type": "exposure_concentrated",
+            "rationale": "Attribute overlay: concentrated",
+            "sources": [
+              {
+                "title": "Historical public filing (concentrated)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r02_mingyuan/concentrated",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R02_MINGYUAN",
+                "claim": "HK_AIK_R02_MINGYUAN concentrated"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 2,
+          "IQS_10": 3,
+          "OPERATING_01": 3,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 7,
+          "IQS_17": 2,
+          "IQS_18": 3,
+          "IQS_19": 2,
+          "IQS_20": 3,
+          "IQS_21": 2,
+          "IQS_22": 2,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AISOFT_01": 4,
+          "AISOFT_02": 2,
+          "AISOFT_03": 3,
+          "AISOFT_04": 2,
+          "AISOFT_05": 2,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "HK_AIK_R03_TONGDAO",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "同道猎聘",
+      "english_name": "Tongdao Liepin Group",
+      "ticker": "06100",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-12-31",
+      "category": "ai_legacy_job_board_disintermediation",
+      "mirror_pair": "HK_AIK_G03_BOSS",
+      "historical_thesis_at_as_of": "传统中高端静态简历库与猎头撮合平台，获客依赖营销投放，面临直聊算法平台与AI自动化人才筛选的双重挤压。",
+      "subsequent_outcome": "营收与盈利持续收缩，股价较2021年底下跌超80%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "intermediary_marketplace",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "同道猎聘 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r03_tongdao/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R03_TONGDAO",
+                "claim": "HK_AIK_R03_TONGDAO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "同道猎聘 lifecycle stage at 2021-12-31: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r03_tongdao/declining",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R03_TONGDAO",
+                "claim": "HK_AIK_R03_TONGDAO declining"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "同道猎聘 primary industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/hk_aik_r03_tongdao/internet",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIK_R03_TONGDAO",
+                "claim": "HK_AIK_R03_TONGDAO internet"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 7,
+          "IQS_17": 4,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIKNOW_01": 3,
+          "AIKNOW_02": 3,
+          "AIKNOW_03": 2,
+          "AIKNOW_04": 2,
+          "AIKNOW_05": 3,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 5
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_AIK_G01_BOCHU",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "柏楚电子",
+      "english_name": "Shanghai Friendess Electronic",
+      "ticker": "688188",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2022-12-31",
+      "category": "ai_industrial_control_kernel_monopoly",
+      "mirror_pair": "CN_AIK_R01_YONYOU",
+      "historical_thesis_at_as_of": "激光切割数控系统绝对垄断内核（>60%份额）+AI视觉寻边与智能排样，毛利率>80%、净利率>45%、零负债高ROE，通用大模型完全无法绕开工业物理控制内核。",
+      "subsequent_outcome": "2023–2026持续稳健高盈利与高现金流复利，并成功切入智能焊接机器人新曲线，大幅跑赢A股软件板块。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": "vertical_ai_app",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "柏楚电子 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g01_bochu/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G01_BOCHU",
+                "claim": "CN_AIK_G01_BOCHU operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "柏楚电子 lifecycle stage at 2022-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g01_bochu/scaling",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G01_BOCHU",
+                "claim": "CN_AIK_G01_BOCHU scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "柏楚电子 primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g01_bochu/software",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G01_BOCHU",
+                "claim": "CN_AIK_G01_BOCHU software"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g01_bochu/controlled",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G01_BOCHU",
+                "claim": "CN_AIK_G01_BOCHU controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 10,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 9,
+          "IQS_20": 9,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_02": 9,
+          "ARCH_07": 9
+        },
+        "lenses": {
+          "AISOFT_01": 9,
+          "AISOFT_02": 9,
+          "AISOFT_03": 9,
+          "AISOFT_04": 8,
+          "AISOFT_05": 8,
+          "CRITPART_01": 9,
+          "CRITPART_02": 9,
+          "CRITPART_03": 9,
+          "WORKFLOW_01": 9,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 9
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "CN_AIK_G02_FLUSH",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "同花顺",
+      "english_name": "Hithink RoyalFlush Information",
+      "ticker": "300033",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2022-12-31",
+      "category": "ai_financial_data_terminal_ecosystem",
+      "mirror_pair": "CN_AIK_R02_GLODON",
+      "historical_thesis_at_as_of": "国内C端最大金融行情入口+B端iFinD终端+问财AI金融垂直引擎，毛利率超85%、巨额预收合同负债与零负债，AI自然语言投研直接放大付费转化。",
+      "subsequent_outcome": "2023–2026迎来AI+资本市场双击，现金流与盈利大幅扩张，股价累计翻数倍。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": "intermediary_marketplace",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "同花顺 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g02_flush/operating",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G02_FLUSH",
+                "claim": "CN_AIK_G02_FLUSH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "同花顺 lifecycle stage at 2022-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g02_flush/mature",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G02_FLUSH",
+                "claim": "CN_AIK_G02_FLUSH mature"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "同花顺 primary industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g02_flush/internet",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G02_FLUSH",
+                "claim": "CN_AIK_G02_FLUSH internet"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g02_flush/controlled",
+                "published_at": "2022-12-31",
+                "entity_id": "CN_AIK_G02_FLUSH",
+                "claim": "CN_AIK_G02_FLUSH controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 9,
+          "IQS_10": 10,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 9,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_04": 9,
+          "ARCH_07": 8
+        },
+        "lenses": {
+          "AIKNOW_01": 8,
+          "AIKNOW_02": 9,
+          "AIKNOW_03": 9,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 8,
+          "NETWORK_01": 9,
+          "NETWORK_02": 8,
+          "NETWORK_03": 8,
+          "WORKFLOW_01": 8,
+          "WORKFLOW_02": 8,
+          "WORKFLOW_03": 8
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "CN_AIK_G03_CTI",
+      "group": "green",
+      "track": "ai_knowledge",
+      "name": "华测检测",
+      "english_name": "Centre Testing International",
+      "ticker": "300012",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2018-12-31",
+      "category": "ai_physical_tic_statutory_gatekeeper",
+      "mirror_pair": "CN_AIK_R03_PONY",
+      "historical_thesis_at_as_of": "国内民营综合性物理检测认证TIC绝对龙头，全国实验室网点与法定CMA/CNAS资质构成AI无法替代的物理签字护城河，引入精细化管理释放ROIC与自由现金流。",
+      "subsequent_outcome": "2019–2026穿越周期持续稳定盈利与充沛经营现金流，并切入车规芯片/航空/AI合规认证新赛道。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "professional_services"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "tic_certification",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "华测检测 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g03_cti/operating",
+                "published_at": "2018-12-31",
+                "entity_id": "CN_AIK_G03_CTI",
+                "claim": "CN_AIK_G03_CTI operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "华测检测 lifecycle stage at 2018-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g03_cti/scaling",
+                "published_at": "2018-12-31",
+                "entity_id": "CN_AIK_G03_CTI",
+                "claim": "CN_AIK_G03_CTI scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "professional_services",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "华测检测 primary industry: professional_services",
+            "sources": [
+              {
+                "title": "Historical public filing (professional_services)",
+                "url": "https://example.invalid/benchmarks/cn_aik_g03_cti/professional_services",
+                "published_at": "2018-12-31",
+                "entity_id": "CN_AIK_G03_CTI",
+                "claim": "CN_AIK_G03_CTI professional_services"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 8,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "IQS_16": 9,
+          "IQS_17": 9,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 8
+        },
+        "lenses": {
+          "AIKNOW_01": 9,
+          "AIKNOW_02": 8,
+          "AIKNOW_03": 9,
+          "AIKNOW_04": 9,
+          "AIKNOW_05": 8,
+          "TOLLPRIC_01": 8,
+          "TOLLPRIC_02": 8,
+          "TOLLPRIC_03": 8
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "CN_AIK_R01_YONYOU",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "用友网络",
+      "english_name": "Yonyou Network Technology",
+      "ticker": "600588",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2021-12-31",
+      "category": "ai_custom_implementation_fake_saas",
+      "mirror_pair": "CN_AIK_G01_BOCHU",
+      "historical_thesis_at_as_of": "2021年底给予千亿高估值云SaaS溢价，实则高度依赖重人力定制化项目交付、人员急剧膨胀、研发资本化偏高且自由现金流薄弱。",
+      "subsequent_outcome": "2023–2025连续陷入大额年度亏损，股价自2021年底深跌超70%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": "enterprise_saas",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "用友网络 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r01_yonyou/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R01_YONYOU",
+                "claim": "CN_AIK_R01_YONYOU operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "用友网络 lifecycle stage at 2021-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r01_yonyou/turnaround",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R01_YONYOU",
+                "claim": "CN_AIK_R01_YONYOU turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "用友网络 primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r01_yonyou/software",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R01_YONYOU",
+                "claim": "CN_AIK_R01_YONYOU software"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r01_yonyou/controlled",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R01_YONYOU",
+                "claim": "CN_AIK_R01_YONYOU controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 5,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 2,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 4,
+          "IQS_13": 5,
+          "IQS_14": 3,
+          "IQS_15": 3,
+          "IQS_16": 5,
+          "IQS_17": 4,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 1,
+          "IQS_23": 2,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AISOFT_01": 5,
+          "AISOFT_02": 3,
+          "AISOFT_03": 4,
+          "AISOFT_04": 3,
+          "AISOFT_05": 2,
+          "ACCTFLAG_01": 4,
+          "ACCTFLAG_02": 3,
+          "ACCTFLAG_03": 4,
+          "TURNVIA_01": 4,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_AIK_R02_GLODON",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "广联达",
+      "english_name": "Glodon Company Limited",
+      "ticker": "002410",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2021-12-31",
+      "category": "ai_cyclical_vertical_saas_overvaluation",
+      "mirror_pair": "CN_AIK_G02_FLUSH",
+      "historical_thesis_at_as_of": "2021年底给予超80x PE永久SaaS估值，但造价软件高度绑定萎缩的建筑新开工周期，且新拓展的数字施工业务偏重硬件集成与低毛利交付。",
+      "subsequent_outcome": "地产与基建开工下滑导致业绩大幅回落，股价较2021年底暴跌超75%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "vertical_ai_app",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "广联达 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r02_glodon/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R02_GLODON",
+                "claim": "CN_AIK_R02_GLODON operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "广联达 lifecycle stage at 2021-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r02_glodon/mature",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R02_GLODON",
+                "claim": "CN_AIK_R02_GLODON mature"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "广联达 primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r02_glodon/software",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIK_R02_GLODON",
+                "claim": "CN_AIK_R02_GLODON software"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 5,
+          "IQS_02": 5,
+          "OPERATING_02": 5,
+          "IQS_04": 4,
+          "IQS_05": 5,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 7,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 2,
+          "IQS_22": 1,
+          "IQS_23": 2,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AISOFT_01": 5,
+          "AISOFT_02": 3,
+          "AISOFT_03": 4,
+          "AISOFT_04": 3,
+          "AISOFT_05": 2
+        },
+        "trends": {},
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_AIK_R03_PONY",
+      "group": "red",
+      "track": "ai_knowledge",
+      "name": "谱尼测试",
+      "english_name": "Pony Testing International",
+      "ticker": "300887",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2022-06-30",
+      "category": "ai_tic_windfall_receivables_trap",
+      "mirror_pair": "CN_AIK_G03_CTI",
+      "historical_thesis_at_as_of": "2022年中因一次性核酸检测脉冲业绩暴涨、应收账款激增并激进扩张实验室固定资产，市场误将短期防疫脉冲当成持续高成长TIC壁垒。",
+      "subsequent_outcome": "后疫情应收账款大额坏账计提叠加高额固定折旧陷入严重亏损，股价自2022高点跌超75%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "professional_services"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "concentrated"
+        ],
+        "business_subtype": "tic_certification",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "谱尼测试 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r03_pony/operating",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIK_R03_PONY",
+                "claim": "CN_AIK_R03_PONY operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "谱尼测试 lifecycle stage at 2022-06-30: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r03_pony/turnaround",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIK_R03_PONY",
+                "claim": "CN_AIK_R03_PONY turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "professional_services",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "谱尼测试 primary industry: professional_services",
+            "sources": [
+              {
+                "title": "Historical public filing (professional_services)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r03_pony/professional_services",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIK_R03_PONY",
+                "claim": "CN_AIK_R03_PONY professional_services"
+              }
+            ]
+          },
+          {
+            "module_id": "concentrated",
+            "confidence": "high",
+            "evidence_type": "exposure_concentrated",
+            "rationale": "Attribute overlay: concentrated",
+            "sources": [
+              {
+                "title": "Historical public filing (concentrated)",
+                "url": "https://example.invalid/benchmarks/cn_aik_r03_pony/concentrated",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIK_R03_PONY",
+                "claim": "CN_AIK_R03_PONY concentrated"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 5,
+          "IQS_09": 3,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 4,
+          "IQS_13": 5,
+          "IQS_14": 3,
+          "IQS_15": 3,
+          "IQS_16": 6,
+          "IQS_17": 2,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 4,
+          "IQS_22": 2,
+          "IQS_23": 2,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AIKNOW_01": 5,
+          "AIKNOW_02": 3,
+          "AIKNOW_03": 5,
+          "AIKNOW_04": 3,
+          "AIKNOW_05": 2,
+          "ACCTFLAG_01": 3,
+          "ACCTFLAG_02": 3,
+          "ACCTFLAG_03": 4,
+          "TURNVIA_01": 5,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4
+        },
+        "trends": {},
         "wave_b_adj": {},
         "sw_multi_q_deteriorating": 3,
         "sw_multi_q_improving": 0

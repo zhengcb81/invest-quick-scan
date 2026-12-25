@@ -46,6 +46,8 @@ _VOLATILE_MODULE_TTL_HOURS: dict[str, int] = {
     "turnaround_viability_deep": 2160, # 90 days (turnaround inflection & survival)
     "aidd_discovery_platform_deep": 2160,    # 90 days (clinical readouts & MNC deal cash)
     "aidd_enablers_manufacturing_deep": 2160, # 90 days (orders, consumables & geopolitical cycle)
+    "ai_software_moat_deep": 2160,            # 90 days (AI ARR, NDR, seat-to-usage shift)
+    "ai_knowledge_intermediary_deep": 2160,   # 90 days (Agentic disintermediation & AI disruption)
 }
 _NON_PHYSICAL_SUPPLY_CHAIN_TYPES = frozenset({
     "bank",

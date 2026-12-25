@@ -38,12 +38,16 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.12.0"
-"""2.12.0 binds v3.9.0 AIDD 5-pillar bottleneck lens upgrades (AIDDDISC_04..05 &
-AIDDENAB_04..05: route-bypass immunity, competitor-entry defense, 5-year high
-revenue growth + underlying cashflow power, and PEG/PSG growth-matched valuation)
-on top of 2.11.0's declarative AIDD subtype triggers. Historical 2.4+ decisions
-retain their original read semantics; new incomplete dispatches require a refreshed route.
+ROUTER_VERSION = "2.13.0"
+"""2.13.0 adds ai_software_moat_deep (AISOFT_01..05) and
+ai_knowledge_intermediary_deep (AIKNOW_01..05) conditional lenses plus
+declarative subtype triggers across software, professional_services (legal/reg
+data, TIC certification, consulting/BPO/staffing), internet marketplaces, and
+ratings/index/brokerage so companies are vetted under the Goldman/Wall Street
+AI-era framework (rails/System of Record vs passive data store, seat compression
+vs consumption/work-unit, statutory sign-off/proprietary ground truth vs labor
+arbitrage, Agentic-AI disintermediation, and growth-matched valuation) with zero
+overhead for unrelated sectors. Historical 2.4+ decisions retain read semantics.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"

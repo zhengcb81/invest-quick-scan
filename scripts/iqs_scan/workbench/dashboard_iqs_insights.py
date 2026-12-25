@@ -86,6 +86,8 @@ LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
     "turnaround_viability_deep": ("困境真伪/反颠覆", "reversal"),
     "aidd_discovery_platform_deep": ("AI制药干湿闭环", "subtype"),
     "aidd_enablers_manufacturing_deep": ("AIDD卖水人/咽喉", "subtype"),
+    "ai_software_moat_deep": ("AI软件铁轨/去席位", "subtype"),
+    "ai_knowledge_intermediary_deep": ("AI知识服务/反去中介", "subtype"),
 }
 _REVERSAL_STATUS_FILTER_VALUES = frozenset({"any", "eligible", "premature", "blocked"})
 _REVERSAL_TRIGGER_MODULES = frozenset({
@@ -229,6 +231,8 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "turnaround_viability_deep",
     "aidd_discovery_platform_deep",
     "aidd_enablers_manufacturing_deep",
+    "ai_software_moat_deep",
+    "ai_knowledge_intermediary_deep",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {

@@ -480,7 +480,7 @@ class ExpandedLibraryIntegrationTests(unittest.TestCase):
                           "required_evidence": ["isolated fixture"], "exclude_when": [],
                           "minimum_confidence": "medium"})
         entry["question_count"] = len(module["questions"])
-        catalog["version"] = "3.10.0"
+        catalog["version"] = "3.11.0"
         qs.write_json(self.root / entry["path"], module)
         qs.write_json(self.root / "questions/catalog.json", catalog)
         contexts = qs.read_json(self.root / "questions/scoring-contexts.json")

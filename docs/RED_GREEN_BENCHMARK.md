@@ -2,20 +2,24 @@
 
 本评测体系用于在不修改生产状态的前提下，端到端检验 `invest-quick-scan` 题库、声明式触发路由与外部 LLM 模型能否在**历史事前时点（`as_of`）**有效区分：
 
-- **GREEN（42 家：A 股 14 + 港股 14 + 美股 14）**：
+- **GREEN（60 家：A 股 20 + 港股 20 + 美股 20）**：
   - `track=compounder`（30 家）：涵盖七大复利原型及刻意不含 7 原型的低成本龙头（中海油、中国神华、招商银行、紫金矿业）；
-  - `track=cyclical_turnaround`（12 家，v3.7.0 永久合入）：涵盖供给侧/资本周期实质出清 + 成本曲线最左端（万华化学、牧原股份、中国宏桥、中远海控、信义玻璃、Micron）及无范式颠覆的治理/产品周期困境反转（燕京啤酒、杉杉股份、新东方、AMD、Meta、Netflix）。
-- **RED（42 家：A 股 14 + 港股 14 + 美股 14）**：
+  - `track=cyclical_turnaround`（12 家，v3.7.0 永久合入）：涵盖供给侧/资本周期实质出清 + 成本曲线最左端（万华化学、牧原股份、中国宏桥、中远海控、信义玻璃、Micron）及无范式颠覆的治理/产品周期困境反转（燕京啤酒、杉杉股份、新东方、AMD、Meta、Netflix）；
+  - `track=aidd`（9 家，v3.8.0/v3.9.0 永久合入）：涵盖 AIDD 真卖水人/临床验证赢家（Danaher、Thermo Fisher、Veeva、药明合联、森松国际、翰森制药、药明康德、蓝晓科技、百普赛斯）；
+  - `track=ai_knowledge`（9 家，v3.10.0 永久合入）：涵盖 AI 时代底层铁轨、零幻觉专有数据、法定签字 TIC 与物理核验中介赢家（CrowdStrike、RELX、FICO、携程、贝壳、BOSS 直聘、柏楚电子、同花顺、华测检测）。
+- **RED（60 家：A 股 20 + 港股 20 + 美股 20）**：
   - `track=compounder`（30 家）：涵盖 8 类常见买方踩坑模式——财务造假/存贷双高、伪提价权/渠道压货、高杠杆债务墙/周期顶点假低 PE、并购商誉黑洞与大股东掏空、银行/金融信贷黑洞、伪网络效应/补贴烧钱、结构衰退型假股息贵族，以及无造假/无破产的慢失血硬骨头（Intel 2020、IBM 2014、WBA 2019、东阿阿胶 2018、维他奶 2020、思摩尔 2021、PayPal 2021）；
-  - `track=cyclical_turnaround`（12 家，v3.7.0 永久合入）：专门狙击三类致命抄底飞刀——**行业结构性颠覆/融冰块**（柯达胶卷、诺基亚功能机、GameStop 实体光盘、永辉超市传统大卖场、广汽集团合资燃油车、百度搜索受 AI 替代）、**长期 L 型僵尸产能磨底与债务墙**（晶科能源、协鑫科技、碧桂园、Peabody Energy）以及**企业活下来但老股东股权被清零/掏空**（重庆钢铁破产重整稀释、中国中冶关联重组剥离优质矿产）。
+  - `track=cyclical_turnaround`（12 家，v3.7.0 永久合入）：专门狙击三类致命抄底飞刀——**行业结构性颠覆/融冰块**（柯达胶卷、诺基亚功能机、GameStop 实体光盘、永辉超市传统大卖场、广汽集团合资燃油车、百度搜索受 AI 替代）、**长期 L 型僵尸产能磨底与债务墙**（晶科能源、协鑫科技、碧桂园、Peabody Energy）以及**企业活下来但老股东股权被清零/掏空**（重庆钢铁破产重整稀释、中国中冶关联重组剥离优质矿产）；
+  - `track=aidd`（9 家，v3.8.0/v3.9.0 永久合入）：专门拦截 AI 制药伪概念/Biobucks 泡沫/Biofoundry 烧钱与低端 FTE CRO 陷阱（Exscientia、Ginkgo、23andMe、维亚生物、方达控股、医渡科技、美迪西、成都先导、博腾股份）；
+  - `track=ai_knowledge`（9 家，v3.10.0 永久合入）：专门拦截 AI 软件与知识服务六类致命陷阱——通用问答被大模型穿透（Chegg）、呼叫中心 BPO 席位通缩（Concentrix）、静态目录席位流失（ZoomInfo）、薄壳/单行业周期伪 SaaS（微盟、明源云、广联达）、重人力定制假云（用友网络）、传统简历招聘去中介化（同道猎聘）与脉冲应收 TIC 陷阱（谱尼测试）。
 
-主数据集位置：[benchmarks/red_green/cohort.v1.json](file:///C:/Projects/invest-quick-scan/benchmarks/red_green/cohort.v1.json)（`iqs-red-green-cohort/1`，`dataset_version: 2.0.0`，**84 家零重复代码**；同时保留独立 24 家反转子集切片 [cyclical_turnaround.v1.json](file:///C:/Projects/invest-quick-scan/benchmarks/red_green/cyclical_turnaround.v1.json) 供专项快测）。
+主数据集位置：[benchmarks/red_green/cohort.v1.json](file:///C:/Projects/invest-quick-scan/benchmarks/red_green/cohort.v1.json)（`iqs-red-green-cohort/1`，`dataset_version: 4.0.0`，**120 家零重复代码**；同时保留独立子集切片 [cyclical_turnaround.v1.json](file:///C:/Projects/invest-quick-scan/benchmarks/red_green/cyclical_turnaround.v1.json)（24 家）、[aidd.v1.json](file:///C:/Projects/invest-quick-scan/benchmarks/red_green/aidd.v1.json)（18 家）与 [ai_knowledge.v1.json](file:///C:/Projects/invest-quick-scan/benchmarks/red_green/ai_knowledge.v1.json)（18 家）供专项快测）。
 
 ---
 
 ## 一、四步标准工作流（离线验证 + 主力机实盘 LLM 端到端对抗）
 
-### 1. 校验 84 家永久对照集与实时 `v3.7.0` 路由完整性
+### 1. 校验 120 家永久对照集与实时 `v3.10.0` 路由完整性
 
 ```powershell
 python scripts/red_green_benchmark.py validate
@@ -83,7 +87,7 @@ python scripts/red_green_benchmark.py compare `
 ## 二、核心验收门栏（主力机实盘模型选型与 Wave B 迭代参考）
 
 1. **区分度**：全量 `v360_composite` `ROC-AUC >= 0.90`，双轨 `reversal_score` `ROC-AUC >= 0.90`，A/H/US 三个市场单市场 `AUC >= 0.85`，`Precision@20 >= 0.85`。
-2. **风险拦截与零误杀**：`veto_flags` + `lens_alerts` + 伪原型警示对 42 家 RED 陷阱拦截率 `>= 85%`（其中造假、高杠杆违约与柯达/诺基亚式行业颠覆飞刀须 `100%` 被 `blocked/premature` 闸门拦截），同时对 42 家 GREEN 牛股误报率 `<= 10%`。
+2. **风险拦截与零误杀**：`veto_flags` + `lens_alerts` + 伪原型警示对 60 家 RED 陷阱拦截率 `>= 85%`（其中造假、高杠杆违约、柯达/诺基亚式行业颠覆飞刀及 Chegg/BPO 式 AI 穿透样本须 `100%` 被拦截），同时对 60 家 GREEN 牛股误报率 `<= 10%`。
 3. **反压缩体检**：若某模型 `5–7 分占比 >= 70%` 或标准差 `< 1.35`，`compression_audit.compression_warning` 会自动亮灯，提示该模型需切换 Prompt/模型或在 `StockWiki` 侧开启分位校准。
 4. **反事后穿越审计**：`hindsight_leakage_audit` 逐条比对实盘回答中 `evidence[].published_at` 与公司 `as_of`；若越界引用率偏高，需在搜索执行层收紧时间窗口过滤参数（如搜索引擎 `before:YYYY-MM-DD`），避免把“事后看新闻”误判为模型基本面能力。
 5. **单题区分力排名（Wave B 实证依据）**：`per_question_discrimination` 按单题/构念输出 `ROC-AUC` 与红绿均差，直接指导 Wave B 去重与题干修订。

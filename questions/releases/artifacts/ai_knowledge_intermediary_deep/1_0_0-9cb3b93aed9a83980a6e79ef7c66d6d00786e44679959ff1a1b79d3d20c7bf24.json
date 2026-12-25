@@ -1,0 +1,135 @@
+{
+  "version": "1.0.0",
+  "module_id": "ai_knowledge_intermediary_deep",
+  "kind": "lenses",
+  "name": "深挖·AI时代知识服务与中介平台：法定信任、独家真值与反去中介化",
+  "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "legal_reg_data、tic_certification、consulting_bpo_staffing、intermediary_marketplace 或 ratings_index_broker 子类型触发，或研究者显式启用 AI 知识服务与中介深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.10.0",
+  "questions": [
+    {
+      "id": "AIKNOW_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "核心护城河本质：法定签字责任·物理核验·独家零幻觉权威真值 vs 可替代人力套利与浅层信息搬运：按高盛/大摩知识服务框架，客户付费购买的究竟是 AI 无法替代的**法定信任与法律担责背书**（如 TIC 物理实验室检测认证、信用评级牌照、强制审计与监管标准）、**不可合法爬取且零幻觉容忍的独家权威知识库**（如法律判例、财税法典、保险精算/风控主数据），还是极易被通用大模型零成本替代的**基础文档模板、问答检索、初级工时套利或浅层信息搬运**？",
+      "evidence": [
+        "业务是否受强制法律法规、国际标准（UL/CE/ISO/SEC/EU AI Act）或物理现场实验验证硬绑定，AI 无法独立承担法律签字责任",
+        "核心数据库/标准体系的排他性版权、零幻觉容错要求（法律/财税/医疗/信贷决策）及防止外部 LLM 免费爬取的壁垒",
+        "收入中“初级重复脑力/客服/基础编码/通用模板/简单检索”暴露占比（高暴露即 Chegg / Teleperformance / LegalZoom 陷阱）",
+        "历史多次技术周期中该权威标准或法定资质的不可替代记录"
+      ],
+      "anchors": {
+        "1": "本质为初级人力工时套利（呼叫中心 BPO、常规 IT 编码外包、基础招聘筛选）或通用模板/公开信息搬运，正遭通用大模型直接替代",
+        "5": "具备一定品牌关系与复合服务能力，但底层仍有相当比例常规文档、初级调研或标准化中介流程面临 AI 压缩风险",
+        "10": "手握强法律担责的法定认证/评级签字权、物理检测网络或不可爬取的独家权威真值数据库，AI 幻觉痛点反而令客户更加依赖其权威验证"
+      },
+      "metric_id": "score.aiknow_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIKNOW_02",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "经济模型净方向：AI 提效扩容（AI for X + X for AI）vs 工时/人头/基础佣金通缩：当 AI 将法律检索、报告编写、检测分析、IT 开发或经纪撮合的单位人力耗时大幅压缩时，公司商业模式是遭遇**客户压价与按人天/席位/基础佣金的收入通缩**，还是能通过固定订阅/项目提价、毛利率扩张（AI 降自身成本不降价），并顺势打开**“为 AI 提供安全检测、合规认证、治理审计与数据授权（TIC/Governance for AI）”**的全新高增速增量市场？",
+      "evidence": [
+        "计费机制：按人头工时（Time & Materials / Per-seat BPO，易通缩）vs 权威数据订阅提价 / 法定单次认证费 / 复杂结果分成",
+        "导入 AI 后的真实财务验证：营收有机增速、人均产值、毛利率及 EBITDA 利润率是同步抬升还是以价换量承压",
+        "面向 AI 时代的新增刚需收入（如 EU AI Act / ISO 42001 AI 系统认证、AI 数据合规审计、高价 AI 专业助手 ARPU 提价如 Lexis+ AI / CoCounsel）",
+        "下游客户将工作“内部 AI 自做（In-housing）”替代外部采购的实证趋势"
+      ],
+      "anchors": {
+        "1": "按人头/工时/标准化佣金计费且客户正用 AI 内部自做或大幅砍价，营收与单价陷入持续通缩萎缩",
+        "5": "AI 带来内部降本提效，但大部分效率红利被迫让渡给客户或仅对冲传统业务下滑，尚未形成清晰的新增变现加速",
+        "10": "完美实现“AI 降本提毛利 + 权威订阅/专业助手显著提价 + 切入 AI 合规认证/治理新蓝海”，AI 越普及业绩弹性越大"
+      },
+      "metric_id": "score.aiknow_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIKNOW_03",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "智能体时代中介与撮合平台反去中介化能力（Coasean Singularity 压力测试）：当个人与企业 AI 智能体可跨全网自主比价、核查、谈判并直连交易时，平台/中介是否掌控了**经物理核验的独家/非标复杂供给库存、深度履约保障、资金托管与复杂风险谈判信任兜底**（使外部 AI Agent 无法绕开，必须通过其 API/协议成交），还是仅靠 SEO 流量与简单信息不对称赚过路费，极易被 AI 搜索入口与直连交易去中介化？",
+      "evidence": [
+        "核心供给特征：高度非标/复杂/需线下实地核验与履约保障（真房源 ACN、非标中小酒店/复杂多程出行、复杂商业险精算、高净值实时双边招聘）vs 标准化/易抓取公共列表",
+        "流量来源抗 AI 搜索替代力（直接 App 品牌访问、B 端工作流 SaaS 锁死供给库存 vs 严重依赖 Google SEO 与广告买量）",
+        "从“信息展示/撮合（Discovery）”向“交易执行/风控托管/履约赔付（Execution & Settlement）”的闭环深度",
+        "对非中介类公司（如法律出版/TIC/评级）：验证其是否同样不可被通用 AI 搜索或开源爬虫绕开"
+      ],
+      "anchors": {
+        "1": "纯信息黄页、SEO 流量导流页或标准化简单经纪（如标准车险/通用职位板/普通分类广告），极易被个人 AI 智能体与大厂入口直接绕开",
+        "5": "拥有较高品牌认知和供给覆盖，但部分标准化交易入口面临 AI 助手分流，仍需持续向大模型入口或营销渠道买量",
+        "10": "牢牢锁死经核验的复杂/独家供给、线下履约信任网络或法定执行标准，个人与企业 AI 智能体均无法绕开，反成 AI 执行层的必经清算站"
+      },
+      "metric_id": "score.aiknow_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIKNOW_04",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "强敌与 AI 原生挑战者进入的防御胜出壁垒（能赢、不能输）：面对科技巨头入口（Google/OpenAI/大厂超级 App）、AI 原生垂直挑战者（如 Harvey AI 法律、AI 招聘/保险/客服独角兽）或同业低价抢单涌入，公司凭监管牌照、双边密度、线下实验室/经纪网络或独家权威品牌，在近 2 年真实攻防中能否守住份额、Take-rate 与毛利率并最终胜出？",
+      "evidence": [
+        "面对 AI 原生初创公司或科技巨头跨界进入时，公司核心业务份额、大客户续费率与定价权的真实表现",
+        "网络密度/实验室网点/认证资质/历史数据库覆盖度的不可复制时间成本（3–5 年内对手重金能否追平）",
+        "公司自身主动拥抱 AI 并购/整合或自研垂直 Agent 的战略执行力（主动进化 vs 被动守旧）",
+        "监管政策变化、反垄断抽佣上限或宏观周期对竞争格局的边际影响"
+      ],
+      "anchors": {
+        "1": "强敌或 AI 原生新贵进场后立即流失核心客户与定价权，既无牌照壁垒又无执行力，陷入份额与利润双杀",
+        "5": "具备一定存量惯性与客户基础，但在增量市场面临 AI 原生竞品或平台巨头的持续分流，攻防格局仍在拉锯",
+        "10": "护城河经受住 AI 原生新贵与巨头进入的实战检验，依托牌照/独家真值/供给网络反手收编 AI 红利，强者恒强"
+      },
+      "metric_id": "score.aiknow_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIKNOW_05",
+      "dimension": "valuation",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "未来 5 年高成长弹性、现金流真赚钱能力与增速匹配估值（PEG/PSG 赔率）：清晰区分“AI 加速扩容的高成长瓶颈（未来 5 年营收 CAGR ≥12–20%+）”与“虽免疫 AI 但仅 4–8% 稳态慢增长的防御股”；在允许短期 AI 投入压制表观利润的前提下，核验底层高毛利/高 ROIC 与自由现金流造血能力，并评估当前 PE/PEG 或 EV/Sales 对比未来 5 年增速是否具备显著买方吸引力（或因市场误杀出现黄金折价）？",
+      "evidence": [
+        "基于订单、订阅提价、合规扩容或交易量测算的未来 3–5 年合理营收复合增速（CAGR）",
+        "自由现金流转化率（FCF/Net Income）、EBITDA 利润率与资本回报率（ROIC）底盘质量",
+        "当前 Forward PE/PEG 或 EV/NTM-Sales 除以未来 5 年预期营收增速（PSG）与历史分位对比",
+        "是否存在“市场因 AI 恐慌一刀切错杀真免疫/真受益龙头”的深度预期差赔率"
+      ],
+      "anchors": {
+        "1": "营收停滞萎缩、现金流恶化或估值严重泡沫化，或属于基本面正在被 AI 证伪的“低 PE 价值陷阱”",
+        "5": "质地稳健抗颠覆，但要么仅 4–8% 慢增长却卖 25–35x+ 高 PE（PEG >3x），要么高成长预期已被高估值充分透支",
+        "10": "兼具 12–25%+ 未来 5 年高确定性营收成长、卓越自由现金流真赚钱能力，且当前 PE/PEG 或 PSG 极具吸引力（或遭 AI 恐慌明显错杀）"
+      },
+      "metric_id": "score.aiknow_05",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

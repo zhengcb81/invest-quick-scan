@@ -1,5 +1,5 @@
 {
-  "version": "3.9.0",
+  "version": "3.10.0",
   "scope": "scored",
   "modules": [
     {
@@ -584,6 +584,22 @@
       "name": "深挖·AIDD 卖水人：不可绕开卡脖子咽喉、高成长与估值匹配",
       "path": "questions/lenses/aidd_enablers_manufacturing_deep.json",
       "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数 vs FTE 通缩、物理/法规咽喉卡位、路线无关反绕开与竞品胜出能力，以及未来 5 年高营收增速与 PEG/PSG 估值匹配度。",
+      "question_count": 5
+    },
+    {
+      "id": "ai_software_moat_deep",
+      "kind": "lenses",
+      "name": "深挖·AI时代企业软件：铁轨卡位、去席位定价与反Agent绕开",
+      "path": "questions/lenses/ai_software_moat_deep.json",
+      "applies_when": "当公司属于企业级软件、SaaS、网络安全、数据/云底座或垂直 AI 应用（software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或由研究者手动启用）时追加，按高盛/大摩 AI 软件框架深度核验 System of Record/底层铁轨卡位 vs 被动数据仓库、去席位化转用量/成果计费、安全税与强敌胜出壁垒、AI 真实付费 ARR 与推理成本毛利影响，以及扣 SBC 后真 FCF 与 PEG/PSG 估值匹配。",
+      "question_count": 5
+    },
+    {
+      "id": "ai_knowledge_intermediary_deep",
+      "kind": "lenses",
+      "name": "深挖·AI时代知识服务与中介平台：法定信任、独家真值与反去中介化",
+      "path": "questions/lenses/ai_knowledge_intermediary_deep.json",
+      "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。",
       "question_count": 5
     }
   ]

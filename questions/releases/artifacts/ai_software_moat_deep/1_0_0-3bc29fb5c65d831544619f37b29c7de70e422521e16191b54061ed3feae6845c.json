@@ -1,0 +1,135 @@
+{
+  "version": "1.0.0",
+  "module_id": "ai_software_moat_deep",
+  "kind": "lenses",
+  "name": "深挖·AI时代企业软件：铁轨卡位、去席位定价与反Agent绕开",
+  "applies_when": "当公司属于企业级软件、SaaS、网络安全、数据/云底座或垂直 AI 应用（software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或由研究者手动启用）时追加，按高盛/大摩 AI 软件框架深度核验 System of Record/底层铁轨卡位 vs 被动数据仓库、去席位化转用量/成果计费、安全税与强敌胜出壁垒、AI 真实付费 ARR 与推理成本毛利影响，以及扣 SBC 后真 FCF 与 PEG/PSG 估值匹配。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或研究者显式启用 AI 软件深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.10.0",
+  "questions": [
+    {
+      "id": "AISOFT_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "底层铁轨 / 记录系统（System of Record）执行权威 vs 被动数据仓库（反 AI Agent 绕开）：按高盛 AI 软件框架，公司是掌控企业核心交易执行、权限审批、数据管道、网络边缘或安全护栏的必经底层铁轨（外部 AI 智能体无论谁赢都必须调用其 API 与安全网关，越普及调用量越大），还是停留在前端表单、浅层协作或被动数据存储的“薄 UI 工具”，正被外部 AI 智能体（Agentic AI）或客户用 AI 编程（Vibe Coding）自建工具直接绕开？",
+      "evidence": [
+        "产品在客户核心业务中的不可绕开程度（System of Record / 底层安全与数据铁轨 vs 轻量 UI/边缘展示层）",
+        "AI 智能体普及后，平台 API 调用量、数据吞吐量或安全端点/策略校验频次的真实同比变化",
+        "客户采用通用大模型或内部 Vibe Coding 自建工具替代该软件的实际案例或流失率（GRR）变动",
+        "跨系统深度编排能力（Workflow Orchestrator）与法规审计日志锁定深度"
+      ],
+      "anchors": {
+        "1": "本质为浅层 UI/表单/通用内容包装或可轻易自建的薄工具，正被外部 AI 智能体或基础大模型直接绕开与替代",
+        "5": "具备一定历史数据沉淀与迁移阻力，但核心价值面临沦为“被动后台数据库”、交互与增值溢价被外部智能体剥离的风险",
+        "10": "绝对不可绕开的 AI 时代核心底层铁轨、安全护栏或 System of Record 编排中枢，AI 智能体越普及，调用频次与锁定越深"
+      },
+      "metric_id": "score.aisoft_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOFT_02",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "去席位化商业模式跃迁：按人头（Seat）通缩风险 vs 按用量/智能体成果（Consumption / Work Unit）跨界收割人力预算：当 AI 让客户 50 名员工完成过去 200 人的工作时，公司计费模式是高度暴露于“人头缩减导致的席位通缩（Seat Compression）”，还是已实质跑通按 Token/算力/数据用量、交易额、安全负载或“AI 智能体工作单元（Agentic Work Unit / Outcome）”收费，成功从 IT 软件预算跨界切入 10 倍体量的企业劳动力预算（Digital Labor）？",
+      "evidence": [
+        "收入结构中传统纯按人头席位（Per-seat）占比 vs 用量计费（Consumption）/ 交易抽成 / 成果单元计费占比",
+        "大客户裁员或精简客服/运营/研发人头时，公司在续约周期的净收入留存率（NDR/NRR）是下滑还是逆势扩张",
+        "AI 新计费单元（如 Agentic credits、任务解决量、算力/数据消耗量）的已披露真实收入占比与增速",
+        "单客户平均合同额（ACV）在导入 AI 后的净变动方向（提价增收 vs 降价保席位）"
+      ],
+      "anchors": {
+        "1": "高度依赖纯人头席位收费（如客服、基础协作、轻量 CRM/设计席位），客户用 AI 减员已直接造成续约缩席位与 NDR 下滑",
+        "5": "仍以传统席位为主但正尝试推出混合用量/AI 附加包，尚未证明增量用量足以完全对冲中期席位压缩压力",
+        "10": "原生或已成功转型为按用量/数据负载/安全流量/智能体成果计费，AI 自动化程度越高客户账单越大，成功切入企业人力预算"
+      },
+      "metric_id": "score.aisoft_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOFT_03",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "专有数据壁垒、刚性安全/治理税与强敌涌入胜出能力（能赢、不能输）：公司是否拥有通用大模型无法合法爬取的独家运行/遥测/工业/合规数据飞轮，或向 AI 时代征收刚性“安全税 / 观测税 / 治理税”？面对微软、谷歌、AWS 免费捆绑，以及 Anthropic/OpenAI 和 AI 原生初创公司的正面跨界进攻，公司近 2 年能否守住份额与定价权并持续打赢竞争？",
+      "evidence": [
+        "专有不可爬取数据规模（全网威胁遥测、工业/EDA 物理内核、企业专有知识图谱、合规审计数据）与网络正反馈效应",
+        "面对云巨头免费捆绑（如 Microsoft Copilot/Security）或 AI 原生独角兽进攻时的真实中标率、份额与续费率记录",
+        "切换供应商带来的安全合规风险、停机损失与开发者/客户生态锁定壁垒",
+        "核心细分赛道的市占率排名与行业定价权实证"
+      ],
+      "anchors": {
+        "1": "无专有数据或安全法规壁垒，面对基础大模型免费集成、云巨头捆绑或 AI 原生新贵降维打击时节节败退",
+        "5": "具备一定垂直客户粘性，但正面临云巨头生态挤压或 AI 原生竞品分流，守成需持续加大销售或降价投入",
+        "10": "手握独家不可复制数据飞轮或 AI 时代刚性安全/算力/工业内核税，强敌与大厂捆绑进入后仍持续扩大份额并赢家通吃"
+      },
+      "metric_id": "score.aisoft_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOFT_04",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI 商业化真实财务兑现与推理成本毛利检验（反 AI-Washing 伪概念）：剔除免费赠送 Copilot 功能和公关口径后，公司 AI 模块/平台是否已在财报中转化为可核验的独立付费 ARR、加速的 RPO/剩余履约义务与营收再加速？同时，高昂的 AI 模型推理与 GPU 算力成本是否正在侵蚀软件传统 75–85% 的高毛利率？",
+      "evidence": [
+        "财报披露的 AI 专属付费 ARR、AI 模块客户渗透率与 RPO/cRPO 订单增速加速证据",
+        "近 4–8 个季度 Non-GAAP 与 GAAP 毛利率变化（验证 AI 推理成本对毛利率是拖累还是通过提价/模型路由完美消化）",
+        "AI 带来的是净新增预算（Net-new ARR），还是仅作为免费保留功能以防止老客流失的防御性成本",
+        "内部使用 AI 编程与客服降本后，研发/运营费用率与经营利润率的实质改善"
+      ],
+      "anchors": {
+        "1": "全靠发布会讲 AI 故事，财报 RPO 与营收持续减速，AI 仅作为免费防流失成本且显著拉低毛利率",
+        "5": "已推出付费 AI 模块并有早期客户采用，但整体营收占比仍小（<5%），尚未扭转主业减速或验证大规模变现弹性",
+        "10": "AI 商业化已形成确凿的财报增速拐点（独立 AI ARR 与 RPO 强劲加速），且毛利率稳健守住高位、经营杠杆大幅释放"
+      },
+      "metric_id": "score.aisoft_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOFT_05",
+      "dimension": "valuation",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "未来 5 年高营收增速、扣 SBC 真自由现金流能力与增速匹配估值（PEG/PSG 赔率）：未来 5 年公司是否具备高确定性的高速营收增长通道（如 15–30%+ CAGR，区别于 5–9% 慢增长传统软件）？在严格扣除股权激励（SBC）真实摊薄后，是否已具备或清晰可见强劲的 GAAP 盈利与自由现金流创造力？经历“SaaSpocalypse”估值重构后，当前 Forward PE/PEG 或 EV/NTM-Sales 相对未来 5 年增速（PSG）是否真正具备高性价比？",
+      "evidence": [
+        "基于 RPO/ACV/用量扩张测算的未来 3–5 年合理营收复合增速（CAGR）",
+        "GAAP 营业利润率、自由现金流利润率及 SBC 占营收比重（剔除靠发股票堆出来的虚假 FCF）",
+        "当前 Forward PE/PEG（含 SBC 口径）或 EV/NTM-Sales 除以未来 5 年营收增速（PSG）与历史及跨市场可比估值",
+        "市场是否因对“AI 毁灭软件”的一刀切恐慌，对真正受益或免疫的核心铁轨标的给出了罕见错杀折价"
+      ],
+      "anchors": {
+        "1": "未来 5 年增速滑向个位数或靠巨额 SBC 掩盖真实亏损，或当前估值极度泡沫化（如 >15–20x EV/Sales 且增速不匹配）",
+        "5": "基本面稳健或卡位优秀，但要么属于 6–11% 稳态慢增长，要么好故事已完全体现在 40–70x PE / 15x+ PS 中缺乏安全边际",
+        "10": "兼具 15–30%+ 未来 5 年高营收增速、高毛利与扣 SBC 后强劲真 FCF 造血能力，且当前 PEG/PSG 明显低估或遭情绪错杀，赔率极佳"
+      },
+      "metric_id": "score.aisoft_05",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}
