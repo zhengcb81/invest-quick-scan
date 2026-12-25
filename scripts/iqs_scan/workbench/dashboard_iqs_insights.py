@@ -84,6 +84,8 @@ LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
     "workflow_lockin_deep": ("深挖·工作流锁定", "archetype"),
     "cycle_clearing_deep": ("周期出清/反颠覆", "reversal"),
     "turnaround_viability_deep": ("困境真伪/反颠覆", "reversal"),
+    "aidd_discovery_platform_deep": ("AI制药干湿闭环", "subtype"),
+    "aidd_enablers_manufacturing_deep": ("AIDD卖水人/咽喉", "subtype"),
 }
 _REVERSAL_STATUS_FILTER_VALUES = frozenset({"any", "eligible", "premature", "blocked"})
 _REVERSAL_TRIGGER_MODULES = frozenset({
@@ -225,6 +227,8 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "exchange_data_infra_deep",
     "cycle_clearing_deep",
     "turnaround_viability_deep",
+    "aidd_discovery_platform_deep",
+    "aidd_enablers_manufacturing_deep",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {

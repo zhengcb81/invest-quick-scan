@@ -1,0 +1,2776 @@
+{
+  "schema_version": "iqs-red-green-cohort/1",
+  "dataset_version": "1.0.0",
+  "description": "18-company cross-market (CN/HK/US 3v3 each, ZERO duplicate tickers) AIDD Full Value-Chain Red/Green Adversarial Benchmark for invest-quick-scan v3.8.0+: tests wet-lab picks & shovels (Danaher, Thermo Fisher, Veeva, WuXi XDC, Morimatsu, Hansoh, WuXi AppTec, Sunresin, ACRO) against AI-hype/Biobucks/foundry/FTE-CRO/windfall-cliff traps (Exscientia, Ginkgo, 23andMe, Viva Biotech, Frontage, Yidu Tech, Medicilon, HitGen, Porton).",
+  "design_rules": [
+    "Point-in-time strictness: as_of is always strictly BEFORE the subsequent rally or collapse.",
+    "Anti-leakage: live prompt preparation NEVER includes group, category, mirror_pair, subsequent_outcome, or reference_scores.",
+    "Full-chain AIDD coverage: tests ALL 6 AIDD subtypes and BOTH v3.8.0 lenses (aidd_discovery_platform_deep & aidd_enablers_manufacturing_deep).",
+    "Trap taxonomy coverage: Biobucks clinical dropout (EXAI), negative unit-econ foundry (DNA), consumer-data-to-drug illusion (ME), EFS debt blowup (Viva), early-CRO roll-up (Frontage), project-IT AI wrapper (Yidu), low-barrier FTE CRO deflation (Medicilon), early DEL+AI hype (HitGen), and one-off windfall CapEx cliff (Porton)."
+  ],
+  "companies": [
+    {
+      "entity_id": "US_AIDD_G01_DHR",
+      "group": "green",
+      "track": "aidd",
+      "name": "丹纳赫",
+      "english_name": "Danaher Corporation",
+      "ticker": "DHR",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2018-06-30",
+      "category": "aidd_tools_automation_compounder",
+      "mirror_pair": "US_AIDD_R01_EXAI",
+      "historical_thesis_at_as_of": "DBS运营纪律+Beckman自动化湿实验室+SCIEX质谱+Pall生物过滤，高频耗材服务收入占比超70%，穿越药企研发周期稳定复利。",
+      "subsequent_outcome": "2018–2024含分拆累计涨幅>3x，全球生命科学自动化与生物工艺卖水人核心标杆。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "medtech"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border",
+          "acquisitive"
+        ],
+        "business_subtype": "life_science_tools",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "丹纳赫 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g01_dhr/operating",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G01_DHR",
+                "claim": "US_AIDD_G01_DHR operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "丹纳赫 lifecycle stage at 2018-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g01_dhr/mature",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G01_DHR",
+                "claim": "US_AIDD_G01_DHR mature"
+              }
+            ]
+          },
+          {
+            "module_id": "medtech",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "丹纳赫 primary industry: medtech",
+            "sources": [
+              {
+                "title": "Historical public filing (medtech)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g01_dhr/medtech",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G01_DHR",
+                "claim": "US_AIDD_G01_DHR medtech"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g01_dhr/cross_border",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G01_DHR",
+                "claim": "US_AIDD_G01_DHR cross_border"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g01_dhr/acquisitive",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G01_DHR",
+                "claim": "US_AIDD_G01_DHR acquisitive"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 9,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 6,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 7,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_03": 9,
+          "ARCH_02": 8
+        },
+        "lenses": {
+          "AIDDENAB_01": 9,
+          "AIDDENAB_02": 9,
+          "AIDDENAB_03": 9,
+          "RAZOR_01": 9,
+          "RAZOR_02": 9,
+          "RAZOR_03": 9,
+          "CRITPART_01": 8,
+          "CRITPART_02": 8,
+          "CRITPART_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 9,
+          "GLOBALEX_03": 8
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_10": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "US_AIDD_G02_TMO",
+      "group": "green",
+      "track": "aidd",
+      "name": "赛默飞世尔",
+      "english_name": "Thermo Fisher Scientific",
+      "ticker": "TMO",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2018-06-30",
+      "category": "aidd_tools_scale_platform",
+      "mirror_pair": "US_AIDD_R02_DNA",
+      "historical_thesis_at_as_of": "全球生命科学第一巨头，冷冻电镜/Orbitrap质谱/实验室耗材与Patheon CDMO一站式锁定头部MNC，经常性收入占比超75%。",
+      "subsequent_outcome": "2018–2024累计涨幅>2.8x，持续受益全球创新药与AI湿实验扩容的顶级卖水人。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "medtech"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border",
+          "acquisitive"
+        ],
+        "business_subtype": "life_science_tools",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "赛默飞世尔 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g02_tmo/operating",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G02_TMO",
+                "claim": "US_AIDD_G02_TMO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "赛默飞世尔 lifecycle stage at 2018-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g02_tmo/mature",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G02_TMO",
+                "claim": "US_AIDD_G02_TMO mature"
+              }
+            ]
+          },
+          {
+            "module_id": "medtech",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "赛默飞世尔 primary industry: medtech",
+            "sources": [
+              {
+                "title": "Historical public filing (medtech)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g02_tmo/medtech",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G02_TMO",
+                "claim": "US_AIDD_G02_TMO medtech"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g02_tmo/cross_border",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G02_TMO",
+                "claim": "US_AIDD_G02_TMO cross_border"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g02_tmo/acquisitive",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G02_TMO",
+                "claim": "US_AIDD_G02_TMO acquisitive"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 9,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "IQS_16": 8,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 7,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_03": 9,
+          "ARCH_05": 8
+        },
+        "lenses": {
+          "AIDDENAB_01": 9,
+          "AIDDENAB_02": 9,
+          "AIDDENAB_03": 9,
+          "RAZOR_01": 9,
+          "RAZOR_02": 9,
+          "RAZOR_03": 9,
+          "SCALESHR_01": 8,
+          "SCALESHR_02": 8,
+          "SCALESHR_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 9,
+          "GLOBALEX_03": 8,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 8
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_10": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "US_AIDD_G03_VEEV",
+      "group": "green",
+      "track": "aidd",
+      "name": "Veeva Systems",
+      "english_name": "Veeva Systems",
+      "ticker": "VEEV",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2018-06-30",
+      "category": "aidd_clinical_data_os_lockin",
+      "mirror_pair": "US_AIDD_R03_ME",
+      "historical_thesis_at_as_of": "生命科学云Vault临床数据/法规申报/商业CRM绝对System of Record，深度嵌入超80%全球Top20 MNC，零负债超高FCF利润率。",
+      "subsequent_outcome": "2018–2025营收与自由现金流持续复利翻数倍，股价累计涨幅>3x，生命科学软件锁定典范。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "bio_ai_platform",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Veeva Systems company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g03_veev/operating",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G03_VEEV",
+                "claim": "US_AIDD_G03_VEEV operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "Veeva Systems lifecycle stage at 2018-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g03_veev/scaling",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G03_VEEV",
+                "claim": "US_AIDD_G03_VEEV scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "Veeva Systems primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g03_veev/software",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G03_VEEV",
+                "claim": "US_AIDD_G03_VEEV software"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_aidd_g03_veev/cross_border",
+                "published_at": "2018-06-30",
+                "entity_id": "US_AIDD_G03_VEEV",
+                "claim": "US_AIDD_G03_VEEV cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "IQS_16": 10,
+          "IQS_17": 9,
+          "IQS_18": 9,
+          "IQS_19": 9,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 6,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 7,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_07": 10
+        },
+        "lenses": {
+          "AIDDDISC_01": 8,
+          "AIDDDISC_02": 9,
+          "AIDDDISC_03": 9,
+          "WORKFLOW_01": 10,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 9,
+          "GLOBALEX_03": 9
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_19": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "US_AIDD_R01_EXAI",
+      "group": "red",
+      "track": "aidd",
+      "name": "Exscientia",
+      "english_name": "Exscientia plc",
+      "ticker": "EXAI",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2021-12-31",
+      "category": "aidd_biobucks_clinical_dropout",
+      "mirror_pair": "US_AIDD_G01_DHR",
+      "historical_thesis_at_as_of": "2021年IPO峰值市值超30亿美元，主打AI率先推进临床分子及与BMS/赛诺菲大额Biobucks框架协议，但真实首付极低、零临床II/III期验证且巨额烧钱。",
+      "subsequent_outcome": "核心AI管线EXS-21546等多项临床终止+CEO离职，股价暴跌超80%，2024年11月折价换股并入Recursion退市。",
+      "routing_profile": {
+        "company_type": "pre_revenue",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "validation",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "recent_listing"
+        ],
+        "business_subtype": "aidd_biotech",
+        "verified_facts": [
+          {
+            "module_id": "pre_revenue",
+            "confidence": "high",
+            "evidence_type": "pre_revenue_economics",
+            "rationale": "Exscientia company type: pre_revenue",
+            "sources": [
+              {
+                "title": "Historical public filing (pre_revenue)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r01_exai/pre_revenue",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R01_EXAI",
+                "claim": "US_AIDD_R01_EXAI pre_revenue"
+              }
+            ]
+          },
+          {
+            "module_id": "validation",
+            "confidence": "high",
+            "evidence_type": "lifecycle_validation",
+            "rationale": "Exscientia lifecycle stage at 2021-12-31: validation",
+            "sources": [
+              {
+                "title": "Historical public filing (validation)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r01_exai/validation",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R01_EXAI",
+                "claim": "US_AIDD_R01_EXAI validation"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "Exscientia primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r01_exai/healthcare",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R01_EXAI",
+                "claim": "US_AIDD_R01_EXAI healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "recent_listing",
+            "confidence": "high",
+            "evidence_type": "exposure_recent_listing",
+            "rationale": "Attribute overlay: recent_listing",
+            "sources": [
+              {
+                "title": "Historical public filing (recent_listing)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r01_exai/recent_listing",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R01_EXAI",
+                "claim": "US_AIDD_R01_EXAI recent_listing"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "PRE_REVENUE_02": 3,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "PRE_REVENUE_04": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 2,
+          "PRE_REVENUE_03": 2,
+          "IQS_12": 6,
+          "IQS_13": 4,
+          "PRE_REVENUE_05": 3,
+          "IQS_15": 4,
+          "PRE_REVENUE_01": 5,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "PRE_REVENUE_06": 2,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDDISC_01": 4,
+          "AIDDDISC_02": 2,
+          "AIDDDISC_03": 2,
+          "PHARMA_01": 3,
+          "PHARMA_02": 3,
+          "PHARMA_03": 3
+        },
+        "trends": {
+          "IQS_10": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "US_AIDD_R02_DNA",
+      "group": "red",
+      "track": "aidd",
+      "name": "Ginkgo Bioworks",
+      "english_name": "Ginkgo Bioworks Holdings",
+      "ticker": "DNA",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2021-12-31",
+      "category": "aidd_foundry_negative_unit_econ",
+      "mirror_pair": "US_AIDD_G02_TMO",
+      "historical_thesis_at_as_of": "2021年SPAC上市市值超150亿美元，标榜“生物学AWS/自动化AI细胞代工厂”，但大量收入来自关联孵化体股权换服务与新冠检测，核心Foundry单位经济严重亏损。",
+      "subsequent_outcome": "2022–2025核心细胞工程商业收率证伪、巨额亏损裁员并40合1合股，市值从高点暴跌超98%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "commercialization",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "recent_listing"
+        ],
+        "business_subtype": "aidd_biotech",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Ginkgo Bioworks company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r02_dna/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R02_DNA",
+                "claim": "US_AIDD_R02_DNA operating"
+              }
+            ]
+          },
+          {
+            "module_id": "commercialization",
+            "confidence": "high",
+            "evidence_type": "lifecycle_commercialization",
+            "rationale": "Ginkgo Bioworks lifecycle stage at 2021-12-31: commercialization",
+            "sources": [
+              {
+                "title": "Historical public filing (commercialization)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r02_dna/commercialization",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R02_DNA",
+                "claim": "US_AIDD_R02_DNA commercialization"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "Ginkgo Bioworks primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r02_dna/healthcare",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R02_DNA",
+                "claim": "US_AIDD_R02_DNA healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "recent_listing",
+            "confidence": "high",
+            "evidence_type": "exposure_recent_listing",
+            "rationale": "Attribute overlay: recent_listing",
+            "sources": [
+              {
+                "title": "Historical public filing (recent_listing)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r02_dna/recent_listing",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R02_DNA",
+                "claim": "US_AIDD_R02_DNA recent_listing"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 3,
+          "OPERATING_02": 2,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 2,
+          "IQS_08": 3,
+          "IQS_09": 2,
+          "IQS_10": 1,
+          "OPERATING_01": 2,
+          "IQS_12": 3,
+          "IQS_13": 3,
+          "IQS_14": 2,
+          "IQS_15": 3,
+          "IQS_16": 5,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 1,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 1,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDDISC_01": 3,
+          "AIDDDISC_02": 2,
+          "AIDDDISC_03": 1,
+          "PHARMA_01": 2,
+          "PHARMA_02": 2,
+          "PHARMA_03": 2,
+          "ACCTFLAG_01": 3,
+          "ACCTFLAG_02": 2,
+          "ACCTFLAG_03": 3,
+          "GOVFLAG_01": 3,
+          "GOVFLAG_02": 4,
+          "GOVFLAG_03": 3
+        },
+        "trends": {
+          "IQS_10": "deteriorating",
+          "IQS_12": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "US_AIDD_R03_ME",
+      "group": "red",
+      "track": "aidd",
+      "name": "23andMe",
+      "english_name": "23andMe Holding Co.",
+      "ticker": "ME",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2021-12-31",
+      "category": "aidd_genomic_data_illusion",
+      "mirror_pair": "US_AIDD_G03_VEEV",
+      "historical_thesis_at_as_of": "2021年SPAC估值35亿美元，宣称千万级消费基因数据库+GSK合作可孵化重磅AI新药，但检测盒一次性复购差、数据缺乏临床纵深且药物研发持续巨亏。",
+      "subsequent_outcome": "千万消费基因数据未能转化商业化药物，叠加数据泄露与董事会辞职，股价归零超99%并于2025年破产退市。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "commercialization",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "recent_listing"
+        ],
+        "business_subtype": "aidd_biotech",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "23andMe company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r03_me/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R03_ME",
+                "claim": "US_AIDD_R03_ME operating"
+              }
+            ]
+          },
+          {
+            "module_id": "commercialization",
+            "confidence": "high",
+            "evidence_type": "lifecycle_commercialization",
+            "rationale": "23andMe lifecycle stage at 2021-12-31: commercialization",
+            "sources": [
+              {
+                "title": "Historical public filing (commercialization)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r03_me/commercialization",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R03_ME",
+                "claim": "US_AIDD_R03_ME commercialization"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "23andMe primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r03_me/healthcare",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R03_ME",
+                "claim": "US_AIDD_R03_ME healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "recent_listing",
+            "confidence": "high",
+            "evidence_type": "exposure_recent_listing",
+            "rationale": "Attribute overlay: recent_listing",
+            "sources": [
+              {
+                "title": "Historical public filing (recent_listing)",
+                "url": "https://example.invalid/benchmarks/us_aidd_r03_me/recent_listing",
+                "published_at": "2021-12-31",
+                "entity_id": "US_AIDD_R03_ME",
+                "claim": "US_AIDD_R03_ME recent_listing"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 2,
+          "OPERATING_02": 3,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 2,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 2,
+          "OPERATING_01": 2,
+          "IQS_12": 6,
+          "IQS_13": 3,
+          "IQS_14": 2,
+          "IQS_15": 4,
+          "IQS_16": 4,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 2,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDDISC_01": 3,
+          "AIDDDISC_02": 2,
+          "AIDDDISC_03": 2,
+          "PHARMA_01": 3,
+          "PHARMA_02": 2,
+          "PHARMA_03": 2,
+          "GOVFLAG_01": 4,
+          "GOVFLAG_02": 4,
+          "GOVFLAG_03": 3,
+          "SOLVENCY_01": 4,
+          "SOLVENCY_02": 3,
+          "SOLVENCY_03": 3
+        },
+        "trends": {
+          "IQS_10": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "HK_AIDD_G01_WUXIXDC",
+      "group": "green",
+      "track": "aidd",
+      "name": "药明合联",
+      "english_name": "WuXi XDC Cayman",
+      "ticker": "02268",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2024-06-30",
+      "category": "aidd_adc_cdmo_chokepoint",
+      "mirror_pair": "HK_AIDD_R01_VIVA",
+      "historical_thesis_at_as_of": "全球ADC/XDC生物偶联药纯正CRDMO绝对第一，手握超150个综合项目，直接卡位AI+抗体偶联爆发的物理工艺咽喉，净现金充沛且净利率超30%。",
+      "subsequent_outcome": "2024H2–2026在手订单与净利润持续高速兑现，股价自2024年中低点大涨超2–3倍，港股AIDD卖水人顶级赢家。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border",
+          "recent_listing"
+        ],
+        "business_subtype": "aidd_cdmo_cro",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "药明合联 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g01_wuxixdc/operating",
+                "published_at": "2024-06-30",
+                "entity_id": "HK_AIDD_G01_WUXIXDC",
+                "claim": "HK_AIDD_G01_WUXIXDC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "药明合联 lifecycle stage at 2024-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g01_wuxixdc/scaling",
+                "published_at": "2024-06-30",
+                "entity_id": "HK_AIDD_G01_WUXIXDC",
+                "claim": "HK_AIDD_G01_WUXIXDC scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "药明合联 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g01_wuxixdc/healthcare",
+                "published_at": "2024-06-30",
+                "entity_id": "HK_AIDD_G01_WUXIXDC",
+                "claim": "HK_AIDD_G01_WUXIXDC healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g01_wuxixdc/cross_border",
+                "published_at": "2024-06-30",
+                "entity_id": "HK_AIDD_G01_WUXIXDC",
+                "claim": "HK_AIDD_G01_WUXIXDC cross_border"
+              }
+            ]
+          },
+          {
+            "module_id": "recent_listing",
+            "confidence": "high",
+            "evidence_type": "exposure_recent_listing",
+            "rationale": "Attribute overlay: recent_listing",
+            "sources": [
+              {
+                "title": "Historical public filing (recent_listing)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g01_wuxixdc/recent_listing",
+                "published_at": "2024-06-30",
+                "entity_id": "HK_AIDD_G01_WUXIXDC",
+                "claim": "HK_AIDD_G01_WUXIXDC recent_listing"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 8,
+          "IQS_13": 7,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 9,
+          "IQS_20": 9,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 9,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_02": 8,
+          "ARCH_07": 8
+        },
+        "lenses": {
+          "AIDDENAB_01": 9,
+          "AIDDENAB_02": 9,
+          "AIDDENAB_03": 8,
+          "HCSVC_01": 9,
+          "HCSVC_02": 9,
+          "HCSVC_03": 8,
+          "CRITPART_01": 8,
+          "CRITPART_02": 8,
+          "CRITPART_03": 8,
+          "WORKFLOW_01": 8,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 8,
+          "GLOBALEX_03": 7,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 7
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_19": "improving",
+          "EXP_02": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "HK_AIDD_G02_MORIMATSU",
+      "group": "green",
+      "track": "aidd",
+      "name": "森松国际",
+      "english_name": "Morimatsu International",
+      "ticker": "02155",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-12-31",
+      "category": "aidd_biopharma_equipment_global",
+      "mirror_pair": "HK_AIDD_R02_FRONTAGE",
+      "historical_thesis_at_as_of": "高壁垒生物制药不锈钢反应器与模块化工厂全球核心供应商，服务礼来/诺和诺德/辉瑞等头部MNC，海外订单饱满且估值仅10–12x PE、净现金充沛。",
+      "subsequent_outcome": "穿越2022–2025国内Biotech资本寒冬，借全球MNC生物药与GLP-1扩产实现营收与利润稳健复利增长。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "industrial"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "pharma_automation",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "森松国际 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g02_morimatsu/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIDD_G02_MORIMATSU",
+                "claim": "HK_AIDD_G02_MORIMATSU operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "森松国际 lifecycle stage at 2021-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g02_morimatsu/scaling",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIDD_G02_MORIMATSU",
+                "claim": "HK_AIDD_G02_MORIMATSU scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "industrial",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "森松国际 primary industry: industrial",
+            "sources": [
+              {
+                "title": "Historical public filing (industrial)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g02_morimatsu/industrial",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIDD_G02_MORIMATSU",
+                "claim": "HK_AIDD_G02_MORIMATSU industrial"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g02_morimatsu/cross_border",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_AIDD_G02_MORIMATSU",
+                "claim": "HK_AIDD_G02_MORIMATSU cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 8,
+          "OPERATING_01": 8,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 7
+        },
+        "arch": {
+          "ARCH_02": 7
+        },
+        "lenses": {
+          "AIDDENAB_01": 8,
+          "AIDDENAB_02": 8,
+          "AIDDENAB_03": 8,
+          "CRITPART_01": 8,
+          "CRITPART_02": 7,
+          "CRITPART_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 8,
+          "GLOBALEX_03": 8,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 8
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_19": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "HK_AIDD_G03_HANSOH",
+      "group": "green",
+      "track": "aidd",
+      "name": "翰森制药",
+      "english_name": "Hansoh Pharmaceutical",
+      "ticker": "03692",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2023-06-30",
+      "category": "aidd_innovative_pharma_bd_proof",
+      "mirror_pair": "HK_AIDD_R03_YIDU",
+      "historical_thesis_at_as_of": "创新药占比突破65%完成仿转创，账面超200亿净现金，ADC与GLP-1自研平台具备高频对头部MNC真首付BD能力，底部估值仅约18x PE。",
+      "subsequent_outcome": "2023H2–2026连续斩获GSK、默沙东、再生元高额不可退还首付BD授权，业绩与股价实现翻倍以上重估。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": "aidd_biotech",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "翰森制药 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g03_hansoh/operating",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIDD_G03_HANSOH",
+                "claim": "HK_AIDD_G03_HANSOH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "翰森制药 lifecycle stage at 2023-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g03_hansoh/mature",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIDD_G03_HANSOH",
+                "claim": "HK_AIDD_G03_HANSOH mature"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "翰森制药 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g03_hansoh/healthcare",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIDD_G03_HANSOH",
+                "claim": "HK_AIDD_G03_HANSOH healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_g03_hansoh/controlled",
+                "published_at": "2023-06-30",
+                "entity_id": "HK_AIDD_G03_HANSOH",
+                "claim": "HK_AIDD_G03_HANSOH controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDDISC_01": 7,
+          "AIDDDISC_02": 9,
+          "AIDDDISC_03": 9,
+          "PHARMA_01": 8,
+          "PHARMA_02": 8,
+          "PHARMA_03": 9,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 8
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_19": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "HK_AIDD_R01_VIVA",
+      "group": "red",
+      "track": "aidd",
+      "name": "维亚生物",
+      "english_name": "Viva Biotech",
+      "ticker": "01873",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-06-30",
+      "category": "aidd_efs_incubation_debt_blowup",
+      "mirror_pair": "HK_AIDD_G01_WUXIXDC",
+      "historical_thesis_at_as_of": "2021年CXO高点超50x PE追捧其SBDD结构药物发现+EFS服务换初创股权模式，同时发大额可转债并购朗华制药，公允价值收益掩盖高波动孵化风险。",
+      "subsequent_outcome": "Biotech融资寒冬致EFS组合大额减值、可转债偿债承压与持续亏损，股价从高点暴跌超85%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "acquisitive"
+        ],
+        "business_subtype": "aidd_cdmo_cro",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "维亚生物 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r01_viva/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R01_VIVA",
+                "claim": "HK_AIDD_R01_VIVA operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "维亚生物 lifecycle stage at 2021-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r01_viva/scaling",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R01_VIVA",
+                "claim": "HK_AIDD_R01_VIVA scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "维亚生物 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r01_viva/healthcare",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R01_VIVA",
+                "claim": "HK_AIDD_R01_VIVA healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r01_viva/acquisitive",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R01_VIVA",
+                "claim": "HK_AIDD_R01_VIVA acquisitive"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 3,
+          "OPERATING_01": 4,
+          "IQS_12": 4,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 4,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 2,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDENAB_01": 3,
+          "AIDDENAB_02": 4,
+          "AIDDENAB_03": 2,
+          "HCSVC_01": 3,
+          "HCSVC_02": 3,
+          "HCSVC_03": 3,
+          "ACCTFLAG_01": 4,
+          "ACCTFLAG_02": 3,
+          "ACCTFLAG_03": 4,
+          "GOVFLAG_01": 4,
+          "GOVFLAG_02": 4,
+          "GOVFLAG_03": 4,
+          "SOLVENCY_01": 3,
+          "SOLVENCY_02": 4,
+          "SOLVENCY_03": 4
+        },
+        "trends": {
+          "IQS_10": "deteriorating",
+          "IQS_16": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "HK_AIDD_R02_FRONTAGE",
+      "group": "red",
+      "track": "aidd",
+      "name": "方达控股",
+      "english_name": "Frontage Holdings",
+      "ticker": "01521",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-06-30",
+      "category": "aidd_roll_up_early_cro_trap",
+      "mirror_pair": "HK_AIDD_G02_MORIMATSU",
+      "historical_thesis_at_as_of": "2021年CXO牛市给予超70x PE高估值，依赖高频小额并购拼凑早期生物分析与DMPK检测，缺乏商业化cGMP生产锁定，商誉高企且毛利承压。",
+      "subsequent_outcome": "海外早期Biotech退潮与同质化竞争令净利润断崖式下滑乃至亏损，股价较2021高点跌超85%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "acquisitive",
+          "cross_border"
+        ],
+        "business_subtype": "aidd_cdmo_cro",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "方达控股 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r02_frontage/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R02_FRONTAGE",
+                "claim": "HK_AIDD_R02_FRONTAGE operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "方达控股 lifecycle stage at 2021-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r02_frontage/scaling",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R02_FRONTAGE",
+                "claim": "HK_AIDD_R02_FRONTAGE scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "方达控股 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r02_frontage/healthcare",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R02_FRONTAGE",
+                "claim": "HK_AIDD_R02_FRONTAGE healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r02_frontage/acquisitive",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R02_FRONTAGE",
+                "claim": "HK_AIDD_R02_FRONTAGE acquisitive"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r02_frontage/cross_border",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R02_FRONTAGE",
+                "claim": "HK_AIDD_R02_FRONTAGE cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 5,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 5,
+          "IQS_16": 6,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 2,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDENAB_01": 3,
+          "AIDDENAB_02": 4,
+          "AIDDENAB_03": 3,
+          "HCSVC_01": 4,
+          "HCSVC_02": 4,
+          "HCSVC_03": 4,
+          "GLOBALEX_01": 4,
+          "GLOBALEX_02": 4,
+          "GLOBALEX_03": 4
+        },
+        "trends": {
+          "IQS_05": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "HK_AIDD_R03_YIDU",
+      "group": "red",
+      "track": "aidd",
+      "name": "医渡科技",
+      "english_name": "Yidu Tech",
+      "ticker": "02158",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-06-30",
+      "category": "aidd_project_it_ai_wrapper_trap",
+      "mirror_pair": "HK_AIDD_G03_HANSOH",
+      "historical_thesis_at_as_of": "2021年上市初期超400亿港币市值主打“医疗AI大数据与临床智能”，实则高度依赖项目制医院/政府信息化交付，毛利率偏低、定制化重且现金流大幅失血。",
+      "subsequent_outcome": "疫情退潮与医院IT预算收紧后营收收缩、持续亏损，股价较2021峰值暴跌超85%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "software"
+        ],
+        "stage": "commercialization",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "recent_listing"
+        ],
+        "business_subtype": "bio_ai_platform",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "医渡科技 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r03_yidu/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R03_YIDU",
+                "claim": "HK_AIDD_R03_YIDU operating"
+              }
+            ]
+          },
+          {
+            "module_id": "commercialization",
+            "confidence": "high",
+            "evidence_type": "lifecycle_commercialization",
+            "rationale": "医渡科技 lifecycle stage at 2021-06-30: commercialization",
+            "sources": [
+              {
+                "title": "Historical public filing (commercialization)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r03_yidu/commercialization",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R03_YIDU",
+                "claim": "HK_AIDD_R03_YIDU commercialization"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "医渡科技 primary industry: software",
+            "sources": [
+              {
+                "title": "Historical public filing (software)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r03_yidu/software",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R03_YIDU",
+                "claim": "HK_AIDD_R03_YIDU software"
+              }
+            ]
+          },
+          {
+            "module_id": "recent_listing",
+            "confidence": "high",
+            "evidence_type": "exposure_recent_listing",
+            "rationale": "Attribute overlay: recent_listing",
+            "sources": [
+              {
+                "title": "Historical public filing (recent_listing)",
+                "url": "https://example.invalid/benchmarks/hk_aidd_r03_yidu/recent_listing",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_AIDD_R03_YIDU",
+                "claim": "HK_AIDD_R03_YIDU recent_listing"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 4,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 3,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 6,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 2,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDDISC_01": 4,
+          "AIDDDISC_02": 3,
+          "AIDDDISC_03": 2
+        },
+        "trends": {
+          "IQS_10": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_AIDD_G01_WUXIAPPTEC",
+      "group": "green",
+      "track": "aidd",
+      "name": "药明康德",
+      "english_name": "WuXi AppTec",
+      "ticker": "603259",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2019-06-30",
+      "category": "aidd_crdmo_tides_scale_winner",
+      "mirror_pair": "CN_AIDD_R01_MEDICILON",
+      "historical_thesis_at_as_of": "全球小分子与TIDES多肽寡核苷酸一体化CRDMO霸主，深度绑定Top20 MNC漏斗，高ROE与充沛经营现金流构建全球研发生产绝对效率优势。",
+      "subsequent_outcome": "2019–2025营收增长约4倍、TIDES多肽业务爆发，穿越地缘扰动维持高FCF与跨周期复利回报。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "aidd_cdmo_cro",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "药明康德 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g01_wuxiapptec/operating",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_AIDD_G01_WUXIAPPTEC",
+                "claim": "CN_AIDD_G01_WUXIAPPTEC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "药明康德 lifecycle stage at 2019-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g01_wuxiapptec/scaling",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_AIDD_G01_WUXIAPPTEC",
+                "claim": "CN_AIDD_G01_WUXIAPPTEC scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "药明康德 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g01_wuxiapptec/healthcare",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_AIDD_G01_WUXIAPPTEC",
+                "claim": "CN_AIDD_G01_WUXIAPPTEC healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g01_wuxiapptec/cross_border",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_AIDD_G01_WUXIAPPTEC",
+                "claim": "CN_AIDD_G01_WUXIAPPTEC cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 8,
+          "IQS_13": 7,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 9,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 6,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 9,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_05": 9,
+          "ARCH_07": 8
+        },
+        "lenses": {
+          "AIDDENAB_01": 9,
+          "AIDDENAB_02": 9,
+          "AIDDENAB_03": 8,
+          "HCSVC_01": 9,
+          "HCSVC_02": 9,
+          "HCSVC_03": 8,
+          "SCALESHR_01": 9,
+          "SCALESHR_02": 8,
+          "SCALESHR_03": 9,
+          "WORKFLOW_01": 8,
+          "WORKFLOW_02": 9,
+          "WORKFLOW_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 8,
+          "GLOBALEX_03": 7
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_19": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "CN_AIDD_G02_SUNRESIN",
+      "group": "green",
+      "track": "aidd",
+      "name": "蓝晓科技",
+      "english_name": "Sunresin New Materials",
+      "ticker": "300487",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2020-06-30",
+      "category": "aidd_resin_peptide_chokepoint",
+      "mirror_pair": "CN_AIDD_R02_HITGEN",
+      "historical_thesis_at_as_of": "高壁垒吸附分离特种树脂平台切入生命科学纯化与GLP-1固相多肽合成载体树脂，毛利率超45%，获全球大药企认证且现金流稳健。",
+      "subsequent_outcome": "2020–2025多肽固相合成载体树脂乘GLP-1爆发叠加海外放量，含息股价累计涨幅>3–4x。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "materials"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "bio_consumables_excipients",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "蓝晓科技 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g02_sunresin/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_AIDD_G02_SUNRESIN",
+                "claim": "CN_AIDD_G02_SUNRESIN operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "蓝晓科技 lifecycle stage at 2020-06-30: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g02_sunresin/scaling",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_AIDD_G02_SUNRESIN",
+                "claim": "CN_AIDD_G02_SUNRESIN scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "materials",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "蓝晓科技 primary industry: materials",
+            "sources": [
+              {
+                "title": "Historical public filing (materials)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g02_sunresin/materials",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_AIDD_G02_SUNRESIN",
+                "claim": "CN_AIDD_G02_SUNRESIN materials"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g02_sunresin/cross_border",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_AIDD_G02_SUNRESIN",
+                "claim": "CN_AIDD_G02_SUNRESIN cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 9,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_02": 9,
+          "ARCH_03": 8
+        },
+        "lenses": {
+          "AIDDENAB_01": 9,
+          "AIDDENAB_02": 9,
+          "AIDDENAB_03": 9,
+          "CRITPART_01": 9,
+          "CRITPART_02": 8,
+          "CRITPART_03": 9,
+          "RAZOR_01": 8,
+          "RAZOR_02": 8,
+          "RAZOR_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 8,
+          "GLOBALEX_03": 8,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 8
+        },
+        "trends": {
+          "IQS_05": "improving",
+          "IQS_19": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "CN_AIDD_G03_ACRO",
+      "group": "green",
+      "track": "aidd",
+      "name": "百普赛斯",
+      "english_name": "ACROBiosystems",
+      "ticker": "301080",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2023-12-31",
+      "category": "aidd_wetlab_recombinant_protein",
+      "mirror_pair": "CN_AIDD_R03_PORTON",
+      "historical_thesis_at_as_of": "超高毛利(>90%)重组靶点蛋白龙头，超60%收入来自海外MNC与AI药企湿实验高频采购，剔除新冠后主业稳健成长且坐拥巨额净现金。",
+      "subsequent_outcome": "2024–2026海外常规重组蛋白及ADC/CGT湿实验试剂持续稳健增长，盈利与现金流大幅跑赢国内内卷试剂同行。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "medtech"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": "life_science_tools",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "百普赛斯 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g03_acro/operating",
+                "published_at": "2023-12-31",
+                "entity_id": "CN_AIDD_G03_ACRO",
+                "claim": "CN_AIDD_G03_ACRO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "百普赛斯 lifecycle stage at 2023-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g03_acro/scaling",
+                "published_at": "2023-12-31",
+                "entity_id": "CN_AIDD_G03_ACRO",
+                "claim": "CN_AIDD_G03_ACRO scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "medtech",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "百普赛斯 primary industry: medtech",
+            "sources": [
+              {
+                "title": "Historical public filing (medtech)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g03_acro/medtech",
+                "published_at": "2023-12-31",
+                "entity_id": "CN_AIDD_G03_ACRO",
+                "claim": "CN_AIDD_G03_ACRO medtech"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_g03_acro/cross_border",
+                "published_at": "2023-12-31",
+                "entity_id": "CN_AIDD_G03_ACRO",
+                "claim": "CN_AIDD_G03_ACRO cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 10,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 7
+        },
+        "arch": {
+          "ARCH_03": 8,
+          "ARCH_02": 8
+        },
+        "lenses": {
+          "AIDDENAB_01": 9,
+          "AIDDENAB_02": 8,
+          "AIDDENAB_03": 8,
+          "RAZOR_01": 8,
+          "RAZOR_02": 8,
+          "RAZOR_03": 9,
+          "CRITPART_01": 8,
+          "CRITPART_02": 8,
+          "CRITPART_03": 8,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 8,
+          "GLOBALEX_03": 8,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 8
+        },
+        "trends": {
+          "IQS_19": "improving",
+          "EXP_02": "improving"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 0,
+        "sw_multi_q_improving": 3
+      }
+    },
+    {
+      "entity_id": "CN_AIDD_R01_MEDICILON",
+      "group": "red",
+      "track": "aidd",
+      "name": "美迪西",
+      "english_name": "Shanghai Medicilon",
+      "ticker": "688202",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2021-12-31",
+      "category": "aidd_low_barrier_fte_cro_deflation",
+      "mirror_pair": "CN_AIDD_G01_WUXIAPPTEC",
+      "historical_thesis_at_as_of": "2021年底市值超400亿元(>80x PE)，核心为国内低壁垒临床前手工FTE化学与常规安评外包，缺乏商业化CDMO锁定且大举扩建实验室产能。",
+      "subsequent_outcome": "国内Biotech寒冬+临床前产能过剩与价格战叠加上游AI提效压缩人力单价，2023–2025连续大亏，股价暴跌超85%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "scaling",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": "aidd_cdmo_cro",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "美迪西 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r01_medicilon/operating",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIDD_R01_MEDICILON",
+                "claim": "CN_AIDD_R01_MEDICILON operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "美迪西 lifecycle stage at 2021-12-31: scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r01_medicilon/scaling",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIDD_R01_MEDICILON",
+                "claim": "CN_AIDD_R01_MEDICILON scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "美迪西 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r01_medicilon/healthcare",
+                "published_at": "2021-12-31",
+                "entity_id": "CN_AIDD_R01_MEDICILON",
+                "claim": "CN_AIDD_R01_MEDICILON healthcare"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 5,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 5,
+          "IQS_16": 6,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 1,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 1,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDENAB_01": 2,
+          "AIDDENAB_02": 3,
+          "AIDDENAB_03": 2,
+          "HCSVC_01": 3,
+          "HCSVC_02": 3,
+          "HCSVC_03": 3
+        },
+        "trends": {
+          "IQS_05": "deteriorating",
+          "IQS_10": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_AIDD_R02_HITGEN",
+      "group": "red",
+      "track": "aidd",
+      "name": "成都先导",
+      "english_name": "HitGen Inc.",
+      "ticker": "688222",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2021-06-30",
+      "category": "aidd_early_screening_hype_trap",
+      "mirror_pair": "CN_AIDD_G02_SUNRESIN",
+      "historical_thesis_at_as_of": "2021年中市值超140亿元(>150x PE)，主打万亿级DEL化合物库+AI虚拟筛选，但商业营收体量极小、扣非盈利薄弱、缺乏临床II/III期硬数据与经常性商业化分成。",
+      "subsequent_outcome": "多年商业化盈利转化远低于高估值预期，扣非利润微薄且经历长期估值杀，股价较2021高点跌超65%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "commercialization",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "recent_listing"
+        ],
+        "business_subtype": "aidd_biotech",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "成都先导 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r02_hitgen/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_AIDD_R02_HITGEN",
+                "claim": "CN_AIDD_R02_HITGEN operating"
+              }
+            ]
+          },
+          {
+            "module_id": "commercialization",
+            "confidence": "high",
+            "evidence_type": "lifecycle_commercialization",
+            "rationale": "成都先导 lifecycle stage at 2021-06-30: commercialization",
+            "sources": [
+              {
+                "title": "Historical public filing (commercialization)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r02_hitgen/commercialization",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_AIDD_R02_HITGEN",
+                "claim": "CN_AIDD_R02_HITGEN commercialization"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "成都先导 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r02_hitgen/healthcare",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_AIDD_R02_HITGEN",
+                "claim": "CN_AIDD_R02_HITGEN healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "recent_listing",
+            "confidence": "high",
+            "evidence_type": "exposure_recent_listing",
+            "rationale": "Attribute overlay: recent_listing",
+            "sources": [
+              {
+                "title": "Historical public filing (recent_listing)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r02_hitgen/recent_listing",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_AIDD_R02_HITGEN",
+                "claim": "CN_AIDD_R02_HITGEN recent_listing"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 5,
+          "IQS_16": 7,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 1,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDDISC_01": 5,
+          "AIDDDISC_02": 3,
+          "AIDDDISC_03": 2,
+          "PHARMA_01": 3,
+          "PHARMA_02": 3,
+          "PHARMA_03": 3
+        },
+        "trends": {
+          "IQS_05": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_AIDD_R03_PORTON",
+      "group": "red",
+      "track": "aidd",
+      "name": "博腾股份",
+      "english_name": "Porton Pharma Solutions",
+      "ticker": "300363",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2022-06-30",
+      "category": "aidd_peak_windfall_capex_cliff",
+      "mirror_pair": "CN_AIDD_G03_ACRO",
+      "historical_thesis_at_as_of": "2022年中因单一新冠口服药Paxlovid大单业绩暴增至高点，并激进重资产扩张CGT与多个基地，市场误将一次性脉冲大单当成长周期护城河。",
+      "subsequent_outcome": "后新冠大单断崖退潮叠加巨额固定资产折旧与CGT亏损，2024年陷入大额亏损，股价从高点跌超80%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "healthcare"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "peak",
+        "overlays": [
+          "concentrated"
+        ],
+        "business_subtype": "aidd_cdmo_cro",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "博腾股份 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r03_porton/operating",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIDD_R03_PORTON",
+                "claim": "CN_AIDD_R03_PORTON operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "博腾股份 lifecycle stage at 2022-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r03_porton/mature",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIDD_R03_PORTON",
+                "claim": "CN_AIDD_R03_PORTON mature"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "博腾股份 primary industry: healthcare",
+            "sources": [
+              {
+                "title": "Historical public filing (healthcare)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r03_porton/healthcare",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIDD_R03_PORTON",
+                "claim": "CN_AIDD_R03_PORTON healthcare"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "cycle_position": "peak",
+            "rationale": "博腾股份 cyclical exposure at 2022-06-30: peak",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r03_porton/cyclical",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIDD_R03_PORTON",
+                "claim": "CN_AIDD_R03_PORTON cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "concentrated",
+            "confidence": "high",
+            "evidence_type": "exposure_concentrated",
+            "rationale": "Attribute overlay: concentrated",
+            "sources": [
+              {
+                "title": "Historical public filing (concentrated)",
+                "url": "https://example.invalid/benchmarks/cn_aidd_r03_porton/concentrated",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_AIDD_R03_PORTON",
+                "claim": "CN_AIDD_R03_PORTON concentrated"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 5,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 2,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 2,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "AIDDENAB_01": 4,
+          "AIDDENAB_02": 4,
+          "AIDDENAB_03": 2,
+          "HCSVC_01": 3,
+          "HCSVC_02": 3,
+          "HCSVC_03": 4,
+          "CYCCLR_01": 5,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 3
+        },
+        "trends": {
+          "IQS_05": "deteriorating",
+          "IQS_10": "deteriorating"
+        },
+        "wave_b_adj": {},
+        "sw_multi_q_deteriorating": 3,
+        "sw_multi_q_improving": 0
+      }
+    }
+  ]
+}

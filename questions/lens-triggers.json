@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "声明式条件透镜触发规则（L3 观测触发 + 行业子类型触发 + 周期/阶段模块触发 + 风险叠加触发）。无关公司零额外题数，命中信号自动按需深挖。",
   "observation_triggers": [
     {
@@ -112,6 +112,26 @@
     ],
     "healthcare.research_services": [
       "healthcare_services_cxo_deep"
+    ],
+    "healthcare.aidd_biotech": [
+      "aidd_discovery_platform_deep",
+      "pharma_biotech_deep"
+    ],
+    "healthcare.aidd_cdmo_cro": [
+      "aidd_enablers_manufacturing_deep",
+      "healthcare_services_cxo_deep"
+    ],
+    "medtech.life_science_tools": [
+      "aidd_enablers_manufacturing_deep"
+    ],
+    "materials.bio_consumables_excipients": [
+      "aidd_enablers_manufacturing_deep"
+    ],
+    "industrial.pharma_automation": [
+      "aidd_enablers_manufacturing_deep"
+    ],
+    "software.bio_ai_platform": [
+      "aidd_discovery_platform_deep"
     ],
     "consumer.baijiu_luxury": [
       "premium_baijiu_luxury_deep"

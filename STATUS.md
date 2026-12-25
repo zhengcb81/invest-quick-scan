@@ -53,9 +53,16 @@
     3. `chronic_trough_or_bleeding`（`premature`，封顶 `4.8`）：`CYCCLR_02`/`CYCCLR_03`/`TURNVIA_02`/`TURNAROUND_01`/`RECOVERY_03`/`EXP_02 ≤ 3.0` 或反转透镜均分 `≤ 4.5`。
   - **已与 `investment-dashboard` 全链路同步**（OpenAPI、生成契约、Adapter、M6 Ops、React 排行榜/筛选器/详情页支持 `reversal_score` 排序与 `reversal_status` / `min_reversal_score` 筛选，Dashboard 侧 18/18 单元测试全绿）。
   - **已发布 `3.7.0` / `router 2.10.0` 不可变包**：library（已激活于 `current.json`）：`pkg_4040c7779f49e09eb3f9e0d5307dd8743b21e6251b85c63f5661ee62f6b6cb92`；routing：`pkg_e23ca5169afd75326d5ad1bf20275145821feece34fa15ead4a4f1719ad828fa`；含事实库：`pkg_5c64dd8ff9dd45230c1cb4fa563f2ed5aa0f1c81fb16937af142faed4d121125`。
-- **84 家永久统一红绿对抗评测体系（60 家复利/陷阱 + 24 家周期底部/困境反转飞刀合二为一、零重复代码）**：
-  - `benchmarks/red_green/cohort.v1.json`（`dataset_version: 2.0.0`，**84 家三地均衡池**：A/H/US 各 `14v14`，`42 GREEN vs 42 RED`，`track=compounder` 60 家 + `track=cyclical_turnaround` 24 家，零重复证券代码，已永久合入 `tests/test_red_green_benchmark.py` 自动化回归）；
-  - `benchmarks/red_green/cyclical_turnaround.v1.json`（24 家反转专项子集切片：A/H/US 各 `4v4`，12 真反转大牛含万华/燕京/牧原/杉杉/宏桥/中远海控/信义玻璃/新东方/AMD/Meta/Micron/Netflix vs 12 经典飞刀含柯达/诺基亚/GameStop/永辉/广汽/百度/晶科/协鑫/碧桂园/Peabody/重庆钢铁/中冶）。离线压测实证：常规与光学低估陷阱场景 **`REV_AUC = 1.00`，12/12 飞刀 100% 拦截、12/12 真反转 100% 放行**；LLM 5–7 分压缩场景 **`REV_AUC = 1.00`，0% 误杀**。
+- **102 家永久统一红绿对抗评测体系（60 家复利/陷阱 + 24 家周期底部/困境反转飞刀 + 18 家 AIDD 全产业链正反对照，零重复代码）**：
+  - `benchmarks/red_green/cohort.v1.json`（`dataset_version: 3.0.0`，**102 家三地均衡池**：A/H/US 各 `17v17`，`51 GREEN vs 51 RED`，`track=compounder` 60 家 + `track=cyclical_turnaround` 24 家 + `track=aidd` 18 家，零重复证券代码，已永久合入 `tests/test_red_green_benchmark.py` 自动化回归）；
+  - `benchmarks/red_green/cyclical_turnaround.v1.json`（24 家反转专项子集切片：A/H/US 各 `4v4`，离线压测 **`REV_AUC = 1.00`，12/12 飞刀 100% 拦截、12/12 真反转 100% 放行**）；
+  - `benchmarks/red_green/aidd.v1.json`（18 家 AIDD 全产业链专项子集切片：A/H/US 各 `3v3`，9 家真卖水人/临床验证赢家含 Danaher/Thermo Fisher/Veeva/药明合联/森松国际/翰森制药/药明康德/蓝晓科技/百普赛斯 vs 9 家 AI 伪概念/Biobucks/Biofoundry/低端 FTE CRO 陷阱含 Exscientia/Ginkgo/23andMe/维亚生物/方达控股/医渡科技/美迪西/成都先导/博腾股份，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）。
+- **AIDD 全产业链扩展升级（`3.8.0` / `router 2.11.0` / `73 模块 · 303 题 · 22 透镜 · 62 事实题`，2026-12-25）**：
+  - **新增 2 套条件触发 3 题深挖透镜（共 22 套透镜、66 题；非 AIDD 公司 0 增题/0 开销）**：
+    - `aidd_discovery_platform_deep`（`AIDDDISC_01..03`，90 天 TTL，由 `healthcare.aidd_biotech` / `software.bio_ai_platform` 声明式触发）：深度鉴别干湿闭环专有数据飞轮 vs 开源套壳、人体临床 II/III 期硬数据与 MNC 不可退还真首付（反 Biobucks 幻觉）、以及商业化价值捕获与烧钱跑道纪律；
+    - `aidd_enablers_manufacturing_deep`（`AIDDENAB_01..03`，90 天 TTL，由 `medtech.life_science_tools` / `materials.bio_consumables_excipients` / `industrial.pharma_automation` / `healthcare.aidd_cdmo_cro` 声明式触发）：深度鉴别 AI 需求乘数效应 vs 低端人工 FTE 通缩替代、湿实验自动化/递送辅材填料/cGMP 法规咽喉卡位、以及装机耗材年金粘性与地缘/Biotech 寒冬周期韧性。
+  - **已发布 `3.8.0` / `router 2.11.0` 不可变包**：library（已激活于 `current.json`）：`pkg_116631746813e6f8ce4f6ff11e9d14e6f4fafb2e86a2832ae18f6b92bc47098d`；routing：`pkg_b714dfc86305583d4f18750281b4217700bb76534e084f8473596fb674520233`；含事实库：`pkg_2d427f5755ecae362889bd50868fada09d68579e8f430cd61a2ff82bca062c86`。
+  - **全球 120 家 AIDD 全产业链零抄近道深度筛选总榜（`reports/2026-12-25_aidd_v380/`）**：覆盖美股 53 + A 股 42 + 港股 15 + 欧/瑞/英/日/韩 10 共 120/120 家全深度 2026-12 实时检索与真实 `v3.8.0` 引擎评分（零跳过），分层产出 **35 家 T1 核心咽喉/复利标杆 + 15 家 T2 潜力优质跟踪 + 22 家过三闸门真反转高赔率标的 + 22 家 AI 伪概念/烧钱/FTE 通缩/核心红旗排雷拦截名单**，提供交互式 `v380_aidd_shortlist.html` 与 `v380_aidd_shortlist.md`。
 - **全七大核心池 1,194 家终极双轨快筛与反转总榜（`reports/2026-12-24_four_index_v360/`）**：八轮零抄近道 100% 闭环（沪深 300 + 中证 500 + 中证 1000 [中证 1800 全覆盖] + 科创 50 + 创业板指 + 官方深交所实时核验全量沪/深港通 709/709：`1,194` 家全量 `v3.7.0` 深评 + `1,121` 家 `v3.7.0` 双轨留痕 + `171` 只 A+H 双代码合并 + `41` 只 ETF = `2,527 / 2,527` 唯一代码，遗漏 `0`）；R7 反转重捞净增 46 家 + R8 中证 1000 全量 975 家净增双轨审计并深评 216 家，累计产出 **258 家过三闸门真反转候选池（180 家零红旗干净池，61 家 Tier 1 `REV≥7.0` + 119 家 Tier 2）** 及中证 1000 顶级隐形冠军复利池，并隔离 166 家周期高点、185 家磨底观察与 164 家禁接飞刀，提供专属 `v370_reversal_shortlist.html` 与全量 `v360_full_universe_shortlist.html`。
 
 ### 离线验收摘要

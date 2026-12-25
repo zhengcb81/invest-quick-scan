@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "aidd_enablers_manufacturing_deep",
+  "kind": "lenses",
+  "name": "深挖·AIDD 卖水人：设备自动化、递送辅材与复杂模态 CDMO",
+  "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数效应 vs 低端人工 FTE 通缩替代、物理/法规咽喉卡位及装机耗材粘性与地缘/资本开支周期韧性。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或研究者显式启用 AIDD 卖水人深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.8.0",
+  "questions": [
+    {
+      "id": "AIDDENAB_01",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI 需求乘数效应 vs 低端人力通缩替代（核心商业分水岭）：当 AI 让药物研发前端生成的候选分子、蛋白/抗体/多肽序列及制剂配方筛选通量放大 5–10 倍时，公司所处环节是迎来物理湿实验验证、高通量分析仪器、专用耗材/递送辅材与复杂模态工艺放大的“物理用量乘数爆发”，还是属于易被 AI 自动化、虚拟毒理（NAMs）或合成提效压缩人头（FTE）和单价的低壁垒手工外包/通用耗材？",
+      "evidence": [
+        "AI 研发通量提升对公司核心产品/服务单项目用量或复杂度的真实拉动方向（乘数扩张 vs 人天/单价通缩）",
+        "业务结构中“高壁垒自动化仪器/专有耗材/复杂模态（ADC、多肽/TIDES、LNP/核酸、生物大分子）” vs “低壁垒手工化学 FTE/常规动物实验/通用塑料耗材”的收入占比",
+        "近 2–3 年同口径单价（ASP）、人效或项目毛利率变化趋势，验证是否正遭遇价格战或技术替代侵蚀",
+        "客户采用 AI 研发工具后，对该环节外包或采购的渗透率及粘性变化"
+      ],
+      "anchors": {
+        "1": "高度暴露于低壁垒手工 FTE 外包、普通动物实验替代或严重同质化通用耗材，AI 提效与行业产能过剩正直接压缩单价与需求",
+        "5": "既有部分受益于 AI 筛选扩容的高值业务，也夹杂一定低壁垒同质化环节，整体处于结构切换与对冲期",
+        "10": "精准卡位 AI 分子/模态大爆发后的物理需求乘数环节（如高通量自动化湿实验、质谱/测序、复杂递送/纯化填料、ADC/多肽复杂 CDMO），AI 越普及需求越刚性扩容"
+      },
+      "metric_id": "score.aiddenab_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDENAB_02",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "物理湿实验与法规咽喉卡位：干湿自动化接口、复杂递送/辅材与 cGMP 放大壁垒：在“AI 设计分子 -> 湿实验验真 -> 递送制剂（LNP/ADC/多肽/脂质体）-> cGMP 商业化放大”链路中，公司是否掌控了极难绕过的物理/法规咽喉（如自动化移液/液质色谱/冷冻电镜数据接口、FDA/EMA/NMPA 注册关联审评锁定的色谱填料/关键药辅/包材/重组蛋白，或高难度复杂模态 cGMP 商业化放大能力）？一旦嵌入客户临床 III 期与上市注册工艺，客户替换成本与重审周期是否极高？",
+      "evidence": [
+        "产品在客户 FDA/EMA/NMPA DMF 备案、临床 III 期及商业化上市注册工艺中的指定嵌入情况与替换验证成本（BOM 占比低但失效/重审代价极高）",
+        "在自动化湿实验室软硬件接口、高纯度一致性、规模化收率或高活/无菌 cGMP 合规记录（零 FDA 483/OAI 重大缺陷）上的稀缺壁垒",
+        "全球或国内细分市场占有率、头部 MNC 供应商认证名单卡位及与第二梯队的工艺代差",
+        "跨模态（小分子、单抗、ADC、GLP-1 多肽、siRNA/mRNA）的技术延展性与平台复用能力"
+      ],
+      "anchors": {
+        "1": "无注册绑定壁垒、工艺门槛低且客户可随时低成本比价切换，缺乏任何物理或法规咽喉控制力",
+        "5": "具备一定细分产品认可度或 cGMP 资质，但多处于早期研发或二供备选位置，商业化注册锁定与全球顶尖壁垒尚待建立",
+        "10": "深度嵌入全球主流药企临床 III 期与商业化注册工艺/DMF 备案，属于低成本高失效代价的物理与法规咽喉，替换周期长达数年且几乎不可替代"
+      },
+      "metric_id": "score.aiddenab_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDENAB_03",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "装机耗材年金粘性、真实在手订单兑现与地缘/Biotech 融资周期韧性：剔除一次性设备铺货或短期资本开支脉冲后，公司经常性耗材/试剂/商业化 CDMO 收入占比、头部 MNC 真实在手订单（Backlog）与毛利率是否经得起 Biotech 融资寒冬检验？同时是否面临显著的地缘法案（如美国生物安全法案/关税脱钩）或单一客户/大单品断崖风险？",
+      "evidence": [
+        "经常性收入（试剂、耗材、色谱柱/填料、维保软件、商业化阶段 CDMO）占总营收比重及跨周期毛利率稳定性",
+        "最新在手订单（Backlog）及新签订单同比增速、商业化/III期项目漏斗结构与头部 MNC 客户占比",
+        "美国/欧洲地缘政策、生物安全法案或关税壁垒敞口，以及海外本土化产能布局与真实应对进度",
+        "应对前期产能过度扩张的折旧压力、资产减值风险及资本开支克制纪律"
+      ],
+      "anchors": {
+        "1": "高度依赖一次性设备或早期 Biotech 融资波动，订单/毛利断崖下滑且叠加严重地缘制裁、产能过剩折旧或单一客户退单冲击",
+        "5": "具备一定经常性耗材或 MNC 订单基础，但仍受下游 CapEx 周期、重资产折旧或地缘政策不确定性显著压制",
+        "10": "高频刚需耗材/商业化项目占比高（>60%），MNC 订单与现金流穿越 Biotech 寒冬持续增长，且具备全球本土化产能护盾与稳健资本纪律"
+      },
+      "metric_id": "score.aiddenab_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

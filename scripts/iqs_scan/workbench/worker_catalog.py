@@ -44,6 +44,8 @@ _VOLATILE_MODULE_TTL_HOURS: dict[str, int] = {
     "solvency_stress_deep": 2160,     # 90 days
     "cycle_clearing_deep": 2160,      # 90 days (supply-clearing & cycle trough)
     "turnaround_viability_deep": 2160, # 90 days (turnaround inflection & survival)
+    "aidd_discovery_platform_deep": 2160,    # 90 days (clinical readouts & MNC deal cash)
+    "aidd_enablers_manufacturing_deep": 2160, # 90 days (orders, consumables & geopolitical cycle)
 }
 _NON_PHYSICAL_SUPPLY_CHAIN_TYPES = frozenset({
     "bank",

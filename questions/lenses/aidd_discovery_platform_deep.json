@@ -1,0 +1,89 @@
+{
+  "version": "1.0.0",
+  "module_id": "aidd_discovery_platform_deep",
+  "kind": "lenses",
+  "name": "深挖·AI制药干湿闭环、临床硬验证与商业化捕获",
+  "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证（反 Biobucks 伪概念）及商业化价值捕获与烧钱跑道纪律。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或研究者显式启用 AI 制药与生物计算平台深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.8.0",
+  "questions": [
+    {
+      "id": "AIDDDISC_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "干湿闭环专有数据飞轮与因果生物学壁垒（反开源模型套壳）：随着 AlphaFold3 等开源生物结构/分子生成模型快速商品化，公司是否真正构建了不可复制的高通量自动化湿实验（Wet-lab-in-the-loop）、专有人类多组学/临床负样本数据及靶点因果生物学验证闭环？还是仅仅依赖公开数据库与开源算法套壳做分子优化（分子设计易趋同，因果生物学与湿实验验证才是真瓶颈）？",
+      "evidence": [
+        "自有自动化湿实验室、专有人类基因组/多组学/真实世界临床数据或高门槛物理第一性原理（如 FEP/量子力学）的规模与不可替代性",
+        "模型预测与湿实验验证的闭环迭代周期、命中率提升及负样本数据沉淀机制",
+        "开源蛋白/分子大模型普及后，公司核心软件续费率/授权定价或研发差异化是否出现被压缩迹象",
+        "在最具临床价值的新靶点发现（因果生物学）与复杂递送（LNP/ADC/多肽）上的专有实验护城河"
+      ],
+      "anchors": {
+        "1": "本质为公开数据加开源算法套壳或概念包装，缺乏专有湿实验/人类生物学数据闭环，毫无不可替代的技术壁垒",
+        "5": "拥有一定计算平台或合作湿实验能力，但专有数据飞轮尚未证明显著优于头部药企内部团队或开源替代品",
+        "10": "构建了极难复制的专有人类多组学/自动化干湿闭环数据壁垒或行业标准级物理计算引擎，开源模型普及反而放大其数据与验证优势"
+      },
+      "metric_id": "score.aidddisc_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDDISC_02",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "人体临床 II/III 期硬数据与跨国大药企（MNC）不可退还首付款验证（反 Biobucks 伪概念）：AI 仅能压缩临床前发现周期，无法自动消除人体临床 II/III 期约 90% 的高折损风险。公司由 AI 发现/优化的核心管线是否已产出确凿的人体临床 II/III 期概念验证（PoC）硬数据，或已连续获得头部 MNC 实质性不可退还首付款（Upfront Cash）及真实里程碑兑现，而非停留在“总包数十亿美元、首付极低”的 PR 合作框架（Biobucks 幻觉）？",
+      "evidence": [
+        "AI 赋能管线进入人体临床 II/III 期的数量、已披露的随机对照临床硬终点数据（及同类失败/终止记录）",
+        "与头部 MNC 达成合作中的不可退还现金首付款（Upfront Cash）占标称总包（Biobucks）比例及历史实际到账里程碑金额",
+        "合作方（如礼来、罗氏、赛诺菲、诺华、默沙东等）在首批项目后的续签、扩约或退回/终止合作真实记录",
+        "对于软件/数据平台类公司：全球 Top 20 MNC 深度付费部署渗透率、年度合同价值（ACV）及真实临床申报引用背书"
+      ],
+      "anchors": {
+        "1": "全靠 PPT 与低首付 Biobucks 框架协议讲故事，核心 AI 管线反复在早期/II期折戟或遭 MNC 退货，零实质临床与现金验证",
+        "5": "已有部分管线进入临床 I/II 期或获小额首付与软件订阅，但人体 II/III 期硬终点与大额里程碑兑现仍待关键读出检验",
+        "10": "已用确凿的人体临床 II/III 期硬数据、头部 MNC 高额不可退还首付/商业化兑现，或全球顶级药企高频刚需续约验证了真实转化力"
+      },
+      "metric_id": "score.aidddisc_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDDISC_03",
+      "dimension": "financial",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI 平台商业化价值捕获模式、净烧钱跑道与泡沫估值纪律（防 TechBio 烧钱归零）：公司的商业变现结构（高毛利软件/数据订阅 ACV、特许权分成、自有商业化大单品）能否覆盖高昂的算力、湿实验与临床费用并跑通正向单位经济模型？对照账面净现金、年度净烧钱率（Net Burn）与历史反复低价增发摊薄记录，当前估值是否具备临床风险折价后的安全边际（防 Exscientia/BenevolentAI/Ginkgo 式高估值烧钱陷阱）？",
+      "evidence": [
+        "经常性高毛利软件/数据/商业化药品收入占比、毛利率与自由现金流自我造血进度",
+        "账面净现金相对年度净经营烧钱率（Net Burn）的现金跑道（月数）及过去 3 年股本摊薄幅度",
+        "大药企/成熟平台对 AI 投入的资本纪律与 R&D 产出转化率，或纯 AI Biotech 在管线推进与及时止损间的现金管控记录",
+        "当前市值（EV）相对已验证商业化业务、净现金与风险调整管线价值是否过度透支 AI 概念溢价"
+      ],
+      "anchors": {
+        "1": "商业化收入微薄且持续巨额烧钱，现金跑道紧张并反复折价增发摊薄老股东，估值全靠 AI 概念泡沫支撑",
+        "5": "商业化或软件/合作收入已具雏形且短期现金跑道尚可（>24个月），但单位经济模型转正或估值安全边际仍依赖未来重磅兑现",
+        "10": "具备强劲内生造血或高毛利高续费软件/商业化大单品支撑，现金极其充沛、无摊薄压力且估值相对已验证现金流具备清晰安全边际"
+      },
+      "metric_id": "score.aidddisc_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

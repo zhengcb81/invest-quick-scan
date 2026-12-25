@@ -1,5 +1,5 @@
 {
-  "version": "3.7.0",
+  "version": "3.8.0",
   "scope": "scored",
   "modules": [
     {
@@ -568,6 +568,22 @@
       "name": "深挖·困境反转真伪、反颠覆与老股东留存",
       "path": "questions/lenses/turnaround_viability_deep.json",
       "applies_when": "当公司处于困境修复期（turnaround）、结构性收缩期（declining）或触发财务困境叠加（distressed）时由声明式触发器自动追加，或由研究者手动启用，深度鉴别“真困境反转”与“行业颠覆接飞刀”及“企业活着老股东归零”。",
+      "question_count": 3
+    },
+    {
+      "id": "aidd_discovery_platform_deep",
+      "kind": "lenses",
+      "name": "深挖·AI制药干湿闭环、临床硬验证与商业化捕获",
+      "path": "questions/lenses/aidd_discovery_platform_deep.json",
+      "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证（反 Biobucks 伪概念）及商业化价值捕获与烧钱跑道纪律。",
+      "question_count": 3
+    },
+    {
+      "id": "aidd_enablers_manufacturing_deep",
+      "kind": "lenses",
+      "name": "深挖·AIDD 卖水人：设备自动化、递送辅材与复杂模态 CDMO",
+      "path": "questions/lenses/aidd_enablers_manufacturing_deep.json",
+      "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数效应 vs 低端人工 FTE 通缩替代、物理/法规咽喉卡位及装机耗材粘性与地缘/资本开支周期韧性。",
       "question_count": 3
     }
   ]
