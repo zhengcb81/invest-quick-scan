@@ -1,0 +1,133 @@
+{
+  "version": "1.1.0",
+  "module_id": "aidd_enablers_manufacturing_deep",
+  "kind": "lenses",
+  "name": "深挖·AIDD 卖水人：不可绕开卡脖子咽喉、高成长与估值匹配",
+  "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数 vs FTE 通缩、物理/法规咽喉卡位、路线无关反绕开与竞品胜出能力，以及未来 5 年高营收增速与 PEG/PSG 估值匹配度。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或研究者显式启用 AIDD 卖水人深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.8.0",
+  "questions": [
+    {
+      "id": "AIDDENAB_01",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI 需求乘数效应 vs 低端人力通缩替代（核心商业分水岭）：当 AI 让药物研发前端生成的候选分子、蛋白/抗体/多肽序列及制剂配方筛选通量放大 5–10 倍时，公司所处环节是迎来物理湿实验验证、高通量分析仪器、专用耗材/递送辅材与复杂模态工艺放大的“物理用量乘数爆发”，还是属于易被 AI 自动化、虚拟毒理（NAMs）或合成提效压缩人头（FTE）和单价的低壁垒手工外包/通用耗材？",
+      "evidence": [
+        "AI 研发通量提升对公司核心产品/服务单项目用量或复杂度的真实拉动方向（乘数扩张 vs 人天/单价通缩）",
+        "业务结构中“高壁垒自动化仪器/专有耗材/复杂模态（ADC、多肽/TIDES、LNP/核酸、生物大分子）” vs “低壁垒手工化学 FTE/常规动物实验/通用塑料耗材”的收入占比",
+        "近 2–3 年同口径单价（ASP）、人效或项目毛利率变化趋势，验证是否正遭遇价格战或技术替代侵蚀",
+        "客户采用 AI 研发工具后，对该环节外包或采购的渗透率及粘性变化"
+      ],
+      "anchors": {
+        "1": "高度暴露于低壁垒手工 FTE 外包、普通动物实验替代或严重同质化通用耗材，AI 提效与行业产能过剩正直接压缩单价与需求",
+        "5": "既有部分受益于 AI 筛选扩容的高值业务，也夹杂一定低壁垒同质化环节，整体处于结构切换与对冲期",
+        "10": "精准卡位 AI 分子/模态大爆发后的物理需求乘数环节（如高通量自动化湿实验、质谱/测序、复杂递送/纯化填料、ADC/多肽复杂 CDMO），AI 越普及需求越刚性扩容"
+      },
+      "metric_id": "score.aiddenab_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDENAB_02",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "物理湿实验与法规咽喉卡位：干湿自动化接口、复杂递送/辅材与 cGMP 放大壁垒：在“AI 设计分子 -> 湿实验验真 -> 递送制剂（LNP/ADC/多肽/脂质体）-> cGMP 商业化放大”链路中，公司是否掌控了极难绕过的物理/法规咽喉（如自动化移液/液质色谱/冷冻电镜数据接口、FDA/EMA/NMPA 注册关联审评锁定的色谱填料/关键药辅/包材/重组蛋白，或高难度复杂模态 cGMP 商业化放大能力）？一旦嵌入客户临床 III 期与上市注册工艺，客户替换成本与重审周期是否极高？",
+      "evidence": [
+        "产品在客户 FDA/EMA/NMPA DMF 备案、临床 III 期及商业化上市注册工艺中的指定嵌入情况与替换验证成本（BOM 占比低但失效/重审代价极高）",
+        "在自动化湿实验室软硬件接口、高纯度一致性、规模化收率或高活/无菌 cGMP 合规记录（零 FDA 483/OAI 重大缺陷）上的稀缺壁垒",
+        "全球或国内细分市场占有率、头部 MNC 供应商认证名单卡位及与第二梯队的工艺代差",
+        "跨模态（小分子、单抗、ADC、GLP-1 多肽、siRNA/mRNA）的技术延展性与平台复用能力"
+      ],
+      "anchors": {
+        "1": "无注册绑定壁垒、工艺门槛低且客户可随时低成本比价切换，缺乏任何物理或法规咽喉控制力",
+        "5": "具备一定细分产品认可度或 cGMP 资质，但多处于早期研发或二供备选位置，商业化注册锁定与全球顶尖壁垒尚待建立",
+        "10": "深度嵌入全球主流药企临床 III 期与商业化注册工艺/DMF 备案，属于低成本高失效代价的物理与法规咽喉，替换周期长达数年且几乎不可替代"
+      },
+      "metric_id": "score.aiddenab_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDENAB_03",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "装机耗材年金粘性、真实在手订单兑现与地缘/Biotech 融资周期韧性：剔除一次性设备铺货或短期资本开支脉冲后，公司经常性耗材/试剂/商业化 CDMO 收入占比、头部 MNC 真实在手订单（Backlog）与毛利率是否经得起 Biotech 融资寒冬检验？同时是否面临显著的地缘法案（如美国生物安全法案/关税脱钩）或单一客户/大单品断崖风险？",
+      "evidence": [
+        "经常性收入（试剂、耗材、色谱柱/填料、维保软件、商业化阶段 CDMO）占总营收比重及跨周期毛利率稳定性",
+        "最新在手订单（Backlog）及新签订单同比增速、商业化/III期项目漏斗结构与头部 MNC 客户占比",
+        "美国/欧洲地缘政策、生物安全法案或关税壁垒敞口，以及海外本土化产能布局与真实应对进度",
+        "应对前期产能过度扩张的折旧压力、资产减值风险及资本开支克制纪律"
+      ],
+      "anchors": {
+        "1": "高度依赖一次性设备或早期 Biotech 融资波动，订单/毛利断崖下滑且叠加严重地缘制裁、产能过剩折旧或单一客户退单冲击",
+        "5": "具备一定经常性耗材或 MNC 订单基础，但仍受下游 CapEx 周期、重资产折旧或地缘政策不确定性显著压制",
+        "10": "高频刚需耗材/商业化项目占比高（>60%），MNC 订单与现金流穿越 Biotech 寒冬持续增长，且具备全球本土化产能护盾与稳健资本纪律"
+      },
+      "metric_id": "score.aiddenab_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDENAB_04",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "技术路线无关性（反产业新进展绕开）与强敌进入胜出壁垒（真卡脖子 vs 伪铲子）：作为卖水人/卖铲子环节，无论未来 AIDD 药物范式转向小分子、多肽/GLP-1、双抗/ADC、小核酸还是类器官/AI 虚拟毒理等新进展，公司所处环节是否真正不可被绕开（严防传统动物实验被 FDA NAMs/AI 毒理替代、单一模态辅材/加帽试剂被路线切换绕开、低端手工 FTE 被自动化绕开）？当资本与竞争对手重金涌入该瓶颈环节时，公司能否凭良率、扩产周期壁垒、FDA/EMA 注册 DMF 锁定与规模优势顶住冲击并持续赢取份额？",
+      "evidence": [
+        "跨药物模态（小分子/多肽/单抗/ADC/核酸）的通用覆盖度，以及面对 FDA 去动物化（NAMs）、口服替代注射、开源 AI 模型等技术跃迁时的反绕开韧性",
+        "竞争对手或客户自建产能进入该细分咽喉时，公司在过去 3–5 年的市占率、毛利率与 ASP 真实守成及胜出记录",
+        "复制该卡脖子环节的硬约束时间（核心工艺良率、全球 cGMP 零缺陷认证、临床 III 期/商业化 DMF 备案绑定周期）"
+      ],
+      "anchors": {
+        "1": "强绑定单一老旧技术路线极易被行业新进展绕开（如常规动物实验、低端仿制药辅料、手工 FTE），且同行一涌而入即陷入惨烈价格战失守份额",
+        "5": "具备一定细分门槛，但对单一模态/大单品存在依赖或正面临低价同行/欧美本土对手的持续份额争夺，尚未形成绝对不可绕开壁垒",
+        "10": "类似 AI 算力链的台积电/HBM：跨模态通用且物理/法规绝对不可绕开，强敌重金涌入仍受制于多年验证周期与工艺良率代差，公司持续赢家通吃"
+      },
+      "metric_id": "score.aiddenab_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDENAB_05",
+      "dimension": "valuation",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "TSMC/HBM 级供给紧缺爆发力、未来 5 年高营收增速与增速匹配估值（PEG/PSG 赔率）：AI 高速发展是否真正将该卡脖子环节推向“供给紧缺/扩产周期长/量价齐升”的未来 5 年高速营收增长通道（如 15–30%+ CAGR，严格区分于 4–8% 稳态慢增长成熟工具巨头）？在允许短期因扩产折旧或研发投入导致表观利润偏低的前提下，其底层毛利率与增量现金流能力是否过硬，且当前估值（Forward PE/PEG；若 PE 暂失真则看 EV/Sales 对比未来 5 年营收增速的 PSG 匹配度）是否具备清晰买方吸引力？",
+      "evidence": [
+        "产能利用率、扩产周期（2–4 年）与在手订单（Backlog）增速所反映的真实供给紧缺度，以及未来 5 年预期营收复合增速（CAGR）",
+        "底层毛利率、单位经济模型与正常化自由现金流转化潜力（判断“短期扩产/研发压制利润”还是“长期赚不到真钱”）",
+        "当前 Forward PE/PEG 或 EV/NTM-Sales 相对未来 5 年预期营收增速（PSG）的匹配度（严防 5–8% 低增速却卖 35–60x PE 的估值透支）"
+      ],
+      "anchors": {
+        "1": "行业已成熟或供给过剩导致未来 5 年营收增速低迷（<8%），或当前 PE/PS 严重透支未来 5 年增长（如 5% 增速卖 35x+ PE 或 15% 增速卖 15x+ PS）",
+        "5": "具备中等成长或卡位优秀，但要么属于 6–10% 稳态慢增长非爆发赛道，要么好卡位已被市场充分定价、当前 PEG/PSG 缺乏安全边际",
+        "10": "正处 AI 加速引爆的供给紧缺高增长主升浪（未来 5 年营收 CAGR ≥15–25%+）、底层高毛利强现金流验证扎实，且当前 PEG/PSG 明显具估值吸引力"
+      },
+      "metric_id": "score.aiddenab_05",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

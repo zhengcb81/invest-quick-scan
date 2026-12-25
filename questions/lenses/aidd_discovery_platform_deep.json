@@ -1,9 +1,9 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "aidd_discovery_platform_deep",
   "kind": "lenses",
-  "name": "深挖·AI制药干湿闭环、临床硬验证与商业化捕获",
-  "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证（反 Biobucks 伪概念）及商业化价值捕获与烧钱跑道纪律。",
+  "name": "深挖·AI制药干湿闭环、临床硬验证与卡脖子高成长估值",
+  "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证、路线反绕开与竞品胜出能力，以及未来 5 年高营收增速与增速匹配估值（PEG/PSG）。",
   "activation": {
     "mode": "manual",
     "required_evidence": [
@@ -80,6 +80,50 @@
         "10": "具备强劲内生造血或高毛利高续费软件/商业化大单品支撑，现金极其充沛、无摊薄压力且估值相对已验证现金流具备清晰安全边际"
       },
       "metric_id": "score.aidddisc_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDDISC_04",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "技术路线演进反绕开能力与巨头/竞品涌入胜出壁垒（能赢、不能输）：面对开源生物大模型（AlphaFold/Boltz 等）快速迭代、科技巨头（Google Isomorphic/NVIDIA 等）及头部 MNC 自建 AI 研发团队的正面竞争，公司核心数据平台、计算标准或核心药物/递送管线是否具备不可被新范式绕开的硬壁垒？当重金资本与强敌涌入同一赛道时，公司能否凭先发临床标准、不可复制数据或法规生态顶住冲击、守住份额与定价权并最终胜出？",
+      "evidence": [
+        "开源模型迭代或替代药物模态出现时，公司核心软件/平台/管线是否面临被绕开或定价权被压缩的实证风险",
+        "面对科技巨头或头部 MNC 自研/竞品正面进入时，公司市占率、续费率（NDR）或头对头临床疗效与商业化份额的真实防御记录",
+        "竞争壁垒的复制时间成本（专有人类基因组/临床数据规模、FDA/EMA 法规审评事实标准、专利与递送平台工艺代差）"
+      ],
+      "anchors": {
+        "1": "极易被开源生物大模型、MNC 内部团队或新药物路线直接绕开，竞争对手进入后立即丧失定价权与份额",
+        "5": "在细分领域具有一定先发或技术特色，但面临巨头跨界或同类靶点/软件激烈内卷，长期胜出确定性尚不足",
+        "10": "手握不可绕开的行业标准级数据/法规/临床/递送壁垒，强敌重金涌入亦难以在 3–5 年内复制，能持续扩大份额并赢家通吃"
+      },
+      "metric_id": "score.aidddisc_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIDDDISC_05",
+      "dimension": "valuation",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "未来 5 年营收高速增长曲线、底层盈利造血能力与增速匹配估值（PEG/PSG 赔率）：剔除低首付概念炒作后，公司未来 5 年是否具备高确定性的营收高速增长通道（如 15–30%+ CAGR，而非 4–8% 稳态慢增长）？在允许短期因研发投入导致表观利润偏低或微亏的前提下，其高毛利率与单位经济模型是否证明具备强大的长期利润与自由现金流创造力，且当前估值（PE/PEG；若 PE 暂失真则看 EV/Sales 相对未来 5 年营收增速与稳态利润率的 PSG 匹配度）是否具备显著买方吸引力？",
+      "evidence": [
+        "未来 3–5 年基于已验证商业化产品、高续费软件/数据 ACV 或高确信管线测算的营收复合增速区间（CAGR）",
+        "核心业务毛利率、增量经营杠杆及自由现金流拐点/稳态 FCF 利润率潜力（区分“战略研发投入期亏损”与“单位经济破产”）",
+        "当前 Forward PE/PEG 或 EV/NTM-Sales 除以未来 5 年预期营收增速（PSG）与历史及全球可比高成长资产的估值性价比"
+      ],
+      "anchors": {
+        "1": "未来 5 年营收增长乏力（<8%）或全靠故事无真实兑现，或估值极度透支（如低增速高 PE、或远高于未来 5 年增速与稳态利润率支撑的高 PS）",
+        "5": "具备中等成长性或卡位尚可，但当前估值已充分计价未来数年高增长预期，赔率与安全边际平庸",
+        "10": "具备极强确定性的未来 5 年高速营收增长（≥20% CAGR）+ 经验证的高毛利/现金流造血底层能力，且当前 PE/PEG 或 EV/Sales-to-Growth（PSG）明显低估、赔率极佳"
+      },
+      "metric_id": "score.aidddisc_05",
       "construct_id": null,
       "comparison_role": "diagnostic",
       "rubric_version": "1.0.0",

@@ -162,7 +162,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.11.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.12.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -937,7 +937,7 @@ class RoutingTests(RoutingFixture):
         catalog["modules"].append({"id": "fixture_lens", "kind": "lenses", "name": "Fixture lens",
                                    "path": "questions/lenses/fixture_lens.json", "question_count": 1,
                                    "applies_when": "Explicit user lens"})
-        catalog["version"] = "3.8.0"
+        catalog["version"] = "3.10.0"
         catalog_path.write_text(json.dumps(catalog), encoding="utf8")
         policy = copy.deepcopy(self.policy)
         major, minor, _ = map(int, self.policy['router_version'].split('.'))

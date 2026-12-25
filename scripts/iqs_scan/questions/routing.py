@@ -38,16 +38,12 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.11.0"
-"""2.11.0 adds aidd_discovery_platform_deep (AIDDDISC_01..03) and
-aidd_enablers_manufacturing_deep (AIDDENAB_01..03) conditional lenses plus
-declarative AIDD full-value-chain subtype triggers (aidd_biotech, aidd_cdmo_cro,
-life_science_tools, bio_consumables_excipients, pharma_automation, bio_ai_platform)
-so AI-driven drug discovery, tools, delivery/excipients, and CDMO/CRO companies
-are vetted on wet-lab data flywheels, Phase II/III proof & real MNC upfront cash,
-AI demand multiplier vs manual FTE deflation, and regulatory chokepoints without
-adding overhead to unrelated companies. Historical 2.4+ decisions retain their
-original read semantics; new incomplete dispatches require a refreshed route.
+ROUTER_VERSION = "2.12.0"
+"""2.12.0 binds v3.9.0 AIDD 5-pillar bottleneck lens upgrades (AIDDDISC_04..05 &
+AIDDENAB_04..05: route-bypass immunity, competitor-entry defense, 5-year high
+revenue growth + underlying cashflow power, and PEG/PSG growth-matched valuation)
+on top of 2.11.0's declarative AIDD subtype triggers. Historical 2.4+ decisions
+retain their original read semantics; new incomplete dispatches require a refreshed route.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"
