@@ -43,7 +43,9 @@ __all__ = [
 
 SCORE_SEMANTICS_NOTE = (
     "质量分基于六维核心构念加权与置信度计算（不含杜邦/波特/原型诊断题，任一关键否决题≤3分封顶4.5）；"
-    "吸引力分结合估值/预期(60%)与成长/拐点(40%)；观测均分为全部已评分题目算术均值。均仅供横向初筛参考，不代表 owner 正式公司评估总分。"
+    "吸引力分结合估值/预期(60%)与成长/拐点(40%)；"
+    "反转赔率分为周期底部与困境反转双轨尺（估值催化40%+出清拐点35%+寒冬存续25%，命中行业颠覆封顶3.5、治理/财务/偿债或摊薄否决封顶3.8、供给未出清/仍失血封顶4.8）；"
+    "观测均分为全部已评分题目算术均值。均仅供横向初筛参考，不代表 owner 正式公司评估总分。"
 )
 
 MOAT_ARCHETYPES: tuple[dict[str, str], ...] = (
@@ -80,7 +82,43 @@ LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
     "scale_shared_deep": ("深挖·规模共享", "archetype"),
     "toll_pricing_deep": ("深挖·提价收费站", "archetype"),
     "workflow_lockin_deep": ("深挖·工作流锁定", "archetype"),
+    "cycle_clearing_deep": ("周期出清/反颠覆", "reversal"),
+    "turnaround_viability_deep": ("困境真伪/反颠覆", "reversal"),
 }
+_REVERSAL_STATUS_FILTER_VALUES = frozenset({"any", "eligible", "premature", "blocked"})
+_REVERSAL_TRIGGER_MODULES = frozenset({
+    "cycle_clearing_deep",
+    "turnaround_viability_deep",
+    "cyclical",
+    "turnaround",
+    "declining",
+    "recovery",
+    "distressed",
+})
+_REVERSAL_DISRUPTION_CAP = 3.5
+_REVERSAL_VETO_WIPEOUT_CAP = 3.8
+_REVERSAL_PREMATURE_CAP = 4.8
+_REVERSAL_GATE_THRESHOLD = 3.0
+_REVERSAL_WEIGHTS: dict[str, float] = {
+    "valuation": 40.0,
+    "clearing": 35.0,
+    "survivor": 25.0,
+}
+_REVERSAL_VALUATION_QIDS = frozenset({
+    "EXP_01", "EXP_03", "EXP_04", "CYCLICAL_04", "DECLINING_04", "SHYIELD_01", "SHYIELD_02",
+})
+_REVERSAL_CLEARING_QIDS = frozenset({
+    "CYCCLR_01", "CYCCLR_02", "CYCCLR_03",
+    "TURNVIA_01", "TURNVIA_02", "TURNVIA_03",
+    "CYCLICAL_01", "CYCLICAL_02", "CYCLICAL_03",
+    "TURNAROUND_01", "TURNAROUND_02", "TURNAROUND_03", "TURNAROUND_04",
+    "RECOVERY_01", "RECOVERY_02", "RECOVERY_03", "RECOVERY_04",
+    "DECLINING_01", "DECLINING_02", "DECLINING_03",
+    "EXP_02",
+})
+_REVERSAL_SURVIVOR_CONSTRUCTS = frozenset({
+    "IQS_05", "IQS_12", "IQS_13", "IQS_14", "IQS_16", "IQS_18",
+})
 _LENS_ALERT_AVG_MAX = 4.5
 _LENS_ALERT_MIN_MAX = 3.0
 _LENS_SEVERE_AVG_MAX = 3.5
@@ -185,6 +223,8 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "healthcare_services_cxo_deep",
     "premium_baijiu_luxury_deep",
     "exchange_data_infra_deep",
+    "cycle_clearing_deep",
+    "turnaround_viability_deep",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {
@@ -359,6 +399,35 @@ def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
         if chosen:
             sectors[eid] = chosen
     return sectors
+
+
+def _extract_entity_profile_modules(config: Mapping[str, Any]) -> dict[str, set[str]]:
+    """Extract routed module IDs (e.g. cyclical/turnaround/declining/distressed) per entity."""
+    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
+    routing_profiles = (
+        prepare_section.get("routing_profiles")
+        if isinstance(prepare_section.get("routing_profiles"), Mapping)
+        else None
+    )
+    if not routing_profiles:
+        return {}
+    by_entity: dict[str, set[str]] = {}
+    for profile_id in sorted(routing_profiles):
+        entry = routing_profiles[profile_id]
+        if not isinstance(entry, Mapping):
+            continue
+        eid = entry.get("entity_id")
+        if not isinstance(eid, str) or not eid.strip() or eid in by_entity:
+            continue
+        mods: set[str] = set()
+        for fact in entry.get("verified_facts") or ():
+            if not isinstance(fact, Mapping):
+                continue
+            mid = fact.get("module_id")
+            if isinstance(mid, str) and mid.strip():
+                mods.add(mid.strip())
+        by_entity[eid] = mods
+    return by_entity
 
 
 def _load_stockwiki_company_aliases(
@@ -1581,6 +1650,223 @@ def _compute_dual_leaderboard_scores(
     }
 
 
+def _compute_reversal_track(
+    obs_map: Mapping[str, Mapping[str, Any]],
+    question_info: Mapping[str, Mapping[str, Any]],
+    dual: Mapping[str, Any],
+    *,
+    profile_modules: set[str] | frozenset[str] | None = None,
+) -> dict[str, Any]:
+    """Compute high-odds cyclical-bottom / turnaround reversal score with 3 anti-falling-knife gates.
+
+    Gates:
+      1. structural_disruption (cap 3.5, status=blocked): CYCCLR_01/TURNVIA_01/RECOVERY_01/IQS_18 <= 3.0
+      2. equity_wipeout_or_veto (cap 3.8, status=blocked): core veto_flags OR TURNVIA_03/RECOVERY_04/DISTRESSED_02 <= 3.0
+      3. chronic_trough_or_bleeding (cap 4.8, status=premature): CYCCLR_02/CYCCLR_03/TURNVIA_02/EXP_02/TURNAROUND_01/RECOVERY_03 <= 3.0
+    """
+    active_core: dict[str, tuple[str, float, float, bool]] = {}
+    scored_by_qid: dict[str, tuple[float, float]] = {}
+    has_reversal_obs = False
+
+    for qid, rec in obs_map.items():
+        if rec.get("answer_status") != "scored":
+            continue
+        sc = rec.get("reported_score")
+        if sc is None:
+            continue
+        meta = question_info.get(qid)
+        if not meta or meta.get("stage") == "facts":
+            continue
+        w = _confidence_weight(rec.get("confidence"))
+        sc_f = float(sc)
+        scored_by_qid[qid] = (sc_f, w)
+        if str(meta.get("module_id") or "") in _REVERSAL_TRIGGER_MODULES:
+            has_reversal_obs = True
+        construct_id = meta.get("construct_id")
+        if meta.get("comparison_role") == "core" and isinstance(construct_id, str) and construct_id:
+            is_rep = bool(meta.get("replaces"))
+            prev = active_core.get(construct_id)
+            if prev is None or (is_rep and not prev[3]):
+                active_core[construct_id] = (qid, sc_f, w, is_rep)
+
+    if not scored_by_qid:
+        return {
+            "reversal_score": None,
+            "reversal_score_uncapped": None,
+            "reversal_status": "not_applicable",
+            "reversal_flags": [],
+        }
+
+    iqs_22_entry = active_core.get("IQS_22")
+    has_deep_value = iqs_22_entry is not None and iqs_22_entry[1] >= 7.0
+    has_profile_trigger = bool(
+        profile_modules and (set(profile_modules) & _REVERSAL_TRIGGER_MODULES)
+    )
+    if not (has_reversal_obs or has_profile_trigger or has_deep_value):
+        return {
+            "reversal_score": None,
+            "reversal_score_uncapped": None,
+            "reversal_status": "not_applicable",
+            "reversal_flags": [],
+        }
+
+    # Evaluate the 3 anti-falling-knife gates
+    flags: list[dict[str, Any]] = []
+    has_disruption = False
+    has_wipeout = False
+    has_premature = False
+
+    def _add_flag(code: str, label: str, qid: str, score_val: float) -> None:
+        flags.append({
+            "code": code,
+            "label": label,
+            "question_id": qid,
+            "score": round(score_val, 2),
+        })
+
+    # Gate 1: Structural Disruption / Melting Ice Cube (Kodak/Nokia)
+    # Hard trigger at <= 3.0, plus corroborated LLM-compression trigger (2+ disruption signals <= 4.0).
+    disruption_soft_hits: list[tuple[str, str, float]] = []
+    for qid in ("CYCCLR_01", "TURNVIA_01", "RECOVERY_01"):
+        if qid in scored_by_qid:
+            val = scored_by_qid[qid][0]
+            if val <= _REVERSAL_GATE_THRESHOLD:
+                has_disruption = True
+                _add_flag("structural_disruption", "行业颠覆/需求永久萎缩", qid, val)
+            elif val <= 4.0:
+                disruption_soft_hits.append((qid, "行业颠覆风险(压缩警戒)", val))
+    iqs_18 = active_core.get("IQS_18")
+    if iqs_18 is not None:
+        if iqs_18[1] <= _REVERSAL_GATE_THRESHOLD:
+            has_disruption = True
+            _add_flag("structural_disruption", "颠覆防御失守", iqs_18[0], iqs_18[1])
+        elif iqs_18[1] <= 4.0:
+            disruption_soft_hits.append((iqs_18[0], "颠覆防御偏弱(压缩警戒)", iqs_18[1]))
+    if not has_disruption and len(disruption_soft_hits) >= 2:
+        has_disruption = True
+        for qid, lbl, val in disruption_soft_hits:
+            _add_flag("structural_disruption", lbl, qid, val)
+
+    # Gate 2: Core Veto (Accounting/Governance/Solvency) OR Minority Equity Wipeout
+    for vf in dual.get("veto_flags") or ():
+        has_wipeout = True
+        _add_flag(
+            "equity_wipeout_or_veto",
+            f"核心否决·{vf.get('label', vf.get('question_id'))}",
+            str(vf.get("question_id") or ""),
+            float(vf.get("score") or 0.0),
+        )
+    for qid, lbl in (
+        ("TURNVIA_03", "重整/摊薄危及老股东"),
+        ("RECOVERY_04", "恢复成果难留普通股"),
+        ("DISTRESSED_02", "普通股剩余价值告急"),
+    ):
+        if qid in scored_by_qid and scored_by_qid[qid][0] <= _REVERSAL_GATE_THRESHOLD:
+            has_wipeout = True
+            _add_flag("equity_wipeout_or_veto", lbl, qid, scored_by_qid[qid][0])
+
+    # Gate 3: Chronic L-shaped Zombie Trough / Unstopped Bleeding
+    # Hard trigger at <= 3.0, plus lens-average <= 4.5 safeguard for LLM 5-7 score compression.
+    for qid, lbl in (
+        ("CYCCLR_02", "供给未出清/僵尸磨底"),
+        ("CYCCLR_03", "成本靠后难熬寒冬"),
+        ("TURNVIA_02", "尚未止血/缺硬拐点"),
+        ("TURNAROUND_01", "修复仅口号无改善"),
+        ("RECOVERY_03", "缺乏可验证恢复里程碑"),
+        ("EXP_02", "近期领先指标仍在恶化"),
+    ):
+        if qid in scored_by_qid and scored_by_qid[qid][0] <= _REVERSAL_GATE_THRESHOLD:
+            has_premature = True
+            _add_flag("chronic_trough_or_bleeding", lbl, qid, scored_by_qid[qid][0])
+    for lens_mod, lens_qids, lbl in (
+        ("cycle_clearing_deep", ("CYCCLR_01", "CYCCLR_02", "CYCCLR_03"), "周期出清透镜均分偏低"),
+        ("turnaround_viability_deep", ("TURNVIA_01", "TURNVIA_02", "TURNVIA_03"), "困境反转透镜均分偏低"),
+    ):
+        l_vals = [scored_by_qid[q][0] for q in lens_qids if q in scored_by_qid]
+        if l_vals:
+            l_avg = sum(l_vals) / len(l_vals)
+            if l_avg <= _LENS_ALERT_AVG_MAX and not has_premature:
+                has_premature = True
+                _add_flag("chronic_trough_or_bleeding", lbl, lens_mod, l_avg)
+
+    severity_rank = {
+        "structural_disruption": 0,
+        "equity_wipeout_or_veto": 1,
+        "chronic_trough_or_bleeding": 2,
+    }
+    flags.sort(key=lambda f: (severity_rank.get(f["code"], 9), f["score"], f["question_id"]))
+
+    # Pillar 1: Asymmetric Valuation & Catalysts (40%)
+    val_pairs: list[tuple[float, float]] = []
+    for cid in ("IQS_22", "IQS_23", "IQS_24"):
+        if cid in active_core:
+            val_pairs.append((active_core[cid][1], active_core[cid][2]))
+    for qid in _REVERSAL_VALUATION_QIDS:
+        if qid in scored_by_qid:
+            val_pairs.append(scored_by_qid[qid])
+
+    # Pillar 2: Supply Clearing / Turnaround Inflection / Disruption-Immunity (35%)
+    clearing_pairs: list[tuple[float, float]] = []
+    has_dedicated_clearing = False
+    for qid in _REVERSAL_CLEARING_QIDS:
+        if qid in scored_by_qid:
+            clearing_pairs.append(scored_by_qid[qid])
+            if qid != "EXP_02":
+                has_dedicated_clearing = True
+    if not has_dedicated_clearing:
+        # v3.6 fallback: lean on disruption defense & capital discipline alongside EXP_02
+        for cid in ("IQS_18", "IQS_14"):
+            if cid in active_core:
+                clearing_pairs.append((active_core[cid][1], active_core[cid][2]))
+
+    # Pillar 3: Extended-Winter Survivor Floor (25%, excludes trough ROE/margin penalty)
+    survivor_pairs: list[tuple[float, float]] = []
+    for cid in _REVERSAL_SURVIVOR_CONSTRUCTS:
+        if cid in active_core:
+            survivor_pairs.append((active_core[cid][1], active_core[cid][2]))
+
+    pillar_parts: list[tuple[float, float]] = []
+    val_avg = _weighted_average(val_pairs)
+    if val_avg is not None:
+        pillar_parts.append((val_avg, _REVERSAL_WEIGHTS["valuation"]))
+    clearing_avg = _weighted_average(clearing_pairs)
+    if clearing_avg is not None:
+        pillar_parts.append((clearing_avg, _REVERSAL_WEIGHTS["clearing"]))
+    survivor_avg = _weighted_average(survivor_pairs)
+    if survivor_avg is not None:
+        pillar_parts.append((survivor_avg, _REVERSAL_WEIGHTS["survivor"]))
+
+    raw_rev = _weighted_average(pillar_parts)
+    if raw_rev is None:
+        return {
+            "reversal_score": None,
+            "reversal_score_uncapped": None,
+            "reversal_status": "not_applicable",
+            "reversal_flags": flags,
+        }
+
+    uncapped = round(raw_rev, 2)
+    if has_disruption:
+        final_score = round(min(uncapped, _REVERSAL_DISRUPTION_CAP), 2)
+        status_val = "blocked"
+    elif has_wipeout:
+        final_score = round(min(uncapped, _REVERSAL_VETO_WIPEOUT_CAP), 2)
+        status_val = "blocked"
+    elif has_premature:
+        final_score = round(min(uncapped, _REVERSAL_PREMATURE_CAP), 2)
+        status_val = "premature"
+    else:
+        final_score = uncapped
+        status_val = "eligible"
+
+    return {
+        "reversal_score": final_score,
+        "reversal_score_uncapped": uncapped,
+        "reversal_status": status_val,
+        "reversal_flags": flags,
+    }
+
+
 def _extract_moat_archetypes(
     obs_map: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
@@ -1648,7 +1934,7 @@ def _extract_lens_alerts(
         is_severe = (
             avg_sc <= _LENS_SEVERE_AVG_MAX
             or min_sc <= _LENS_SEVERE_MIN_MAX
-            or (category == "red_flag" and avg_sc <= _LENS_ALERT_AVG_MAX)
+            or (category in {"red_flag", "reversal"} and avg_sc <= _LENS_ALERT_AVG_MAX)
         )
         alerts.append({
             "module_id": mod_id,
@@ -1681,6 +1967,8 @@ def read_leaderboard(
     min_avg_score: float | None = None,
     min_quality_score: float | None = None,
     min_attractiveness_score: float | None = None,
+    min_reversal_score: float | None = None,
+    reversal_status: str = "",
     exclude_vetoed: bool = False,
     exclude_lens_alerts: bool = False,
     moat_archetype: str = "",
@@ -1701,6 +1989,15 @@ def read_leaderboard(
     arch_filter = moat_archetype.strip().lower()
     if arch_filter and arch_filter not in _MOAT_ARCHETYPE_FILTER_VALUES:
         raise ProductError("invalid_query", "moat_archetype 筛选条件无效。")
+    rev_status_filter = reversal_status.strip().lower()
+    if rev_status_filter and rev_status_filter not in _REVERSAL_STATUS_FILTER_VALUES:
+        raise ProductError("invalid_query", "reversal_status 筛选条件无效。")
+    if min_reversal_score is not None and (
+        isinstance(min_reversal_score, bool)
+        or not math.isfinite(min_reversal_score)
+        or not 0.0 <= min_reversal_score <= 10.0
+    ):
+        raise ProductError("invalid_query", "min_reversal_score 筛选条件无效。")
     if min_archetype_score is not None and (
         isinstance(min_archetype_score, bool)
         or not math.isfinite(min_archetype_score)
@@ -1711,6 +2008,7 @@ def read_leaderboard(
         "avg_score",
         "quality_score",
         "attractiveness_score",
+        "reversal_score",
         "answered_count",
         "latest_observed_at",
         "question_score",
@@ -1738,6 +2036,7 @@ def read_leaderboard(
 
     entities, universe_members = _read_entity_directory(scan_db, universe_id=eff_universe_id)
     sectors_by_entity = _extract_entity_sectors(config)
+    profile_modules_by_entity = _extract_entity_profile_modules(config)
     sw_by_name, sw_by_ticker = _load_stockwiki_company_aliases(config)
 
     selected_qid = question_id.strip()
@@ -1841,6 +2140,12 @@ def read_leaderboard(
             if vals
         }
         dual = _compute_dual_leaderboard_scores(obs_map, question_info)
+        reversal = _compute_reversal_track(
+            obs_map,
+            question_info,
+            dual,
+            profile_modules=profile_modules_by_entity.get(eid),
+        )
         comp_archetypes = _extract_moat_archetypes(obs_map)
         comp_lens_alerts = _extract_lens_alerts(obs_map, question_info)
         for tag in comp_archetypes:
@@ -1893,6 +2198,16 @@ def read_leaderboard(
                 continue
         if min_attractiveness_score is not None:
             if dual["attractiveness_score"] is None or dual["attractiveness_score"] < min_attractiveness_score:
+                continue
+        if min_reversal_score is not None:
+            if reversal["reversal_score"] is None or reversal["reversal_score"] < min_reversal_score:
+                continue
+        if rev_status_filter:
+            r_st = reversal["reversal_status"]
+            if rev_status_filter == "any":
+                if r_st == "not_applicable":
+                    continue
+            elif r_st != rev_status_filter:
                 continue
         if exclude_vetoed and dual["veto_flags"]:
             continue
@@ -1947,6 +2262,10 @@ def read_leaderboard(
             "quality_score": dual["quality_score"],
             "quality_score_uncapped": dual["quality_score_uncapped"],
             "attractiveness_score": dual["attractiveness_score"],
+            "reversal_score": reversal["reversal_score"],
+            "reversal_score_uncapped": reversal["reversal_score_uncapped"],
+            "reversal_status": reversal["reversal_status"],
+            "reversal_flags": reversal["reversal_flags"],
             "veto_flags": dual["veto_flags"],
             "veto_capped": dual["veto_capped"],
             "improving_count": dual["improving_count"],
@@ -1972,6 +2291,8 @@ def read_leaderboard(
             return item["quality_score"]
         if sort_by == "attractiveness_score":
             return item["attractiveness_score"]
+        if sort_by == "reversal_score":
+            return item["reversal_score"]
         if sort_by == "answered_count":
             return item["answered_count"]
         if sort_by == "latest_observed_at":
@@ -2090,6 +2411,7 @@ def read_company_answers(
 
     entities, _ = _read_entity_directory(scan_db)
     sectors_by_entity = _extract_entity_sectors(config)
+    profile_modules_by_entity = _extract_entity_profile_modules(config)
 
     raw_rows: list[sqlite3.Row] = []
     if obs_db is not None and obs_db.is_file():
@@ -2237,6 +2559,12 @@ def read_company_answers(
         if vals
     }
     dual = _compute_dual_leaderboard_scores(latest_by_qid, question_info)
+    reversal = _compute_reversal_track(
+        latest_by_qid,
+        question_info,
+        dual,
+        profile_modules=profile_modules_by_entity.get(entity_id),
+    )
     comp_archetypes = _extract_moat_archetypes(latest_by_qid)
     comp_lens_alerts = _extract_lens_alerts(latest_by_qid, question_info)
     dimension_summary = [
@@ -2294,6 +2622,10 @@ def read_company_answers(
         "quality_score": dual["quality_score"],
         "quality_score_uncapped": dual["quality_score_uncapped"],
         "attractiveness_score": dual["attractiveness_score"],
+        "reversal_score": reversal["reversal_score"],
+        "reversal_score_uncapped": reversal["reversal_score_uncapped"],
+        "reversal_status": reversal["reversal_status"],
+        "reversal_flags": reversal["reversal_flags"],
         "veto_flags": dual["veto_flags"],
         "veto_capped": dual["veto_capped"],
         "improving_count": dual["improving_count"],

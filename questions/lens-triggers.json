@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "description": "声明式条件透镜触发规则（L3 观测触发 + 行业子类型触发 + 风险叠加触发）。无关公司零额外题数，命中信号自动按需深挖。",
+  "version": "1.1.0",
+  "description": "声明式条件透镜触发规则（L3 观测触发 + 行业子类型触发 + 周期/阶段模块触发 + 风险叠加触发）。无关公司零额外题数，命中信号自动按需深挖。",
   "observation_triggers": [
     {
       "id": "arch_01_middleman",
@@ -120,9 +120,23 @@
       "exchange_data_infra_deep"
     ]
   },
+  "module_lenses": {
+    "cyclical": [
+      "cycle_clearing_deep"
+    ],
+    "turnaround": [
+      "turnaround_viability_deep"
+    ],
+    "declining": [
+      "turnaround_viability_deep"
+    ]
+  },
   "overlay_lenses": {
     "cross_border": [
       "global_expansion_deep"
+    ],
+    "distressed": [
+      "turnaround_viability_deep"
     ]
   }
 }

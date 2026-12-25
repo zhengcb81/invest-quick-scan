@@ -1,6 +1,6 @@
 # invest-quick-scan 当前状态（PWF）
 
-> 最后更新：2026-12-24
+> 最后更新：2026-12-25
 > 归档基线 Tag：`archive/pre-simplification-2026-12-23`（commit `7fcc9b16`）
 > 本文件与 `AGENTS.md`、`docs/ACTIVE_PLAN.md` 共同构成最小三文件 PWF。
 
@@ -43,7 +43,20 @@
     - 6 套高异质性行业子类型透镜：`semi_equip_mat_deep`（半导体设备/材料）、`semi_foundry_osat_deep`（晶圆代工/封测）、`pharma_biotech_deep`（创新药/Biotech）、`healthcare_services_cxo_deep`（医疗服务/CXO）、`premium_baijiu_luxury_deep`（高端白酒/奢侈品，新增 `consumer.baijiu_luxury` 子类型）、`exchange_data_infra_deep`（交易所/清算/金融数据基础设施）。
   - **声明式触发配置 `questions/lens-triggers.json` 与排行榜透镜预警 `lens_alerts`**：取代 `worker_catalog.py` 硬编码字典，统一管理 `observation_triggers`（支持 `question_id` 与 `construct_id` 跨类型替换题匹配）、`subtype_lenses` 与 `overlay_lenses`，通过原生 `enabled_lenses` 透传至 `background_worker` → `dashboard_prepare` → `routing`；排行榜（IQS + `investment-dashboard`）在不改动 `quality_score` 核心分母的前提下，将已触发透镜的低分项（均分 `≤ 4.5` 或最低单题 `≤ 3.0`）直接透出为 `lens_alerts` 红/黄预警徽章并支持 `exclude_lens_alerts` 过滤，有效补防无造假慢失血陷阱与 LLM 5–7 分压缩场景。
   - **已发布 `3.6.0` / `router 2.9.0` 不可变包**：library：`pkg_8bf4e69e9004feadebbc937d9d1e1de07aca6e5f929942b6fe4012f853df8917`；routing：`pkg_854ea6ff63f4c2aa3bdfbaa38c121723d5909ed943d01e8a7becba965b51b3c1`；含事实库：`pkg_435f7789dc3e72167b77fcb71443e9143b19f1af15d3d58dd4cb7f769b9d4ed9`。旧 `3.2.1`/`3.3.0`/`3.4.0`/`3.5.0` 包完整保留；后台对纯金融/控股跳过物理供应链事实题 `FACT_04..09`。Wave B（既有题干去重与 `StockWiki` 实证核验）已登记至 `docs/ACTIVE_PLAN.md`。
-- **60 家三地历史红绿对抗评测体系（`benchmarks/red_green/cohort.v1.json` + `scripts/red_green_benchmark.py`）**：覆盖 A 股 / 港股 / 美股各 10v10（30 真长牛 vs 30 价值陷阱/伪牛股，涵盖 9 类复利模式与 8 类陷阱分型、5 类公司主体、18 个行业），支持离线 5 场景压力仿真（`validate`/`simulate`）与主力机外部 LLM 防泄漏两段式实盘评测（`prepare-live` Pass1/Pass2 + `evaluate-live` 含 AUC/分市场/陷阱分型/5–7 压缩检测/事后引用泄漏审计/单题区分力排名 + 多模型横向 `compare`），详见 `docs/RED_GREEN_BENCHMARK.md`。
+- **双轨引擎升级：周期底部与困境反转高赔率轨 + 防接飞刀三闸门（`3.7.0` / `router 2.10.0` / `71 模块 · 297 题 · 62 事实题`，2026-12-25）**：
+  - **新增 2 套条件触发 3 题深挖透镜（共 20 套透镜、60 题；常规稳态白马 0 增题/0 开销）**：
+    - `cycle_clearing_deep`（`CYCCLR_01..03`，90 天 TTL，通过 `lens-triggers.json` `module_lenses.cyclical` 自动触发）：直击行业需求是否遭遇永久颠覆、供给端是实质资本周期出清还是僵尸产能长期磨底、以及公司在成本曲线最左端能否熬过 2–3 年寒冬；
+    - `turnaround_viability_deep`（`TURNVIA_01..03`，90 天 TTL，通过 `module_lenses.turnaround/declining` 与 `overlay_lenses.distressed` 自动触发）：直击是否属范式颠覆（柯达/诺基亚式融冰块）及第二曲线是否获真金白银验证、经营失血是否真正止住、以及普通股股东是否会在债转股/重整/抽血中被清零。
+  - **原生双轨引擎 `reversal_score`（不改动 `quality_score` 与 `attractiveness_score`！）**：估值赔率与催化 40% + 供给/困境出清与颠覆免疫 35% + 寒冬生存底盘 25%（剔除低谷期滞后 ROE/利润率惩罚），并强制执行 **三道防接飞刀硬闸门**：
+    1. `structural_disruption`（`blocked`，封顶 `3.5`）：`CYCCLR_01`/`TURNVIA_01`/`RECOVERY_01`/`IQS_18 ≤ 3.0`（叠加 2+ 项 `≤ 4.0` 抗 LLM 5–7 分压缩联防）；
+    2. `equity_wipeout_or_veto`（`blocked`，封顶 `3.8`）：触及核心否决 `veto_flags` 或 `TURNVIA_03`/`RECOVERY_04`/`DISTRESSED_02 ≤ 3.0`；
+    3. `chronic_trough_or_bleeding`（`premature`，封顶 `4.8`）：`CYCCLR_02`/`CYCCLR_03`/`TURNVIA_02`/`TURNAROUND_01`/`RECOVERY_03`/`EXP_02 ≤ 3.0` 或反转透镜均分 `≤ 4.5`。
+  - **已与 `investment-dashboard` 全链路同步**（OpenAPI、生成契约、Adapter、M6 Ops、React 排行榜/筛选器/详情页支持 `reversal_score` 排序与 `reversal_status` / `min_reversal_score` 筛选，Dashboard 侧 18/18 单元测试全绿）。
+  - **已发布 `3.7.0` / `router 2.10.0` 不可变包**：library（已激活于 `current.json`）：`pkg_4040c7779f49e09eb3f9e0d5307dd8743b21e6251b85c63f5661ee62f6b6cb92`；routing：`pkg_e23ca5169afd75326d5ad1bf20275145821feece34fa15ead4a4f1719ad828fa`；含事实库：`pkg_5c64dd8ff9dd45230c1cb4fa563f2ed5aa0f1c81fb16937af142faed4d121125`。
+- **84 家永久统一红绿对抗评测体系（60 家复利/陷阱 + 24 家周期底部/困境反转飞刀合二为一、零重复代码）**：
+  - `benchmarks/red_green/cohort.v1.json`（`dataset_version: 2.0.0`，**84 家三地均衡池**：A/H/US 各 `14v14`，`42 GREEN vs 42 RED`，`track=compounder` 60 家 + `track=cyclical_turnaround` 24 家，零重复证券代码，已永久合入 `tests/test_red_green_benchmark.py` 自动化回归）；
+  - `benchmarks/red_green/cyclical_turnaround.v1.json`（24 家反转专项子集切片：A/H/US 各 `4v4`，12 真反转大牛含万华/燕京/牧原/杉杉/宏桥/中远海控/信义玻璃/新东方/AMD/Meta/Micron/Netflix vs 12 经典飞刀含柯达/诺基亚/GameStop/永辉/广汽/百度/晶科/协鑫/碧桂园/Peabody/重庆钢铁/中冶）。离线压测实证：常规与光学低估陷阱场景 **`REV_AUC = 1.00`，12/12 飞刀 100% 拦截、12/12 真反转 100% 放行**；LLM 5–7 分压缩场景 **`REV_AUC = 1.00`，0% 误杀**。
+- **全五指数池 932 家终极快筛报告（`reports/2026-12-24_four_index_v360/`）**：六轮零抄近道 100% 闭环（1,531/1,531 唯一代码，含沪深 300 299/299 全深评），并已接入 `v3.7.0` 双轨反转引擎与交互式 HTML 一键双轨切换器。
 
 ### 离线验收摘要
 

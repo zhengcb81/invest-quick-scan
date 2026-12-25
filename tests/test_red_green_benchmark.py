@@ -1,4 +1,4 @@
-"""Automated verification for the 60-company Red/Green Adversarial Benchmark system."""
+"""Automated verification for the permanent 84-company Red/Green Adversarial Benchmark system."""
 from __future__ import annotations
 
 import json
@@ -22,37 +22,59 @@ from iqs_scan.benchmarks import (
 from iqs_scan.benchmarks.red_green import _OBS_SCHEMA_SQL
 
 
-def test_cohort_v1_validates_all_60_companies_and_balanced_markets():
-    # Fast full-cohort structural/spec/subtype/reference-score check for all 60 companies
+def test_cohort_v1_validates_all_84_companies_and_balanced_markets():
+    # Fast full-cohort structural/spec/subtype/reference-score check for all 84 companies
     res = validate_cohort(cohort_path=DEFAULT_COHORT_PATH, iqs_root=ROOT, route_check=False)
     assert res["valid"] is True
-    assert res["total_companies"] == 60
+    assert res["total_companies"] == 84
     assert res["by_market_group"] == {
-        "CN": {"green": 10, "red": 10},
-        "HK": {"green": 10, "red": 10},
-        "US": {"green": 10, "red": 10},
+        "CN": {"green": 14, "red": 14},
+        "HK": {"green": 14, "red": 14},
+        "US": {"green": 14, "red": 14},
     }
-    assert len(res["red_categories"]) >= 7
+    assert len(res["red_categories"]) >= 12
     assert "aerospace_defense" in res["industries_covered"]
     assert "semiconductors" in res["industries_covered"]
+    assert "agriculture" in res["industries_covered"]
     assert "bank" in res["types_covered"]
     assert "capital_markets" in res["types_covered"]
     assert "property_developer" in res["types_covered"]
     assert "holding" in res["types_covered"]
 
-    # Also verify real routing.resolve_route_decision across every company_type (5 types + aerospace_defense)
+    # Zero duplicate (market, normalized_ticker) across all 84 permanent benchmark companies,
+    # and both tracks (60 compounder + 24 cyclical_turnaround) are permanently present.
+    companies = load_cohort(DEFAULT_COHORT_PATH)["companies"]
+    norm_keys = [
+        (c["market"].upper(), c["ticker"].lstrip("0").upper() if c["market"].upper() == "HK" else c["ticker"].upper())
+        for c in companies
+    ]
+    assert len(norm_keys) == len(set(norm_keys)) == 84
+    assert sum(1 for c in companies if c.get("track") == "compounder") == 60
+    assert sum(1 for c in companies if c.get("track") == "cyclical_turnaround") == 24
+
+    # Also verify real v3.7.0 routing.resolve_route_decision across every company_type + cyclical/turnaround/declining/distressed
     from iqs_scan.benchmarks.red_green import _resolve_benchmark_package_id, _route_company
 
     pkg_id = _resolve_benchmark_package_id(ROOT)
-    by_id = {c["entity_id"]: c for c in load_cohort(DEFAULT_COHORT_PATH)["companies"]}
-    for eid in ("CN_G07_CMB", "HK_G02_HKEX", "CN_R03_CFLD", "HK_R09_BRILLIANCE", "US_G03_TDG"):
+    by_id = {c["entity_id"]: c for c in companies}
+    for eid in (
+        "CN_G07_CMB",
+        "HK_G02_HKEX",
+        "CN_R03_CFLD",
+        "HK_R09_BRILLIANCE",
+        "US_G03_TDG",
+        "CN_CT_G03_MUYUAN",
+        "US_CT_R09_KODAK",
+        "CN_CT_R04_CQSTEEL",
+        "HK_CT_R08_COUNTRYGARDEN",
+    ):
         dec = _route_company(by_id[eid], package_id=pkg_id, iqs_root=ROOT)
         assert dec["status"] == "resolved"
 
 
 def test_prepare_live_pass1_and_pass2_enforces_zero_ground_truth_leakage(tmp_path: Path):
     work_dir = tmp_path / "live_bench"
-    sample_ids = ["CN_G01_MOUTAI", "CN_R01_KANGMEI", "US_R01_INTEL"]
+    sample_ids = ["CN_G01_MOUTAI", "CN_R01_KANGMEI", "US_R01_INTEL", "CN_CT_G01_WANHUA", "US_CT_R09_KODAK"]
     p1 = prepare_live_run(
         work_dir,
         cohort_path=DEFAULT_COHORT_PATH,
@@ -61,7 +83,7 @@ def test_prepare_live_pass1_and_pass2_enforces_zero_ground_truth_leakage(tmp_pat
         entity_ids=sample_ids,
     )
     assert p1["stage"] == "pass1"
-    assert p1["task_count"] == 3
+    assert p1["task_count"] == 5
     assert Path(p1["scan_db"]).is_file()
     assert (work_dir / "routing_profiles.json").is_file()
 
@@ -117,6 +139,9 @@ def test_prepare_live_pass1_and_pass2_enforces_zero_ground_truth_leakage(tmp_pat
         "premium_baijiu_luxury_deep",
         "toll_pricing_deep",
     ]
+    # Cyclical & Declining entities from the merged 24-company reversal track auto-trigger their dedicated lenses!
+    assert "cycle_clearing_deep" in by_eid["CN_CT_G01_WANHUA"]["triggered_lenses"]
+    assert "turnaround_viability_deep" in by_eid["US_CT_R09_KODAK"]["triggered_lenses"]
     assert (work_dir / "tasks_pass2" / "CN_R01_KANGMEI" / "pass2_lens_questions.json").is_file()
 
     # Evaluate live run & verify hindsight leakage audit catches Kangmei's 2019-05-01 citation (> 2018-06-30 as_of)

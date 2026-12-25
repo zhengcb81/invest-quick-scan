@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3.0",
-  "router_version": "2.9.0",
+  "router_version": "2.10.0",
   "materiality": {
     "enter_share": 0.15,
     "retain_share": 0.1,
@@ -219,6 +219,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "cycle_clearing_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -911,6 +922,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "turnaround_viability_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {

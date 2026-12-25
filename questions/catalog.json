@@ -1,5 +1,5 @@
 {
-  "version": "3.6.0",
+  "version": "3.7.0",
   "scope": "scored",
   "modules": [
     {
@@ -552,6 +552,22 @@
       "name": "深挖·交易所、清算与金融数据基础设施",
       "path": "questions/lenses/exchange_data_infra_deep.json",
       "applies_when": "当公司类型为 capital_markets 且子类型为 exchange_clearing 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验交易流动性与清算自然垄断、指数数据订阅定价权及非交易量周期的经常性收入韧性。",
+      "question_count": 3
+    },
+    {
+      "id": "cycle_clearing_deep",
+      "kind": "lenses",
+      "name": "深挖·周期底部供给侧出清、反颠覆与寒冬久期",
+      "path": "questions/lenses/cycle_clearing_deep.json",
+      "applies_when": "当公司处于周期经营阶段（cyclical / cycle_sensitive）时由声明式模块触发器自动追加，或由研究者手动启用，深度鉴别“可逆周期底部”与“行业结构性颠覆（胶卷/功能机陷阱）”及“僵尸产能多年磨底”。",
+      "question_count": 3
+    },
+    {
+      "id": "turnaround_viability_deep",
+      "kind": "lenses",
+      "name": "深挖·困境反转真伪、反颠覆与老股东留存",
+      "path": "questions/lenses/turnaround_viability_deep.json",
+      "applies_when": "当公司处于困境修复期（turnaround）、结构性收缩期（declining）或触发财务困境叠加（distressed）时由声明式触发器自动追加，或由研究者手动启用，深度鉴别“真困境反转”与“行业颠覆接飞刀”及“企业活着老股东归零”。",
       "question_count": 3
     }
   ]

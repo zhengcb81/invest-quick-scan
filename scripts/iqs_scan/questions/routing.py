@@ -38,13 +38,14 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.9.0"
-"""2.9.0 adds aerospace_defense industry module, expands moat_archetypes to 7
-compounder archetypes (ARCH_01..07), and registers 14 new conditional lenses
-(3 compounder deep-dives, 3 red-flag forensics, 2 cross-industry alpha lenses,
-and 6 industry subtype lenses) under user_lens policy driven by declarative
-questions/lens-triggers.json. Historical 2.4 decisions retain their original
-read semantics; new incomplete dispatches require a refreshed route.
+ROUTER_VERSION = "2.10.0"
+"""2.10.0 adds cycle_clearing_deep (CYCCLR_01..03) and turnaround_viability_deep
+(TURNVIA_01..03) conditional lenses plus declarative module_lenses triggers so
+cyclical bottoms and turnarounds are vetted against structural disruption
+(film/feature-phone traps), chronic zombie overcapacity, and minority equity
+dilution without penalizing steady non-cyclical companies. Historical 2.4+
+decisions retain their original read semantics; new incomplete dispatches
+require a refreshed route.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"

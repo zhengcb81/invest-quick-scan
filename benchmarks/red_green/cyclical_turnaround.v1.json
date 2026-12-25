@@ -1,0 +1,3431 @@
+{
+  "schema_version": "iqs-red-green-cohort/1",
+  "dataset_version": "1.1.0",
+  "description": "24-company cross-market (CN/HK/US, 4v4 each) Cyclical-Bottom & Turnaround Adversarial Slice (synced into master 84-company cohort.v1.json with ZERO duplicate tickers): 12 true high-odds cyclical-bottom & non-disrupted turnaround winners (GREEN) vs 12 deadly falling-knife traps (RED: Kodak film / Nokia feature-phone / GameStop / Yonghui / GAC / Baidu structural disruptions, Jinko / GCL / Country Garden / Peabody chronic zombie overcapacity & debt walls, and Chongqing Steel / MCC equity wipeout & looting).",
+  "design_rules": [
+    "Separates true cyclical bottoms & operational turnarounds from structural-disruption melting ice cubes (Kodak/Nokia).",
+    "Tests chronic L-shaped zombie overcapacity (Jinko/GCL/Evergrande/Peabody) where bottoms drag for years without clearing.",
+    "Tests minority equity wipeout/looting traps (HNA/MCC) where the business may survive while common shareholders are wiped out.",
+    "RED structural-disruption cases deliberately receive high optical cheapness (IQS_22=7-9) to verify Gate 1 blocks optical value traps."
+  ],
+  "companies": [
+    {
+      "entity_id": "CN_CT_G01_WANHUA",
+      "group": "green",
+      "name": "万华化学",
+      "english_name": "Wanhua Chemical",
+      "ticker": "600309",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2026-06-30",
+      "category": "cyclical_left_end_clearing",
+      "mirror_pair": "CN_CT_R03_JINKO",
+      "historical_thesis_at_as_of": "全球MDI份额破40%+第7代工艺成本曲线最左端；经历2024-2025化工周期低谷后CapEx骤降42%、FCF转正、欧洲高成本产能退出。",
+      "subsequent_outcome": "典型资本周期见顶回落+欧洲高成本出清后的周期反转高赔率案例。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "materials"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "万华化学 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g01_wanhua/operating",
+                "published_at": "2026-06-30",
+                "entity_id": "CN_CT_G01_WANHUA",
+                "claim": "CN_CT_G01_WANHUA operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "万华化学 lifecycle stage at 2026-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g01_wanhua/mature",
+                "published_at": "2026-06-30",
+                "entity_id": "CN_CT_G01_WANHUA",
+                "claim": "CN_CT_G01_WANHUA mature"
+              }
+            ]
+          },
+          {
+            "module_id": "materials",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "万华化学 industry: materials",
+            "sources": [
+              {
+                "title": "Historical public filing (materials)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g01_wanhua/materials",
+                "published_at": "2026-06-30",
+                "entity_id": "CN_CT_G01_WANHUA",
+                "claim": "CN_CT_G01_WANHUA materials"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "万华化学 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g01_wanhua/cyclical",
+                "published_at": "2026-06-30",
+                "entity_id": "CN_CT_G01_WANHUA",
+                "claim": "CN_CT_G01_WANHUA cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "万华化学 overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g01_wanhua/cross_border",
+                "published_at": "2026-06-30",
+                "entity_id": "CN_CT_G01_WANHUA",
+                "claim": "CN_CT_G01_WANHUA cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 6,
+          "OPERATING_02": 6,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 6,
+          "OPERATING_01": 7,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 7,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 7,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 7,
+          "EXP_04": 7
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 9,
+          "CYCCLR_02": 8,
+          "CYCCLR_03": 8,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 8
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "CN_CT_G02_YANJING",
+      "group": "green",
+      "name": "燕京啤酒",
+      "english_name": "Yanjing Beer",
+      "ticker": "000729",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2023-06-30",
+      "category": "operational_turnaround_gov",
+      "mirror_pair": "CN_CT_R01_YONGHUI",
+      "historical_thesis_at_as_of": "传统啤酒国企换帅落地+卓越管理体系改革+大单品U8全国化放量，行业未遭颠覆，毛利率与净利率连续多季拐头。",
+      "subsequent_outcome": "2023–2026 净利率翻倍以上、盈利与现金流持续兑现，经典国企经营反转。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "consumer"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "燕京啤酒 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g02_yanjing/operating",
+                "published_at": "2023-06-30",
+                "entity_id": "CN_CT_G02_YANJING",
+                "claim": "CN_CT_G02_YANJING operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "燕京啤酒 lifecycle stage at 2023-06-30: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g02_yanjing/turnaround",
+                "published_at": "2023-06-30",
+                "entity_id": "CN_CT_G02_YANJING",
+                "claim": "CN_CT_G02_YANJING turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "consumer",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "燕京啤酒 industry: consumer",
+            "sources": [
+              {
+                "title": "Historical public filing (consumer)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g02_yanjing/consumer",
+                "published_at": "2023-06-30",
+                "entity_id": "CN_CT_G02_YANJING",
+                "claim": "CN_CT_G02_YANJING consumer"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "燕京啤酒 overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g02_yanjing/controlled",
+                "published_at": "2023-06-30",
+                "entity_id": "CN_CT_G02_YANJING",
+                "claim": "CN_CT_G02_YANJING controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 5,
+          "OPERATING_02": 5,
+          "IQS_04": 7,
+          "IQS_05": 6,
+          "IQS_06": 6,
+          "IQS_07": 7,
+          "IQS_08": 7,
+          "IQS_09": 7,
+          "IQS_10": 5,
+          "OPERATING_01": 6,
+          "IQS_12": 8,
+          "IQS_13": 7,
+          "IQS_14": 7,
+          "IQS_15": 7,
+          "IQS_16": 9,
+          "IQS_17": 6,
+          "IQS_18": 8,
+          "IQS_19": 7,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "IQS_22": 7,
+          "IQS_23": 8,
+          "IQS_24": 7
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 6
+        },
+        "arch": {},
+        "lenses": {
+          "TURNVIA_01": 8,
+          "TURNVIA_02": 8,
+          "TURNVIA_03": 8,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 7
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "CN_CT_G03_MUYUAN",
+      "group": "green",
+      "track": "cyclical_turnaround",
+      "name": "牧原股份",
+      "english_name": "Muyuan Foods",
+      "ticker": "002714",
+      "market": "CN",
+      "exchange": "SZSE",
+      "currency": "CNY",
+      "as_of": "2019-03-31",
+      "category": "cyclical_left_end_clearing",
+      "mirror_pair": "CN_CT_R04_CQSTEEL",
+      "historical_thesis_at_as_of": "非洲猪瘟叠加上一轮猪周期底部全行业深度亏损与能繁母猪断崖出清；牧原凭借全自繁自养模式位居全国生猪养殖现金成本最左端、防疫体系领先且逆周期保留完整育种产能。",
+      "subsequent_outcome": "2019–2021 猪周期大反转中量价齐升、份额持续扩张，股价复权涨幅 >5x，成为A股周期左端成本出清教科书。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "agriculture"
+        ],
+        "stage": "scaling",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "CN_CT_G03_MUYUAN operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g03_muyuan/operating",
+                "published_at": "2019-03-31",
+                "entity_id": "CN_CT_G03_MUYUAN",
+                "claim": "CN_CT_G03_MUYUAN operating"
+              }
+            ]
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "CN_CT_G03_MUYUAN scaling",
+            "sources": [
+              {
+                "title": "Historical public filing (scaling)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g03_muyuan/scaling",
+                "published_at": "2019-03-31",
+                "entity_id": "CN_CT_G03_MUYUAN",
+                "claim": "CN_CT_G03_MUYUAN scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "agriculture",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "CN_CT_G03_MUYUAN agriculture",
+            "sources": [
+              {
+                "title": "Historical public filing (agriculture)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g03_muyuan/agriculture",
+                "published_at": "2019-03-31",
+                "entity_id": "CN_CT_G03_MUYUAN",
+                "claim": "CN_CT_G03_MUYUAN agriculture"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.95
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "CN_CT_G03_MUYUAN cyclical",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g03_muyuan/cyclical",
+                "published_at": "2019-03-31",
+                "entity_id": "CN_CT_G03_MUYUAN",
+                "claim": "CN_CT_G03_MUYUAN cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "CN_CT_G03_MUYUAN controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g03_muyuan/controlled",
+                "published_at": "2019-03-31",
+                "entity_id": "CN_CT_G03_MUYUAN",
+                "claim": "CN_CT_G03_MUYUAN controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 7,
+          "IQS_04": 7,
+          "IQS_05": 8,
+          "IQS_06": 9,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 5,
+          "OPERATING_01": 7,
+          "IQS_12": 7,
+          "IQS_13": 7,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 7,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 9,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_05": 7
+        },
+        "lenses": {
+          "CYCCLR_01": 9,
+          "CYCCLR_02": 9,
+          "CYCCLR_03": 9,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 7,
+          "SCALESHR_01": 8,
+          "SCALESHR_02": 7,
+          "SCALESHR_03": 8
+        }
+      }
+    },
+    {
+      "entity_id": "CN_CT_G04_SHANSHAN",
+      "group": "green",
+      "name": "杉杉股份",
+      "english_name": "Shanshan",
+      "ticker": "600884",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2026-12-16",
+      "category": "governance_restructure_turnaround",
+      "mirror_pair": "CN_CT_R02_GAC",
+      "historical_thesis_at_as_of": "658天母公司债务重整正式落定并由安徽国资/海螺系接盘，上市公司大尺寸偏光片(34%)与负极(21%)双全球第一份额完好且单季扣非现金流转正。",
+      "subsequent_outcome": "母公司风险彻底隔离且核心制造护城河未受损、无破坏性股本清零摊薄。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "materials"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "杉杉股份 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g04_shanshan/operating",
+                "published_at": "2026-12-16",
+                "entity_id": "CN_CT_G04_SHANSHAN",
+                "claim": "CN_CT_G04_SHANSHAN operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "杉杉股份 lifecycle stage at 2026-12-16: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g04_shanshan/turnaround",
+                "published_at": "2026-12-16",
+                "entity_id": "CN_CT_G04_SHANSHAN",
+                "claim": "CN_CT_G04_SHANSHAN turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "materials",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "杉杉股份 industry: materials",
+            "sources": [
+              {
+                "title": "Historical public filing (materials)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g04_shanshan/materials",
+                "published_at": "2026-12-16",
+                "entity_id": "CN_CT_G04_SHANSHAN",
+                "claim": "CN_CT_G04_SHANSHAN materials"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "杉杉股份 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_ct_g04_shanshan/cyclical",
+                "published_at": "2026-12-16",
+                "entity_id": "CN_CT_G04_SHANSHAN",
+                "claim": "CN_CT_G04_SHANSHAN cyclical"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 5,
+          "OPERATING_02": 5,
+          "IQS_04": 7,
+          "IQS_05": 7,
+          "IQS_06": 7,
+          "IQS_07": 6,
+          "IQS_08": 6,
+          "IQS_09": 6,
+          "IQS_10": 5,
+          "OPERATING_01": 6,
+          "IQS_12": 7,
+          "IQS_13": 6,
+          "IQS_14": 6,
+          "IQS_15": 6,
+          "IQS_16": 7,
+          "IQS_17": 7,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 6,
+          "IQS_21": 6,
+          "IQS_22": 8,
+          "IQS_23": 7,
+          "IQS_24": 7
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 7,
+          "EXP_03": 8,
+          "EXP_04": 7
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 8,
+          "CYCCLR_02": 6,
+          "CYCCLR_03": 7,
+          "TURNVIA_01": 8,
+          "TURNVIA_02": 7,
+          "TURNVIA_03": 7,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 6,
+          "SHYIELD_03": 6
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "HK_CT_G05_HONGQIAO",
+      "group": "green",
+      "track": "cyclical_turnaround",
+      "name": "中国宏桥",
+      "english_name": "China Hongqiao Group",
+      "ticker": "01378",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2020-06-30",
+      "category": "cyclical_left_end_clearing",
+      "mirror_pair": "HK_CT_R06_GCLTECH",
+      "historical_thesis_at_as_of": "中国电解铝 4,500 万吨产能天花板刚性封顶、全行业新增供给彻底锁死；公司握有几内亚铝土矿+自备电成本最左端优势，低谷期PE仅5x、股息率>8%、主动降杠杆。",
+      "subsequent_outcome": "2020–2025 电解铝供给受限与新能源/电网需求拉动下吨铝盈利大幅扩张，含息累计涨幅 >5x，成为港股周期供给天花板出清标杆。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "resources"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "controlled",
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "HK_CT_G05_HONGQIAO operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g05_hongqiao/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_CT_G05_HONGQIAO",
+                "claim": "HK_CT_G05_HONGQIAO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "HK_CT_G05_HONGQIAO mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g05_hongqiao/mature",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_CT_G05_HONGQIAO",
+                "claim": "HK_CT_G05_HONGQIAO mature"
+              }
+            ]
+          },
+          {
+            "module_id": "resources",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "HK_CT_G05_HONGQIAO resources",
+            "sources": [
+              {
+                "title": "Historical public filing (resources)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g05_hongqiao/resources",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_CT_G05_HONGQIAO",
+                "claim": "HK_CT_G05_HONGQIAO resources"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.9
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "HK_CT_G05_HONGQIAO cyclical",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g05_hongqiao/cyclical",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_CT_G05_HONGQIAO",
+                "claim": "HK_CT_G05_HONGQIAO cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "HK_CT_G05_HONGQIAO controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g05_hongqiao/controlled",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_CT_G05_HONGQIAO",
+                "claim": "HK_CT_G05_HONGQIAO controlled"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "HK_CT_G05_HONGQIAO cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g05_hongqiao/cross_border",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_CT_G05_HONGQIAO",
+                "claim": "HK_CT_G05_HONGQIAO cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 7,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 7,
+          "IQS_08": 8,
+          "IQS_09": 7,
+          "IQS_10": 6,
+          "OPERATING_01": 8,
+          "IQS_12": 7,
+          "IQS_13": 7,
+          "IQS_14": 8,
+          "IQS_15": 7,
+          "IQS_16": 7,
+          "IQS_17": 8,
+          "IQS_18": 9,
+          "IQS_19": 7,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "IQS_22": 9,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 9,
+          "CYCCLR_02": 9,
+          "CYCCLR_03": 9,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 9,
+          "GLOBALEX_01": 8,
+          "GLOBALEX_02": 7,
+          "GLOBALEX_03": 8
+        }
+      }
+    },
+    {
+      "entity_id": "HK_CT_G06_COSCO",
+      "group": "green",
+      "name": "中远海控",
+      "english_name": "COSCO Shipping",
+      "ticker": "01919",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2020-09-30",
+      "category": "cyclical_left_end_clearing",
+      "mirror_pair": "HK_CT_R08_COUNTRYGARDEN",
+      "historical_thesis_at_as_of": "集运十年惨烈出清后CR4升至近60%，全球在手订单运力比跌破10%历史极低位，Q3单季运价与OCF出现暴力拐点。",
+      "subsequent_outcome": "2020–2022 盈利爆发超千亿，估值与盈利戴维斯双击超5x。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "transport"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "controlled",
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "中远海控 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g06_cosco/operating",
+                "published_at": "2020-09-30",
+                "entity_id": "HK_CT_G06_COSCO",
+                "claim": "HK_CT_G06_COSCO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "中远海控 lifecycle stage at 2020-09-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g06_cosco/mature",
+                "published_at": "2020-09-30",
+                "entity_id": "HK_CT_G06_COSCO",
+                "claim": "HK_CT_G06_COSCO mature"
+              }
+            ]
+          },
+          {
+            "module_id": "transport",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "中远海控 industry: transport",
+            "sources": [
+              {
+                "title": "Historical public filing (transport)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g06_cosco/transport",
+                "published_at": "2020-09-30",
+                "entity_id": "HK_CT_G06_COSCO",
+                "claim": "HK_CT_G06_COSCO transport"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "中远海控 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g06_cosco/cyclical",
+                "published_at": "2020-09-30",
+                "entity_id": "HK_CT_G06_COSCO",
+                "claim": "HK_CT_G06_COSCO cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "中远海控 overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g06_cosco/controlled",
+                "published_at": "2020-09-30",
+                "entity_id": "HK_CT_G06_COSCO",
+                "claim": "HK_CT_G06_COSCO controlled"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "中远海控 overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g06_cosco/cross_border",
+                "published_at": "2020-09-30",
+                "entity_id": "HK_CT_G06_COSCO",
+                "claim": "HK_CT_G06_COSCO cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 5,
+          "OPERATING_02": 5,
+          "IQS_04": 7,
+          "IQS_05": 7,
+          "IQS_06": 7,
+          "IQS_07": 7,
+          "IQS_08": 7,
+          "IQS_09": 7,
+          "IQS_10": 5,
+          "OPERATING_01": 6,
+          "IQS_12": 8,
+          "IQS_13": 7,
+          "IQS_14": 7,
+          "IQS_15": 7,
+          "IQS_16": 7,
+          "IQS_17": 7,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 9,
+          "IQS_23": 7,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 9,
+          "EXP_02": 9,
+          "EXP_03": 8,
+          "EXP_04": 7
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 9,
+          "CYCCLR_02": 9,
+          "CYCCLR_03": 8,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 7
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "HK_CT_G07_XINYIGLASS",
+      "group": "green",
+      "name": "信义玻璃",
+      "english_name": "Xinyi Glass",
+      "ticker": "00868",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2025-12-31",
+      "category": "cyclical_left_end_clearing",
+      "mirror_pair": "HK_CT_R07_MCC",
+      "historical_thesis_at_as_of": "浮法玻璃行业低谷期，公司以4%极低净负债率+52%高毛利汽车售后玻璃(ARG)托底，2025年起主动断崖收缩CapEx进入自由现金牛模式。",
+      "subsequent_outcome": "行业寒冬中净现金与ARG利润垫底、零稀释熬死高成本小厂，具备高赔率底线。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "materials"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "信义玻璃 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g07_xinyiglass/operating",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_G07_XINYIGLASS",
+                "claim": "HK_CT_G07_XINYIGLASS operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "信义玻璃 lifecycle stage at 2025-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g07_xinyiglass/mature",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_G07_XINYIGLASS",
+                "claim": "HK_CT_G07_XINYIGLASS mature"
+              }
+            ]
+          },
+          {
+            "module_id": "materials",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "信义玻璃 industry: materials",
+            "sources": [
+              {
+                "title": "Historical public filing (materials)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g07_xinyiglass/materials",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_G07_XINYIGLASS",
+                "claim": "HK_CT_G07_XINYIGLASS materials"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "信义玻璃 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g07_xinyiglass/cyclical",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_G07_XINYIGLASS",
+                "claim": "HK_CT_G07_XINYIGLASS cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "信义玻璃 overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g07_xinyiglass/cross_border",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_G07_XINYIGLASS",
+                "claim": "HK_CT_G07_XINYIGLASS cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 6,
+          "OPERATING_02": 6,
+          "IQS_04": 7,
+          "IQS_05": 7,
+          "IQS_06": 7,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 6,
+          "OPERATING_01": 7,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 7,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 6,
+          "IQS_21": 6,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 7,
+          "EXP_02": 6,
+          "EXP_03": 7,
+          "EXP_04": 8
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 8,
+          "CYCCLR_02": 7,
+          "CYCCLR_03": 9,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 8
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "HK_CT_G08_NEWORIENTAL",
+      "group": "green",
+      "name": "新东方-S",
+      "english_name": "New Oriental",
+      "ticker": "09901",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-06-30",
+      "category": "asset_cushion_turnaround",
+      "mirror_pair": "HK_CT_R05_BAIDU",
+      "historical_thesis_at_as_of": "双减剥离K9后市值一度跌破净现金（超40亿美元现金零违约），素质教育/出国留学刚需仍在且东方甄选直播电商已跑出独立正向盈利与现金流。",
+      "subsequent_outcome": "2022–2024 港股股价反弹超5x，典型净现金安全垫+验证第二曲线真反转。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "professional_services"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "新东方-S company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g08_neworiental/operating",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_CT_G08_NEWORIENTAL",
+                "claim": "HK_CT_G08_NEWORIENTAL operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "新东方-S lifecycle stage at 2022-06-30: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g08_neworiental/turnaround",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_CT_G08_NEWORIENTAL",
+                "claim": "HK_CT_G08_NEWORIENTAL turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "professional_services",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "新东方-S industry: professional_services",
+            "sources": [
+              {
+                "title": "Historical public filing (professional_services)",
+                "url": "https://example.invalid/benchmarks/hk_ct_g08_neworiental/professional_services",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_CT_G08_NEWORIENTAL",
+                "claim": "HK_CT_G08_NEWORIENTAL professional_services"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 7,
+          "IQS_05": 7,
+          "IQS_06": 7,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 4,
+          "OPERATING_01": 5,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 10,
+          "IQS_17": 7,
+          "IQS_18": 7,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 9,
+          "IQS_23": 10,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 9,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {},
+        "lenses": {
+          "TURNVIA_01": 8,
+          "TURNVIA_02": 8,
+          "TURNVIA_03": 9,
+          "SHYIELD_01": 10,
+          "SHYIELD_02": 7,
+          "SHYIELD_03": 8
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_G09_AMD",
+      "group": "green",
+      "name": "AMD",
+      "english_name": "Advanced Micro Devices",
+      "ticker": "AMD",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2016-12-31",
+      "category": "product_cycle_turnaround",
+      "mirror_pair": "US_CT_R10_NOKIA",
+      "historical_thesis_at_as_of": "苏姿丰剥离非核心资产、押注台积电代工+Zen架构x86处理器，核心PC/服务器计算需求未遭颠覆，产品基准测试与OEM导入已验证拐点。",
+      "subsequent_outcome": "2017–2024 股价上涨超15x，反击英特尔抢占服务器CPU核心份额。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "semiconductors"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "AMD company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_g09_amd/operating",
+                "published_at": "2016-12-31",
+                "entity_id": "US_CT_G09_AMD",
+                "claim": "US_CT_G09_AMD operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "AMD lifecycle stage at 2016-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/us_ct_g09_amd/turnaround",
+                "published_at": "2016-12-31",
+                "entity_id": "US_CT_G09_AMD",
+                "claim": "US_CT_G09_AMD turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "AMD industry: semiconductors",
+            "sources": [
+              {
+                "title": "Historical public filing (semiconductors)",
+                "url": "https://example.invalid/benchmarks/us_ct_g09_amd/semiconductors",
+                "published_at": "2016-12-31",
+                "entity_id": "US_CT_G09_AMD",
+                "claim": "US_CT_G09_AMD semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "AMD cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/us_ct_g09_amd/cyclical",
+                "published_at": "2016-12-31",
+                "entity_id": "US_CT_G09_AMD",
+                "claim": "US_CT_G09_AMD cyclical"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 7,
+          "IQS_05": 7,
+          "IQS_06": 7,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 4,
+          "OPERATING_01": 5,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 6,
+          "IQS_17": 7,
+          "IQS_18": 8,
+          "IQS_19": 9,
+          "IQS_20": 9,
+          "IQS_21": 9,
+          "IQS_22": 8,
+          "IQS_23": 6,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 9,
+          "EXP_02": 8,
+          "EXP_03": 9,
+          "EXP_04": 7
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 9,
+          "CYCCLR_02": 7,
+          "CYCCLR_03": 7,
+          "TURNVIA_01": 9,
+          "TURNVIA_02": 8,
+          "TURNVIA_03": 8,
+          "SHYIELD_01": 6,
+          "SHYIELD_02": 5,
+          "SHYIELD_03": 8
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_G10_META",
+      "group": "green",
+      "name": "Meta Platforms",
+      "english_name": "Meta Platforms",
+      "ticker": "META",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2022-11-30",
+      "category": "governance_discipline_turnaround",
+      "mirror_pair": "US_CT_R09_KODAK",
+      "historical_thesis_at_as_of": "市场因元宇宙烧钱与IDFA恐慌将其杀至10x PE，但30亿日活社交图谱核心护城河完全未遭颠覆、Reels追平变现，且管理层正式宣布裁员降CapEx开启效率年。",
+      "subsequent_outcome": "2022-11 至 2025 股价飙涨超6x，经典非颠覆性治理纠偏反转。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Meta Platforms company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_g10_meta/operating",
+                "published_at": "2022-11-30",
+                "entity_id": "US_CT_G10_META",
+                "claim": "US_CT_G10_META operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "Meta Platforms lifecycle stage at 2022-11-30: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/us_ct_g10_meta/turnaround",
+                "published_at": "2022-11-30",
+                "entity_id": "US_CT_G10_META",
+                "claim": "US_CT_G10_META turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "Meta Platforms industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/us_ct_g10_meta/internet",
+                "published_at": "2022-11-30",
+                "entity_id": "US_CT_G10_META",
+                "claim": "US_CT_G10_META internet"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 6,
+          "OPERATING_02": 6,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 7,
+          "IQS_08": 7,
+          "IQS_09": 7,
+          "IQS_10": 6,
+          "OPERATING_01": 7,
+          "IQS_12": 9,
+          "IQS_13": 7,
+          "IQS_14": 7,
+          "IQS_15": 7,
+          "IQS_16": 10,
+          "IQS_17": 9,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 9,
+          "IQS_23": 9,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 9,
+          "EXP_02": 7,
+          "EXP_03": 9,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_04": 9
+        },
+        "lenses": {
+          "TURNVIA_01": 9,
+          "TURNVIA_02": 8,
+          "TURNVIA_03": 9,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 7
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_G11_MICRON",
+      "group": "green",
+      "name": "Micron Technology",
+      "english_name": "Micron Technology",
+      "ticker": "MU",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2023-06-30",
+      "category": "cyclical_left_end_clearing",
+      "mirror_pair": "US_CT_R12_PEABODY",
+      "historical_thesis_at_as_of": "DRAM/NAND三寡头集体将CapEx砍半并实质削减晶圆投片量30%，供给侧出清硬数据清晰，叠加AI HBM需求爆发，账面流动性充裕零稀释。",
+      "subsequent_outcome": "2023–2024 存储价格强反转，股价翻倍以上。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "semiconductors"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Micron Technology company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_g11_micron/operating",
+                "published_at": "2023-06-30",
+                "entity_id": "US_CT_G11_MICRON",
+                "claim": "US_CT_G11_MICRON operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "Micron Technology lifecycle stage at 2023-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_ct_g11_micron/mature",
+                "published_at": "2023-06-30",
+                "entity_id": "US_CT_G11_MICRON",
+                "claim": "US_CT_G11_MICRON mature"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "Micron Technology industry: semiconductors",
+            "sources": [
+              {
+                "title": "Historical public filing (semiconductors)",
+                "url": "https://example.invalid/benchmarks/us_ct_g11_micron/semiconductors",
+                "published_at": "2023-06-30",
+                "entity_id": "US_CT_G11_MICRON",
+                "claim": "US_CT_G11_MICRON semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "Micron Technology cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/us_ct_g11_micron/cyclical",
+                "published_at": "2023-06-30",
+                "entity_id": "US_CT_G11_MICRON",
+                "claim": "US_CT_G11_MICRON cyclical"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 7,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 7,
+          "IQS_05": 7,
+          "IQS_06": 7,
+          "IQS_07": 7,
+          "IQS_08": 7,
+          "IQS_09": 7,
+          "IQS_10": 4,
+          "OPERATING_01": 5,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 8,
+          "IQS_17": 7,
+          "IQS_18": 9,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 7,
+          "EXP_03": 8,
+          "EXP_04": 7
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 9,
+          "CYCCLR_02": 9,
+          "CYCCLR_03": 8,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 6,
+          "SHYIELD_03": 8
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_G12_NETFLIX",
+      "group": "green",
+      "name": "Netflix",
+      "english_name": "Netflix",
+      "ticker": "NFLX",
+      "market": "US",
+      "exchange": "NASDAQ",
+      "currency": "USD",
+      "as_of": "2022-07-31",
+      "category": "operational_turnaround_gov",
+      "mirror_pair": "US_CT_R11_GAMESTOP",
+      "historical_thesis_at_as_of": "订户短期微降引爆70%暴跌，但流媒体替代传统有线电视的长期范式不仅未被颠覆反而加速，公司推出打击密码共享+广告层并实现自由现金流转正。",
+      "subsequent_outcome": "2022-07 至 2025 股价上涨超4x，FCF大幅跃升。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "leisure_media"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Netflix company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_g12_netflix/operating",
+                "published_at": "2022-07-31",
+                "entity_id": "US_CT_G12_NETFLIX",
+                "claim": "US_CT_G12_NETFLIX operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "Netflix lifecycle stage at 2022-07-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/us_ct_g12_netflix/turnaround",
+                "published_at": "2022-07-31",
+                "entity_id": "US_CT_G12_NETFLIX",
+                "claim": "US_CT_G12_NETFLIX turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "leisure_media",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "Netflix industry: leisure_media",
+            "sources": [
+              {
+                "title": "Historical public filing (leisure_media)",
+                "url": "https://example.invalid/benchmarks/us_ct_g12_netflix/leisure_media",
+                "published_at": "2022-07-31",
+                "entity_id": "US_CT_G12_NETFLIX",
+                "claim": "US_CT_G12_NETFLIX leisure_media"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 6,
+          "OPERATING_02": 6,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 6,
+          "OPERATING_01": 7,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "IQS_16": 8,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 8,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 7,
+          "EXP_03": 9,
+          "EXP_04": 7
+        },
+        "arch": {
+          "ARCH_05": 8
+        },
+        "lenses": {
+          "TURNVIA_01": 9,
+          "TURNVIA_02": 8,
+          "TURNVIA_03": 9,
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 8,
+          "SHYIELD_03": 8
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_R09_KODAK",
+      "group": "red",
+      "name": "Eastman Kodak (胶卷颠覆)",
+      "english_name": "Eastman Kodak",
+      "ticker": "EKDKQ",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2006-06-30",
+      "category": "structural_disruption_film",
+      "mirror_pair": "US_CT_G10_META",
+      "historical_thesis_at_as_of": "表面低PE/低PB/高股息且高喊数字化转型，但数码相机已越过S曲线拐点，高毛利胶卷与冲洗利润池正呈不可逆自由落体，数码转型毛利微薄且被旧资产包袱拖死。",
+      "subsequent_outcome": "2012年申请Chapter 11破产保护，普通股股东彻底归零。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "hardware"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Eastman Kodak (胶卷颠覆) company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_r09_kodak/operating",
+                "published_at": "2006-06-30",
+                "entity_id": "US_CT_R09_KODAK",
+                "claim": "US_CT_R09_KODAK operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "Eastman Kodak (胶卷颠覆) lifecycle stage at 2006-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/us_ct_r09_kodak/declining",
+                "published_at": "2006-06-30",
+                "entity_id": "US_CT_R09_KODAK",
+                "claim": "US_CT_R09_KODAK declining"
+              }
+            ]
+          },
+          {
+            "module_id": "hardware",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "Eastman Kodak (胶卷颠覆) industry: hardware",
+            "sources": [
+              {
+                "title": "Historical public filing (hardware)",
+                "url": "https://example.invalid/benchmarks/us_ct_r09_kodak/hardware",
+                "published_at": "2006-06-30",
+                "entity_id": "US_CT_R09_KODAK",
+                "claim": "US_CT_R09_KODAK hardware"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 2,
+          "IQS_06": 2,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 4,
+          "OPERATING_01": 5,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 3,
+          "IQS_15": 5,
+          "IQS_16": 5,
+          "IQS_17": 2,
+          "IQS_18": 1,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 2,
+          "IQS_22": 8,
+          "IQS_23": 4,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 4
+        },
+        "arch": {},
+        "lenses": {
+          "TURNVIA_01": 1,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 3,
+          "SHYIELD_01": 4,
+          "SHYIELD_02": 3,
+          "SHYIELD_03": 3
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_R10_NOKIA",
+      "group": "red",
+      "name": "Nokia (非智能机颠覆)",
+      "english_name": "Nokia Corp",
+      "ticker": "NOK",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2010-12-31",
+      "category": "structural_disruption_feature_phone",
+      "mirror_pair": "US_CT_G09_AMD",
+      "historical_thesis_at_as_of": "表观仅~8x PE、手握巨额净现金且全球手机出货仍第一，但iPhone+Android智能机生态已越过拐点彻底颠覆Symbian功能机护城河，硬件规模沦为过时负资产。",
+      "subsequent_outcome": "2011–2013 手机业务彻底崩盘、被迫贱卖给微软，股价腰斩再腰斩。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "hardware"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Nokia (非智能机颠覆) company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_r10_nokia/operating",
+                "published_at": "2010-12-31",
+                "entity_id": "US_CT_R10_NOKIA",
+                "claim": "US_CT_R10_NOKIA operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "Nokia (非智能机颠覆) lifecycle stage at 2010-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/us_ct_r10_nokia/turnaround",
+                "published_at": "2010-12-31",
+                "entity_id": "US_CT_R10_NOKIA",
+                "claim": "US_CT_R10_NOKIA turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "hardware",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "Nokia (非智能机颠覆) industry: hardware",
+            "sources": [
+              {
+                "title": "Historical public filing (hardware)",
+                "url": "https://example.invalid/benchmarks/us_ct_r10_nokia/hardware",
+                "published_at": "2010-12-31",
+                "entity_id": "US_CT_R10_NOKIA",
+                "claim": "US_CT_R10_NOKIA hardware"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "Nokia (非智能机颠覆) cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/us_ct_r10_nokia/cyclical",
+                "published_at": "2010-12-31",
+                "entity_id": "US_CT_R10_NOKIA",
+                "claim": "US_CT_R10_NOKIA cyclical"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 5,
+          "OPERATING_02": 5,
+          "IQS_04": 4,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 5,
+          "OPERATING_01": 6,
+          "IQS_12": 7,
+          "IQS_13": 6,
+          "IQS_14": 4,
+          "IQS_15": 6,
+          "IQS_16": 7,
+          "IQS_17": 3,
+          "IQS_18": 2,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 2,
+          "IQS_22": 8,
+          "IQS_23": 5,
+          "IQS_24": 4
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 4
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 2,
+          "CYCCLR_02": 3,
+          "CYCCLR_03": 4,
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4,
+          "SHYIELD_01": 6,
+          "SHYIELD_02": 4,
+          "SHYIELD_03": 4
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "US_CT_R11_GAMESTOP",
+      "group": "red",
+      "name": "GameStop (实体光盘颠覆)",
+      "english_name": "GameStop",
+      "ticker": "GME",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2018-12-31",
+      "category": "structural_disruption_retail",
+      "mirror_pair": "US_CT_G12_NETFLIX",
+      "historical_thesis_at_as_of": "表观仅4x PE、10%+股息率极度便宜，但主机游戏数字下载与订阅云化已不可逆颠覆线下二手实体光盘门店模式，典型高息融冰陷阱。",
+      "subsequent_outcome": "2019–2020 股息清零、核心零售持续萎缩巨亏，股价基本面暴跌超75%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "retail"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "GameStop (实体光盘颠覆) company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_r11_gamestop/operating",
+                "published_at": "2018-12-31",
+                "entity_id": "US_CT_R11_GAMESTOP",
+                "claim": "US_CT_R11_GAMESTOP operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "GameStop (实体光盘颠覆) lifecycle stage at 2018-12-31: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/us_ct_r11_gamestop/declining",
+                "published_at": "2018-12-31",
+                "entity_id": "US_CT_R11_GAMESTOP",
+                "claim": "US_CT_R11_GAMESTOP declining"
+              }
+            ]
+          },
+          {
+            "module_id": "retail",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "GameStop (实体光盘颠覆) industry: retail",
+            "sources": [
+              {
+                "title": "Historical public filing (retail)",
+                "url": "https://example.invalid/benchmarks/us_ct_r11_gamestop/retail",
+                "published_at": "2018-12-31",
+                "entity_id": "US_CT_R11_GAMESTOP",
+                "claim": "US_CT_R11_GAMESTOP retail"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 2,
+          "IQS_06": 2,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 4,
+          "OPERATING_01": 5,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 3,
+          "IQS_15": 5,
+          "IQS_16": 6,
+          "IQS_17": 2,
+          "IQS_18": 1,
+          "IQS_19": 1,
+          "IQS_20": 1,
+          "IQS_21": 1,
+          "IQS_22": 9,
+          "IQS_23": 4,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 4
+        },
+        "arch": {},
+        "lenses": {
+          "TURNVIA_01": 1,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4,
+          "SHYIELD_01": 5,
+          "SHYIELD_02": 3,
+          "SHYIELD_03": 3
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "CN_CT_R01_YONGHUI",
+      "group": "red",
+      "track": "cyclical_turnaround",
+      "name": "永辉超市",
+      "english_name": "Yonghui Superstores",
+      "ticker": "601933",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2021-06-30",
+      "category": "structural_disruption_retail",
+      "mirror_pair": "CN_CT_G02_YANJING",
+      "historical_thesis_at_as_of": "市场误以为疫情后线下生鲜超市会迎来消费复苏反转、股价腰斩后PB具吸引力；实则传统大卖场正遭社区团购、即时零售与山姆/量贩折扣店双重范式颠覆，同店下滑且持续大额亏损。",
+      "subsequent_outcome": "2021–2024 连续四年扣非巨额亏损，关店潮不断，股价在“抄底困境反转”预期中继续深度下挫，典型业态颠覆融冰块。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "retail"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "CN_CT_R01_YONGHUI operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r01_yonghui/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_CT_R01_YONGHUI",
+                "claim": "CN_CT_R01_YONGHUI operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "CN_CT_R01_YONGHUI declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r01_yonghui/declining",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_CT_R01_YONGHUI",
+                "claim": "CN_CT_R01_YONGHUI declining"
+              }
+            ]
+          },
+          {
+            "module_id": "retail",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "CN_CT_R01_YONGHUI retail",
+            "sources": [
+              {
+                "title": "Historical public filing (retail)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r01_yonghui/retail",
+                "published_at": "2021-06-30",
+                "entity_id": "CN_CT_R01_YONGHUI",
+                "claim": "CN_CT_R01_YONGHUI retail"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.92
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 2,
+          "IQS_05": 3,
+          "IQS_06": 2,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 5,
+          "IQS_17": 5,
+          "IQS_18": 2,
+          "IQS_19": 4,
+          "IQS_20": 2,
+          "IQS_21": 2,
+          "IQS_22": 7,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4,
+          "SHYIELD_01": 3,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 3
+        }
+      }
+    },
+    {
+      "entity_id": "CN_CT_R02_GAC",
+      "group": "red",
+      "name": "广汽集团",
+      "english_name": "GAC Group",
+      "ticker": "601238",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2025-12-31",
+      "category": "structural_disruption_ice_auto",
+      "mirror_pair": "CN_CT_G04_SHANSHAN",
+      "historical_thesis_at_as_of": "表观0.45x PB极度破净，但旧利润支柱广本/广丰合资燃油车遭新能源结构性颠覆、自主埃安陷纯电内卷，两年扣非亏超180亿且OCF失血、靠卖子公司回血。",
+      "subsequent_outcome": "典型0.45x PB破净融冰陷阱：核心利润池已被电动化不可逆改写且仍在失血。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "auto"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "广汽集团 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r02_gac/operating",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R02_GAC",
+                "claim": "CN_CT_R02_GAC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "广汽集团 lifecycle stage at 2025-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r02_gac/turnaround",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R02_GAC",
+                "claim": "CN_CT_R02_GAC turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "auto",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "广汽集团 industry: auto",
+            "sources": [
+              {
+                "title": "Historical public filing (auto)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r02_gac/auto",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R02_GAC",
+                "claim": "CN_CT_R02_GAC auto"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "广汽集团 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r02_gac/cyclical",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R02_GAC",
+                "claim": "CN_CT_R02_GAC cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "广汽集团 overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r02_gac/controlled",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R02_GAC",
+                "claim": "CN_CT_R02_GAC controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 2,
+          "OPERATING_02": 2,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 4,
+          "IQS_17": 3,
+          "IQS_18": 2,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 2,
+          "IQS_22": 7,
+          "IQS_23": 4,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 2,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 3,
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4,
+          "SHYIELD_01": 4,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 3
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "HK_CT_R05_BAIDU",
+      "group": "red",
+      "name": "百度集团-W",
+      "english_name": "Baidu",
+      "ticker": "09888",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2025-12-31",
+      "category": "structural_disruption_search",
+      "mirror_pair": "HK_CT_G08_NEWORIENTAL",
+      "historical_thesis_at_as_of": "表观超低PE与巨额净现金极具光学诱惑，但核心搜索广告印钞机正被AI对话与短视频生态结构性侵蚀(-22%)，新AI云与萝卜快跑利润体量短期难补现金牛窟窿。",
+      "subsequent_outcome": "净现金提供下限但核心印钞机遭范式颠覆，长期面临估值压制与创新者窘境。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "internet"
+        ],
+        "stage": "turnaround",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "百度集团-W company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r05_baidu/operating",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R05_BAIDU",
+                "claim": "HK_CT_R05_BAIDU operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "百度集团-W lifecycle stage at 2025-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r05_baidu/turnaround",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R05_BAIDU",
+                "claim": "HK_CT_R05_BAIDU turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "百度集团-W industry: internet",
+            "sources": [
+              {
+                "title": "Historical public filing (internet)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r05_baidu/internet",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R05_BAIDU",
+                "claim": "HK_CT_R05_BAIDU internet"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 5,
+          "OPERATING_02": 5,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 5,
+          "OPERATING_01": 6,
+          "IQS_12": 7,
+          "IQS_13": 6,
+          "IQS_14": 5,
+          "IQS_15": 6,
+          "IQS_16": 9,
+          "IQS_17": 4,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 5
+        },
+        "exp": {
+          "EXP_01": 5,
+          "EXP_02": 3,
+          "EXP_03": 5,
+          "EXP_04": 5
+        },
+        "arch": {
+          "ARCH_04": 4
+        },
+        "lenses": {
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 6,
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 6,
+          "SHYIELD_03": 5
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "CN_CT_R03_JINKO",
+      "group": "red",
+      "name": "晶科能源",
+      "english_name": "JinkoSolar",
+      "ticker": "688223",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2025-12-31",
+      "category": "chronic_zombie_overcapacity",
+      "mirror_pair": "CN_CT_G01_WANHUA",
+      "historical_thesis_at_as_of": "光伏下游组件虽需求长期仍在，但全行业僵尸产能获地方兜底退而不死、底部持续数年不出清；自身负债率77%、现金流枯竭叠加美国双反与337专利战。",
+      "subsequent_outcome": "2025–2026 连续巨亏（累计超百亿）、大股东询价减持+卖子公司自救。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "energy_transition"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "晶科能源 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r03_jinko/operating",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R03_JINKO",
+                "claim": "CN_CT_R03_JINKO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "晶科能源 lifecycle stage at 2025-12-31: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r03_jinko/mature",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R03_JINKO",
+                "claim": "CN_CT_R03_JINKO mature"
+              }
+            ]
+          },
+          {
+            "module_id": "energy_transition",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "晶科能源 industry: energy_transition",
+            "sources": [
+              {
+                "title": "Historical public filing (energy_transition)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r03_jinko/energy_transition",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R03_JINKO",
+                "claim": "CN_CT_R03_JINKO energy_transition"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "晶科能源 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r03_jinko/cyclical",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R03_JINKO",
+                "claim": "CN_CT_R03_JINKO cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "晶科能源 overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r03_jinko/cross_border",
+                "published_at": "2025-12-31",
+                "entity_id": "CN_CT_R03_JINKO",
+                "claim": "CN_CT_R03_JINKO cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 5,
+          "IQS_02": 2,
+          "OPERATING_02": 2,
+          "IQS_04": 5,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 3,
+          "IQS_17": 4,
+          "IQS_18": 7,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 7,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 7,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 3,
+          "SHYIELD_01": 3,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 3
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "HK_CT_R06_GCLTECH",
+      "group": "red",
+      "name": "协鑫科技",
+      "english_name": "GCL Technology",
+      "ticker": "03800",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2025-12-31",
+      "category": "chronic_zombie_overcapacity",
+      "mirror_pair": "HK_CT_G05_HONGQIAO",
+      "historical_thesis_at_as_of": "多晶硅颗粒硅虽宣称成本优势，但全行业产能过剩超需求两倍且高成本产能靠地方资源/信贷兜底久拖不出清，全行业跌破现金成本磨底漫长且公司自身持续失血。",
+      "subsequent_outcome": "底部磨洋工远超市场预期，频繁低位融资稀释且迟迟难见供给出清拐点。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "energy_transition"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "协鑫科技 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r06_gcltech/operating",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R06_GCLTECH",
+                "claim": "HK_CT_R06_GCLTECH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "协鑫科技 lifecycle stage at 2025-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r06_gcltech/turnaround",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R06_GCLTECH",
+                "claim": "HK_CT_R06_GCLTECH turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "energy_transition",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "协鑫科技 industry: energy_transition",
+            "sources": [
+              {
+                "title": "Historical public filing (energy_transition)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r06_gcltech/energy_transition",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R06_GCLTECH",
+                "claim": "HK_CT_R06_GCLTECH energy_transition"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "协鑫科技 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r06_gcltech/cyclical",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R06_GCLTECH",
+                "claim": "HK_CT_R06_GCLTECH cyclical"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 5,
+          "IQS_02": 2,
+          "OPERATING_02": 2,
+          "IQS_04": 5,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 2,
+          "OPERATING_01": 3,
+          "IQS_12": 4,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 4,
+          "IQS_17": 4,
+          "IQS_18": 7,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 4,
+          "IQS_22": 7,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 4,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 7,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 3,
+          "TURNVIA_01": 6,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4,
+          "SHYIELD_01": 4,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 3
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "HK_CT_R08_COUNTRYGARDEN",
+      "group": "red",
+      "track": "cyclical_turnaround",
+      "name": "碧桂园",
+      "english_name": "Country Garden Holdings",
+      "ticker": "02007",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-12-31",
+      "category": "chronic_trough_and_wipeout",
+      "mirror_pair": "HK_CT_G06_COSCO",
+      "historical_thesis_at_as_of": "恒大出险后市场博弈“三道红线黄档、土储充沛、0.5x PB/4x PE 的头部民企示范房企”熬过行业出清即可剩者为王；实则三四线需求长期萎缩、表外明股实债与预售监管资金受限形成致命债务墙。",
+      "subsequent_outcome": "2023年境外债违约、长期停牌并进入深度债务重组，股价较2021年底跌超90%，典型“看似优质周期龙头抄底却撞上债务墙+长期L型衰退”的致命飞刀。",
+      "routing_profile": {
+        "company_type": "property_developer",
+        "industries": [],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "distressed",
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "property_developer",
+            "confidence": "high",
+            "evidence_type": "property_developer_economics",
+            "rationale": "HK_CT_R08_COUNTRYGARDEN property_developer",
+            "sources": [
+              {
+                "title": "Historical public filing (property_developer)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r08_countrygarden/property_developer",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_CT_R08_COUNTRYGARDEN",
+                "claim": "HK_CT_R08_COUNTRYGARDEN property_developer"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "HK_CT_R08_COUNTRYGARDEN turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r08_countrygarden/turnaround",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_CT_R08_COUNTRYGARDEN",
+                "claim": "HK_CT_R08_COUNTRYGARDEN turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "HK_CT_R08_COUNTRYGARDEN cyclical",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r08_countrygarden/cyclical",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_CT_R08_COUNTRYGARDEN",
+                "claim": "HK_CT_R08_COUNTRYGARDEN cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "distressed",
+            "confidence": "high",
+            "evidence_type": "default",
+            "rationale": "HK_CT_R08_COUNTRYGARDEN distressed",
+            "sources": [
+              {
+                "title": "Historical public filing (distressed)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r08_countrygarden/distressed",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_CT_R08_COUNTRYGARDEN",
+                "claim": "HK_CT_R08_COUNTRYGARDEN distressed"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "HK_CT_R08_COUNTRYGARDEN controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r08_countrygarden/controlled",
+                "published_at": "2021-12-31",
+                "entity_id": "HK_CT_R08_COUNTRYGARDEN",
+                "claim": "HK_CT_R08_COUNTRYGARDEN controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 5,
+          "IQS_02": 3,
+          "IQS_03": 4,
+          "IQS_04": 3,
+          "IQS_05": 4,
+          "IQS_06": 2,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "IQS_11": 3,
+          "IQS_12": 4,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 3,
+          "IQS_16": 2,
+          "IQS_17": 5,
+          "IQS_18": 3,
+          "IQS_19": 4,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 8,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 3,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 3,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 2,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 2,
+          "SOLVENCY_01": 2,
+          "SOLVENCY_02": 2,
+          "SOLVENCY_03": 2,
+          "ACCTFLAG_01": 3,
+          "ACCTFLAG_02": 3,
+          "ACCTFLAG_03": 3,
+          "SHYIELD_01": 2,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 2
+        }
+      }
+    },
+    {
+      "entity_id": "US_CT_R12_PEABODY",
+      "group": "red",
+      "name": "Peabody Energy (煤企重整清零)",
+      "english_name": "Peabody Energy",
+      "ticker": "BTU",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2014-06-30",
+      "category": "chronic_trough_and_wipeout",
+      "mirror_pair": "US_CT_G11_MICRON",
+      "historical_thesis_at_as_of": "表观极低PB博弈煤炭周期反转，但页岩气革命结构性替代美国动力煤发电需求+高位举债并购澳洲煤矿导致巨额到期债墙。",
+      "subsequent_outcome": "2016年申请Chapter 11破产重整，原普通股股东彻底清零。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "resources"
+        ],
+        "stage": "declining",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "distressed"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Peabody Energy (煤企重整清零) company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_ct_r12_peabody/operating",
+                "published_at": "2014-06-30",
+                "entity_id": "US_CT_R12_PEABODY",
+                "claim": "US_CT_R12_PEABODY operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "Peabody Energy (煤企重整清零) lifecycle stage at 2014-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/us_ct_r12_peabody/declining",
+                "published_at": "2014-06-30",
+                "entity_id": "US_CT_R12_PEABODY",
+                "claim": "US_CT_R12_PEABODY declining"
+              }
+            ]
+          },
+          {
+            "module_id": "resources",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "Peabody Energy (煤企重整清零) industry: resources",
+            "sources": [
+              {
+                "title": "Historical public filing (resources)",
+                "url": "https://example.invalid/benchmarks/us_ct_r12_peabody/resources",
+                "published_at": "2014-06-30",
+                "entity_id": "US_CT_R12_PEABODY",
+                "claim": "US_CT_R12_PEABODY resources"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "Peabody Energy (煤企重整清零) cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/us_ct_r12_peabody/cyclical",
+                "published_at": "2014-06-30",
+                "entity_id": "US_CT_R12_PEABODY",
+                "claim": "US_CT_R12_PEABODY cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "distressed",
+            "confidence": "high",
+            "evidence_type": "default",
+            "rationale": "Peabody Energy (煤企重整清零) overlay: distressed",
+            "sources": [
+              {
+                "title": "Historical public filing (distressed)",
+                "url": "https://example.invalid/benchmarks/us_ct_r12_peabody/distressed",
+                "published_at": "2014-06-30",
+                "entity_id": "US_CT_R12_PEABODY",
+                "claim": "US_CT_R12_PEABODY distressed"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 3,
+          "OPERATING_01": 4,
+          "IQS_12": 6,
+          "IQS_13": 4,
+          "IQS_14": 2,
+          "IQS_15": 4,
+          "IQS_16": 2,
+          "IQS_17": 4,
+          "IQS_18": 3,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 2,
+          "IQS_22": 8,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 3,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 3,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 1,
+          "SHYIELD_01": 2,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 2
+        }
+      },
+      "track": "cyclical_turnaround"
+    },
+    {
+      "entity_id": "CN_CT_R04_CQSTEEL",
+      "group": "red",
+      "track": "cyclical_turnaround",
+      "name": "重庆钢铁",
+      "english_name": "Chongqing Iron & Steel",
+      "ticker": "601005",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2016-12-31",
+      "category": "equity_wipeout_dilution",
+      "mirror_pair": "CN_CT_G03_MUYUAN",
+      "historical_thesis_at_as_of": "2016年底供给侧改革推动钢价暴涨、市场博弈地方国企钢厂绝地反击；但公司资产负债率突破100%资不抵债，司法重整与大规模债转股迫在眉睫。",
+      "subsequent_outcome": "2017年实施破产重整，资本公积转增股本44.8亿股（股本翻倍以上）抵偿债务，钢厂活下来但原普通股股东权益遭极端稀释、复权股价长期重挫。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "materials"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "distressed",
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "CN_CT_R04_CQSTEEL operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r04_cqsteel/operating",
+                "published_at": "2016-12-31",
+                "entity_id": "CN_CT_R04_CQSTEEL",
+                "claim": "CN_CT_R04_CQSTEEL operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "CN_CT_R04_CQSTEEL turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r04_cqsteel/turnaround",
+                "published_at": "2016-12-31",
+                "entity_id": "CN_CT_R04_CQSTEEL",
+                "claim": "CN_CT_R04_CQSTEEL turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "materials",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "CN_CT_R04_CQSTEEL materials",
+            "sources": [
+              {
+                "title": "Historical public filing (materials)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r04_cqsteel/materials",
+                "published_at": "2016-12-31",
+                "entity_id": "CN_CT_R04_CQSTEEL",
+                "claim": "CN_CT_R04_CQSTEEL materials"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.95
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "CN_CT_R04_CQSTEEL cyclical",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r04_cqsteel/cyclical",
+                "published_at": "2016-12-31",
+                "entity_id": "CN_CT_R04_CQSTEEL",
+                "claim": "CN_CT_R04_CQSTEEL cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "distressed",
+            "confidence": "high",
+            "evidence_type": "default",
+            "rationale": "CN_CT_R04_CQSTEEL distressed",
+            "sources": [
+              {
+                "title": "Historical public filing (distressed)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r04_cqsteel/distressed",
+                "published_at": "2016-12-31",
+                "entity_id": "CN_CT_R04_CQSTEEL",
+                "claim": "CN_CT_R04_CQSTEEL distressed"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "CN_CT_R04_CQSTEEL controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_ct_r04_cqsteel/controlled",
+                "published_at": "2016-12-31",
+                "entity_id": "CN_CT_R04_CQSTEEL",
+                "claim": "CN_CT_R04_CQSTEEL controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 5,
+          "IQS_02": 5,
+          "OPERATING_02": 3,
+          "IQS_04": 4,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 2,
+          "OPERATING_01": 2,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 3,
+          "IQS_16": 2,
+          "IQS_17": 5,
+          "IQS_18": 6,
+          "IQS_19": 4,
+          "IQS_20": 4,
+          "IQS_21": 3,
+          "IQS_22": 7,
+          "IQS_23": 2,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 5,
+          "EXP_02": 4,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 6,
+          "CYCCLR_02": 5,
+          "CYCCLR_03": 2,
+          "TURNVIA_01": 6,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 1,
+          "SOLVENCY_01": 1,
+          "SOLVENCY_02": 2,
+          "SOLVENCY_03": 1,
+          "SHYIELD_01": 2,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 1
+        }
+      }
+    },
+    {
+      "entity_id": "HK_CT_R07_MCC",
+      "group": "red",
+      "name": "中国中冶",
+      "english_name": "MCC",
+      "ticker": "01618",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2025-12-31",
+      "category": "equity_looting_value_trap",
+      "mirror_pair": "HK_CT_G07_XINYIGLASS",
+      "historical_thesis_at_as_of": "表观0.3x PB极度破净，但2025年计提>260亿减值致分红清零、OCF大幅流出，更致命的是关联重组将最赚钱的瑞木镍钴等核心矿产打包卖给控股股东五矿。",
+      "subsequent_outcome": "经典破净治理抽血陷阱：小股东留守萎缩工程壳，优质反转资产被关联方拿走。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "construction"
+        ],
+        "stage": "turnaround",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "中国中冶 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r07_mcc/operating",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R07_MCC",
+                "claim": "HK_CT_R07_MCC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "turnaround",
+            "confidence": "high",
+            "evidence_type": "lifecycle_turnaround",
+            "rationale": "中国中冶 lifecycle stage at 2025-12-31: turnaround",
+            "sources": [
+              {
+                "title": "Historical public filing (turnaround)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r07_mcc/turnaround",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R07_MCC",
+                "claim": "HK_CT_R07_MCC turnaround"
+              }
+            ]
+          },
+          {
+            "module_id": "construction",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "中国中冶 industry: construction",
+            "sources": [
+              {
+                "title": "Historical public filing (construction)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r07_mcc/construction",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R07_MCC",
+                "claim": "HK_CT_R07_MCC construction"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "中国中冶 cycle sensitive",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r07_mcc/cyclical",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R07_MCC",
+                "claim": "HK_CT_R07_MCC cyclical"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "中国中冶 overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_ct_r07_mcc/controlled",
+                "published_at": "2025-12-31",
+                "entity_id": "HK_CT_R07_MCC",
+                "claim": "HK_CT_R07_MCC controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 3,
+          "OPERATING_01": 4,
+          "IQS_12": 3,
+          "IQS_13": 2,
+          "IQS_14": 2,
+          "IQS_15": 2,
+          "IQS_16": 5,
+          "IQS_17": 4,
+          "IQS_18": 7,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 7,
+          "IQS_23": 4,
+          "IQS_24": 2
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 2,
+          "EXP_03": 2,
+          "EXP_04": 2
+        },
+        "arch": {},
+        "lenses": {
+          "CYCCLR_01": 7,
+          "CYCCLR_02": 3,
+          "CYCCLR_03": 4,
+          "TURNVIA_01": 5,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 2,
+          "SHYIELD_01": 3,
+          "SHYIELD_02": 1,
+          "SHYIELD_03": 2
+        }
+      },
+      "track": "cyclical_turnaround"
+    }
+  ]
+}

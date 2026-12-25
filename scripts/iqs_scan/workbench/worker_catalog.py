@@ -42,6 +42,8 @@ _VOLATILE_MODULE_TTL_HOURS: dict[str, int] = {
     "accounting_redflags_deep": 2160, # 90 days (quarterly red-flag forensics)
     "governance_redflags_deep": 2160, # 90 days
     "solvency_stress_deep": 2160,     # 90 days
+    "cycle_clearing_deep": 2160,      # 90 days (supply-clearing & cycle trough)
+    "turnaround_viability_deep": 2160, # 90 days (turnaround inflection & survival)
 }
 _NON_PHYSICAL_SUPPLY_CHAIN_TYPES = frozenset({
     "bank",
@@ -614,7 +616,7 @@ def _resolve_entity_profile_spec(
 
 def _default_lens_triggers() -> dict[str, Any]:
     return {
-        "version": "1.0.0",
+        "version": "1.1.0",
         "observation_triggers": [
             {
                 "id": f"default_{qid.lower()}",
@@ -626,6 +628,7 @@ def _default_lens_triggers() -> dict[str, Any]:
             for qid, lens_id in MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS.items()
         ],
         "subtype_lenses": {},
+        "module_lenses": {},
         "overlay_lenses": {},
     }
 
@@ -637,6 +640,7 @@ def load_lens_triggers(iqs_root: Path | str) -> dict[str, Any]:
         return _default_lens_triggers()
     obs_rules = raw.get("observation_triggers")
     subtype_map = raw.get("subtype_lenses")
+    module_map = raw.get("module_lenses")
     overlay_map = raw.get("overlay_lenses")
     return {
         "version": str(raw.get("version") or "1.0.0"),
@@ -648,6 +652,11 @@ def load_lens_triggers(iqs_root: Path | str) -> dict[str, Any]:
             for k, vals in subtype_map.items()
             if isinstance(k, str) and k.strip() and isinstance(vals, list)
         } if isinstance(subtype_map, Mapping) else {},
+        "module_lenses": {
+            str(k): [str(v) for v in vals if isinstance(v, str) and v.strip()]
+            for k, vals in module_map.items()
+            if isinstance(k, str) and k.strip() and isinstance(vals, list)
+        } if isinstance(module_map, Mapping) else {},
         "overlay_lenses": {
             str(k): [str(v) for v in vals if isinstance(v, str) and v.strip()]
             for k, vals in overlay_map.items()
@@ -777,7 +786,25 @@ def resolve_triggered_lenses(
                 for lens_id in subtype_map.get(f"{parent}.{sub_clean}") or ():
                     _record(lens_id, tier=1)
 
-        # 2. Overlay triggers (e.g., cross_border -> global_expansion_deep)
+        # 2. Routed stage / cycle module triggers (e.g., cyclical -> cycle_clearing_deep,
+        #    turnaround / declining -> turnaround_viability_deep)
+        module_map = triggers.get("module_lenses")
+        if isinstance(module_map, Mapping):
+            active_mods: set[str] = set()
+            if isinstance(spec, Mapping):
+                for m in spec.get("specialized_module_ids") or ():
+                    if isinstance(m, str) and m.strip():
+                        active_mods.add(m.strip())
+            raw_stage = ctx.get("stage")
+            if isinstance(raw_stage, str) and raw_stage.strip():
+                active_mods.add(raw_stage.strip())
+            if ctx.get("cycle_sensitive") is True:
+                active_mods.add("cyclical")
+            for mod_id in sorted(active_mods):
+                for lens_id in module_map.get(mod_id) or ():
+                    _record(lens_id, tier=1)
+
+        # 3. Overlay triggers (e.g., cross_border -> global_expansion_deep, distressed -> turnaround_viability_deep)
         overlay_map = triggers.get("overlay_lenses")
         if isinstance(overlay_map, Mapping):
             for ov in ctx.get("overlays") or ():

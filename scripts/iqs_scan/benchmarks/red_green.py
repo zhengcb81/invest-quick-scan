@@ -1,9 +1,9 @@
 """Historical Red/Green Adversarial Benchmark Harness for invest-quick-scan.
 
-Supports four end-to-end workflows over the 60-company CN/HK/US benchmark cohort
-(30 long-term compounders [GREEN] vs 30 deceptive value traps [RED]):
+Supports four end-to-end workflows over the permanent 84-company CN/HK/US benchmark cohort
+(42 GREEN vs 42 RED = 60 compounder/value-trap + 24 cyclical-bottom & turnaround/falling-knife):
 
-1. ``validate_cohort`` — verifies dataset integrity & real v3.6.0 route resolution.
+1. ``validate_cohort`` — verifies dataset integrity & real v3.7.0 route resolution.
 2. ``simulate_cohort`` — runs offline structural & stress tests (normal, LLM 5-7
    compression, optical-trap illusion, Wave B + StockWiki simulation) against the
    real published package, real ``lens-triggers.json``, and real leaderboard engine.
@@ -728,6 +728,10 @@ def evaluate_live_run(
             "quality_score": row["quality_score"],
             "quality_score_uncapped": row["quality_score_uncapped"],
             "attractiveness_score": row["attractiveness_score"],
+            "reversal_score": row.get("reversal_score"),
+            "reversal_score_uncapped": row.get("reversal_score_uncapped"),
+            "reversal_status": row.get("reversal_status"),
+            "reversal_flags": row.get("reversal_flags") or [],
             "v360_composite_score": v360_score,
             "veto_capped": row["veto_capped"],
             "veto_flags": row["veto_flags"],
@@ -749,6 +753,10 @@ def evaluate_live_run(
     fp_compounders_flagged = sum(1 for r in green_rows if r["flagged"])
     tn_compounders_clean = len(green_rows) - fp_compounders_flagged
     fn_traps_missed = len(red_rows) - tp_traps_caught
+
+    rev_red_blocked = sum(1 for r in red_rows if r.get("reversal_status") in {"blocked", "premature"})
+    rev_green_eligible = sum(1 for r in green_rows if r.get("reversal_status") == "eligible")
+    rev_green_blocked = sum(1 for r in green_rows if r.get("reversal_status") in {"blocked", "premature"})
 
     by_market: dict[str, Any] = {}
     for m in ("CN", "HK", "US"):
@@ -820,7 +828,16 @@ def evaluate_live_run(
             "avg_reported_score": _group_stats(evaluated_rows, "avg_reported_score"),
             "quality_score": _group_stats(evaluated_rows, "quality_score"),
             "attractiveness_score": _group_stats(evaluated_rows, "attractiveness_score"),
+            "reversal_score": _group_stats(evaluated_rows, "reversal_score"),
             "v360_composite": _group_stats(evaluated_rows, "v360_composite_score"),
+        },
+        "reversal_gate_confusion": {
+            "red_blocked_or_premature": rev_red_blocked,
+            "red_missed": len(red_rows) - rev_red_blocked,
+            "green_eligible": rev_green_eligible,
+            "green_false_blocked": rev_green_blocked,
+            "trap_block_rate": round(rev_red_blocked / len(red_rows), 4) if red_rows else None,
+            "winner_pass_rate": round(rev_green_eligible / len(green_rows), 4) if green_rows else None,
         },
         "alert_filter_confusion": {
             "traps_caught": tp_traps_caught,

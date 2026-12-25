@@ -1,4 +1,4 @@
-"""CLI entrypoint for the IQS 60-company Historical Red/Green Adversarial Benchmark."""
+"""CLI entrypoint for the IQS 84-company Historical Red/Green Adversarial Benchmark."""
 from __future__ import annotations
 
 import argparse
@@ -30,15 +30,15 @@ def _split_csv(value: str | None) -> list[str] | None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="red_green_benchmark",
-        description="IQS 60-company Historical Red/Green Adversarial Benchmark CLI",
+        description="IQS 84-company Historical Red/Green Adversarial Benchmark CLI",
     )
     p.add_argument("--cohort", default=str(DEFAULT_COHORT_PATH), help="Path to cohort JSON")
     p.add_argument("--package-id", default=None, help="Explicit immutable question package ID")
     sub = p.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("validate", help="Validate 60-company cohort & real v3.6.0 routing")
+    sub.add_parser("validate", help="Validate 84-company cohort & real v3.7.0 routing")
 
-    sim = sub.add_parser("simulate", help="Run offline structural & stress simulation on real v3.6.0 engine")
+    sim = sub.add_parser("simulate", help="Run offline structural & stress simulation on real v3.7.0 engine")
     sim.add_argument("--scenarios", default="normal,llm_5_7_compressed,optical_trap_illusion,wave_b_stockwiki_normal,wave_b_stockwiki_compressed")
     sim.add_argument("--markets", default=None, help="Comma-separated markets, e.g. CN,HK,US")
     sim.add_argument("--sample-per-group", type=int, default=None, help="Balanced sample size per group")
@@ -88,7 +88,9 @@ def main(argv: list[str] | None = None) -> int:
             scen: {
                 "quality": card["overall"]["quality_score"],
                 "v360": card["overall"]["v360_composite"],
+                "reversal": card["overall"]["reversal_score"],
                 "alert_filter": card["alert_filter_confusion"],
+                "reversal_gates": card["reversal_gate_confusion"],
                 "compression": card["compression_audit"],
             }
             for scen, card in res["scenarios"].items()
@@ -122,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
             output_json=args.output_json,
             output_md=args.output_md,
         )
-        compact = {k: res[k] for k in ("model_label", "coverage", "overall", "alert_filter_confusion", "compression_audit", "hindsight_leakage_audit")}
+        compact = {k: res[k] for k in ("model_label", "coverage", "overall", "alert_filter_confusion", "reversal_gate_confusion", "compression_audit", "hindsight_leakage_audit")}
         print(json.dumps(compact, ensure_ascii=False, indent=2))
         return 0
     if args.command == "compare":
