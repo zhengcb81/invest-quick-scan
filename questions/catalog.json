@@ -1,5 +1,5 @@
 {
-  "version": "3.11.0",
+  "version": "3.12.0",
   "scope": "scored",
   "modules": [
     {
@@ -600,6 +600,14 @@
       "name": "深挖·AI时代知识服务与中介平台：法定信任、独家真值与反去中介化",
       "path": "questions/lenses/ai_knowledge_intermediary_deep.json",
       "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。",
+      "question_count": 5
+    },
+    {
+      "id": "buy_side_inversion_catalyst_deep",
+      "kind": "lenses",
+      "name": "深挖·买方逆向追问、催化剂量化与组合权重定位",
+      "path": "questions/lenses/buy_side_inversion_catalyst_deep.json",
+      "applies_when": "面向已通过一轮快筛进入核心/次选备选池的高优候选公司，由研究者或投委会（IC）在二轮精筛阶段显式启用；通过芒格“反过来想”量化政治/地缘/合规/人才/IP与分红削减左尾情景（概率×跌幅），同步量化正向催化剂（概率×涨幅），计算期望回报、下行半方差、赔率不对称比与组合风险预算定位，杜绝名单膨胀与低息高分错配。",
       "question_count": 5
     }
   ]

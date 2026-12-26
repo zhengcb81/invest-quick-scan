@@ -39,7 +39,7 @@ def test_aidd_declarative_subtype_triggers_and_zero_overhead_for_non_aidd():
     assert catalog is not None
     assert "aidd_discovery_platform_deep" in catalog["modules"]
     assert "aidd_enablers_manufacturing_deep" in catalog["modules"]
-    assert len(catalog["modules"]) == 75
+    assert len(catalog["modules"]) == 76
     assert [q["id"] for q in catalog["modules"]["aidd_discovery_platform_deep"]["questions"]] == [
         "AIDDDISC_01", "AIDDDISC_02", "AIDDDISC_03", "AIDDDISC_04", "AIDDDISC_05",
     ]

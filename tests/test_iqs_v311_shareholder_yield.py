@@ -47,7 +47,7 @@ def _obs(scores: dict[str, float]) -> dict[str, dict]:
 def test_shareholder_yield_v311_questions_and_declarative_triggers():
     catalog = wc.load_active_question_bank_catalog(ROOT)
     assert catalog is not None
-    assert len(catalog["modules"]) == 75
+    assert len(catalog["modules"]) == 76
     sh_mod = catalog["modules"]["shareholder_yield_asset_deep"]
     assert sh_mod["version"] == "1.1.0"
     assert [q["id"] for q in sh_mod["questions"]] == [

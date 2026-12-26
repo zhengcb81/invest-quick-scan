@@ -38,15 +38,14 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.14.0"
-"""2.14.0 upgrades shareholder_yield_asset_deep from 1.0.0 to 1.1.0 (appending
-SHYIELD_04 normalized mid-cycle profit durability vs melting-ice-cube/peak-cycle
-yield traps and SHYIELD_05 3-5Y forward CapEx controllability, policy capital
-sinks & net-of-tax real shareholder yield; keeping SHYIELD_01..03 immutable) and
-adds the declarative IQS_14 >= 8.0 trigger in lens-triggers.json (1.4.0) so
-both deep-value and capital-allocation-disciplined cash cows are systematically
-vetted for sustainable dividend + cancellation buyback yield. Historical 2.4+
-decisions retain read semantics.
+ROUTER_VERSION = "2.15.0"
+"""2.15.0 adds the Stage-2 buy-side challenge lens
+buy_side_inversion_catalyst_deep (BSIC_01..05) for Munger-style inversion of
+geopolitical/legal/talent/IP/dividend-cut left-tail scenarios, upside catalyst
+probability-impact quantification, risk-adjusted effective yield, and
+Kelly/downside-variance portfolio sizing (manual Stage-2 IC activation; zero
+extra overhead on Stage-1 ordinary scans). Historical 2.4+ decisions retain
+read semantics.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"

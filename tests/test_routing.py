@@ -162,7 +162,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.14.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.15.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -261,6 +261,7 @@ class RoutingTests(RoutingFixture):
             "cycle_clearing_deep", "turnaround_viability_deep",
             "aidd_discovery_platform_deep", "aidd_enablers_manufacturing_deep",
             "ai_software_moat_deep", "ai_knowledge_intermediary_deep",
+            "buy_side_inversion_catalyst_deep",
         ):
             self.assertEqual(self.item(decision, lens_id)["decision"], "rejected")
             self.assertEqual(self.item(decision, lens_id)["reason_code"], "not_requested")
@@ -878,7 +879,7 @@ class RoutingTests(RoutingFixture):
             mc._validate(mc.ROUTE_SCHEMA, snapshot)
 
     def test_policy_covers_all48_and_frozen_artifact_not_mutable_source(self):
-        self.assertEqual(len(self.policy["rules"]), 75)
+        self.assertEqual(len(self.policy["rules"]), 76)
         self.assertFalse((self.root / "questions/releases/current.json").exists())
         source = self.root / "questions/routing-policy.v2.json"
         changed = copy.deepcopy(self.policy); changed["materiality"]["enter_share"] = .3
@@ -938,7 +939,7 @@ class RoutingTests(RoutingFixture):
         catalog["modules"].append({"id": "fixture_lens", "kind": "lenses", "name": "Fixture lens",
                                    "path": "questions/lenses/fixture_lens.json", "question_count": 1,
                                    "applies_when": "Explicit user lens"})
-        catalog["version"] = "3.12.0"
+        catalog["version"] = "3.13.0"
         catalog_path.write_text(json.dumps(catalog), encoding="utf8")
         policy = copy.deepcopy(self.policy)
         major, minor, _ = map(int, self.policy['router_version'].split('.'))

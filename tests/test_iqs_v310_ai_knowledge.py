@@ -37,7 +37,7 @@ def _make_profile(eid: str, ctype: str, industry: str | None, stage: str, subtyp
 def test_ai_software_and_knowledge_declarative_triggers_and_zero_overhead():
     catalog = wc.load_active_question_bank_catalog(ROOT)
     assert catalog is not None
-    assert len(catalog["modules"]) == 75
+    assert len(catalog["modules"]) == 76
     assert [q["id"] for q in catalog["modules"]["ai_software_moat_deep"]["questions"]] == [
         "AISOFT_01", "AISOFT_02", "AISOFT_03", "AISOFT_04", "AISOFT_05",
     ]
