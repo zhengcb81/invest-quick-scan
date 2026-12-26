@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "network_deep",
   "kind": "lenses",
   "name": "深挖·双边与三边网络效应",
@@ -85,5 +85,21 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "深挖·网络效应",
+    "alert_category": "archetype",
+    "triggers": {
+      "observations": [
+        {
+          "id": "arch_04_network",
+          "question_id": "ARCH_04",
+          "op": ">=",
+          "threshold": 5.0,
+          "reason": "网络效应雷达命中，触发3题深挖"
+        }
+      ]
+    }
+  }
 }

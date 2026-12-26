@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "module_id": "specialty_materials_deep",
+  "kind": "lenses",
+  "name": "深挖·特种配方材料壁垒、价差传导与反扩产周期",
+  "applies_when": "当行业为 materials（子类型 specialty_formulation 或 bulk_commodity）时自动触发，或由研究者手动启用；深度鉴别配方认证壁垒vs纯大宗套利、原料剧烈波动下的单吨价差韧性及面对中国扩产的工艺代差。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "materials.specialty_formulation 或 materials.bulk_commodity 子类型触发，或研究者显式启用特种配方材料深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.0.0",
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "特种配方材料",
+    "alert_category": "subtype",
+    "scoring_context": "特种配方材料深挖透镜（诊断扩展，不进24核心质量分母）：重点鉴别配方Know-how与客户认证锁定vs纯大宗产能套利、原料暴涨暴跌时的价差顺价能力，以及面对大规模扩产的工艺代差。",
+    "subtype_contexts": {
+      "materials.specialty_formulation": "看电子级/航空级/功能性高分子/催化剂/特种涂层的配方Know-how、下游多年导入认证壁垒、单吨毛利稳定性及新牌号迭代。",
+      "materials.bulk_commodity": "严格鉴别基础化工/大宗材料是否存在一体化成本最左端优势，严防周期顶点扩产与无壁垒产能过剩。"
+    },
+    "triggers": {
+      "subtypes": [
+        "materials.specialty_formulation",
+        "materials.bulk_commodity"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "SPECMAT_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "核心材料是否依赖配方Know-how与长期客户认证绑定，而非纯大宗产能套利？",
+      "evidence": [
+        "下游产线认证周期与替换验证成本",
+        "定制化高纯/功能牌号收入占比",
+        "跨周期毛利率波动幅度"
+      ],
+      "anchors": {
+        "1": "属标准大宗化工品，无配方与认证壁垒，盈利完全由行业供给周期与开工率决定",
+        "5": "兼具部分差异化牌号与标准品，细分应用有一定粘性但仍受大宗景气牵引",
+        "10": "高难度配方Know-how与长期客户产线认证锁死份额，跨周期保持高且稳健毛利率"
+      },
+      "metric_id": "score.specmat_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "SPECMAT_02",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "上游石化/金属原料暴涨暴跌时，产品价差与顺价传导能否维持稳定单吨毛利？",
+      "evidence": [
+        "近5年原料价格剧烈波动期的单吨毛利",
+        "成本加成/配方调价传导滞后期",
+        "一体化原料自给率"
+      ],
+      "anchors": {
+        "1": "上游涨价无法传导、下游跌价立即跟跌，单吨毛利剧烈萎缩甚至跌破现金成本",
+        "5": "可通过滞后1–2个季度调价或部分一体化缓冲，但原料剧烈波动期毛利仍承压",
+        "10": "强顺价传导机制或成本最左端一体化布局，原料大起大落期间单吨毛利与现金流稳健"
+      },
+      "metric_id": "score.specmat_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "SPECMAT_03",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "面对中国同行大规模扩产或下游换路线，公司工艺代差与新牌号迭代能否守住份额？",
+      "evidence": [
+        "行业在建新增产能占存量比例",
+        "高阶新牌号营收占比与专利/工艺护城河",
+        "价格战期份额变化"
+      ],
+      "anchors": {
+        "1": "在建产能翻倍且工艺已被快速追平，面临长期惨烈价格战与盈利中枢永久下移",
+        "5": "中低端牌号受国产扩产冲击，正靠持续推出高阶新品对冲但竞争节奏趋紧",
+        "10": "手握不可快速复制的纯度/良率工艺代差与持续新牌号迭代，强扩产潮中仍守住高溢价"
+      },
+      "metric_id": "score.specmat_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

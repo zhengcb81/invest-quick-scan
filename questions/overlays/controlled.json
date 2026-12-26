@@ -1,31 +1,31 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "controlled",
   "kind": "overlays",
   "name": "控股股东、国资或家族主导",
   "applies_when": "存在实质控制人；所有权身份本身不构成加分或扣分。",
   "questions": [
     {
-      "id": "CONTROLLED_01",
+      "id": "CONTROLLED_01_V4",
       "dimension": "governance",
       "priority": 1,
-      "question": "控制权安排是否允许普通股东公平分享经济利益？",
+      "question": "实控人是否存在体外高息负债、关联资产高溢价注入或通过财务公司变相占用资金？",
       "evidence": [
-        "关联交易",
-        "优先权",
-        "独立审议",
-        "少数股东保护"
+        "关联资产收购溢价与减值",
+        "集团财务公司存款占比",
+        "非经营性资金往来与担保"
       ],
       "anchors": {
-        "1": "控制人持续转移利益且无法制衡",
-        "5": "基本权益受保护但独立性有限",
-        "10": "实际交易与投票记录证明公平保护有效"
+        "1": "存在实质资金占用、高溢价接盘集团资产或财务公司存款抽血风险",
+        "5": "关联交易或财务公司往来规模偏大，披露合规但中小股东制衡有限",
+        "10": "上市实体与大股东资金资产严格隔离，无掏空式关联注入与资金占用"
       },
-      "metric_id": "score.controlled_01",
+      "metric_id": "score.controlled_01_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CONTROLLED_01"
     },
     {
       "id": "CONTROLLED_02",
@@ -70,5 +70,22 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "存在实质控股股东、国资或家族主导控制结构"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "CONTROLLED_01"
+  ],
+  "metadata": {
+    "scoring_context": "控股结构叠加：聚焦实控人体外债务、关联资产注入/财务公司占用、非商业任务及接班隔离，不重复泛问IQS_13。"
+  }
 }

@@ -1,75 +1,94 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "cross_border",
   "kind": "overlays",
-  "name": "跨境经营与汇率敞口",
-  "applies_when": "跨境经营、关键供应或收入与成本币种显著错配。",
+  "name": "跨境经营、全球出海与汇率关税敞口",
+  "applies_when": "跨境经营、海外扩张、关键供应或收入与成本币种显著错配（v4.0.0 已合并原出海扩张专题透镜）。",
   "questions": [
     {
-      "id": "CROSS_BORDER_01",
-      "dimension": "resilience",
+      "id": "CROSS_BORDER_01_V4",
+      "dimension": "business",
       "priority": 1,
-      "question": "汇率、关税和跨境资金限制的净敞口是否可承受？",
+      "question": "海外业务毛利率与净利率是否高于国内且靠真终端动销，而非被迫低价倾销内卷？",
       "evidence": [
-        "收入成本币种",
-        "套保",
-        "关税",
-        "汇出限制"
+        "海外vs国内毛利率剪刀差",
+        "自主品牌vs低毛利代工占比",
+        "发达市场份额与终端回款"
       ],
       "anchors": {
-        "1": "净敞口可能导致资金或利润重大失衡",
-        "5": "部分自然对冲但压力仍大",
-        "10": "净敞口清晰且经营或金融对冲实际有效"
+        "1": "国内产能过剩被迫低价倾销出海，海外毛利低于国内且同胞互卷",
+        "5": "海外增速较快、毛利略好于国内，但自主品牌与核心市场突破仍在早期",
+        "10": "在海外高利润市场凭自主品牌/技术获高于国内的毛利率与健康回款"
       },
-      "metric_id": "score.cross_border_01",
+      "metric_id": "score.cross_border_01_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CROSS_BORDER_01"
     },
     {
-      "id": "CROSS_BORDER_02",
+      "id": "CROSS_BORDER_02_V4",
       "dimension": "execution",
       "priority": 2,
-      "question": "跨市场经营的本地化和交付能力是否已验证？",
+      "question": "核心海外市场是否已建成本土产能、合规认证与自有渠道服务，跑通多国复制模型？",
       "evidence": [
-        "当地渠道",
-        "服务",
-        "许可",
-        "产品调整"
+        "海外本土工厂产能与爬坡记录",
+        "自有渠道/维保网点vs外贸代理",
+        "UL/CE/FDA等认证与多国盈利实绩"
       ],
       "anchors": {
-        "1": "海外收入依赖短期代理且服务失控",
-        "5": "部分市场站稳但复制性一般",
-        "10": "多个市场有本地能力与持续客户验证"
+        "1": "停留纯贸易出口或海外建厂反复超支延期，缺乏本地合规与服务能力",
+        "5": "个别市场已站稳并启动本土建厂或渠道，但多国复制效率尚待验证",
+        "10": "海外本土产能、认证、渠道与维保已成熟运转，在多国验证高效率复制"
       },
-      "metric_id": "score.cross_border_02",
+      "metric_id": "score.cross_border_02_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CROSS_BORDER_02"
     },
     {
-      "id": "CROSS_BORDER_03",
-      "dimension": "financial",
-      "priority": 2,
-      "question": "跨境税务、现金归集与少数权益是否影响每股可得回报？",
+      "id": "CROSS_BORDER_03_V4",
+      "dimension": "resilience",
+      "priority": 1,
+      "question": "面对关税反倾销、汇率波动与外汇税务限制，多地产能绕障与海外利润汇回是否可靠？",
       "evidence": [
-        "税率",
-        "转移限制",
-        "现金位置",
-        "权益"
+        "单一高关税市场敞口",
+        "多地产能绕障与原产地规则",
+        "汇兑对冲、预提税与资金回流实绩"
       ],
       "anchors": {
-        "1": "合并利润难以归属于或汇给普通股东",
-        "5": "有明确税费或汇出限制",
-        "10": "可得回报口径透明且资金回流路径可靠"
+        "1": "利润暴露于单一市场关税/制裁且无缓冲，或海外资金滞留难以安全汇回",
+        "5": "存在明确关税或汇率压力，正通过海外建厂或对冲过渡但利润承压",
+        "10": "多区域本土产能有效绕开壁垒，市场均衡且汇率税负与资金回流经验证稳健"
       },
-      "metric_id": "score.cross_border_03",
+      "metric_id": "score.cross_border_03_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CROSS_BORDER_03"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "存在实质跨境收入、海外产能扩张或显著币种/关税错配"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "CROSS_BORDER_01",
+    "CROSS_BORDER_02",
+    "CROSS_BORDER_03"
+  ],
+  "metadata": {
+    "scoring_context": "跨境与出海叠加：合并鉴别高毛利真出海vs内卷倾销、海外本土产能渠道复制力、关税反倾销绕障及海外利润安全汇回。"
+  }
 }

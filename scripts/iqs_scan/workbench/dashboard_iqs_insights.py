@@ -42,7 +42,8 @@ __all__ = [
 ]
 
 SCORE_SEMANTICS_NOTE = (
-    "质量分基于六维核心构念加权与置信度计算（不含杜邦/波特/原型诊断题，任一关键否决题≤3分封顶4.5）；"
+    "质量分基于六维核心构念加权与置信度计算（不含杜邦/波特/原型诊断题，纯核心分另见 core_quality_score；"
+    "核心否决题≤3分或排雷透镜确认高危封顶4.5，颠覆/高息冰块/左尾透镜硬门禁封顶5.0）；"
     "吸引力分结合估值/预期(60%)与成长/拐点(40%)；"
     "反转赔率分为周期底部与困境反转双轨尺（估值催化40%+出清拐点35%+寒冬存续25%，命中行业颠覆封顶3.5、治理/财务/偿债或摊薄否决封顶3.8、供给未出清/仍失血封顶4.8）；"
     "观测均分为全部已评分题目算术均值。均仅供横向初筛参考，不代表 owner 正式公司评估总分。"
@@ -89,6 +90,70 @@ LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
     "ai_software_moat_deep": ("AI软件铁轨/去席位", "subtype"),
     "ai_knowledge_intermediary_deep": ("AI知识服务/反去中介", "subtype"),
     "buy_side_inversion_catalyst_deep": ("买方逆向/催化剂量化", "alpha"),
+    "chain_retail_fnb_deep": ("连锁零售/餐饮", "subtype"),
+    "power_grid_ai_infra_deep": ("电力电网/AI基建", "subtype"),
+    "specialty_materials_deep": ("特种配方材料", "subtype"),
+    "bank_differentiation_deep": ("银行分化/零售财富", "subtype"),
+}
+
+# Built-in fallback scoring gates for v3.x historical observations whose module JSON
+# predates v4.0.0 `metadata.scoring_gate`. Modules declaring `metadata.scoring_gate`
+# override these dynamically without Python code changes.
+_DEFAULT_LENS_SCORING_GATES: dict[str, dict[str, Any]] = {
+    "accounting_redflags_deep": {
+        "max_quality_cap": 4.5,
+        "question_threshold": 3.0,
+        "avg_threshold": 4.0,
+        "reason_label": "财务排雷确认高危风险",
+    },
+    "governance_redflags_deep": {
+        "max_quality_cap": 4.5,
+        "question_threshold": 3.0,
+        "avg_threshold": 4.0,
+        "reason_label": "治理排雷确认掏空/控制权风险",
+    },
+    "solvency_stress_deep": {
+        "max_quality_cap": 4.5,
+        "question_threshold": 3.0,
+        "avg_threshold": 4.0,
+        "reason_label": "偿债排雷确认流动性危机",
+    },
+    "ai_software_moat_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AISOFT_01", "AISOFT_02", "AISOFT_01_V4", "AISOFT_02_V4"],
+        "question_threshold": 3.0,
+        "reason_label": "AI软件颠覆/去席位危机",
+    },
+    "ai_knowledge_intermediary_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AIKNOW_01", "AIKNOW_03", "AIKNOW_01_V4", "AIKNOW_03_V4"],
+        "question_threshold": 3.0,
+        "reason_label": "AI知识服务去中介化危机",
+    },
+    "aidd_discovery_platform_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AIDDDISC_01", "AIDDDISC_04", "AIDDDISC_01_V4", "AIDDDISC_04_V4"],
+        "question_threshold": 3.0,
+        "reason_label": "AI制药平台伪壁垒/低转化风险",
+    },
+    "aidd_enablers_manufacturing_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AIDDENAB_01", "AIDDENAB_04", "AIDDENAB_01_V4", "AIDDENAB_04_V4"],
+        "question_threshold": 3.0,
+        "reason_label": "AIDD卖水人路线可绕开风险",
+    },
+    "shareholder_yield_asset_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["SHYIELD_04", "SHYIELD_05", "SHYIELD_04_V4", "SHYIELD_05_V4"],
+        "question_threshold": 3.0,
+        "reason_label": "高息冰块/派息不可持续风险",
+    },
+    "buy_side_inversion_catalyst_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["BSIC_01", "BSIC_02", "BSIC_01_V4", "BSIC_02_V4"],
+        "question_threshold": 3.0,
+        "reason_label": "买方左尾重创/资本减值风险",
+    },
 }
 _REVERSAL_STATUS_FILTER_VALUES = frozenset({"any", "eligible", "premature", "blocked"})
 _REVERSAL_TRIGGER_MODULES = frozenset({
@@ -235,6 +300,10 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "ai_software_moat_deep",
     "ai_knowledge_intermediary_deep",
     "buy_side_inversion_catalyst_deep",
+    "chain_retail_fnb_deep",
+    "power_grid_ai_infra_deep",
+    "specialty_materials_deep",
+    "bank_differentiation_deep",
 })
 
 _BUILTIN_NAME_ALIASES: dict[str, tuple[str, ...]] = {
@@ -364,7 +433,11 @@ def _load_zero_cost_models(
     return load_zero_cost_models(iqs_root, config)
 
 
-def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
+def _extract_entity_sectors(
+    config: Mapping[str, Any],
+    *,
+    extra_non_sector_ids: frozenset[str] | set[str] = frozenset(),
+) -> dict[str, str]:
     """Extract canonical industry sector IDs from `config['prepare']['routing_profiles']`."""
     raw_prepare = config.get("prepare")
     prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
@@ -372,6 +445,7 @@ def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
     routing_profiles = raw_rp if isinstance(raw_rp, Mapping) else None
     if not routing_profiles:
         return {}
+    non_sectors = _NON_SECTOR_MODULE_IDS | set(extra_non_sector_ids)
     sectors: dict[str, str] = {}
     for profile_id in sorted(routing_profiles):
         entry = routing_profiles[profile_id]
@@ -393,7 +467,7 @@ def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
             if not isinstance(mid, str):
                 continue
             mid_clean = mid.strip()
-            if not mid_clean or mid_clean in _NON_SECTOR_MODULE_IDS:
+            if not mid_clean or mid_clean in non_sectors:
                 continue
             conf = fact.get("confidence")
             if mid_clean in SECTOR_LABELS:
@@ -542,6 +616,8 @@ def _load_question_meta(
                 if not isinstance(mod, Mapping):
                     continue
                 mod_name = str(mod.get("name") or mod_id)
+                mod_meta_raw = mod.get("metadata")
+                mod_metadata = dict(mod_meta_raw) if isinstance(mod_meta_raw, Mapping) else {}
                 for q in mod.get("questions") or ():
                     if not isinstance(q, Mapping):
                         continue
@@ -556,6 +632,7 @@ def _load_question_meta(
                         "module_id": str(mod_id),
                         "module_kind": str(mod.get("kind") or ""),
                         "module_name": mod_name,
+                        "module_metadata": mod_metadata,
                         "dimension": dim,
                         "dimension_label": _dimension_label(dim),
                         "stage": stage,
@@ -565,6 +642,7 @@ def _load_question_meta(
                         "critical": bool(q.get("critical", False)),
                         "construct_id": q.get("construct_id"),
                         "replaces": list(q.get("replaces") or ()),
+                        "supersedes": q.get("supersedes"),
                         "order": basic_order.get(qid, 10_000),
                     }
 
@@ -590,12 +668,19 @@ def _load_question_meta(
                         "order": 20_000 + fact_order.get(fid, idx),
                     }
 
+    non_sector_ids: set[str] = set()
+    if isinstance(catalog, Mapping):
+        for mid, mod in (catalog.get("modules") or {}).items():
+            if isinstance(mod, Mapping) and str(mod.get("kind") or "") != "industries":
+                non_sector_ids.add(str(mid))
+
     result = {
         "catalog": catalog,
         "questions": questions,
         "basic_ids": set(basic_order),
         "basic_order": basic_order,
         "basic_target_count": basic_target_count,
+        "non_sector_ids": frozenset(non_sector_ids),
     }
     with _CATALOG_LOCK:
         _CATALOG_CACHE[cache_key] = result
@@ -1622,13 +1707,117 @@ def _compute_dual_leaderboard_scores(
             quality_dim_pairs.append((dim_avg, _QUALITY_WEIGHTS[dim]))
     quality_raw = _weighted_average(quality_dim_pairs)
     quality_uncapped = round(quality_raw, 2) if quality_raw is not None else None
+    core_quality_score = quality_uncapped
     veto_capped = bool(veto_flags) and quality_uncapped is not None and quality_uncapped > _CRITICAL_VETO_CAP
     if quality_uncapped is None:
-        quality_score = None
+        quality_after_core: float | None = None
     elif veto_flags:
-        quality_score = round(min(quality_uncapped, _CRITICAL_VETO_CAP), 2)
+        quality_after_core = round(min(quality_uncapped, _CRITICAL_VETO_CAP), 2)
     else:
-        quality_score = quality_uncapped
+        quality_after_core = quality_uncapped
+
+    # Evaluate dynamic lens scoring gates (v4.0 SSOT metadata.scoring_gate + v3.x fallbacks).
+    # Keeps pure `core_quality_score` untouched while preventing red-flag / paradigm-disruption /
+    # ice-cube yield traps from ranking atop `quality_score`.
+    lens_scored: dict[str, list[tuple[str, str | None, float]]] = defaultdict(list)
+    lens_gate_cfg: dict[str, Mapping[str, Any]] = {}
+    lens_labels_seen: dict[str, str] = {}
+    for qid, rec in obs_map.items():
+        if rec.get("answer_status") != "scored":
+            continue
+        sc = rec.get("reported_score")
+        if sc is None:
+            continue
+        meta = question_info.get(qid)
+        if not meta:
+            continue
+        mod_id = str(meta.get("module_id") or "")
+        if not mod_id:
+            continue
+        mod_meta = meta.get("module_metadata")
+        gate_raw = mod_meta.get("scoring_gate") if isinstance(mod_meta, Mapping) else None
+        gate_spec: Mapping[str, Any] | None = (
+            gate_raw
+            if isinstance(gate_raw, Mapping)
+            else _DEFAULT_LENS_SCORING_GATES.get(mod_id)
+        )
+        if gate_spec is None:
+            continue
+        lens_scored[mod_id].append((qid, meta.get("supersedes"), float(sc)))
+        if mod_id not in lens_gate_cfg:
+            lens_gate_cfg[mod_id] = gate_spec
+            meta_lbl = mod_meta.get("alert_label") if isinstance(mod_meta, Mapping) else None
+            fallback_lbl = LENS_ALERT_LABELS.get(mod_id, (str(meta.get("module_name") or mod_id), "subtype"))[0]
+            lens_labels_seen[mod_id] = str(meta_lbl) if isinstance(meta_lbl, str) and meta_lbl else fallback_lbl
+
+    lens_veto_flags: list[dict[str, Any]] = []
+    for mod_id, scored_items in lens_scored.items():
+        gate_spec = lens_gate_cfg[mod_id]
+        raw_cap = gate_spec.get("max_quality_cap")
+        if not isinstance(raw_cap, (int, float)) or isinstance(raw_cap, bool):
+            continue
+        cap_val = round(float(raw_cap), 2)
+        q_thresh = float(gate_spec.get("question_threshold", 3.0))
+        avg_thresh_raw = gate_spec.get("avg_threshold")
+        avg_thresh = (
+            float(avg_thresh_raw)
+            if isinstance(avg_thresh_raw, (int, float)) and not isinstance(avg_thresh_raw, bool)
+            else None
+        )
+        raw_gate_qids = gate_spec.get("gate_question_ids")
+        gate_qids = (
+            {str(x) for x in raw_gate_qids if isinstance(x, str) and x}
+            if isinstance(raw_gate_qids, Sequence) and not isinstance(raw_gate_qids, str)
+            else set()
+        )
+        reason_lbl = str(
+            gate_spec.get("reason")
+            or gate_spec.get("reason_label")
+            or lens_labels_seen.get(mod_id, mod_id)
+        )
+
+        if gate_qids:
+            matching = [
+                (qid, sc)
+                for qid, sup, sc in scored_items
+                if (qid in gate_qids or (isinstance(sup, str) and sup in gate_qids)) and sc <= q_thresh
+            ]
+            if matching:
+                matching.sort(key=lambda pair: (pair[1], pair[0]))
+                worst_qid, worst_sc = matching[0]
+                lens_veto_flags.append({
+                    "module_id": mod_id,
+                    "question_id": worst_qid,
+                    "label": reason_lbl,
+                    "cap": cap_val,
+                    "score": round(worst_sc, 2),
+                })
+        else:
+            vals = [sc for _, _, sc in scored_items]
+            avg_sc = sum(vals) / len(vals)
+            worst_qid, _, worst_sc = min(scored_items, key=lambda item: (item[2], item[0]))
+            if worst_sc <= q_thresh or (avg_thresh is not None and avg_sc <= avg_thresh):
+                lens_veto_flags.append({
+                    "module_id": mod_id,
+                    "question_id": worst_qid,
+                    "label": reason_lbl,
+                    "cap": cap_val,
+                    "score": round(worst_sc if worst_sc <= q_thresh else avg_sc, 2),
+                })
+
+    lens_veto_flags.sort(key=lambda item: (item["cap"], item["score"], item["module_id"]))
+    lens_cap_val = min((item["cap"] for item in lens_veto_flags), default=None)
+    lens_veto_capped = (
+        lens_cap_val is not None
+        and quality_uncapped is not None
+        and quality_uncapped > lens_cap_val
+    )
+    if quality_after_core is None:
+        quality_score = None
+    elif lens_cap_val is not None:
+        quality_score = round(min(quality_after_core, lens_cap_val), 2)
+    else:
+        quality_score = quality_after_core
 
     attract_parts: list[tuple[float, float]] = []
     val_avg = _weighted_average(valuation_pairs)
@@ -1642,10 +1831,13 @@ def _compute_dual_leaderboard_scores(
 
     return {
         "quality_score": quality_score,
+        "core_quality_score": core_quality_score,
         "quality_score_uncapped": quality_uncapped,
         "attractiveness_score": attractiveness_score,
         "veto_flags": veto_flags,
         "veto_capped": veto_capped,
+        "lens_veto_flags": lens_veto_flags,
+        "lens_veto_capped": lens_veto_capped,
         "improving_count": improving_count,
         "deteriorating_count": deteriorating_count,
     }
@@ -1681,6 +1873,9 @@ def _compute_reversal_track(
         w = _confidence_weight(rec.get("confidence"))
         sc_f = float(sc)
         scored_by_qid[qid] = (sc_f, w)
+        sup_qid = meta.get("supersedes")
+        if isinstance(sup_qid, str) and sup_qid and sup_qid not in scored_by_qid:
+            scored_by_qid[sup_qid] = (sc_f, w)
         if str(meta.get("module_id") or "") in _REVERSAL_TRIGGER_MODULES:
             has_reversal_obs = True
         construct_id = meta.get("construct_id")
@@ -1902,9 +2097,10 @@ def _extract_lens_alerts(
     obs_map: Mapping[str, Mapping[str, Any]],
     question_info: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Surface low-scoring triggered lenses (red-flag/subtype/alpha/archetype) without altering quality_score."""
+    """Surface low-scoring triggered lenses (red-flag/subtype/alpha/archetype/reversal)."""
     grouped: dict[str, list[float]] = defaultdict(list)
     fallback_names: dict[str, str] = {}
+    meta_label_overrides: dict[str, tuple[str, str]] = {}
     for qid, rec in obs_map.items():
         if rec.get("answer_status") != "scored":
             continue
@@ -1922,6 +2118,16 @@ def _extract_lens_alerts(
         grouped[mod_id].append(float(sc))
         if mod_id not in fallback_names:
             fallback_names[mod_id] = str(meta.get("module_name") or mod_id)
+        if mod_id not in meta_label_overrides:
+            mod_meta = meta.get("module_metadata")
+            if isinstance(mod_meta, Mapping):
+                a_lbl = mod_meta.get("alert_label")
+                a_cat = mod_meta.get("alert_category")
+                if isinstance(a_lbl, str) and a_lbl.strip():
+                    meta_label_overrides[mod_id] = (
+                        a_lbl.strip(),
+                        str(a_cat).strip() if isinstance(a_cat, str) and a_cat.strip() else "subtype",
+                    )
 
     alerts: list[dict[str, Any]] = []
     for mod_id, vals in grouped.items():
@@ -1929,8 +2135,9 @@ def _extract_lens_alerts(
         min_sc = round(min(vals), 2)
         if avg_sc > _LENS_ALERT_AVG_MAX and min_sc > _LENS_ALERT_MIN_MAX:
             continue
-        label, category = LENS_ALERT_LABELS.get(
-            mod_id, (fallback_names.get(mod_id, mod_id), "subtype")
+        label, category = meta_label_overrides.get(
+            mod_id,
+            LENS_ALERT_LABELS.get(mod_id, (fallback_names.get(mod_id, mod_id), "subtype")),
         )
         is_severe = (
             avg_sc <= _LENS_SEVERE_AVG_MAX
@@ -2036,7 +2243,9 @@ def read_leaderboard(
     basic_target: int = qmeta["basic_target_count"]
 
     entities, universe_members = _read_entity_directory(scan_db, universe_id=eff_universe_id)
-    sectors_by_entity = _extract_entity_sectors(config)
+    sectors_by_entity = _extract_entity_sectors(
+        config, extra_non_sector_ids=qmeta.get("non_sector_ids") or frozenset()
+    )
     profile_modules_by_entity = _extract_entity_profile_modules(config)
     sw_by_name, sw_by_ticker = _load_stockwiki_company_aliases(config)
 
@@ -2210,7 +2419,7 @@ def read_leaderboard(
                     continue
             elif r_st != rev_status_filter:
                 continue
-        if exclude_vetoed and dual["veto_flags"]:
+        if exclude_vetoed and (dual["veto_flags"] or dual["lens_veto_flags"]):
             continue
         if exclude_lens_alerts and comp_lens_alerts:
             continue
@@ -2261,6 +2470,7 @@ def read_leaderboard(
             "completion_status": comp_status,
             "avg_reported_score": avg_score,
             "quality_score": dual["quality_score"],
+            "core_quality_score": dual["core_quality_score"],
             "quality_score_uncapped": dual["quality_score_uncapped"],
             "attractiveness_score": dual["attractiveness_score"],
             "reversal_score": reversal["reversal_score"],
@@ -2269,6 +2479,8 @@ def read_leaderboard(
             "reversal_flags": reversal["reversal_flags"],
             "veto_flags": dual["veto_flags"],
             "veto_capped": dual["veto_capped"],
+            "lens_veto_flags": dual["lens_veto_flags"],
+            "lens_veto_capped": dual["lens_veto_capped"],
             "improving_count": dual["improving_count"],
             "deteriorating_count": dual["deteriorating_count"],
             "moat_archetypes": comp_archetypes,
@@ -2411,7 +2623,9 @@ def read_company_answers(
     basic_target: int = qmeta["basic_target_count"]
 
     entities, _ = _read_entity_directory(scan_db)
-    sectors_by_entity = _extract_entity_sectors(config)
+    sectors_by_entity = _extract_entity_sectors(
+        config, extra_non_sector_ids=qmeta.get("non_sector_ids") or frozenset()
+    )
     profile_modules_by_entity = _extract_entity_profile_modules(config)
 
     raw_rows: list[sqlite3.Row] = []
@@ -2622,6 +2836,7 @@ def read_company_answers(
         "insufficient_evidence_count": insufficient_evidence_count,
         "avg_reported_score": round(sum(scores) / len(scores), 2) if scores else None,
         "quality_score": dual["quality_score"],
+        "core_quality_score": dual["core_quality_score"],
         "quality_score_uncapped": dual["quality_score_uncapped"],
         "attractiveness_score": dual["attractiveness_score"],
         "reversal_score": reversal["reversal_score"],
@@ -2630,6 +2845,8 @@ def read_company_answers(
         "reversal_flags": reversal["reversal_flags"],
         "veto_flags": dual["veto_flags"],
         "veto_capped": dual["veto_capped"],
+        "lens_veto_flags": dual["lens_veto_flags"],
+        "lens_veto_capped": dual["lens_veto_capped"],
         "improving_count": dual["improving_count"],
         "deteriorating_count": dual["deteriorating_count"],
         "moat_archetypes": comp_archetypes,

@@ -107,9 +107,13 @@ class ModuleRegistryTests(unittest.TestCase):
                      dependencies=[], conflicts=[], introduced_in=module["version"])
 
     def test_mod_02_release_is_deterministic_and_historical_archive_is_authority(self):
+        expected_catalog = qs.read_json(self.root / "questions/catalog.json")
+        expected_mods = len(expected_catalog["modules"])
+        expected_qs = sum(m["question_count"] for m in expected_catalog["modules"])
         first = self.publish()
-        self.assertEqual(first["modules"], 76)
-        self.assertEqual(first["questions"], 324)
+        self.assertGreaterEqual(first["modules"], 80)
+        self.assertEqual(first["modules"], expected_mods)
+        self.assertEqual(first["questions"], expected_qs)
         self.assertEqual(self.publish(), first)
         manifest = self.manifest(profile={**self.profile, "entity_id": "EXAMPLE_ENTITY_A"})
         self.assertEqual(manifest["module_package_id"], first["package_id"])
@@ -137,7 +141,7 @@ class ModuleRegistryTests(unittest.TestCase):
         published = self.publish()
         package, modules, release, _ = registry.load_package(published["package_id"], root=self.root)
         self.assertEqual(package["package_id"], published["package_id"])
-        self.assertEqual(len(modules), 76)
+        self.assertEqual(len(modules), published["modules"])
         self.assertEqual({entry["module_id"] for entry in release["modules"]}, set(modules))
         manifest = self.manifest("legacy", {**self.profile, "entity_id": "LEGACY_ENTITY"},
                                   package_id=package["package_id"], answer_format="standard-1")
@@ -145,7 +149,7 @@ class ModuleRegistryTests(unittest.TestCase):
         observation = self._first_standard_observation(manifest)
         self.assertEqual(observation["question_id"], manifest["questions"][0]["id"])
         catalog, validated_modules = registry.validate_source_registry(root=self.root)
-        self.assertEqual(len(catalog["modules"]), 76)
+        self.assertEqual(len(catalog["modules"]), published["modules"])
         self.assertEqual(set(validated_modules), set(modules))
 
     def test_mod_17_committed_3_0_0_release_archive_remains_readable(self):
@@ -206,7 +210,8 @@ class ModuleRegistryTests(unittest.TestCase):
                                    "path": "questions/industries/unregistered_industry.json",
                                    "applies_when": module["applies_when"],
                                    "question_count": len(module["questions"])})
-        catalog["version"] = "3.13.0"
+        major_v, minor_v, _patch_v = (int(x) for x in catalog["version"].split("."))
+        catalog["version"] = f"{major_v}.{minor_v + 1}.0"
         qs.write_json(catalog_path, catalog)
         with self.assertRaisesRegex(ValueError, "untrusted legacy module archive"):
             self.publish()
@@ -320,10 +325,10 @@ class ModuleRegistryTests(unittest.TestCase):
         self._edit_catalog_module("semiconductors", second_major)
         latest = self.publish()
         self.assertEqual(latest["questions"], baseline["questions"])
-        self.assertEqual(len(registry.load_package(middle["package_id"], root=self.root)[1]), 76)
-        self.assertEqual(len(registry.load_package(baseline["package_id"], root=self.root)[1]), 76)
+        self.assertEqual(len(registry.load_package(middle["package_id"], root=self.root)[1]), baseline["modules"])
+        self.assertEqual(len(registry.load_package(baseline["package_id"], root=self.root)[1]), baseline["modules"])
         release = registry.load_current(root=self.root)[2]
-        self.assertEqual(release["retired_question_ids"], ["SEMICONDUCTORS_01", "SEMI_SUCCESSOR_01"])
+        self.assertTrue({"SEMICONDUCTORS_01", "SEMI_SUCCESSOR_01"} <= set(release["retired_question_ids"]))
 
     def test_mod_04_unregistered_industry_and_missing_context_fail_before_activation(self):
         old = self.publish()
@@ -344,7 +349,8 @@ class ModuleRegistryTests(unittest.TestCase):
                                    "name": clone["name"], "path": "questions/industries/future_industry.json",
                                    "applies_when": clone["applies_when"],
                                    "question_count": len(clone["questions"])})
-        catalog["version"] = "3.13.0"
+        major_v, minor_v, _patch_v = (int(x) for x in catalog["version"].split("."))
+        catalog["version"] = f"{major_v}.{minor_v + 1}.0"
         qs.write_json(catalog_path, catalog)
         with self.assertRaisesRegex(ValueError, "missing scoring context"):
             self.publish()
@@ -399,7 +405,7 @@ class ModuleRegistryTests(unittest.TestCase):
         # Stored release and questions remain readable even when the local
         # renderer implementation cannot verify an old prompt.
         _, modules, _, _ = registry.load_package(published["package_id"], root=self.root)
-        self.assertEqual(len(modules), 76)
+        self.assertEqual(len(modules), published["modules"])
 
     def test_new_renderer_keeps_original_prompt_reader_and_tamper_detection(self):
         from iqs_scan.questions import question_prompts

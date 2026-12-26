@@ -36,6 +36,19 @@ MODULE_SCHEMA = _schema("question-module.schema.json")
 RELEASE_SCHEMA = _schema("module-release.schema.json")
 ROUTE_SCHEMA = _schema("route-decision.schema.json")
 
+_FORMAT_CHECKER = FormatChecker()
+_STATIC_VALIDATORS: dict[int, Draft202012Validator] = {
+    id(MODULE_SCHEMA): Draft202012Validator(MODULE_SCHEMA, format_checker=_FORMAT_CHECKER),
+    id(RELEASE_SCHEMA): Draft202012Validator(RELEASE_SCHEMA, format_checker=_FORMAT_CHECKER),
+    id(ROUTE_SCHEMA): Draft202012Validator(ROUTE_SCHEMA, format_checker=_FORMAT_CHECKER),
+}
+_VERIFIED_MODULE_CACHE: set[tuple[str, frozenset[str] | None, frozenset[str] | None]] = set()
+_VERIFIED_MODULE_CACHE_LIMIT = 4096
+_VERIFIED_RELEASE_ID_CACHE: set[str] = set()
+_VERIFIED_ARTIFACT_CACHE: dict[
+    tuple[str, str, str, str], tuple[dict, dict[str, tuple[str, str]]]
+] = {}
+
 EXTENSION_KINDS = frozenset({"common_extensions", "lenses", "industries", "stages",
                              "overlays", "diagnostics"})
 
@@ -81,7 +94,10 @@ def parse_version(value: str) -> tuple[int, int, int]:
 
 
 def _validate(schema: dict, value: object) -> None:
-    Draft202012Validator(schema, format_checker=FormatChecker()).validate(value)
+    validator = _STATIC_VALIDATORS.get(id(schema))
+    if validator is None:
+        validator = Draft202012Validator(schema, format_checker=_FORMAT_CHECKER)
+    validator.validate(value)
 
 
 def validate_schema(schema: dict, value: object) -> None:
@@ -90,7 +106,8 @@ def validate_schema(schema: dict, value: object) -> None:
 
 
 def validate_module(module: dict, *, core_ids: frozenset[str] | None = None,
-                    critical_core_ids: frozenset[str] | None = None) -> None:
+                    critical_core_ids: frozenset[str] | None = None,
+                    precomputed_sha: str | None = None) -> None:
     """Validate one scored module's shape and duplicate IDs.
 
     ``core_ids`` is the released core construct set (see ``core_construct_ids``).
@@ -101,6 +118,17 @@ def validate_module(module: dict, *, core_ids: frozenset[str] | None = None,
     a type replacement must preserve that risk flag. Registry/release validators
     derive both sets from the same common module rather than a fixed ID list.
     """
+    cache_key: tuple[str, frozenset[str] | None, frozenset[str] | None] | None = None
+    if isinstance(module, dict):
+        if precomputed_sha is not None:
+            cache_key = (precomputed_sha, core_ids, critical_core_ids)
+        else:
+            try:
+                cache_key = (digest(module), core_ids, critical_core_ids)
+            except (TypeError, ValueError):
+                cache_key = None
+        if cache_key is not None and cache_key in _VERIFIED_MODULE_CACHE:
+            return
     _validate(MODULE_SCHEMA, module)
     if (module["module_id"] == "common") != (module["kind"] == "common"):
         raise ValueError("common ID and kind must match")
@@ -144,6 +172,10 @@ def validate_module(module: dict, *, core_ids: frozenset[str] | None = None,
             if (question["comparison_role"] == "core" or question.get("replaces")
                     or question["construct_id"] is not None):
                 raise ValueError("non-type extension cannot enter core or replace a core construct")
+    if cache_key is not None:
+        if len(_VERIFIED_MODULE_CACHE) >= _VERIFIED_MODULE_CACHE_LIMIT:
+            _VERIFIED_MODULE_CACHE.clear()
+        _VERIFIED_MODULE_CACHE.add(cache_key)
 
 
 def _validate_common_question(question: Mapping) -> None:
@@ -199,7 +231,8 @@ def _validate_dependency_graph(modules: Mapping[str, dict]) -> None:
 
 def validate_registry(modules: Mapping[str, dict], contexts: Mapping[str, object],
                       *, legacy_ids: frozenset[str] = frozenset(),
-                      historical_retired_ids: frozenset[str] = frozenset()) -> None:
+                      historical_retired_ids: frozenset[str] = frozenset(),
+                      artifact_hashes: Mapping[str, str] | None = None) -> None:
     """Fail before export if any newly registered module lacks its full context."""
     if not modules or "common" not in modules:
         raise ValueError("registry requires the common module")
@@ -211,7 +244,12 @@ def validate_registry(modules: Mapping[str, dict], contexts: Mapping[str, object
     question_ids: set[str] = set()
     retired_ids = set(historical_retired_ids)
     for module_id, module in modules.items():
-        validate_module(module, core_ids=core_ids, critical_core_ids=critical_core_ids)
+        validate_module(
+            module,
+            core_ids=core_ids,
+            critical_core_ids=critical_core_ids,
+            precomputed_sha=artifact_hashes.get(module_id) if artifact_hashes else None,
+        )
         if module_id != module["module_id"]:
             raise ValueError("module ID differs from registry key")
         for question in module["questions"]:
@@ -349,6 +387,11 @@ def seal_release(body: dict) -> dict:
 
 
 def _validate_release_identity(release: dict) -> None:
+    rid = release.get("release_id") if isinstance(release, dict) else None
+    if isinstance(rid, str) and rid in _VERIFIED_RELEASE_ID_CACHE:
+        body = {key: value for key, value in release.items() if key != "release_id"}
+        if rid == "modrel_" + digest(body):
+            return
     _validate(RELEASE_SCHEMA, release)
     body = {key: value for key, value in release.items() if key != "release_id"}
     if release["release_id"] != "modrel_" + digest(body):
@@ -369,6 +412,9 @@ def _validate_release_identity(release: dict) -> None:
         raise ValueError("module release question IDs must be globally unique")
     if set(question_ids) & set(release["retired_question_ids"]):
         raise ValueError("retired question ID reused in release lock")
+    if len(_VERIFIED_RELEASE_ID_CACHE) >= _VERIFIED_MODULE_CACHE_LIMIT:
+        _VERIFIED_RELEASE_ID_CACHE.clear()
+    _VERIFIED_RELEASE_ID_CACHE.add(release["release_id"])
 
 
 def validate_release(release: dict, artifact_loader: Callable[[str], bytes]) -> dict[str, dict]:
@@ -384,13 +430,22 @@ def validate_release(release: dict, artifact_loader: Callable[[str], bytes]) -> 
             raw = artifact_loader(item["artifact_ref"])
         except (OSError, KeyError) as exc:
             raise ValueError("module archive unavailable") from exc
-        if not isinstance(raw, bytes) or hashlib.sha256(raw).hexdigest() != item["artifact_sha256"]:
+        actual_sha = hashlib.sha256(raw).hexdigest() if isinstance(raw, bytes) else ""
+        if not isinstance(raw, bytes) or actual_sha != item["artifact_sha256"]:
             raise ValueError("module archive hash mismatch")
-        module = loads_strict_json(raw)
-        if module_id != module.get("module_id") or item["version"] != module.get("version") or item["kind"] != module.get("kind"):
-            raise ValueError("module archive identity/version mismatch")
-        actual = {q["id"]: (q["rubric_version"], question_definition_sha256(q))
-                  for q in module["questions"]}
+        art_key = (actual_sha, module_id, item["version"], item["kind"])
+        cached_art = _VERIFIED_ARTIFACT_CACHE.get(art_key)
+        if cached_art is not None:
+            module, actual = cached_art
+        else:
+            module = loads_strict_json(raw)
+            if module_id != module.get("module_id") or item["version"] != module.get("version") or item["kind"] != module.get("kind"):
+                raise ValueError("module archive identity/version mismatch")
+            actual = {q["id"]: (q["rubric_version"], question_definition_sha256(q))
+                      for q in module["questions"]}
+            if len(_VERIFIED_ARTIFACT_CACHE) >= _VERIFIED_MODULE_CACHE_LIMIT:
+                _VERIFIED_ARTIFACT_CACHE.clear()
+            _VERIFIED_ARTIFACT_CACHE[art_key] = (module, actual)
         locked = {q["question_id"]: (q["rubric_version"], q["definition_sha256"])
                   for q in item["question_semantics"]}
         if (len(actual) != len(module["questions"])
@@ -409,13 +464,19 @@ def validate_release(release: dict, artifact_loader: Callable[[str], bytes]) -> 
         raise ValueError("release common module must declare at least one core construct")
     critical_core_ids = frozenset(q["id"] for q in modules["common"]["questions"]
                                   if q["id"] in core_ids and q.get("critical"))
-    for module in modules.values():
-        validate_module(module, core_ids=core_ids, critical_core_ids=critical_core_ids)
+    sha_by_mid = {item["module_id"]: item["artifact_sha256"] for item in release["modules"]}
+    for mid, module in modules.items():
+        validate_module(
+            module,
+            core_ids=core_ids,
+            critical_core_ids=critical_core_ids,
+            precomputed_sha=sha_by_mid.get(mid),
+        )
     module_retired = {qid for module in modules.values() for qid in module.get("retired_question_ids", [])}
     if not module_retired <= set(release["retired_question_ids"]):
         raise ValueError("release lock omits module retirement tombstones")
     _validate_dependency_graph(modules)
-    return modules
+    return {mid: copy.deepcopy(mod) for mid, mod in modules.items()}
 
 
 def seal_route_decision(body: dict) -> dict:

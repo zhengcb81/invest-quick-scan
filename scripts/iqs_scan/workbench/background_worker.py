@@ -1208,6 +1208,7 @@ def select_background_candidates(
     basic_qids: list[str] = list(question_catalog.get("basic_question_ids") or ())
     basic_hashes: Mapping[str, tuple[str, str]] = question_catalog.get("basic_hashes") or {}
     question_ttl_keys: Mapping[str, tuple[str, str]] | None = question_catalog.get("question_ttl_keys")
+    module_ttl_hours: Mapping[str, int] | None = question_catalog.get("module_ttl_hours")
     has_fact_bank = bool(question_catalog.get("has_fact_bank"))
     general_fact_ids: list[str] = list(question_catalog.get("general_fact_ids") or ())
     general_fact_hashes: Mapping[str, tuple[str, str]] = question_catalog.get("general_fact_hashes") or {}
@@ -1248,6 +1249,7 @@ def select_background_candidates(
                     default_ttl_hours=ttl_hours,
                     dimension_ttl_hours=dimension_ttl_hours,
                     question_ttl_keys=question_ttl_keys,
+                    module_ttl_hours=module_ttl_hours,
                 )
                 if ev["bucket"] == "complete":
                     complete_count += 1
@@ -1291,6 +1293,7 @@ def select_background_candidates(
                     default_ttl_hours=ttl_hours,
                     dimension_ttl_hours=dimension_ttl_hours,
                     question_ttl_keys=question_ttl_keys,
+                    module_ttl_hours=module_ttl_hours,
                 )
                 if ev["bucket"] == "complete":
                     complete_count += 1
@@ -1335,6 +1338,7 @@ def select_background_candidates(
                     default_ttl_hours=ttl_hours,
                     dimension_ttl_hours=dimension_ttl_hours,
                     question_ttl_keys=question_ttl_keys,
+                    module_ttl_hours=module_ttl_hours,
                 )
                 if ev["bucket"] == "complete":
                     complete_count += 1

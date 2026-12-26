@@ -1,9 +1,13 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "metrics": {
     "financial.revenue": {
       "unit": "currency",
       "definition": "对外营业收入，须注明总额/净额和合并范围"
+    },
+    "financial.gross_margin": {
+      "unit": "percent",
+      "definition": "毛利/营业收入，注明剔除一次性存货减值口径"
     },
     "financial.operating_margin": {
       "unit": "percent",
@@ -25,6 +29,10 @@
       "unit": "currency",
       "definition": "经营现金流减必要资本投入，列维护/增长/租赁口径"
     },
+    "financial.ocf_to_net_income": {
+      "unit": "ratio",
+      "definition": "经营活动现金流净额/归母净利润（净现比），校验盈利含金量"
+    },
     "financial.net_debt": {
       "unit": "currency",
       "definition": "有息债务减可用现金，不套客户存款"
@@ -37,9 +45,61 @@
       "unit": "currency",
       "definition": "资本支出，区分维护与增长"
     },
+    "financial.capex_to_ocf": {
+      "unit": "percent",
+      "definition": "资本支出占经营现金流净额比例，用于识别资本吞金兽与CapEx拐点"
+    },
+    "financial.sbc_pct_revenue": {
+      "unit": "percent",
+      "definition": "股权激励费用(SBC)/营业收入，用于衡量真实盈利与摊薄代价"
+    },
     "financial.cash_runway": {
       "unit": "months",
       "definition": "可用资金相对可核实消耗的期限，注明假设"
+    },
+    "valuation.pe_ttm": {
+      "unit": "ratio",
+      "definition": "当前市值/过去12个月归母净利润，须注明报价日与扣非/GAAP口径"
+    },
+    "valuation.pe_forward": {
+      "unit": "ratio",
+      "definition": "当前市值/未来12个月一致预期净利润，注明预期来源与日期"
+    },
+    "valuation.pb": {
+      "unit": "ratio",
+      "definition": "当前市值/归属普通股净资产，金融/重资产注明有形净资产口径"
+    },
+    "valuation.ev_ebitda": {
+      "unit": "ratio",
+      "definition": "企业价值(EV)/EBITDA，注明租赁负债与少数权益调整"
+    },
+    "valuation.ev_sales": {
+      "unit": "ratio",
+      "definition": "企业价值(EV)/营业收入，注明NTM或TTM口径"
+    },
+    "valuation.fcf_yield": {
+      "unit": "percent",
+      "definition": "扣除SBC与维护资本开支后的自由现金流/当前市值"
+    },
+    "valuation.peg": {
+      "unit": "ratio",
+      "definition": "Forward PE / 未来3-5年预期EPS复合增速(%)，注明增速假设"
+    },
+    "shareholder.dividend_yield_gross": {
+      "unit": "percent",
+      "definition": "税前年度常规股息率（剔除不可持续一次性特别息）"
+    },
+    "shareholder.dividend_yield_after_tax": {
+      "unit": "percent",
+      "definition": "扣除适用红利税（如港股通20%-28% vs A股持股满1年0%）后的税后股息率"
+    },
+    "shareholder.net_buyback_yield": {
+      "unit": "percent",
+      "definition": "扣除股权激励增发与可转债摊薄后的净注销回购缩股率"
+    },
+    "shareholder.payout_ratio": {
+      "unit": "percent",
+      "definition": "现金分红总额/归母净利润（或自由现金流），注明分子分母口径"
     },
     "operating.repeat_purchase_share": {
       "unit": "percent",
@@ -48,6 +108,14 @@
     "operating.net_revenue_retention": {
       "unit": "percent",
       "definition": "同一客户批次期末收入/期初收入，说明扩张/流失范围"
+    },
+    "operating.backlog": {
+      "unit": "currency",
+      "definition": "在手未完成订单或剩余履约义务(RPO)，注明确权口径与交付周期"
+    },
+    "operating.book_to_bill": {
+      "unit": "ratio",
+      "definition": "新签订单额/当期确认收入，衡量需求景气边际方向"
     },
     "operating.capacity_utilization": {
       "unit": "percent",
@@ -76,6 +144,22 @@
     "property.affo": {
       "unit": "currency",
       "definition": "调整后可分配运营现金，披露调整及归属范围"
+    },
+    "liquidity.adv_30d_usd": {
+      "unit": "currency",
+      "definition": "近30交易日日均成交额（折算美元），用于识别港股/小微盘流动性风险"
+    },
+    "risk.expected_downside_pct": {
+      "unit": "percent",
+      "definition": "二阶段买方芒格反向情景24个月概率加权期望下行幅度(ED)"
+    },
+    "risk.downside_vol_pct": {
+      "unit": "percent",
+      "definition": "二阶段买方左尾二次方下行半标准差(sigma_down)"
+    },
+    "risk.effective_yield_pct": {
+      "unit": "percent",
+      "definition": "扣除概率加权削息风险后的税后风险调整有效股东回报率(Y_eff)"
     },
     "relationship.revenue_share": {
       "unit": "percent",

@@ -1,0 +1,167 @@
+{
+  "version": "2.0.0",
+  "module_id": "ai_software_moat_deep",
+  "kind": "lenses",
+  "name": "深挖·AI时代企业软件：铁轨卡位、去席位定价与反Agent绕开",
+  "applies_when": "当公司属于企业级软件、SaaS、网络安全、数据/云底座或垂直 AI 应用（software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或由研究者手动启用）时追加，按高盛/大摩 AI 软件框架深度核验 System of Record/底层铁轨卡位 vs 被动数据仓库、去席位化转用量/成果计费、安全税与强敌胜出壁垒、AI 真实付费 ARR 与推理成本毛利影响，以及扣 SBC 后真 FCF 与 PEG/PSG 估值匹配。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或研究者显式启用 AI 软件深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.10.0",
+  "questions": [
+    {
+      "id": "AISOFT_01_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "公司是外部AI智能体必经的记录系统/安全数据铁轨，还是易被Agent或自建代码绕开的薄UI工具？",
+      "evidence": [
+        "System of Record执行权限深度",
+        "AI普及后API调用与数据吞吐增速",
+        "客户自建替代与GRR变动"
+      ],
+      "anchors": {
+        "1": "浅层UI/表单工具，正被外部AI智能体或客户自建代码直接绕开替代",
+        "5": "具备数据沉淀阻力，但面临沦为被动后台库、增值溢价被外部Agent剥离风险",
+        "10": "不可绕开的核心交易执行/安全/数据铁轨，AI智能体越普及调用量与锁定越深"
+      },
+      "metric_id": "score.aisoft_01_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AISOFT_01"
+    },
+    {
+      "id": "AISOFT_02_V4",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "客户用AI减员时，计费模式是暴露于按席位通缩，还是已跑通按用量/智能体工作单元收费？",
+      "evidence": [
+        "纯席位vs用量/交易/成果计费占比",
+        "大客户裁员后NDR变动",
+        "AI新计费单元收入占比与ACV趋势"
+      ],
+      "anchors": {
+        "1": "高度依赖纯人头席位，客户减员已直接造成续约缩席位与NDR下滑",
+        "5": "仍以席位为主但试点混合用量包，增量尚未证明足以对冲中期席位压缩",
+        "10": "原生或已成功转向按用量/负载/智能体成果计费，AI自动化越高客户账单越大"
+      },
+      "metric_id": "score.aisoft_02_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AISOFT_02"
+    },
+    {
+      "id": "AISOFT_03_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "面对云巨头免费捆绑与AI原生新贵跨界进攻，独家不可爬取数据或刚性安全税能否守住份额？",
+      "evidence": [
+        "不可爬取遥测/工业/合规数据飞轮",
+        "面对大厂捆绑时的中标率与份额",
+        "切换停机与合规风险"
+      ],
+      "anchors": {
+        "1": "无专有数据或法规壁垒，面对大模型免费集成或云巨头捆绑时份额持续失守",
+        "5": "具一定垂直客户粘性，但正受云巨头捆绑或AI原生竞品挤压，守成成本抬升",
+        "10": "手握独家数据飞轮或AI时代刚性安全/治理税，强敌涌入仍持续扩大份额"
+      },
+      "metric_id": "score.aisoft_03_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AISOFT_03"
+    },
+    {
+      "id": "AISOFT_04_V4",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI模块是否已转化为财报独立付费ARR与RPO再加速，且推理算力成本未显著侵蚀软件毛利率？",
+      "evidence": [
+        "披露的AI专属付费ARR与客户渗透率",
+        "RPO/cRPO同比增速拐点",
+        "近4–8季GAAP毛利率走势"
+      ],
+      "anchors": {
+        "1": "仅靠免费赠送防流失，财报RPO与营收持续减速且推理成本明显拉低毛利",
+        "5": "已推出付费AI模块但占比仍小(<5%)，尚未扭转主业减速或验证变现弹性",
+        "10": "独立AI ARR与RPO形成确凿财报加速拐点，毛利率守住高位且经营杠杆释放"
+      },
+      "metric_id": "score.aisoft_04_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AISOFT_04"
+    },
+    {
+      "id": "AISOFT_05_V4",
+      "dimension": "financial",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "未来5年营收能否维持15%+高速成长，且严格扣除SBC后已展现强劲GAAP利润与真FCF造血？",
+      "evidence": [
+        "基于RPO/用量测算的3–5年营收CAGR",
+        "SBC占营收比例",
+        "扣SBC后GAAP营业利润率与真FCF率"
+      ],
+      "anchors": {
+        "1": "营收滑向个位数或靠巨额SBC掩盖真实亏损，单位经济难以产出真自由现金",
+        "5": "卡位稳健但仅6%–11%稳态慢增长，或扣SBC后真FCF盈利转正尚需数年",
+        "10": "未来5年具备15%–30%+高确定性成长，且扣SBC后GAAP利润与真FCF转化过硬"
+      },
+      "metric_id": "score.aisoft_05_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AISOFT_05"
+    }
+  ],
+  "retired_question_ids": [
+    "AISOFT_01",
+    "AISOFT_02",
+    "AISOFT_03",
+    "AISOFT_04",
+    "AISOFT_05"
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "AI软件铁轨/去席位",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AISOFT_01_V4",
+        "AISOFT_02_V4"
+      ],
+      "question_threshold": 3.0,
+      "reason": "AI软件铁轨失守或席位通缩危机"
+    },
+    "supersedes_lenses": [
+      "workflow_lockin_deep"
+    ],
+    "scoring_context": "AI时代企业软件深挖透镜（v4.0原子化，覆盖workflow_lockin_deep）：单题聚焦铁轨权威、去席位计费、数据安全税、AI付费ARR毛利及扣SBC真FCF增长。",
+    "triggers": {
+      "subtypes": [
+        "software.enterprise_saas",
+        "software.cyber_data_rails",
+        "software.vertical_ai_app"
+      ]
+    }
+  }
+}

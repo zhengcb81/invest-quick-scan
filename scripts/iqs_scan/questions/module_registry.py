@@ -249,7 +249,15 @@ def _lock_path(root: Path, release_id: str) -> Path:
     return _safe_path(root, f"questions/releases/locks/{release_id}.json")
 
 
-def load_package(package_id: str, *, root: Path = ROOT) -> tuple[dict, dict[str, dict], dict, dict]:
+def load_package(
+    package_id: str,
+    *,
+    root: Path = ROOT,
+    _artifact_memo: dict[str, bytes] | None = None,
+    _release_memo: dict[str, tuple[dict, dict[str, dict]]] | None = None,
+    _baseline_memo: dict[str, str] | None = None,
+    _skip_deepcopy: bool = False,
+) -> tuple[dict, dict[str, dict], dict, dict]:
     """Resolve a historic package only from its verified archive and lock."""
     root = Path(root)
     try:
@@ -280,27 +288,69 @@ def load_package(package_id: str, *, root: Path = ROOT) -> tuple[dict, dict[str,
         raise ValueError("module package response resources must be JSON objects")
     if package_id != "pkg_" + contract.module_digest(body):
         raise ValueError("module package content hash mismatch")
-    try:
-        release = read_json(_lock_path(root, body["release_id"]))
-    except OSError as exc:
-        raise ValueError('module release lock unavailable') from exc
-    modules = contract.validate_release(release, _artifact_loader(root))
+    rel_id = body["release_id"]
+    cached_rel = _release_memo.get(rel_id) if _release_memo is not None else None
+    if cached_rel is not None:
+        release, modules = cached_rel
+    else:
+        try:
+            release = read_json(_lock_path(root, rel_id))
+        except OSError as exc:
+            raise ValueError('module release lock unavailable') from exc
+        if _artifact_memo is not None:
+            def _memo_loader(reference: str) -> bytes:
+                hit = _artifact_memo.get(reference)
+                if hit is None:
+                    hit = _filesystem_path(_safe_path(root, reference)).read_bytes()
+                    _artifact_memo[reference] = hit
+                return hit
+            loader = _memo_loader
+        else:
+            loader = _artifact_loader(root)
+        modules = contract.validate_release(release, loader)
+        if _release_memo is not None:
+            _release_memo[rel_id] = (release, modules)
     artifact_hashes = {entry["module_id"]: entry["artifact_sha256"]
                        for entry in release["modules"]}
-    legacy_ids = _verified_legacy_ids(root, modules, artifact_hashes)
+    if _baseline_memo is not None:
+        legacy_ids = frozenset(
+            mid for mid, mod in modules.items()
+            if (not mod.get("activation") or not mod.get("introduced_in")
+                or "dependencies" not in mod or "conflicts" not in mod)
+            and _baseline_memo.get(mid) == artifact_hashes.get(mid)
+        )
+        for mid, mod in modules.items():
+            if (not mod.get("activation") or not mod.get("introduced_in")
+                    or "dependencies" not in mod or "conflicts" not in mod) and mid not in legacy_ids:
+                raise ValueError(f"{mid}: untrusted legacy module archive; lifecycle metadata is required")
+    else:
+        legacy_ids = _verified_legacy_ids(root, modules, artifact_hashes)
     contract.validate_registry(modules, body["scoring_contexts"],
                                legacy_ids=legacy_ids,
-                               historical_retired_ids=frozenset(release["retired_question_ids"]))
+                               historical_retired_ids=frozenset(release["retired_question_ids"]),
+                               artifact_hashes=artifact_hashes)
     _validate_contexts(body["scoring_contexts"], modules)
     if FACT_BANK_RESOURCE in resource_keys:
         validate_fact_bank(body['format_resources'][FACT_BANK_RESOURCE], modules)
     if release["schema_version"] == "2.0.0":
-        _load_routing_policy(root, release, modules)
+        _load_routing_policy(root, release, modules, _artifact_memo=_artifact_memo)
     return package, modules, release, body["scoring_contexts"]
 
 
-def _load_routing_policy(root: Path, release: dict, modules: dict) -> dict:
-    raw = _filesystem_path(_safe_path(root, release["routing_policy_ref"])).read_bytes()
+def _load_routing_policy(
+    root: Path,
+    release: dict,
+    modules: dict,
+    *,
+    _artifact_memo: dict[str, bytes] | None = None,
+) -> dict:
+    ref = release["routing_policy_ref"]
+    if _artifact_memo is not None and ref in _artifact_memo:
+        raw = _artifact_memo[ref]
+    else:
+        raw = _filesystem_path(_safe_path(root, ref)).read_bytes()
+        if _artifact_memo is not None:
+            _artifact_memo[ref] = raw
     if hashlib.sha256(raw).hexdigest() != release["routing_policy_sha256"]:
         raise ValueError("routing policy archive hash mismatch")
     policy = json.loads(raw.decode("utf-8"), object_pairs_hook=contract.unique_json_object)
@@ -377,6 +427,9 @@ def validate_fact_bank(bank, modules):
         for kind in ('types', 'industries', 'stages'):
             if any(key not in modules or modules[key]['kind'] != kind for key in question['applies'].get(kind, [])):
                 raise ValueError('invalid fact route')
+        if any(key not in modules or modules[key]['kind'] != 'types'
+               for key in question['applies'].get('exclude_types', [])):
+            raise ValueError('invalid fact exclude_types route')
     for kind in ('types', 'industries', 'stages'):
         covered = {key for question in bank['questions'] for key in question['applies'].get(kind, [])}
         required = {key for key, module in modules.items() if module['kind'] == kind and key != 'cyclical'}
@@ -405,11 +458,22 @@ def _historical_packages(root: Path) -> list[tuple[dict, dict[str, dict], dict, 
     package_dir = _filesystem_path(root / "questions" / "releases" / "packages")
     if not package_dir.exists():
         return []
+    artifact_memo: dict[str, bytes] = {}
+    release_memo: dict[str, tuple[dict, dict[str, dict]]] = {}
+    baseline_memo = _legacy_baseline_hashes(root)
     packages = []
     for path in package_dir.glob("pkg_*.json"):
         if path.is_symlink():
             raise ValueError("release package symlink is forbidden")
-        packages.append(load_package(path.stem, root=root))
+        packages.append(
+            load_package(
+                path.stem,
+                root=root,
+                _artifact_memo=artifact_memo,
+                _release_memo=release_memo,
+                _baseline_memo=baseline_memo,
+            )
+        )
     return packages
 
 

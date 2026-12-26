@@ -1,0 +1,157 @@
+{
+  "version": "2.0.0",
+  "module_id": "buy_side_inversion_catalyst_deep",
+  "kind": "lenses",
+  "name": "深挖·买方逆向追问、催化剂量化与组合权重定位",
+  "applies_when": "面向已通过一轮快筛进入核心/次选备选池的高优候选公司，由研究者或投委会（IC）在二轮精筛阶段显式启用；通过芒格“反过来想”量化政治/地缘/合规/人才/IP与分红削减左尾情景（概率×跌幅），同步量化正向催化剂（概率×涨幅），计算期望回报、下行半方差、赔率不对称比与组合风险预算定位，杜绝名单膨胀与低息高分错配。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "候选公司已通过一轮质量/专题快筛进入备选池，由研究者或投委会在二轮买方精筛阶段显式启用"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.12.0",
+  "questions": [
+    {
+      "id": "BSIC_01_V4",
+      "dimension": "resilience",
+      "priority": 1,
+      "aggregation": "diagnostic",
+      "question": "芒格逆向·未来24个月最致命的政治、地缘制裁、反垄断或法律合规左尾情景是什么(量化概率×跌幅)？",
+      "evidence": [
+        "制裁/出口管制/反垄断/审计合规调查",
+        "敏感主权市场敞口占比",
+        "各左尾情景24个月概率p_i与跌幅L_i"
+      ],
+      "anchors": {
+        "1": "存在高概率(≥20%)且致命(跌幅≥45%)的政治/合规/制裁断崖，危及生存或上市地位",
+        "5": "存在明确地缘或合规尾部隐患(概率10%–20%、跌幅25%–40%)，须组合折价并硬限仓",
+        "10": "外生政治与合规风险极低且高度分散，单一政策或调查难以造成结构性重创"
+      },
+      "metric_id": "score.bsic_01_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "BSIC_01"
+    },
+    {
+      "id": "BSIC_02_V4",
+      "dimension": "moat",
+      "priority": 1,
+      "aggregation": "diagnostic",
+      "question": "芒格逆向·核心人才流失、IP外泄、大客户自研/技术绕开或价格战坍塌的概率与股价冲击多大？",
+      "evidence": [
+        "关键研发/灵魂人物流失风险",
+        "大客户自研/开源平替/新路线绕开进展",
+        "商业失效情景概率p_i与跌幅L_i"
+      ],
+      "anchors": {
+        "1": "核心人才、IP或护城河正遭高概率实质瓦解，一旦触发将致永久性中枢下移(跌幅≥40%)",
+        "5": "存在阶段性竞争加剧、压价或技术迭代隐忧(概率15%–25%、跌幅20%–30%)，须严密跟踪",
+        "10": "护城河与组织能力高度体系化，不依赖单一人物，竞争与技术冲击下行高度可控"
+      },
+      "metric_id": "score.bsic_02_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "BSIC_02"
+    },
+    {
+      "id": "BSIC_03_V4",
+      "dimension": "financial",
+      "priority": 1,
+      "aggregation": "diagnostic",
+      "question": "压力情景下分红/回购削减概率与幅度多大，扣红利税与预期削减后的风险调整有效回报率(Y_eff)如何？",
+      "evidence": [
+        "税后实得股息率+扣SBC净注销回购率",
+        "压力情景OCF/CapEx覆盖倍数",
+        "风险调整有效回报率Y_eff横向对比"
+      ],
+      "anchors": {
+        "1": "有效税后回报率极低(<3%)无成长补偿，或压力下分红预期削减超35%属假高息陷阱",
+        "5": "有效税后回报率中等(3.5%–5.0%)或存周期波动，需靠盈利成长或估值修复补足回报",
+        "10": "风险调整有效税后回报率≥5.5%–6.5%+且压力削减≤10%，真金白银落袋确定性极高"
+      },
+      "metric_id": "score.bsic_03_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "BSIC_03"
+    },
+    {
+      "id": "BSIC_04_V4",
+      "dimension": "valuation",
+      "priority": 1,
+      "aggregation": "diagnostic",
+      "question": "未来12–36个月有哪些市场尚未充分计价的硬正向催化剂(量化概率×涨幅)，能否避免无催化死钱？",
+      "evidence": [
+        "可观测可证伪业务/技术/政策/分红催化",
+        "各催化剂概率q_j与涨幅U_j",
+        "概率加权催化上行EU与预期差"
+      ],
+      "anchors": {
+        "1": "缺乏可验证硬催化或高估值已透支多年利好(预期催化上行<5%)，易成死钱或回撤",
+        "5": "存在温和内生增长或常规派息催化(预期上行10%–18%)，主要依赖低买价提供赔率",
+        "10": "具备多个独立高概率且未充分计价的硬催化(预期上行≥25%)，兑现将触发双击"
+      },
+      "metric_id": "score.bsic_04_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "BSIC_04"
+    },
+    {
+      "id": "BSIC_05_V4",
+      "dimension": "valuation",
+      "priority": 1,
+      "aggregation": "diagnostic",
+      "question": "综合情景期望年化回报E[R]、下行半方差、赔率比与组合风险因子相关性，100万实盘应给何仓位？",
+      "evidence": [
+        "24个月E[R]、下行半标准差与Sortino",
+        "赔率不对称比PayoffRatio",
+        "四分之一凯利权重与相关性簇"
+      ],
+      "anchors": {
+        "1": "期望回报不达门槛、赔率比<1.3x或左尾方差致凯利权重归零，投委会坚决淘汰",
+        "5": "正期望但赔率偏平(1.3x–1.7x)或尾险/相关性偏高，仅作低权卫星仓或观察池",
+        "10": "年化期望回报显著超门槛、赔率比≥2.2x、下行可控且因子独立，具核心重仓资格"
+      },
+      "metric_id": "score.bsic_05_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "BSIC_05"
+    }
+  ],
+  "retired_question_ids": [
+    "BSIC_01",
+    "BSIC_02",
+    "BSIC_03",
+    "BSIC_04",
+    "BSIC_05"
+  ],
+  "metadata": {
+    "ttl_hours": 720,
+    "alert_label": "买方逆向/催化剂量化",
+    "alert_category": "alpha",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "BSIC_01_V4",
+        "BSIC_02_V4"
+      ],
+      "question_threshold": 3.0,
+      "reason": "买方逆向确认重度政治或商业左尾风险"
+    },
+    "scoring_context": "二轮买方逆向追问与催化剂量化透镜（v4.0原子化，30天短TTL）：逐项量化政治合规左尾、人才IP商业左尾、分红压力有效回报、硬催化剂矩阵及凯利组合仓位。"
+  }
+}

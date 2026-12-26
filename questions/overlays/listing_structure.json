@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "listing_structure",
   "kind": "overlays",
   "name": "ADR、VIE与特殊股权结构",
@@ -50,26 +50,43 @@
       "scope": "security"
     },
     {
-      "id": "LISTING_STRUCTURE_03",
+      "id": "LISTING_STRUCTURE_03_V4",
       "dimension": "financial",
       "priority": 2,
-      "question": "报价、股数与币种换算后，估值口径是否足够可靠？",
+      "question": "跨地挂牌的股本换算、A+H折溢价、20%–28%跨境红利税及港股通踢出风险影响多大？",
       "evidence": [
-        "ADR换算",
-        "流通与总股数",
-        "稀释",
-        "币种日期"
+        "ADR/A+H股本与币种换算",
+        "港股通现金分红20%–28%红利税",
+        "港股通市值门槛与日均流动性"
       ],
       "anchors": {
-        "1": "重大口径不明导致估值失真",
-        "5": "主要口径清楚但存在部分误差",
-        "10": "证券到经济股权换算完整且可复核"
+        "1": "估值口径混乱、面临港股通踢出流动性枯竭或红利税严重吞噬回报",
+        "5": "股本与币种可核对，但A+H折溢价波动或跨境红利税损耗较明显",
+        "10": "跨地股本换算透明、流动性充沛无踢出风险且税后可得回报口径清晰"
       },
-      "metric_id": "score.listing_structure_03",
+      "metric_id": "score.listing_structure_03_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "security"
+      "scope": "security",
+      "supersedes": "LISTING_STRUCTURE_03"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "存在ADR、VIE、双重股权、红筹或A+H跨地挂牌结构"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "LISTING_STRUCTURE_03"
+  ],
+  "metadata": {
+    "scoring_context": "特殊上市结构叠加：核验VIE/ADR可执行权、转换退市路径、A+H折溢价、20%–28%红利税及港股通流动性踢出风险。"
+  }
 }

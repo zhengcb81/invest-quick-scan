@@ -1,0 +1,114 @@
+{
+  "version": "4.0.0",
+  "module_id": "declining",
+  "kind": "stages",
+  "name": "结构性收缩与收获期",
+  "applies_when": "核心需求长期下降；不强行要求高速增长，单独评价收缩过程的现金回报。",
+  "questions": [
+    {
+      "id": "DECLINING_01",
+      "dimension": "financial",
+      "priority": 1,
+      "question": "收入收缩过程中，现金释放能否覆盖必要义务？",
+      "evidence": [
+        "现金收回",
+        "维护",
+        "关停",
+        "养老金或债务"
+      ],
+      "anchors": {
+        "1": "现金减少快于义务且出现缺口",
+        "5": "短期可覆盖但终局余量不明",
+        "10": "保守收缩下仍能有序履约并释放现金"
+      },
+      "metric_id": "score.declining_01",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "DECLINING_02",
+      "dimension": "governance",
+      "priority": 1,
+      "question": "管理层是否按股东利益收缩投入和退出低效资产？",
+      "evidence": [
+        "停止扩产",
+        "资产处置",
+        "回款",
+        "分配"
+      ],
+      "anchors": {
+        "1": "否认衰退并持续追加低效投入",
+        "5": "部分调整但退出不够及时",
+        "10": "明确收缩纪律且可实现现金公平回到股东"
+      },
+      "metric_id": "score.declining_02",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "DECLINING_03",
+      "dimension": "execution",
+      "priority": 2,
+      "question": "退出、转产或收缩能否控制成本与责任？",
+      "evidence": [
+        "关停赔偿",
+        "资产变现",
+        "复垦",
+        "客户承诺"
+      ],
+      "anchors": {
+        "1": "退出成本失控且责任未识别",
+        "5": "主要责任已识别但执行待验证",
+        "10": "退出成本有资金覆盖且执行记录可靠"
+      },
+      "metric_id": "score.declining_03",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "DECLINING_04_V4",
+      "dimension": "valuation",
+      "priority": 2,
+      "question": "按保守衰减曲线折现剩余FCF并扣净负债与关停义务后，Run-off NAV相对市值折价多少？",
+      "evidence": [
+        "保守衰减路径剩余现金流折现",
+        "关停赔偿/环境/养老金义务",
+        "净现金与可变现资产清算底线"
+      ],
+      "anchors": {
+        "1": "市值远超Run-off NAV，估值隐含不切实际复苏或漏计巨额退出义务",
+        "5": "保守清算价值与当前市值大致相当，缺乏足够烟蒂折价缓冲",
+        "10": "充分计入衰减与退出义务后Run-off NAV仍显著高于市值，安全垫扎实"
+      },
+      "metric_id": "score.declining_04_v4",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security",
+      "supersedes": "DECLINING_04"
+    }
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "核心业务需求进入长期结构性下降或收缩收获阶段"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "DECLINING_04"
+  ],
+  "metadata": {
+    "scoring_context": "区分需求萎缩/替代/失去份额，重点核算Run-off NAV清算底线、退出成本与现金返还，不强行要求增长。"
+  }
+}

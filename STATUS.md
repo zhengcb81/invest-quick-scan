@@ -59,6 +59,27 @@
   - `benchmarks/red_green/cyclical_turnaround.v1.json`（24 家反转专项子集切片：A/H/US 各 `4v4`，离线压测 **`REV_AUC = 1.00`，12/12 飞刀 100% 拦截、12/12 真反转 100% 放行**）；
   - `benchmarks/red_green/aidd.v1.json`（18 家 AIDD 全产业链专项子集切片：A/H/US 各 `3v3`，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）；
   - `benchmarks/red_green/ai_knowledge.v1.json`（18 家 AI 软件与知识服务专项子集切片：A/H/US 各 `3v3`，9 家 AI 时代铁轨/零幻觉专有数据/法定 TIC/物理核验中介赢家含 CrowdStrike/RELX/FICO/携程/贝壳/BOSS直聘/柏楚电子/同花顺/华测检测 vs 9 家 AI 问答穿透/BPO席位通缩/静态目录/薄壳与定制假SaaS/传统招聘/脉冲TIC陷阱含 Chegg/Concentrix/ZoomInfo/微盟/明源云/同道猎聘/用友网络/广联达/谱尼测试，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）。
+- **IQS `v4.0.0` / `router v2.16.0` 即插即用 SSOT 架构重构、题库原子化去重与双轨透镜门禁升级（`80 模块 · 336 题 · 29 透镜 · 64 事实题 · 44 标准指标`，2026-12-26）**：
+  - **单文件即插即用 SSOT 架构（未来新增任意投资框架 = 1 个 JSON + 1 条命令，0 行 Python 修改）**：
+    - `schemas/quick_scan/question-module.schema.json` 新增向后兼容 `metadata` 声明块（`ttl_hours`、`alert_label`、`alert_category`、`scoring_gate`、`supersedes_lenses`、`replaced_by_modules`、`scoring_context`、`subtype_contexts`、`triggers`）；
+    - 新增一键同步与发布 CLI `scripts/sync_and_publish_bank.py`：自动扫描 `questions/**/*.json`，自动同步 `catalog.json`、`scoring-contexts.json`（含 `subtypes`）、`routing-policy.v2.json`（自动迁移被取代的 `mandatory_question_ids`）、`lens-triggers.json`（剔除已退役透镜）、`routing.py` `ROUTER_VERSION` 与兼容导出 `main_questions.json`，并一次性发布三套不可变包；
+    - 性能优化：`module_contract.py` 静态预编译 `Draft202012Validator` + SHA-256 防篡改缓存、`module_registry.py` 共享历史包读取缓存，全量校验 43 个历史发布包从 `134s` 提速至 **`9.4s`（14x 提速）**，完整三包发布仅需 **13 秒**。
+  - **双轨质量分与动态透镜硬门禁（保留纯核心分，同时封顶高危/颠覆/融冰陷阱）**：
+    - `dashboard_iqs_insights.py` 保留纯 24 核心构念加权分 `core_quality_score`（不受透镜污染），同时动态读取模块 `metadata.scoring_gate` 计算 `lens_veto_flags` / `lens_veto_capped` 并约束排行榜 `quality_score`：3 套排雷透镜确认高危（单题 `≤3.0` 或均分 `≤4.0`）封顶 **`4.5`**；AI 颠覆 / 高息融冰块 / 买方严重左尾透镜关键题 `≤3.0` 封顶 **`5.0`**。
+  - **深度去重、互斥抑制与 6 套复合透镜全面原子化（压减单公司题量与提示词长度）**：
+    - `types/operating.json`（`4.0.0`）：`OPERATING_01_V4`（扣维护 CapEx 与真实 SBC 替代 `IQS_11`）与 `OPERATING_03_V4`（**`replaces: ["IQS_10"]`**，彻底消除一般经营公司连问 3 遍 ROIC）；
+    - 优雅退役 2 套冗余模块（保留历史 `v3.x` 100% 可读）：`diagnostics/recovery.json`（`3.1.0`，`deprecated_in: "4.0.0"`，由 `cycle_clearing_deep` + `turnaround_viability_deep` 替代）与 `lenses/global_expansion_deep.json`（`1.1.0`，`deprecated_in: "4.0.0"`，合并入 `overlays/cross_border.json` `4.0.0`）；
+    - `overlays/*`（6 套）与 `stages/*`（`cyclical`/`mature`/`declining`/`turnaround` 4 套）升版 `4.0.0` 消除与 `IQS_13/14/16/17` 重复并锚定硬估值/成本曲线/红利税口径；
+    - 6 套复合透镜（`ai_software_moat_deep` / `ai_knowledge_intermediary_deep` / `aidd_discovery_platform_deep` / `aidd_enablers_manufacturing_deep` / `shareholder_yield_asset_deep` / `buy_side_inversion_catalyst_deep`）全面升版 `2.0.0` 并原子化：复合透镜平均题干由 `206.5` 字（最长 `267` 字）压缩至 **`54.5` 字（-73.6%，全部 `_V4` 单题 ≤ 51 字）**；
+    - `worker_catalog.py` 实施 `metadata.supersedes_lenses` 互斥抑制（如 `ai_software_moat_deep` 自动抑制 `workflow_lockin_deep`、`aidd_discovery_platform_deep` 抑制 `pharma_biotech_deep`、`aidd_enablers_manufacturing_deep` 抑制 `razor_blade_deep`、`premium_baijiu_luxury_deep`/`exchange_data_infra_deep` 抑制 `toll_pricing_deep`）并将上限收紧至 `MAX_TRIGGERED_LENSES = 4`（按红旗排雷 > 行业子类型/反转 > Alpha > 原型优先排序），支持多标签 `business_subtypes: list[str]`。
+  - **补齐 4 套高频缺口行业子类型原子透镜（各 3 题 ≤ 51 字，仅命中的子类型触发，无关公司 0 增题）**：
+    - `chain_retail_fnb_deep`（`CHAINRET_01..03`，90d TTL：`retail.chain_fnb` / `consumer.chain_retail_fnb`）
+    - `power_grid_ai_infra_deep`（`PWRGRID_01..03`，90d TTL：`industrial.power_grid_ai_infra` / `energy_transition.power_grid_ai_infra`）
+    - `specialty_materials_deep`（`SPECMAT_01..03`，180d TTL：`materials.specialty_formulation` / `materials.bulk_commodity`）
+    - `bank_differentiation_deep`（`BANKDIFF_01..03`，90d TTL：`bank.retail_wealth` / `bank.regional_corporate`）
+  - **事实库与指标注册表 `v2.0.0`**：`questions/facts.json`（`2.0.0`，`64` 题）声明式为 `FACT_04..09` 增加 `exclude_types` 跳过金融/控股，新增 `FACT_25`（股东回报政策）与 `FACT_26`（核心宏观与政策风险因子）；`questions/metric-registry.json`（`2.0.0`）扩至 `44` 项标准买方指标（估值倍数、税后股息/净回购率、30d 流动性与买方风险指标）；`question_prompts.py` 新增 `render_compact_fact_context` 辅助；`scoring-contexts.json` 升版 `2.0.0`。
+  - **已发布 `4.0.0` / `router 2.16.0` 不可变包**：library（已激活于 `current.json`）：`pkg_07f48e8b478ff046125197146cf7eb9074b299b3a9525af973296338fc382299`；routing（`2.16.0`）：`pkg_755f69e25cacbad3b17a0b4557c1432df75899d89dc2b72990c6ec9064d3210c`；`2.16.0` 含事实库：`pkg_676768b4c232734ca52ab1f2a250c71607720f89db4d6d6bb25369b8df10b3c7`（历史 `3.0.0`–`3.12.0` 全部 43 套不可变包 100% 保持可读）。
+  - **本机验证结果**：138 家红绿对抗压测 `normal` 场景 `quality_score` / `v360` / `reversal_score` 全部 **`AUC = 1.0000`**（69/69 绿组零误杀、`Precision@20 = 100%`），极端 `llm_5_7_compressed` 与 `optical_trap_illusion` 下 `v360` / `reversal` 保持 `AUC = 1.0000`、`quality_score` 达 `0.9998`；新增 `tests/test_iqs_v400_architecture.py`（5/5 全绿，含沙箱零 Python 代码新增透镜实测）；`ci_preflight.py` 全五项门禁 PASS。
 - **买方二阶段反向情景、催化量化与 ¥100 万组合引擎升级（`3.12.0` / `router 2.15.0` / `76 模块 · 324 题 · 25 透镜 · 62 事实题`，2026-12-26）**：
   - **新增 Stage-2 人工激活买方透镜 `buy_side_inversion_catalyst_deep`（`1.0.0`，5 题 `BSIC_01..05`，30 天易变 TTL，`activation.mode=manual`，一阶段普通快筛 0 增题/0 开销）**：
     - `BSIC_01`：政治/地缘/法律合规/监管左尾情景（强制给概率 × 股价冲击 × 股息削减，直击出口管制、SEC/反垄断调查、生物安全法案等非线性断崖）；

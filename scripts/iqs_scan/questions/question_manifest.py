@@ -192,10 +192,13 @@ def fact_questions(bank):
 def select_fact_questions(bank, profile, mode):
     recovery = (profile.get('recovery_review') or profile.get('stage') in ('turnaround', 'declining')
                 or 'distressed' in profile.get('overlays', []))
+    company_type = profile.get('company_type')
     selected = []
     for question in fact_questions(bank):
         applies = question['applies']
-        relevant = (applies.get('all') or profile.get('company_type') in applies.get('types', [])
+        if company_type and company_type in applies.get('exclude_types', []):
+            continue
+        relevant = (applies.get('all') or company_type in applies.get('types', [])
                     or bool(set(profile.get('industry_modules', [])) & set(applies.get('industries', [])))
                     or profile.get('stage') in applies.get('stages', [])
                     or (applies.get('cycle_sensitive') and profile.get('cycle_sensitive'))

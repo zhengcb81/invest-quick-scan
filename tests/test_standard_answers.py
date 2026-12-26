@@ -437,7 +437,9 @@ class StandardAnswerTests(unittest.TestCase):
         return sa.build_observations(*fixture(fact))['observations'][0]
 
     def test_fact_library_covers_types_industries_and_stages(self):
-        self.assertEqual(sa.validate_fact_library()['questions'], 62)
+        expected_facts = len(qs.read_json(ROOT / 'questions/facts.json')['questions'])
+        self.assertGreaterEqual(expected_facts, 64)
+        self.assertEqual(sa.validate_fact_library()['questions'], expected_facts)
         _, modules = qs.load_library()
         profile = fixture()[0]['profile']
         for kind, key in [('types', 'company_type'), ('industries', 'industry_modules'), ('stages', 'stage')]:

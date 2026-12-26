@@ -1,9 +1,9 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "global_expansion_deep",
   "kind": "lenses",
   "name": "专题·优势企业出海与全球化扩张",
-  "applies_when": "当公司存在跨境经营（cross_border 叠加）或由研究者手动启用时，深度辨别“高毛利真出海成长”与“被迫内卷低价倾销出海”。",
+  "applies_when": "优势企业出海专题透镜（v4.0.0 起已合并入 overlays/cross_border 4.0.0，避免跨境公司重复提问；保留定义以兼容历史 v3.x 观测可读）。",
   "activation": {
     "mode": "manual",
     "required_evidence": [
@@ -85,5 +85,15 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "deprecated_in": "4.0.0",
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "出海扩张(已并入跨境)",
+    "alert_category": "alpha",
+    "replaced_by_modules": [
+      "cross_border"
+    ],
+    "scoring_context": "优势企业出海专题透镜（v4.0.0 已合并入 overlays/cross_border 4.0.0，避免重复提问）。"
+  }
 }

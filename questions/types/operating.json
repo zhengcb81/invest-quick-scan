@@ -1,33 +1,35 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "operating",
   "kind": "types",
   "name": "一般经营公司",
   "applies_when": "非金融、非地产资产主体、非控股平台，且已有实质商业收入。",
   "questions": [
     {
-      "id": "OPERATING_01",
+      "id": "OPERATING_01_V4",
       "dimension": "financial",
       "priority": 1,
-      "question": "扣除维护性资本开支与必要营运资本后，现金创造能力如何？",
+      "question": "扣除维护性CapEx、必要营运资本及真实股权激励(SBC)后，长期自由现金创造能力如何？",
       "evidence": [
         "经营现金流",
-        "维护与扩张资本开支",
-        "应收存货变化"
+        "维护与扩张CapEx",
+        "SBC稀释成本",
+        "应收存货变动"
       ],
       "anchors": {
-        "1": "经常依赖延付或资产出售弥补缺口",
-        "5": "中周期有自由现金但转化一般",
-        "10": "多年真实自由现金充足且不牺牲维护投入"
+        "1": "依赖延付、发股补偿或变卖资产填补自由现金缺口",
+        "5": "中周期有正自由现金，但扣SBC或维护投入后转化平庸",
+        "10": "多周期扣维护CapEx与SBC后真FCF充沛，不牺牲再投资能力"
       },
       "replaces": [
         "IQS_11"
       ],
-      "metric_id": "score.operating_01",
+      "metric_id": "score.operating_01_v4",
       "construct_id": "IQS_11",
       "comparison_role": "core",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "OPERATING_01"
     },
     {
       "id": "OPERATING_02",
@@ -55,25 +57,30 @@
       "scope": "entity"
     },
     {
-      "id": "OPERATING_03",
+      "id": "OPERATING_03_V4",
       "dimension": "financial",
-      "priority": 2,
-      "question": "扣除超额现金后，核心经营投入的中周期回报如何？",
+      "priority": 1,
+      "question": "剔除超额现金与一次性损益后，核心经营投入资本的中周期增量ROIC是否持续跑赢资本成本？",
       "evidence": [
-        "经营投入资本",
-        "税后经营利润",
-        "租赁调整"
+        "经营投入资本(剔除超额现金)",
+        "NOPAT",
+        "租赁与研发资本化调整",
+        "资本成本区间"
       ],
       "anchors": {
-        "1": "持续低于合理资金成本",
-        "5": "大致覆盖资金成本",
-        "10": "多周期显著超过资金成本且口径一致"
+        "1": "中周期ROIC长期低于资本成本，扩张持续毁灭价值",
+        "5": "ROIC大致覆盖资本成本，但增量资本回报缺乏明显优势",
+        "10": "多周期经营ROIC与增量ROIC显著超过资本成本且口径保守一致"
       },
-      "metric_id": "score.operating_03",
-      "construct_id": null,
-      "comparison_role": "context",
+      "replaces": [
+        "IQS_10"
+      ],
+      "metric_id": "score.operating_03_v4",
+      "construct_id": "IQS_10",
+      "comparison_role": "core",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "OPERATING_03"
     },
     {
       "id": "OPERATING_04",
@@ -96,5 +103,23 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "非金融、非地产资产主体、非控股平台，且已有实质商业收入"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "OPERATING_01",
+    "OPERATING_03"
+  ],
+  "metadata": {
+    "scoring_context": "说明供产销流程、自制/外包边界、计费单位和瓶颈；经营现金流须扣维护CapEx与真实SBC，ROIC须扣超额现金并替代IQS_10避免重复。"
+  }
 }

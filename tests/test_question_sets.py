@@ -1100,7 +1100,7 @@ class QuestionSetTests(unittest.TestCase):
         manifest, _ = self.make_screening_manifest(profile)
         scores = {q['id']: 4 for q in manifest['questions']}
         scores.update({qid: 8 for qid in ('IQS_05', 'IQS_12', 'IQS_13', 'IQS_16',
-                                          'CYCLICAL_02', 'RECOVERY_01', 'RECOVERY_02', 'RECOVERY_04')})
+                                          'CYCLICAL_02_V4', 'RECOVERY_01', 'RECOVERY_02', 'RECOVERY_04')})
         scores['RECOVERY_03'] = 3
         imported = qs.normalize_screening(manifest, self.make_screening_bundle(manifest, scores=scores))
         self.assertEqual(imported['recovery_watch']['status'], 'potential_watch')
@@ -1362,13 +1362,20 @@ class QuestionSetTests(unittest.TestCase):
     def test_recovery_routes_without_misclassifying_mature_cyclical_company(self):
         ordinary = self.make_manifest()
         self.assertNotIn('recovery', ordinary['modules'])
-        for patch in ({'stage': 'turnaround'}, {'stage': 'declining'},
-                      {'overlays': ['distressed']}, {'recovery_review': True,
-                       'recovery_rationale': 'cyclical trough with retained advantages'}):
+        # v4.0.0: implicit turnaround/declining/distressed skip deprecated legacy recovery
+        # (replaced by cycle_clearing_deep & turnaround_viability_deep lenses), while explicit
+        # recovery_review=True preserves backward-compatible recovery_watch diagnostics.
+        for patch in ({'stage': 'turnaround'}, {'stage': 'declining'}, {'overlays': ['distressed']}):
             with self.subTest(patch=patch):
                 manifest = self.make_manifest(profile={**self.profile, **patch})
-                self.assertIn('recovery', manifest['modules'])
-                self.assertEqual(sum(q['module_id'] == 'recovery' for q in manifest['questions']), 4)
+                self.assertNotIn('recovery', manifest['modules'])
+        explicit_manifest = self.make_manifest(profile={
+            **self.profile,
+            'recovery_review': True,
+            'recovery_rationale': 'cyclical trough with retained advantages',
+        })
+        self.assertIn('recovery', explicit_manifest['modules'])
+        self.assertEqual(sum(q['module_id'] == 'recovery' for q in explicit_manifest['questions']), 4)
         manifest = self.recovery_manifest(diagnostic_modules=['recovery'],
                                           diagnostic_rationale={'recovery': 'assess recovery'})
         self.assertEqual(manifest['profile']['stage'], 'mature')
@@ -1379,7 +1386,7 @@ class QuestionSetTests(unittest.TestCase):
         manifest = self.recovery_manifest()
         scores = {q['id']: 4 for q in manifest['questions']}
         scores.update({q: 8 for q in ('IQS_05', 'IQS_12', 'IQS_13', 'IQS_16',
-                                     'CYCLICAL_02', 'RECOVERY_01', 'RECOVERY_02', 'RECOVERY_04')})
+                                     'CYCLICAL_02_V4', 'RECOVERY_01', 'RECOVERY_02', 'RECOVERY_04')})
         scores['RECOVERY_03'] = 3
         result = self.recovery_result(scores, manifest)
         watch = result['recovery_watch']
@@ -1397,7 +1404,7 @@ class QuestionSetTests(unittest.TestCase):
         self.assertEqual(repaired['summary']['quality_score'], result['summary']['quality_score'])
 
     def test_recovery_cannot_conceal_survival_governance_or_equity_risks(self):
-        for weak in ('IQS_12', 'IQS_13', 'IQS_16', 'CYCLICAL_02', 'RECOVERY_04'):
+        for weak in ('IQS_12', 'IQS_13', 'IQS_16', 'CYCLICAL_02_V4', 'RECOVERY_04'):
             with self.subTest(weak=weak):
                 result = self.recovery_result({weak: 2})
                 self.assertEqual(result['recovery_watch']['status'], 'high_risk_watch')
@@ -1498,23 +1505,25 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         quick = self.compose_route(self.route(), 'quick')
         full = self.compose_route(self.route(input_changes={'requested_mode': 'full'}), 'full')
         self.assertEqual(quick['question_count'], 40)
-        self.assertEqual(full['question_count'], 57)
+        self.assertEqual(full['question_count'], 56)
         self.assertEqual(quick['method_id'], full['method_id'])
-        self.assertEqual(quick['replacements'], {'IQS_03': 'OPERATING_02', 'IQS_11': 'OPERATING_01'})
+        self.assertEqual(
+            quick['replacements'],
+            {'IQS_03': 'OPERATING_02', 'IQS_10': 'OPERATING_03_V4', 'IQS_11': 'OPERATING_01_V4'},
+        )
 
-    def test_s06_t2_mature_trough_composes_recovery_without_changing_core(self):
+    def test_s06_t2_mature_trough_skips_deprecated_recovery_without_changing_core(self):
         facts = self.normal('mature') + [self.fact('cyclical', cycle_position='trough')]
         quick = self.compose_route(self.route(facts), 'quick')
         full = self.compose_route(self.route(facts, input_changes={'requested_mode': 'full'}), 'full')
-        self.assertEqual((quick['question_count'], full['question_count']), (46, 65))
+        self.assertEqual((quick['question_count'], full['question_count']), (42, 60))
         self.assertEqual(quick['profile']['stage'], 'mature')
         self.assertEqual(quick['method_id'], full['method_id'])
-        self.assertEqual(len([q for q in quick['questions'] if q['module_id'] == 'recovery']), 4)
-        self.assertTrue(all(q['comparison_role'] == 'diagnostic' for q in quick['questions'] if q['module_id'] == 'recovery'))
+        self.assertEqual(len([q for q in quick['questions'] if q['module_id'] == 'recovery']), 0)
 
     def test_s06_t3_budget_preserves_basic_and_all_risk_questions(self):
         decision = self.route(self.normal() + [self.fact('distressed', evidence_type='covenant_breach')])
-        self.assertEqual(self.compose_route(decision, 'complete')['question_count'], 46)
+        self.assertEqual(self.compose_route(decision, 'complete')['question_count'], 42)
         # IQS-G14: --limit smaller than routed count truncates deterministically by priority.
         trunc_out = self.root / 'outputs/truncated10'
         trunc_summary = qs.compose_from_route(
@@ -1524,7 +1533,7 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         trunc_manifest = qs.read_json(trunc_out / 'manifest.json')
         self.assertEqual(trunc_summary['question_count'], 10)
         self.assertEqual(trunc_manifest['question_count'], 10)
-        self.assertEqual(len(trunc_manifest['budget_truncated_questions']), 36)
+        self.assertEqual(len(trunc_manifest['budget_truncated_questions']), 32)
         self.assertEqual(len(qs.validate_manifest_metric_contract(trunc_manifest)), 10)
         minimum = decision['dispatch_plan']['minimum_questions']
         manifest = self.compose_route(decision, 'budget-floor', max_questions=minimum)
@@ -1532,7 +1541,7 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         self.assertEqual(manifest['question_count'], minimum)
         self.assertTrue(required <= {q['id'] for q in manifest['questions']})
         self.assertTrue(required.isdisjoint(q['question_id'] for q in manifest['deferred_questions']))
-        self.assertEqual(len(manifest['deferred_questions']), 46 - minimum)
+        self.assertEqual(len(manifest['deferred_questions']), 42 - minimum)
 
     def test_s06_t4_full_three_industries_requires_compatible_scope_and_no_legacy_relaxation(self):
         facts = self.normal() + [self.fact(m, materiality={'revenue_share': .3}) for m in ('industrial', 'software')]
@@ -1553,8 +1562,8 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         self.assertEqual(common['question_count'], basic_count)
         self.assertNotIn('company_type', common['profile'])
         risk = self.compose_route(self.route([self.fact('distressed', evidence_type='default')]), 'risk')
-        self.assertEqual(risk['question_count'], basic_count + 6)
-        self.assertEqual(set(risk['modules']), {'common', 'distressed', 'recovery', 'dupont', 'porter'})
+        self.assertEqual(risk['question_count'], basic_count + 2)
+        self.assertEqual(set(risk['modules']), {'common', 'distressed', 'dupont', 'porter'})
 
     def test_s06_omitted_basic_diagnostics_emits_drift_warning_without_router_25_hard_fail(self):
         import warnings
@@ -1796,9 +1805,9 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         facts = self.normal() + [self.fact('bank'), self.fact('distressed', evidence_type='covenant_breach')]
         conflicted = self.route(facts)
         self.assertEqual(set(conflicted['dispatch_plan']['eligible_module_ids']),
-                         {'common', 'distressed', 'recovery', 'dupont', 'porter'})
+                         {'common', 'distressed', 'dupont', 'porter'})
         self.assertEqual(set(self.compose_route(conflicted, 'conflict')['modules']),
-                         {'common', 'distressed', 'recovery', 'dupont', 'porter'})
+                         {'common', 'distressed', 'dupont', 'porter'})
         forged = copy.deepcopy(decision)
         forged['dispatch_plan']['eligible_module_ids'] = sorted(self.selected(decision))
         forged = _route_fixture_module.mc.seal_route_decision(forged)

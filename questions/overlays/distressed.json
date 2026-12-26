@@ -1,31 +1,31 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "distressed",
   "kind": "overlays",
   "name": "财务困境与持续经营压力",
   "applies_when": "违约、重大契约压力、重整、持续经营疑虑或融资中断。",
   "questions": [
     {
-      "id": "DISTRESSED_01",
+      "id": "DISTRESSED_01_V4",
       "dimension": "financial",
       "priority": 1,
-      "question": "在已落实而非计划中的融资下，近期存续资金是否足够？",
+      "question": "触发债务交叉违约/加速到期条款的硬红线在哪，银团豁免与展期协议是否书面落地？",
       "evidence": [
-        "承诺融资",
-        "到期义务",
-        "受限现金",
-        "现金消耗"
+        "财务契约硬红线(净杠杆/利息覆盖)",
+        "交叉违约触发条件",
+        "已签署书面展期/豁免/承诺授信"
       ],
       "anchors": {
-        "1": "刚性支付缺口未有落实资金",
-        "5": "暂时覆盖但高度依赖新增安排",
-        "10": "已落实资金覆盖压力需求并保留缓冲"
+        "1": "已触发或逼近交叉违约红线，尚无具备法律效力的书面豁免与展期方案",
+        "5": "取得阶段性口头或短期展期，但未来12个月仍面临反复谈判与违约风险",
+        "10": "书面展期/豁免与落实资金完整落地，违约触发线留有清晰可核验安全缓冲"
       },
-      "metric_id": "score.distressed_01",
+      "metric_id": "score.distressed_01_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "DISTRESSED_01"
     },
     {
       "id": "DISTRESSED_02",
@@ -71,5 +71,22 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "存在违约、契约压力、重整、持续经营疑虑或融资中断"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "DISTRESSED_01"
+  ],
+  "metadata": {
+    "scoring_context": "财务困境叠加：聚焦债务违约触发红线、银团书面豁免与清偿顺位普通股残值，不重复泛问IQS_16。"
+  }
 }

@@ -644,7 +644,8 @@ def recovery_watch(records, manifest, summary):
         return result
 
     runway_ids = [effective('IQS_16')] + [q for q in
-                  ('TURNAROUND_02', 'CYCLICAL_02', 'DISTRESSED_01') if q in by_id]
+                  ('TURNAROUND_02', 'TURNAROUND_02_V4', 'CYCLICAL_02', 'CYCLICAL_02_V4',
+                   'DISTRESSED_01', 'DISTRESSED_01_V4') if q in by_id]
     required = diagnostic_ids + runway_ids
     result['criteria'] = {q: {'score': score(q), 'status': by_id.get(q, {}).get('status', 'missing'),
                              'confidence': by_id.get(q, {}).get('confidence')}

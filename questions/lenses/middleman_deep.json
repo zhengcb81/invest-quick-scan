@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "middleman_deep",
   "kind": "lenses",
   "name": "深挖·友好中介与代理人推荐定价权",
@@ -87,5 +87,21 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "深挖·友好中介",
+    "alert_category": "archetype",
+    "triggers": {
+      "observations": [
+        {
+          "id": "arch_01_middleman",
+          "question_id": "ARCH_01",
+          "op": ">=",
+          "threshold": 5.0,
+          "reason": "友好中介雷达命中，触发3题深挖"
+        }
+      ]
+    }
+  }
 }

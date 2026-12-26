@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "semi_equip_mat_deep",
   "kind": "lenses",
   "name": "深挖·半导体设备与关键材料",
@@ -85,5 +85,16 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "半导体设备材料",
+    "alert_category": "subtype",
+    "triggers": {
+      "subtypes": [
+        "semiconductors.equipment",
+        "semiconductors.materials"
+      ]
+    }
+  }
 }

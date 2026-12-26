@@ -1,0 +1,91 @@
+{
+  "version": "4.0.0",
+  "module_id": "concentrated",
+  "kind": "overlays",
+  "name": "客户、供应或产品集中",
+  "applies_when": "单一客户、供应商、产品或产地对存续或利润有重大影响。",
+  "questions": [
+    {
+      "id": "CONCENTRATED_01_V4",
+      "dimension": "resilience",
+      "priority": 1,
+      "question": "第一大客户/单一爆品若砍单30%或强制年降，利润下滑的非线性冲击与替代周期多长？",
+      "evidence": [
+        "CR1/CR5客户或单品利润占比",
+        "固定成本经营杠杆敏感度",
+        "历史砍单/二供引入冲击与切换周期"
+      ],
+      "anchors": {
+        "1": "大客户砍单或丢份额将导致利润腰斩甚至亏损，且短期无替代可能",
+        "5": "砍单对盈利冲击明显，具备部分备选客户但爬坡替代需1–2年以上",
+        "10": "即便最大客户或单品显著缩量，仍能凭稀缺卡位或多元承接守住盈利底盘"
+      },
+      "metric_id": "score.concentrated_01_v4",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "CONCENTRATED_01"
+    },
+    {
+      "id": "CONCENTRATED_02",
+      "dimension": "business",
+      "priority": 2,
+      "question": "集中关系中的定价、付款与风险承担是否公平？",
+      "evidence": [
+        "议价",
+        "独家",
+        "取消",
+        "付款与索赔"
+      ],
+      "anchors": {
+        "1": "强势对手把主要风险转嫁给公司",
+        "5": "条款可维持但议价一般",
+        "10": "双方依赖平衡且条款保护经济回报"
+      },
+      "metric_id": "score.concentrated_02",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "CONCENTRATED_03",
+      "dimension": "growth",
+      "priority": 2,
+      "question": "降低集中度的扩展是否有真实进展和合理回报？",
+      "evidence": [
+        "新增独立客户",
+        "第二产品",
+        "替代来源"
+      ],
+      "anchors": {
+        "1": "分散计划长期无进展或亏损换收入",
+        "5": "已有试点但规模与回报未明",
+        "10": "新增来源已有可持续收入和回报验证"
+      },
+      "metric_id": "score.concentrated_03",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "单一客户、供应商、爆品或产地对收入/利润占比重大"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "CONCENTRATED_01"
+  ],
+  "metadata": {
+    "scoring_context": "集中度叠加：量化单一大客户/单品砍单压价的非线性盈利冲击与替代周期，不重复泛问IQS_17。"
+  }
+}

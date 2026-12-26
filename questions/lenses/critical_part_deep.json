@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "critical_part_deep",
   "kind": "lenses",
   "name": "深挖·复杂系统低成本关键部件",
@@ -86,5 +86,21 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "深挖·关键部件",
+    "alert_category": "archetype",
+    "triggers": {
+      "observations": [
+        {
+          "id": "arch_02_critical_part",
+          "question_id": "ARCH_02",
+          "op": ">=",
+          "threshold": 5.0,
+          "reason": "低占比关键部件雷达命中，触发3题深挖"
+        }
+      ]
+    }
+  }
 }

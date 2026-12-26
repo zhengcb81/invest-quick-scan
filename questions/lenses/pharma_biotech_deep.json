@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "pharma_biotech_deep",
   "kind": "lenses",
   "name": "深挖·创新药与生物科技管线经济性",
@@ -85,5 +85,16 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "创新药管线",
+    "alert_category": "subtype",
+    "triggers": {
+      "subtypes": [
+        "healthcare.drug_developer",
+        "healthcare.aidd_biotech"
+      ]
+    }
+  }
 }

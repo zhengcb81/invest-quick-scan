@@ -154,13 +154,11 @@ def test_prepare_live_pass1_and_pass2_enforces_zero_ground_truth_leakage(tmp_pat
     assert by_eid["CN_R01_KANGMEI"]["triggered_lenses"] == ["accounting_redflags_deep", "governance_redflags_deep"]
     assert by_eid["CN_R01_KANGMEI"]["question_count"] == 6
     assert by_eid["US_R01_INTEL"]["triggered_lenses"] == [
-        "global_expansion_deep",
         "semi_foundry_osat_deep",
         "shareholder_yield_asset_deep",
     ]
     assert by_eid["CN_G01_MOUTAI"]["triggered_lenses"] == [
         "premium_baijiu_luxury_deep",
-        "toll_pricing_deep",
     ]
     # Cyclical & Declining entities from the merged 24-company reversal track auto-trigger their dedicated lenses!
     assert "cycle_clearing_deep" in by_eid["CN_CT_G01_WANHUA"]["triggered_lenses"]

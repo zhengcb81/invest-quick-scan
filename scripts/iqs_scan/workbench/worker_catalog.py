@@ -48,6 +48,9 @@ _VOLATILE_MODULE_TTL_HOURS: dict[str, int] = {
     "aidd_enablers_manufacturing_deep": 2160, # 90 days (orders, consumables & geopolitical cycle)
     "ai_software_moat_deep": 2160,            # 90 days (AI ARR, NDR, seat-to-usage shift)
     "ai_knowledge_intermediary_deep": 2160,   # 90 days (Agentic disintermediation & AI disruption)
+    "shareholder_yield_asset_deep": 2160,     # 90 days (yield/buyback/CapEx quarterly changes)
+    "premium_baijiu_luxury_deep": 2160,       # 90 days (wholesale price & channel inventory)
+    "pharma_biotech_deep": 2160,              # 90 days (clinical readouts & NRDL)
     "buy_side_inversion_catalyst_deep": 720,  # 30 days (catalysts, policy/legal tails & sizing)
 }
 _NON_PHYSICAL_SUPPLY_CHAIN_TYPES = frozenset({
@@ -64,7 +67,7 @@ _PHYSICAL_SUPPLY_CHAIN_FACT_IDS = frozenset({
     "FACT_08",
     "FACT_09",
 })
-MAX_TRIGGERED_LENSES = 8
+MAX_TRIGGERED_LENSES = 4
 MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE = 5.0
 MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS: dict[str, str] = {
     "ARCH_01": "middleman_deep",
@@ -291,8 +294,9 @@ def resolve_question_ttl_hours(
     default_ttl_hours: int,
     dimension_ttl_hours: Mapping[str, int] | None = None,
     question_ttl_keys: Mapping[str, tuple[str, str]] | None = None,
+    module_ttl_hours: Mapping[str, int] | None = None,
 ) -> int:
-    """Resolve effective TTL hours for one question ID using dimension/module tiers."""
+    """Resolve effective TTL hours for one question ID using dimension/module SSOT tiers."""
     if dimension_ttl_hours is None:
         return default_ttl_hours
     override_q = dimension_ttl_hours.get(qid)
@@ -315,7 +319,8 @@ def resolve_question_ttl_hours(
         if isinstance(dim_val, int) and not isinstance(dim_val, bool) and dim_val > 0
         else default_ttl_hours
     )
-    volatile_cap = _VOLATILE_MODULE_TTL_HOURS.get(mod_id)
+    volatile_map = module_ttl_hours if module_ttl_hours is not None else _VOLATILE_MODULE_TTL_HOURS
+    volatile_cap = volatile_map.get(mod_id)
     if volatile_cap is not None and volatile_cap < resolved:
         return volatile_cap
     return resolved
@@ -387,10 +392,16 @@ def load_active_question_bank_catalog(
             basic_hashes[qid] = (def_sha, sem_sha)
 
     question_ttl_keys: dict[str, tuple[str, str]] = {}
+    module_ttl_hours: dict[str, int] = dict(_VOLATILE_MODULE_TTL_HOURS)
     construct_to_qids_sets: dict[str, set[str]] = {}
     for mod_id, mod in modules.items():
         if not isinstance(mod, Mapping):
             continue
+        mod_meta = mod.get("metadata")
+        if isinstance(mod_meta, Mapping):
+            raw_mttl = mod_meta.get("ttl_hours")
+            if isinstance(raw_mttl, int) and not isinstance(raw_mttl, bool) and raw_mttl > 0:
+                module_ttl_hours[str(mod_id)] = raw_mttl
         for raw_q in mod.get("questions") or ():
             qid = raw_q.get("id") if isinstance(raw_q, Mapping) else None
             if not isinstance(qid, str) or not qid:
@@ -441,6 +452,7 @@ def load_active_question_bank_catalog(
         "basic_question_ids": basic_question_ids,
         "basic_hashes": basic_hashes,
         "question_ttl_keys": question_ttl_keys,
+        "module_ttl_hours": module_ttl_hours,
         "construct_to_qids": construct_to_qids,
         "lens_triggers": lens_triggers,
         "fact_bank": fact_bank if has_fact_bank else None,
@@ -481,6 +493,14 @@ def _resolve_entity_profile_spec(
         if isinstance(raw_profile_sub, str) and raw_profile_sub.strip()
         else None
     )
+    business_subtypes: list[str] = []
+    raw_profile_subs = profile_entry.get("business_subtypes")
+    if isinstance(raw_profile_subs, list):
+        for s in raw_profile_subs:
+            if isinstance(s, str) and s.strip() and s.strip() not in business_subtypes:
+                business_subtypes.append(s.strip())
+    if business_subtype and business_subtype not in business_subtypes:
+        business_subtypes.insert(0, business_subtype)
 
     for fact in verified_facts:
         if not isinstance(fact, Mapping):
@@ -516,8 +536,16 @@ def _resolve_entity_profile_spec(
             if isinstance(raw_pos, str) and raw_pos:
                 cycle_position = raw_pos
         raw_sub = fact.get("business_subtype")
-        if isinstance(raw_sub, str) and raw_sub.strip() and business_subtype is None:
-            business_subtype = raw_sub.strip()
+        if isinstance(raw_sub, str) and raw_sub.strip():
+            if business_subtype is None:
+                business_subtype = raw_sub.strip()
+            if raw_sub.strip() not in business_subtypes:
+                business_subtypes.append(raw_sub.strip())
+        raw_subs = fact.get("business_subtypes")
+        if isinstance(raw_subs, list):
+            for s in raw_subs:
+                if isinstance(s, str) and s.strip() and s.strip() not in business_subtypes:
+                    business_subtypes.append(s.strip())
 
     industry_modules.sort()
     overlays.sort()
@@ -531,7 +559,7 @@ def _resolve_entity_profile_spec(
         or "distressed" in overlays
         or (cycle_sensitive and cycle_position in {"downturn", "trough", "recovery"})
     ):
-        if "recovery" in modules:
+        if "recovery" in modules and not modules["recovery"].get("deprecated_in"):
             diagnostics.add("recovery")
             recovery_review = True
 
@@ -610,6 +638,7 @@ def _resolve_entity_profile_spec(
         "entity_id": entity_id,
         "profile_id": profile_id,
         "business_subtype": business_subtype,
+        "business_subtypes": business_subtypes,
         "profile_context": profile_context,
         "specialized_module_ids": specialized_module_ids,
         "specialized_question_ids": specialized_qids,
@@ -764,22 +793,72 @@ def resolve_triggered_lenses(
         if lens_id not in modules:
             return
         mod = modules.get(lens_id)
-        if not isinstance(mod, Mapping) or mod.get("kind") != "lenses":
+        if not isinstance(mod, Mapping) or mod.get("kind") != "lenses" or mod.get("deprecated_in"):
             return
         rank = (tier, score_sort, lens_id)
         prev = priorities.get(lens_id)
         if prev is None or rank < prev:
             priorities[lens_id] = rank
 
-    # 1. Industry / company-type business_subtype triggers
+    # Merge declarative triggers from lens-triggers.json AND module-level SSOT metadata.triggers
+    subtype_map: dict[str, list[str]] = {
+        str(k): list(v) for k, v in (triggers.get("subtype_lenses") or {}).items()
+    }
+    module_map: dict[str, list[str]] = {
+        str(k): list(v) for k, v in (triggers.get("module_lenses") or {}).items()
+    }
+    overlay_map: dict[str, list[str]] = {
+        str(k): list(v) for k, v in (triggers.get("overlay_lenses") or {}).items()
+    }
+    obs_rules: list[dict[str, Any]] = [
+        dict(r) for r in (triggers.get("observation_triggers") or ()) if isinstance(r, Mapping)
+    ]
+    seen_obs_ids = {str(r.get("id")) for r in obs_rules if r.get("id")}
+    for mod_id, mod in modules.items():
+        if not isinstance(mod, Mapping) or mod.get("kind") != "lenses" or mod.get("deprecated_in"):
+            continue
+        mod_meta = mod.get("metadata")
+        if not isinstance(mod_meta, Mapping):
+            continue
+        mtrig = mod_meta.get("triggers")
+        if not isinstance(mtrig, Mapping):
+            continue
+        for st in mtrig.get("subtypes") or ():
+            lst = subtype_map.setdefault(str(st), [])
+            if mod_id not in lst:
+                lst.append(str(mod_id))
+        for dm in mtrig.get("modules") or ():
+            lst = module_map.setdefault(str(dm), [])
+            if mod_id not in lst:
+                lst.append(str(mod_id))
+        for ov in mtrig.get("overlays") or ():
+            lst = overlay_map.setdefault(str(ov), [])
+            if mod_id not in lst:
+                lst.append(str(mod_id))
+        for orule in mtrig.get("observations") or ():
+            if isinstance(orule, Mapping) and orule.get("id") and str(orule["id"]) not in seen_obs_ids:
+                obs_rules.append({**dict(orule), "lens_id": str(mod_id)})
+                seen_obs_ids.add(str(orule["id"]))
+
+    # 1. Industry / company-type business_subtype(s) triggers (supports multi-tag list + legacy single string)
     ctx = spec.get("profile_context") if isinstance(spec, Mapping) else None
     if isinstance(ctx, Mapping):
-        subtype_map = triggers.get("subtype_lenses")
-        raw_sub = spec.get("business_subtype") if isinstance(spec, Mapping) else None
-        if not (isinstance(raw_sub, str) and raw_sub.strip()):
-            raw_sub = ctx.get("business_subtype")
-        if isinstance(subtype_map, Mapping) and isinstance(raw_sub, str) and raw_sub.strip():
-            sub_clean = raw_sub.strip()
+        sub_list: list[str] = []
+        if isinstance(spec, Mapping):
+            for s in spec.get("business_subtypes") or ():
+                if isinstance(s, str) and s.strip() and s.strip() not in sub_list:
+                    sub_list.append(s.strip())
+            raw_sub = spec.get("business_subtype")
+            if isinstance(raw_sub, str) and raw_sub.strip() and raw_sub.strip() not in sub_list:
+                sub_list.append(raw_sub.strip())
+        for s in ctx.get("business_subtypes") or ():
+            if isinstance(s, str) and s.strip() and s.strip() not in sub_list:
+                sub_list.append(s.strip())
+        ctx_sub = ctx.get("business_subtype")
+        if isinstance(ctx_sub, str) and ctx_sub.strip() and ctx_sub.strip() not in sub_list:
+            sub_list.append(ctx_sub.strip())
+
+        if subtype_map and sub_list:
             parents: list[str] = []
             ctype = ctx.get("company_type")
             if isinstance(ctype, str) and ctype.strip():
@@ -787,14 +866,18 @@ def resolve_triggered_lenses(
             for ind in ctx.get("industry_modules") or ():
                 if isinstance(ind, str) and ind.strip():
                     parents.append(ind.strip())
-            for parent in parents:
-                for lens_id in subtype_map.get(f"{parent}.{sub_clean}") or ():
-                    _record(lens_id, tier=1)
+            for sub_clean in sub_list:
+                for parent in parents:
+                    for lens_id in subtype_map.get(f"{parent}.{sub_clean}") or ():
+                        _record(lens_id, tier=1)
+                # Also allow fully-qualified "parent.sub" entries directly in business_subtypes
+                if "." in sub_clean:
+                    for lens_id in subtype_map.get(sub_clean) or ():
+                        _record(lens_id, tier=1)
 
         # 2. Routed stage / cycle module triggers (e.g., cyclical -> cycle_clearing_deep,
         #    turnaround / declining -> turnaround_viability_deep)
-        module_map = triggers.get("module_lenses")
-        if isinstance(module_map, Mapping):
+        if module_map:
             active_mods: set[str] = set()
             if isinstance(spec, Mapping):
                 for m in spec.get("specialized_module_ids") or ():
@@ -809,73 +892,84 @@ def resolve_triggered_lenses(
                 for lens_id in module_map.get(mod_id) or ():
                     _record(lens_id, tier=1)
 
-        # 3. Overlay triggers (e.g., cross_border -> global_expansion_deep, distressed -> turnaround_viability_deep)
-        overlay_map = triggers.get("overlay_lenses")
-        if isinstance(overlay_map, Mapping):
+        # 3. Overlay triggers (e.g., distressed -> turnaround_viability_deep)
+        if overlay_map:
             for ov in ctx.get("overlays") or ():
                 if not isinstance(ov, str) or not ov.strip():
                     continue
                 for lens_id in overlay_map.get(ov.strip()) or ():
                     _record(lens_id, tier=2)
 
-    # 3. Observation triggers (ARCH_01..07 radars, critical red-flag constructs, deep value)
-    if entity_obs:
-        obs_rules = triggers.get("observation_triggers")
+    # 4. Observation triggers (ARCH_01..07 radars, critical red-flag constructs, deep value)
+    if entity_obs and obs_rules:
         construct_to_qids = _construct_to_qids_from_catalog(catalog)
-        if isinstance(obs_rules, list):
-            for rule in obs_rules:
-                if not isinstance(rule, Mapping):
+        for rule in obs_rules:
+            obs_lens_id = rule.get("lens_id")
+            if not isinstance(obs_lens_id, str) or obs_lens_id not in modules:
+                continue
+            op = str(rule.get("op") or ">=").strip()
+            raw_thr = rule.get("threshold")
+            if raw_thr is None or isinstance(raw_thr, bool):
+                continue
+            try:
+                threshold = float(raw_thr)
+            except (TypeError, ValueError):
+                continue
+
+            qid_rule = rule.get("question_id")
+            cid_rule = rule.get("construct_id")
+            if (
+                min_archetype_score is not None
+                and isinstance(qid_rule, str)
+                and qid_rule in MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS
+                and op == ">="
+            ):
+                threshold = float(min_archetype_score)
+
+            candidate_qids: list[str] = []
+            if isinstance(qid_rule, str) and qid_rule.strip():
+                candidate_qids = [qid_rule.strip()]
+            elif isinstance(cid_rule, str) and cid_rule.strip():
+                cid_clean = cid_rule.strip()
+                mapped = list(construct_to_qids.get(cid_clean) or ())
+                candidate_qids = mapped if mapped else [cid_clean]
+            if not candidate_qids:
+                continue
+
+            for qid in candidate_qids:
+                obs = entity_obs.get(qid)
+                if not isinstance(obs, Mapping) or obs.get("answer_status") != "scored":
                     continue
-                lens_id = rule.get("lens_id")
-                if not isinstance(lens_id, str) or lens_id not in modules:
-                    continue
-                op = str(rule.get("op") or ">=").strip()
-                raw_thr = rule.get("threshold")
-                if raw_thr is None or isinstance(raw_thr, bool):
+                raw_score = obs.get("reported_score")
+                if raw_score is None or isinstance(raw_score, bool):
                     continue
                 try:
-                    threshold = float(raw_thr)
+                    score_val = float(raw_score)
                 except (TypeError, ValueError):
                     continue
+                if _compare_threshold(score_val, op, threshold):
+                    mod_meta = modules[obs_lens_id].get("metadata") if isinstance(modules[obs_lens_id], Mapping) else None
+                    is_rf = obs_lens_id in _RED_FLAG_LENS_IDS or (
+                        isinstance(mod_meta, Mapping) and mod_meta.get("alert_category") == "red_flag"
+                    )
+                    if is_rf:
+                        _record(obs_lens_id, tier=0, score_sort=score_val)
+                    elif isinstance(cid_rule, str) and cid_rule.strip():
+                        _record(obs_lens_id, tier=2, score_sort=-score_val)
+                    else:
+                        _record(obs_lens_id, tier=3, score_sort=-score_val)
 
-                qid_rule = rule.get("question_id")
-                cid_rule = rule.get("construct_id")
-                if (
-                    min_archetype_score is not None
-                    and isinstance(qid_rule, str)
-                    and qid_rule in MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS
-                    and op == ">="
-                ):
-                    threshold = float(min_archetype_score)
-
-                candidate_qids: list[str] = []
-                if isinstance(qid_rule, str) and qid_rule.strip():
-                    candidate_qids = [qid_rule.strip()]
-                elif isinstance(cid_rule, str) and cid_rule.strip():
-                    cid_clean = cid_rule.strip()
-                    mapped = list(construct_to_qids.get(cid_clean) or ())
-                    candidate_qids = mapped if mapped else [cid_clean]
-                if not candidate_qids:
-                    continue
-
-                for qid in candidate_qids:
-                    obs = entity_obs.get(qid)
-                    if not isinstance(obs, Mapping) or obs.get("answer_status") != "scored":
-                        continue
-                    raw_score = obs.get("reported_score")
-                    if raw_score is None or isinstance(raw_score, bool):
-                        continue
-                    try:
-                        score_val = float(raw_score)
-                    except (TypeError, ValueError):
-                        continue
-                    if _compare_threshold(score_val, op, threshold):
-                        if lens_id in _RED_FLAG_LENS_IDS:
-                            _record(lens_id, tier=0, score_sort=score_val)
-                        elif isinstance(cid_rule, str) and cid_rule.strip():
-                            _record(lens_id, tier=2, score_sort=-score_val)
-                        else:
-                            _record(lens_id, tier=3, score_sort=-score_val)
+    # 5. SSOT mutual-exclusion suppression: more specific lenses suppress overlapping generic lenses.
+    suppressed: set[str] = set()
+    for active_lid in list(priorities):
+        mod = modules.get(active_lid)
+        mod_meta = mod.get("metadata") if isinstance(mod, Mapping) else None
+        if isinstance(mod_meta, Mapping):
+            for victim in mod_meta.get("supersedes_lenses") or ():
+                if isinstance(victim, str) and victim != active_lid:
+                    suppressed.add(victim)
+    for victim in suppressed:
+        priorities.pop(victim, None)
 
     if len(priorities) <= MAX_TRIGGERED_LENSES:
         return sorted(priorities)
@@ -965,6 +1059,7 @@ def _evaluate_question_freshness(
     default_ttl_hours: int | None = None,
     dimension_ttl_hours: Mapping[str, int] | None = None,
     question_ttl_keys: Mapping[str, tuple[str, str]] | None = None,
+    module_ttl_hours: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
     """Classify each target question as fresh, missing, expired (>TTL), or upgraded (bank hash mismatch)."""
     obs_map = entity_obs or {}
@@ -998,6 +1093,7 @@ def _evaluate_question_freshness(
                 default_ttl_hours=default_ttl_hours,
                 dimension_ttl_hours=dimension_ttl_hours,
                 question_ttl_keys=question_ttl_keys,
+                module_ttl_hours=module_ttl_hours,
             )
             q_cutoff = reference_utc - timedelta(hours=q_ttl)
         else:

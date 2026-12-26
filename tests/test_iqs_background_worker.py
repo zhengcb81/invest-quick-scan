@@ -3609,7 +3609,7 @@ def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tm
     exch_spec, _ = _mk_spec("ENT_EXCH", "capital_markets", None, subtype="exchange_clearing")
     bank_spec, _ = _mk_spec("ENT_BANK_RF", "bank", None)
 
-    assert bw.resolve_triggered_lenses(semi_eq_spec, None, cat) == ["global_expansion_deep", "semi_equip_mat_deep"]
+    assert bw.resolve_triggered_lenses(semi_eq_spec, None, cat) == ["semi_equip_mat_deep"]
     assert bw.resolve_triggered_lenses(semi_fab_spec, None, cat) == ["semi_foundry_osat_deep"]
     assert bw.resolve_triggered_lenses(baijiu_spec, None, cat) == ["premium_baijiu_luxury_deep"]
     assert bw.resolve_triggered_lenses(plain_cons_spec, None, cat) == []
@@ -3651,14 +3651,14 @@ def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tm
         "solvency_stress_deep",
     ]
 
-    # Capping safety: even if >8 lenses match simultaneously, cap cleanly at MAX_TRIGGERED_LENSES=8 keeping all 3 red flags
+    # Capping safety: even if >4 lenses match simultaneously, cap cleanly at MAX_TRIGGERED_LENSES=4 keeping all 3 red flags
     many_obs = _obs({
         "ARCH_01": 7.0, "ARCH_02": 7.0, "ARCH_03": 7.0, "ARCH_04": 7.0,
         "ARCH_05": 8.0, "ARCH_06": 9.0, "ARCH_07": 9.0,
         "IQS_12": 2.0, "IQS_13": 2.0, "IQS_16": 2.0, "IQS_22": 9.0,
     })
     capped = bw.resolve_triggered_lenses(semi_eq_spec, many_obs, cat)
-    assert len(capped) == bw.MAX_TRIGGERED_LENSES == 8
+    assert len(capped) == bw.MAX_TRIGGERED_LENSES == 4
     assert {"accounting_redflags_deep", "governance_redflags_deep", "solvency_stress_deep"}.issubset(set(capped))
 
     # Exact byte-for-byte fingerprint parity with compose_from_route across multi-layer triggered lenses
@@ -3668,7 +3668,6 @@ def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tm
     )
     assert triggered_lenses == [
         "accounting_redflags_deep",
-        "global_expansion_deep",
         "semi_equip_mat_deep",
         "workflow_lockin_deep",
     ]
@@ -3705,7 +3704,7 @@ def test_declarative_lens_triggers_v360_archetypes_redflags_subtypes_overlays(tm
         for q in manifest["questions"]
         if q["module_id"] in set(triggered_lenses)
     }
-    assert len(manifest_lenses) == 12
+    assert len(manifest_lenses) == 9
     for qid, expected_pair in manifest_lenses.items():
         assert qid in expanded_qids
         assert expanded_hashes[qid] == expected_pair

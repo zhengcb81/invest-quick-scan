@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "module_id": "bank_differentiation_deep",
+  "kind": "lenses",
+  "name": "深挖·银行负债优势、隐性资产质量与内生资本分红",
+  "applies_when": "当公司类型为 bank（子类型 retail_wealth 或 regional_corporate）时自动触发，或由研究者手动启用；深度穿透低息存款与财富中收护城河、关注/逾期/城投地产隐性不良及CET1内生分红能力。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "bank.retail_wealth 或 bank.regional_corporate 子类型触发，或研究者显式启用银行分化深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.0.0",
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "银行分化/零售财富",
+    "alert_category": "subtype",
+    "scoring_context": "银行分化深挖透镜（诊断扩展，不进24核心质量分母）：重点区分零售财富与优质区域行 vs 高息揽储平庸银行，穿透活期负债成本、逾期90天+/城投地产隐性不良及CET1内生增长防低PB摊薄。",
+    "subtype_contexts": {
+      "bank.retail_wealth": "看零售活期存款占比、AUM与财富管理中收对净息差(NIM)下行的对冲力、零售信贷不良生成及内生ROE分红。",
+      "bank.regional_corporate": "看核心区域GDP与财政信用质量、城投/地产隐性展期敞口、拨备安全垫及避免低PB频繁再融资的能力。"
+    },
+    "triggers": {
+      "subtypes": [
+        "bank.retail_wealth",
+        "bank.regional_corporate"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "BANKDIFF_01",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "活期低息存款占比、负债成本优势与财富管理/中收对净息差(NIM)下行的对冲力如何？",
+      "evidence": [
+        "活期存款占比与综合计息负债成本率",
+        "净息差(NIM)相对同业优势",
+        "财富管理与手续费净收入占比"
+      ],
+      "anchors": {
+        "1": "依赖高息定期与同业负债，中收薄弱，低利率环境下净息差收窄直接重创营收",
+        "5": "负债成本居中游且中收具备一定规模，但仍主要依赖传统存贷利差驱动业绩",
+        "10": "高活期低息核心存款与强大财富管理/结算生态构筑护城河，穿越低利率周期保持领先NIM"
+      },
+      "metric_id": "score.bankdiff_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "BANKDIFF_02",
+      "dimension": "financial",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "穿透关注类/逾期90天+/隐性城投地产展期后，拨备覆盖率与不良生成率是否真实？",
+      "evidence": [
+        "逾期90天以上/不良贷款剪刀差",
+        "关注类+重组贷款占比及新生成不良率",
+        "城投/涉房敞口与拨备覆盖率"
+      ],
+      "anchors": {
+        "1": "逾期远超认定不良或存在大量城投/地产隐性展期掩盖风险，拨备严重不足",
+        "5": "不良认定基本严格且拨备达标，但关注类或区域/地产敞口仍带来阶段性信用成本压力",
+        "10": "不良认定极度审慎(逾期90天+全入不良)、拨备厚实(>300%+)且核销后不良生成率长期低稳"
+      },
+      "metric_id": "score.bankdiff_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "BANKDIFF_03",
+      "dimension": "governance",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "核心一级资本充足率(CET1)能否内生支撑分红与增长，避免频繁低PB摊薄再融资？",
+      "evidence": [
+        "CET1充足率及相对监管底线缓冲",
+        "内生ROE留存vs风险加权资产(RWA)增速",
+        "近5年破净定增/可转债摊薄记录"
+      ],
+      "anchors": {
+        "1": "资本充足率逼近红线且内生造血不足，频繁低于1倍PB巨额再融资严重摊薄老股东",
+        "5": "CET1基本稳健，但高分红与信贷扩张间存在资本紧平衡，偶需外部补充一级资本",
+        "10": "高内生ROE搭配审慎RWA管控，无需破净股权融资即可长期同步支撑高分红与稳健成长"
+      },
+      "metric_id": "score.bankdiff_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

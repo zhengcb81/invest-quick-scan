@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "healthcare_services_cxo_deep",
   "kind": "lenses",
   "name": "深挖·医疗服务连锁与医药研发外包（CXO）",
@@ -85,5 +85,17 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "医疗服务/CXO",
+    "alert_category": "subtype",
+    "triggers": {
+      "subtypes": [
+        "healthcare.hospital",
+        "healthcare.research_services",
+        "healthcare.aidd_cdmo_cro"
+      ]
+    }
+  }
 }

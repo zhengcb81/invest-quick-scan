@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "mature",
   "kind": "stages",
   "name": "成熟经营期",
@@ -28,26 +28,26 @@
       "scope": "entity"
     },
     {
-      "id": "MATURE_02",
+      "id": "MATURE_02_V4",
       "dimension": "governance",
       "priority": 1,
-      "question": "当高回报扩张机会减少时，资本配置是否及时转向每股价值？",
+      "question": "成熟现金牛是否将多余FCF系统性用于高息/真注销回购，而非盲目跨界低效多元化？",
       "evidence": [
-        "无效扩张",
-        "分配",
-        "回购价格",
-        "收缩投入"
+        "分红+真注销回购/FCF比例",
+        "扣SBC后净缩股率",
+        "非主业多元化并购成败记录"
       ],
       "anchors": {
-        "1": "为规模继续低回报扩张",
-        "5": "分配与再投资基本合理",
-        "10": "能主动停止低效投入并持续增加每股价值"
+        "1": "现金趴账拒不回馈股东，或频繁投入低回报跨界项目毁灭每股价值",
+        "5": "分配基本稳定，但仍保留部分低效再投资或闲置资金未能充分释放",
+        "10": "严格拒绝低效多元化，多余FCF长期稳定转化为高分红与低位真注销回购"
       },
-      "metric_id": "score.mature_02",
+      "metric_id": "score.mature_02_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "MATURE_02"
     },
     {
       "id": "MATURE_03",
@@ -93,5 +93,22 @@
       "rubric_version": "2.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "核心业务现金与市场份额相对稳定，进入成熟分配期"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "MATURE_02"
+  ],
+  "metadata": {
+    "scoring_context": "列维护更新、提效和现金分配安排；核心考核高息/真注销回购纪律与拒绝低效多元化，无第二曲线如实记录。"
+  }
 }

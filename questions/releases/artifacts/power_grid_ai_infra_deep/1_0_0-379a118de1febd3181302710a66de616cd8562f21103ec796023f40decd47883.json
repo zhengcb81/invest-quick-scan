@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "module_id": "power_grid_ai_infra_deep",
+  "kind": "lenses",
+  "name": "深挖·电力电网与AI数据中心供电/散热基建",
+  "applies_when": "当行业为 industrial 或 energy_transition（子类型 power_grid_ai_infra）时自动触发，或由研究者手动启用；深度核验特高压/变压器/液冷/柴发认证产能咽喉、订单交期溢价与CapEx周期回落风险。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "industrial.power_grid_ai_infra 或 energy_transition.power_grid_ai_infra 子类型触发，或研究者显式启用电力电网/AI基建深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.0.0",
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "电力电网/AI基建",
+    "alert_category": "subtype",
+    "scoring_context": "电力电网与AI基建深挖透镜（诊断扩展，不进24核心质量分母）：重点核验变压器/高压开关/液冷/柴发认证与产能咽喉、海外电网与云厂商直采订单溢价，以及AI CapEx减速与关税风险。",
+    "subtype_contexts": {
+      "industrial.power_grid_ai_infra": "看电网变压器/开关/柴发/数据中心液冷与电源模块的认证周期、欧美产能短缺溢价、在手Backlog与周期见顶风险。",
+      "energy_transition.power_grid_ai_infra": "看AI数据中心配套电网改造、构网型储能与高压输变电设备的并网认证壁垒、交期溢价及跨周期需求韧性。"
+    },
+    "triggers": {
+      "subtypes": [
+        "industrial.power_grid_ai_infra",
+        "energy_transition.power_grid_ai_infra"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "PWRGRID_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "在特高压/变压器/液冷/柴发等AI供电与电网核心环节，是否存在2–4年认证与产能咽喉？",
+      "evidence": [
+        "海外电网/超大规模云厂商认证周期",
+        "核心取向硅钢/精密部件供给约束",
+        "细分市占率与交付良率"
+      ],
+      "anchors": {
+        "1": "属低壁垒组装或常规配电件，认证周期短、同行扩产迅速导致同质化价格战",
+        "5": "具备一定制造规模与国内资质，但高端认证或核心海外客户突破尚在爬坡期",
+        "10": "手握欧美电网或顶级云厂商多年认证准入与高门槛核心工艺，存在2–4年产能咽喉"
+      },
+      "metric_id": "score.pwrgrid_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "PWRGRID_02",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "在手订单(Backlog)、交期溢价与海外电网/云厂商直采验证是否跨越纯周期？",
+      "evidence": [
+        "在手Backlog/年营收比(Book-to-Bill)",
+        "海外直采与长协占比",
+        "交付周期拉长带来的毛利溢价"
+      ],
+      "anchors": {
+        "1": "订单高度分散且仅靠国内低价招投标拿单，毛利率低薄且缺乏海外直采验证",
+        "5": "在手订单饱满且毛利回升，但高度依赖景气短期缺货，长协与服务粘性尚一般",
+        "10": "高毛利海外电网与头部云厂商直采长协锁定多年Backlog，叠加运维备件跨越纯周期"
+      },
+      "metric_id": "score.pwrgrid_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "PWRGRID_03",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "下游AI算力CapEx减速或海外并网/关税受阻时，订单取消与产能折旧风险有多大？",
+      "evidence": [
+        "订单预付款与不可撤销条款",
+        "本轮扩产CapEx/固定资产占比",
+        "海外本土产能对关税贸易壁垒的缓冲"
+      ],
+      "anchors": {
+        "1": "激进举债扩产且无预付款保护，一旦AI CapEx放缓或加征关税即面临退单与巨额折旧",
+        "5": "需求减速时盈利与估值将显著回撤，但扩产节奏尚可控且具备部分国内基建托底",
+        "10": "克制扩产、长协预付款扎实且多地本土布局缓冲关税，算力周期放缓仍具电网刚需底盘"
+      },
+      "metric_id": "score.pwrgrid_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

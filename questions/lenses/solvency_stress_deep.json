@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "solvency_stress_deep",
   "kind": "lenses",
   "name": "排雷·偿债压力与破产重整深查",
@@ -85,5 +85,27 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "偿债排雷",
+    "alert_category": "red_flag",
+    "scoring_gate": {
+      "max_quality_cap": 4.5,
+      "question_threshold": 3.0,
+      "avg_threshold": 4.0,
+      "reason": "偿债排雷确认流动性或违约危机"
+    },
+    "triggers": {
+      "observations": [
+        {
+          "id": "iqs_16_solvency_stress",
+          "construct_id": "IQS_16",
+          "op": "<=",
+          "threshold": 4.0,
+          "reason": "两年刚性兑付构念亮红灯（≤4分），自动触发3题债务到期墙排雷深挖"
+        }
+      ]
+    }
+  }
 }

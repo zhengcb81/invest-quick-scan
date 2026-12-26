@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3.0",
-  "router_version": "2.15.0",
+  "router_version": "2.16.0",
   "materiality": {
     "enter_share": 0.15,
     "retain_share": 0.1,
@@ -145,6 +145,17 @@
       "mandatory_question_ids": []
     },
     {
+      "module_id": "bank_differentiation_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "buy_side_inversion_catalyst_deep",
       "axis": "lens",
       "predicate": "user_lens",
@@ -167,6 +178,17 @@
         "price_decline",
         "concept_label"
       ],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "chain_retail_fnb_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
       "mandatory_question_ids": []
     },
     {
@@ -331,7 +353,7 @@
         "concept_label"
       ],
       "mandatory_question_ids": [
-        "DISTRESSED_01",
+        "DISTRESSED_01_V4",
         "DISTRESSED_02"
       ]
     },
@@ -675,6 +697,17 @@
       ]
     },
     {
+      "module_id": "power_grid_ai_infra_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "pre_revenue",
       "axis": "type",
       "predicate": "type_evidence",
@@ -903,6 +936,17 @@
     },
     {
       "module_id": "solvency_stress_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "specialty_materials_deep",
       "axis": "lens",
       "predicate": "user_lens",
       "minimum_confidence": "high",

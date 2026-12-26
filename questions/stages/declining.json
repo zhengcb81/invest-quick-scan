@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "declining",
   "kind": "stages",
   "name": "结构性收缩与收获期",
@@ -72,26 +72,43 @@
       "scope": "entity"
     },
     {
-      "id": "DECLINING_04",
+      "id": "DECLINING_04_V4",
       "dimension": "valuation",
       "priority": 2,
-      "question": "保守剩余现金和终止成本是否足以支持当前价格？",
+      "question": "按保守衰减曲线折现剩余FCF并扣净负债与关停义务后，Run-off NAV相对市值折价多少？",
       "evidence": [
-        "衰减路径",
-        "剩余现金",
-        "终止义务",
-        "股价日期"
+        "保守衰减路径剩余现金流折现",
+        "关停赔偿/环境/养老金义务",
+        "净现金与可变现资产清算底线"
       ],
       "anchors": {
-        "1": "价格依靠不现实复苏或遗漏退出成本",
-        "5": "保守回收大致对应价格",
-        "10": "充分计入衰退与退出义务后仍有回收余地"
+        "1": "市值远超Run-off NAV，估值隐含不切实际复苏或漏计巨额退出义务",
+        "5": "保守清算价值与当前市值大致相当，缺乏足够烟蒂折价缓冲",
+        "10": "充分计入衰减与退出义务后Run-off NAV仍显著高于市值，安全垫扎实"
       },
-      "metric_id": "score.declining_04",
+      "metric_id": "score.declining_04_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "security"
+      "scope": "security",
+      "supersedes": "DECLINING_04"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "核心业务需求进入长期结构性下降或收缩收获阶段"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "DECLINING_04"
+  ],
+  "metadata": {
+    "scoring_context": "区分需求萎缩/替代/失去份额，重点核算Run-off NAV清算底线、退出成本与现金返还，不强行要求增长。"
+  }
 }

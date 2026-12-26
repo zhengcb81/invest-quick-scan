@@ -79,9 +79,12 @@ def select_questions(profile, mode, modules, contexts=None, *, root=None, defaul
                 else default_diagnostics)
     selected.extend(sorted(set(profile.get('diagnostic_modules', []))
                            | (set(defaults) - excluded_diagnostics)))
-    if (profile.get('recovery_review') or profile['stage'] in ('turnaround', 'declining')
-            or 'distressed' in profile.get('overlays', [])):
-        selected.append('recovery')
+    if profile.get('recovery_review'):
+        if 'recovery' in modules:
+            selected.append('recovery')
+    elif profile['stage'] in ('turnaround', 'declining') or 'distressed' in profile.get('overlays', []):
+        if 'recovery' in modules and not modules['recovery'].get('deprecated_in'):
+            selected.append('recovery')
     selected.extend(sorted(profile.get('investment_lenses', [])))
     selected = list(dict.fromkeys(selected))
     return select_from_module_ids(profile, mode, modules, selected, include_basic=include_basic)

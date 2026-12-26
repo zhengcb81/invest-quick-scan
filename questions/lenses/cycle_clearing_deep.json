@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "cycle_clearing_deep",
   "kind": "lenses",
   "name": "深挖·周期底部供给侧出清、反颠覆与寒冬久期",
@@ -85,5 +85,15 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "周期出清/反颠覆",
+    "alert_category": "reversal",
+    "triggers": {
+      "modules": [
+        "cyclical"
+      ]
+    }
+  }
 }

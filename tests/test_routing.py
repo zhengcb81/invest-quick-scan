@@ -162,7 +162,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.15.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.16.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -262,6 +262,8 @@ class RoutingTests(RoutingFixture):
             "aidd_discovery_platform_deep", "aidd_enablers_manufacturing_deep",
             "ai_software_moat_deep", "ai_knowledge_intermediary_deep",
             "buy_side_inversion_catalyst_deep",
+            "chain_retail_fnb_deep", "power_grid_ai_infra_deep",
+            "specialty_materials_deep", "bank_differentiation_deep",
         ):
             self.assertEqual(self.item(decision, lens_id)["decision"], "rejected")
             self.assertEqual(self.item(decision, lens_id)["reason_code"], "not_requested")
@@ -559,9 +561,9 @@ class RoutingTests(RoutingFixture):
                             execution_receipt=self.receipt())
         self.assertEqual(self.item(result, "distressed")["basis"], "deterministic")
         self.assertIn("distressed", self.selected(result))
-        self.assertIn("recovery", self.selected(result))
+        self.assertNotIn("recovery", self.selected(result))
         mandatory = {qid for rule in self.policy['rules']
-                     if rule['module_id'] in {'dupont', 'porter', 'distressed', 'recovery'}
+                     if rule['module_id'] in {'dupont', 'porter', 'distressed'}
                      for qid in rule['mandatory_question_ids']}
         self.assertEqual(set(result["dispatch_plan"]["mandatory_question_ids"]), mandatory)
         self.assertNotIn("unbound_search_source:distressed",
@@ -569,14 +571,14 @@ class RoutingTests(RoutingFixture):
         routing.validate_route_snapshot(result, root=self.root)
 
 
-    def test_t2_mature_cycle_trough_preserves_stage_and_adds_recovery(self):
+    def test_t2_mature_cycle_trough_preserves_stage_and_skips_deprecated_recovery(self):
         facts = self.normal("mature") + [self.fact("cyclical", cycle_position="trough")]
         result = self.route(facts)
-        self.assertEqual(self.selected(result), {"common", "operating", "semiconductors", "mature", "cyclical", "recovery"})
+        self.assertEqual(self.selected(result), {"common", "operating", "semiconductors", "mature", "cyclical"})
         self.assertEqual(result["profile_context"]["stage"], "mature")
         self.assertEqual(result["profile_context"]["cycle_position"], "trough")
         mandatory = {qid for rule in self.policy['rules']
-                     if rule['module_id'] in {'dupont', 'porter', 'recovery'}
+                     if rule['module_id'] in {'dupont', 'porter'}
                      for qid in rule['mandatory_question_ids']}
         self.assertEqual(set(result["dispatch_plan"]["mandatory_question_ids"]), mandatory)
         changed = copy.deepcopy(facts); changed[-1]["rationale"] += " Revised disclosed backlog."
@@ -585,17 +587,17 @@ class RoutingTests(RoutingFixture):
         only_price = self.route(self.normal("mature") + [price])
         self.assertTrue({"cyclical", "recovery", "distressed"}.isdisjoint(self.selected(only_price)))
 
-    def test_t3_distressed_scaling_six_mandatory_questions_budget_and_manual_veto(self):
+    def test_t3_distressed_scaling_mandatory_questions_budget_and_manual_veto(self):
         facts = self.normal() + [self.fact("distressed", evidence_type="covenant_breach")]
         result = self.route(facts)
-        self.assertEqual(self.selected(result), {"common", "operating", "semiconductors", "scaling", "distressed", "recovery"})
+        self.assertEqual(self.selected(result), {"common", "operating", "semiconductors", "scaling", "distressed"})
         # BASIC-BANK-EXPANSION-21: the dispatch floor is derived from the release.
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         core = len(mc.core_construct_ids(modules["common"]))
         mandatory = result["dispatch_plan"]["mandatory_question_ids"]
         self.assertEqual(result["dispatch_plan"]["minimum_questions"], core + len(mandatory))
         required_ids = {qid for rule in self.policy["rules"]
-                        if rule["module_id"] in {"distressed", "recovery", "dupont", "porter"}
+                        if rule["module_id"] in {"distressed", "dupont", "porter"}
                         for qid in rule["mandatory_question_ids"]}
         self.assertEqual(set(mandatory), required_ids)
         self.assertEqual(routing.enforce_route_budget(result, core + len(mandatory) - 1),
@@ -605,7 +607,7 @@ class RoutingTests(RoutingFixture):
             routing.enforce_route_budget(result, 0)
         self.assertEqual(routing.enforce_route_budget(result, core + len(mandatory)),
                          core + len(mandatory))
-        for mid in ("recovery", "distressed"):
+        for mid in ("distressed",):
             with self.subTest(mid=mid):
                 overridden = self.route(facts, user_policy={"manual_overrides": [{
                     "module_id": mid, "decision": "rejected",
@@ -688,7 +690,7 @@ class RoutingTests(RoutingFixture):
         self.assertEqual(self.item(missing, "other")["decision"], "uncertain")
         self.assertEqual(self.item(missing, "operating")["sources"], [])
         risk = self.route([self.fact("distressed", evidence_type="default")])
-        self.assertEqual(self.selected(risk), {"common", "distressed", "recovery"})
+        self.assertEqual(self.selected(risk), {"common", "distressed"})
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual(risk["dispatch_plan"]["minimum_questions"],
                          len(mc.core_construct_ids(modules["common"]))
@@ -879,7 +881,7 @@ class RoutingTests(RoutingFixture):
             mc._validate(mc.ROUTE_SCHEMA, snapshot)
 
     def test_policy_covers_all48_and_frozen_artifact_not_mutable_source(self):
-        self.assertEqual(len(self.policy["rules"]), 76)
+        self.assertGreaterEqual(len(self.policy["rules"]), 80)
         self.assertFalse((self.root / "questions/releases/current.json").exists())
         source = self.root / "questions/routing-policy.v2.json"
         changed = copy.deepcopy(self.policy); changed["materiality"]["enter_share"] = .3

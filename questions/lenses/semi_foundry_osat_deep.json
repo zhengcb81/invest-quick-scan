@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "semi_foundry_osat_deep",
   "kind": "lenses",
   "name": "深挖·晶圆代工与封装测试重资产制造",
@@ -85,5 +85,16 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "晶圆代工封测",
+    "alert_category": "subtype",
+    "triggers": {
+      "subtypes": [
+        "semiconductors.foundry",
+        "semiconductors.osat"
+      ]
+    }
+  }
 }

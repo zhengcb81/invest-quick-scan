@@ -102,6 +102,13 @@ def validate_policy(policy, modules):
     by_id = {r["module_id"]: r for r in rules}
     for module_id, ids in {"distressed": {"DISTRESSED_01", "DISTRESSED_02"},
                            "recovery": {f"RECOVERY_{i:02}" for i in range(1, 5)}}.items():
-        if module_id in by_id and set(by_id[module_id]["mandatory_question_ids"]) != ids:
-            raise ValueError("policy cannot drop mandatory distress/recovery questions")
+        if module_id in by_id:
+            mod_qs = {q["id"]: q for q in modules[module_id]["questions"]}
+            canonical_mandatory = {
+                str(mod_qs[qid].get("supersedes") or qid)
+                for qid in by_id[module_id]["mandatory_question_ids"]
+                if qid in mod_qs
+            }
+            if canonical_mandatory != ids:
+                raise ValueError("policy cannot drop mandatory distress/recovery questions")
     mc.module_digest(policy)

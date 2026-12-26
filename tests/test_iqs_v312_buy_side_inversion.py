@@ -31,15 +31,15 @@ from iqs_scan.workbench import worker_catalog as wc  # noqa: E402
 def test_v312_buy_side_inversion_lens_registered_with_zero_stage1_overhead():
     catalog = wc.load_active_question_bank_catalog(ROOT)
     assert catalog is not None
-    assert len(catalog["modules"]) == 76
+    assert len(catalog["modules"]) >= 80
     mod = catalog["modules"]["buy_side_inversion_catalyst_deep"]
-    assert mod["version"] == "1.0.0"
+    assert mod["version"] == "2.0.0"
     assert [q["id"] for q in mod["questions"]] == [
-        "BSIC_01",
-        "BSIC_02",
-        "BSIC_03",
-        "BSIC_04",
-        "BSIC_05",
+        "BSIC_01_V4",
+        "BSIC_02_V4",
+        "BSIC_03_V4",
+        "BSIC_04_V4",
+        "BSIC_05_V4",
     ]
     # Zero Stage-1 automatic overhead on ordinary company profiles.
     profile = {

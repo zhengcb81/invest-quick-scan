@@ -1,5 +1,5 @@
 {
-  "version": "3.12.0",
+  "version": "4.0.0",
   "scope": "scored",
   "modules": [
     {
@@ -7,608 +7,640 @@
       "kind": "common",
       "name": "买方通用核心问题",
       "path": "questions/common.json",
-      "applies_when": "所有上市经营实体；先问24个决策问题，类型模板只替换特定会计与业务口径。",
-      "question_count": 24
-    },
-    {
-      "id": "operating",
-      "kind": "types",
-      "name": "一般经营公司",
-      "path": "questions/types/operating.json",
-      "applies_when": "非金融、非地产资产主体、非控股平台，且已有实质商业收入。",
-      "question_count": 4
-    },
-    {
-      "id": "bank",
-      "kind": "types",
-      "name": "银行与信贷机构",
-      "path": "questions/types/bank.json",
-      "applies_when": "以贷款、存款或有息金融资产负债为主要利润来源；不将客户存款当普通企业债务。",
-      "question_count": 6
-    },
-    {
-      "id": "insurer",
-      "kind": "types",
-      "name": "保险公司",
-      "path": "questions/types/insurer.json",
-      "applies_when": "寿险、财险、再保险及综合保险；按实质业务分别解释指标。",
-      "question_count": 6
-    },
-    {
-      "id": "capital_markets",
-      "kind": "types",
-      "name": "券商、资管与交易基础设施",
-      "path": "questions/types/capital_markets.json",
-      "applies_when": "按资管费、经纪、交易、自营、交易所或支付清算的真实盈利权重判断。",
-      "question_count": 6
-    },
-    {
-      "id": "property_owner",
-      "kind": "types",
-      "name": "REIT与持有型不动产",
-      "path": "questions/types/property_owner.json",
-      "applies_when": "主要依靠长期持有物业、资产运营或租金，按当地REIT制度与经济口径判断。",
-      "question_count": 6
-    },
-    {
-      "id": "property_developer",
-      "kind": "types",
-      "name": "房地产开发商",
-      "path": "questions/types/property_developer.json",
-      "applies_when": "以土地开发、项目销售、预售交付为主要经济活动。",
-      "question_count": 6
-    },
-    {
-      "id": "holding",
-      "kind": "types",
-      "name": "控股集团与多业务公司",
-      "path": "questions/types/holding.json",
-      "applies_when": "两个及以上经济实质差异明显的业务，或母公司以持股、投资收益为主。",
-      "question_count": 6
-    },
-    {
-      "id": "pre_revenue",
-      "kind": "types",
-      "name": "商业化前企业",
-      "path": "questions/types/pre_revenue.json",
-      "applies_when": "核心价值依赖尚未规模商业化的研发、许可、资源开发或技术项目。",
-      "question_count": 6
-    },
-    {
-      "id": "software",
-      "kind": "industries",
-      "name": "软件、SaaS与IT服务",
-      "path": "questions/industries/software.json",
-      "applies_when": "按订阅、许可证、实施或人力服务收入占比解释，不能默认都是SaaS。",
-      "question_count": 4
-    },
-    {
-      "id": "internet",
-      "kind": "industries",
-      "name": "互联网平台、电商与数字内容",
-      "path": "questions/industries/internet.json",
-      "applies_when": "匹配、广告、交易抽佣、内容订阅或流量分发平台。",
-      "question_count": 4
-    },
-    {
-      "id": "semiconductors",
-      "kind": "industries",
-      "name": "半导体与电子零部件",
-      "path": "questions/industries/semiconductors.json",
-      "applies_when": "设计、制造、封测、设备、材料、电子元件；以实际环节解释指标。",
-      "question_count": 4
-    },
-    {
-      "id": "hardware",
-      "kind": "industries",
-      "name": "硬件、通信设备与消费电子",
-      "path": "questions/industries/hardware.json",
-      "applies_when": "终端、网络设备、计算设备与系统集成。",
-      "question_count": 4
-    },
-    {
-      "id": "industrial",
-      "kind": "industries",
-      "name": "工业装备与专用设备",
-      "path": "questions/industries/industrial.json",
-      "applies_when": "资本品、专用设备、自动化装备、航空航天与国防装备的制造与销售。判定要点：以设备/项目交付与安装基数为商业模式（订单验收、质保、售后升级）；不含流程制造（化工、材料、电池、钢铁等），亦不含半导体专用设备（归属 semiconductors 并标注 equipment 子类型，避免与半导体模块重复）。",
-      "question_count": 4
-    },
-    {
-      "id": "aerospace_defense",
-      "kind": "industries",
-      "name": "国防军工与航空航天",
-      "path": "questions/industries/aerospace_defense.json",
-      "applies_when": "军工整机、航发、导弹/雷达/航电系统、卫星航天及民航航空航天核心分系统与大修服务；以型号批产周期、审价定价机制、合同负债与后市场MRO为核心驱动，区别于一般工业装备。",
-      "question_count": 4
-    },
-    {
-      "id": "auto",
-      "kind": "industries",
-      "name": "汽车、零部件与动力电池",
-      "path": "questions/industries/auto.json",
-      "applies_when": "整车、关键零件、电池；按实际环节判断，不把销量等同盈利。",
-      "question_count": 4
-    },
-    {
-      "id": "consumer",
-      "kind": "industries",
-      "name": "消费品牌、食品饮料与日用品",
-      "path": "questions/industries/consumer.json",
-      "applies_when": "以品牌、复购与渠道覆盖驱动的实体消费品。",
-      "question_count": 4
-    },
-    {
-      "id": "retail",
-      "kind": "industries",
-      "name": "零售、餐饮与连锁服务",
-      "path": "questions/industries/retail.json",
-      "applies_when": "门店、电商零售和加盟系统；区分自营与加盟经济性。",
-      "question_count": 4
-    },
-    {
-      "id": "healthcare",
-      "kind": "industries",
-      "name": "制药、生物科技与医疗服务",
-      "path": "questions/industries/healthcare.json",
-      "applies_when": "药品、创新疗法、医院及医疗服务；按商业化阶段选择合适证据。",
-      "question_count": 4
-    },
-    {
-      "id": "medtech",
-      "kind": "industries",
-      "name": "医疗器械、诊断与生命科学工具",
-      "path": "questions/industries/medtech.json",
-      "applies_when": "设备、耗材、IVD、实验室工具与医疗供应链。",
-      "question_count": 4
-    },
-    {
-      "id": "resources",
-      "kind": "industries",
-      "name": "矿业、油气与资源开采",
-      "path": "questions/industries/resources.json",
-      "applies_when": "开采、勘探、上游油气；区分储量、资源量和未开发项目。",
-      "question_count": 4
-    },
-    {
-      "id": "materials",
-      "kind": "industries",
-      "name": "化工、钢铁、建材与纸业",
-      "path": "questions/industries/materials.json",
-      "applies_when": "流程工业与大宗材料；用正常化价差和利用率评价。",
-      "question_count": 4
-    },
-    {
-      "id": "utilities",
-      "kind": "industries",
-      "name": "公用事业与受监管基础设施",
-      "path": "questions/industries/utilities.json",
-      "applies_when": "电、水、燃气、收费基础设施；竞争发电另按市场敞口解释。",
-      "question_count": 4
-    },
-    {
-      "id": "telecom",
-      "kind": "industries",
-      "name": "电信运营与通信基础设施",
-      "path": "questions/industries/telecom.json",
-      "applies_when": "运营商、铁塔、光纤和通信租赁资产。",
-      "question_count": 4
-    },
-    {
-      "id": "transport",
-      "kind": "industries",
-      "name": "运输、物流、航运与航空",
-      "path": "questions/industries/transport.json",
-      "applies_when": "运力、路线网络和仓配服务；区分运价周期与结构性增长。",
-      "question_count": 4
-    },
-    {
-      "id": "energy_transition",
-      "kind": "industries",
-      "name": "新能源设备、发电与储能",
-      "path": "questions/industries/energy_transition.json",
-      "applies_when": "光伏、风电、储能等；与实际制造或运营行业模板互补，避免重复题。",
-      "question_count": 4
-    },
-    {
-      "id": "agriculture",
-      "kind": "industries",
-      "name": "农业、养殖与农产品",
-      "path": "questions/industries/agriculture.json",
-      "applies_when": "种植、养殖、种业及农业服务；区分商品价格与生物效率。",
-      "question_count": 4
-    },
-    {
-      "id": "professional_services",
-      "kind": "industries",
-      "name": "专业服务、外包与人力服务",
-      "path": "questions/industries/professional_services.json",
-      "applies_when": "咨询、检测、工程服务、教育培训及人力交付等。",
-      "question_count": 4
-    },
-    {
-      "id": "construction",
-      "kind": "industries",
-      "name": "建筑、工程与项目承包",
-      "path": "questions/industries/construction.json",
-      "applies_when": "以大型合同、施工、工程总包和长期项目结算为主。",
-      "question_count": 4
-    },
-    {
-      "id": "leisure_media",
-      "kind": "industries",
-      "name": "文旅、酒店、游戏与媒体娱乐",
-      "path": "questions/industries/leisure_media.json",
-      "applies_when": "体验、内容与知识产权变现；区分单款项目与持续服务。",
-      "question_count": 4
-    },
-    {
-      "id": "other",
-      "kind": "industries",
-      "name": "未覆盖行业的经营关键点",
-      "path": "questions/industries/other.json",
-      "applies_when": "仅当其他行业均不匹配；明确覆盖缺口，不能据此声称已完成行业深评。",
-      "question_count": 4
-    },
-    {
-      "id": "validation",
-      "kind": "stages",
-      "name": "研发与验证期",
-      "path": "questions/stages/validation.json",
-      "applies_when": "核心产品尚处技术、临床或工程可行性验证；不因早期身份自动高分。",
-      "question_count": 4
-    },
-    {
-      "id": "commercialization",
-      "kind": "stages",
-      "name": "初步商业化期",
-      "path": "questions/stages/commercialization.json",
-      "applies_when": "已形成初始付费或准入，尚未证明跨客户批次复制。",
-      "question_count": 4
-    },
-    {
-      "id": "scaling",
-      "kind": "stages",
-      "name": "快速扩张期",
-      "path": "questions/stages/scaling.json",
-      "applies_when": "产品与需求已有验证，正在显著增加客户、产能或地域。",
-      "question_count": 4
-    },
-    {
-      "id": "mature",
-      "kind": "stages",
-      "name": "成熟经营期",
-      "path": "questions/stages/mature.json",
-      "applies_when": "核心业务现金与份额相对稳定，增长以更新、提效和分配为主。",
-      "question_count": 4
-    },
-    {
-      "id": "cyclical",
-      "kind": "stages",
-      "name": "周期经营阶段",
-      "path": "questions/stages/cyclical.json",
-      "applies_when": "商品、运价、库存、信贷或资本开支周期主导近年变化；记录当前周期位置但不对位置本身打高低分。",
-      "question_count": 4
-    },
-    {
-      "id": "turnaround",
-      "kind": "stages",
-      "name": "转型与困境修复期",
-      "path": "questions/stages/turnaround.json",
-      "applies_when": "经营恶化后依靠产品、成本、债务或治理修复改变结果。",
-      "question_count": 4
-    },
-    {
-      "id": "declining",
-      "kind": "stages",
-      "name": "结构性收缩与收获期",
-      "path": "questions/stages/declining.json",
-      "applies_when": "核心需求长期下降；不强行要求高速增长，单独评价收缩过程的现金回报。",
-      "question_count": 4
-    },
-    {
-      "id": "cross_border",
-      "kind": "overlays",
-      "name": "跨境经营与汇率敞口",
-      "path": "questions/overlays/cross_border.json",
-      "applies_when": "跨境经营、关键供应或收入与成本币种显著错配。",
-      "question_count": 3
-    },
-    {
-      "id": "controlled",
-      "kind": "overlays",
-      "name": "控股股东、国资或家族主导",
-      "path": "questions/overlays/controlled.json",
-      "applies_when": "存在实质控制人；所有权身份本身不构成加分或扣分。",
-      "question_count": 3
-    },
-    {
-      "id": "listing_structure",
-      "kind": "overlays",
-      "name": "ADR、VIE与特殊股权结构",
-      "path": "questions/overlays/listing_structure.json",
-      "applies_when": "存托凭证、协议控制、双重股权或跨地挂牌导致权利与经济利益分离。",
-      "question_count": 3
-    },
-    {
-      "id": "concentrated",
-      "kind": "overlays",
-      "name": "客户、供应或产品集中",
-      "path": "questions/overlays/concentrated.json",
-      "applies_when": "单一客户、供应商、产品或产地对存续或利润有重大影响。",
-      "question_count": 3
-    },
-    {
-      "id": "acquisitive",
-      "kind": "overlays",
-      "name": "并购驱动增长",
-      "path": "questions/overlays/acquisitive.json",
-      "applies_when": "并购是主要增长与资本用途之一。",
-      "question_count": 3
-    },
-    {
-      "id": "subsidized",
-      "kind": "overlays",
-      "name": "补贴、政府订单或许可依赖",
-      "path": "questions/overlays/subsidized.json",
-      "applies_when": "财政补贴、税收优惠、政府付款或特许许可决定主要经济性。",
-      "question_count": 3
-    },
-    {
-      "id": "distressed",
-      "kind": "overlays",
-      "name": "财务困境与持续经营压力",
-      "path": "questions/overlays/distressed.json",
-      "applies_when": "违约、重大契约压力、重整、持续经营疑虑或融资中断。",
-      "question_count": 3
-    },
-    {
-      "id": "recent_listing",
-      "kind": "overlays",
-      "name": "新上市、分拆与短历史",
-      "path": "questions/overlays/recent_listing.json",
-      "applies_when": "可比公开经营历史较短或最近发生重大分拆与重组。",
-      "question_count": 3
-    },
-    {
-      "id": "dupont",
-      "kind": "diagnostics",
-      "name": "杜邦回报来源诊断",
-      "path": "questions/diagnostics/dupont.json",
-      "applies_when": "对所有公司适用（所有者 2026-10-24 裁定：杜邦分析是所有公司的必做项，不是选做题）。仅在因子具经济含义时评分，不进入汇总。",
-      "question_count": 7
-    },
-    {
-      "id": "porter",
-      "kind": "diagnostics",
-      "name": "五力与利润池诊断",
-      "path": "questions/diagnostics/porter.json",
-      "applies_when": "对所有公司适用（所有者 2026-10-24 裁定：波特五力是所有公司的必做项，不是选做题）。明确真实市场边界，不进入汇总。",
-      "question_count": 5
-    },
-    {
-      "id": "recovery",
-      "kind": "diagnostics",
-      "name": "低谷与恢复潜力诊断",
-      "path": "questions/diagnostics/recovery.json",
-      "applies_when": "周期下行或低谷、经营暂时困难、修复或衰退性质待辨别时追加；识别值得关注的特征，不调高当前质量分。",
-      "question_count": 4
+      "question_count": 24,
+      "applies_when": "所有上市经营实体；先问24个决策问题，类型模板只替换特定会计与业务口径。"
     },
     {
       "id": "market_expectations",
       "kind": "common_extensions",
       "name": "市场预期、拐点与资金信号",
       "path": "questions/common_extensions/market_expectations.json",
-      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，供吸引力分与决策复核使用）。",
-      "question_count": 4
+      "question_count": 4,
+      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量分母，供吸引力分与决策复核使用）。"
     },
     {
       "id": "moat_archetypes",
       "kind": "common_extensions",
       "name": "复利护城河原型识别与验真",
       "path": "questions/common_extensions/moat_archetypes.json",
-      "applies_when": "所有上市经营实体自动附加（common_extensions，覆盖七大跨行业超级复利原型，不进入24核心质量分母，也不惩罚无此类特征的优秀公司）。仅当公司核心/实质业务真实存在对应商业模式原型时评分，不适用必须返回 not_applicable。",
-      "question_count": 7
+      "question_count": 7,
+      "applies_when": "所有上市经营实体自动附加（common_extensions，覆盖七大跨行业超级复利原型，不进入24核心质量分母，也不惩罚无此类特征的优秀公司）。仅当公司核心/实质业务真实存在对应商业模式原型时评分，不适用必须返回 not_applicable。"
     },
     {
-      "id": "middleman_deep",
-      "kind": "lenses",
-      "name": "深挖·友好中介与代理人推荐定价权",
-      "path": "questions/lenses/middleman_deep.json",
-      "applies_when": "当 ARCH_01（友好中介雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验中介分散度、绑定合规性与溢价留存。",
-      "question_count": 3
+      "id": "bank",
+      "kind": "types",
+      "name": "银行与信贷机构",
+      "path": "questions/types/bank.json",
+      "question_count": 6,
+      "applies_when": "以贷款、存款或有息金融资产负债为主要利润来源；不将客户存款当普通企业债务。"
     },
     {
-      "id": "critical_part_deep",
-      "kind": "lenses",
-      "name": "深挖·复杂系统低成本关键部件",
-      "path": "questions/lenses/critical_part_deep.json",
-      "applies_when": "当 ARCH_02（低占比关键部件雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验BOM占比与失效倍率、主机厂年降压榨及提价兑现。",
-      "question_count": 3
+      "id": "capital_markets",
+      "kind": "types",
+      "name": "券商、资管与交易基础设施",
+      "path": "questions/types/capital_markets.json",
+      "question_count": 6,
+      "applies_when": "按资管费、经纪、交易、自营、交易所或支付清算的真实盈利权重判断。"
     },
     {
-      "id": "razor_blade_deep",
-      "kind": "lenses",
-      "name": "深挖·高值耗材与装机后服务年金",
-      "path": "questions/lenses/razor_blade_deep.json",
-      "applies_when": "当 ARCH_03（高值耗材/售后雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验装机利用率、封闭防副厂壁垒及后端毛利与控费韧性。",
-      "question_count": 3
+      "id": "holding",
+      "kind": "types",
+      "name": "控股集团与多业务公司",
+      "path": "questions/types/holding.json",
+      "question_count": 6,
+      "applies_when": "两个及以上经济实质差异明显的业务，或母公司以持股、投资收益为主。"
     },
     {
-      "id": "network_deep",
-      "kind": "lenses",
-      "name": "深挖·双边与三边网络效应",
-      "path": "questions/lenses/network_deep.json",
-      "applies_when": "当 ARCH_04（网络效应雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验网络拓扑边界、多归属与防跳单及Take-rate与监管天花板。",
-      "question_count": 3
+      "id": "insurer",
+      "kind": "types",
+      "name": "保险公司",
+      "path": "questions/types/insurer.json",
+      "question_count": 6,
+      "applies_when": "寿险、财险、再保险及综合保险；按实质业务分别解释指标。"
     },
     {
-      "id": "scale_shared_deep",
-      "kind": "lenses",
-      "name": "深挖·规模经济共享飞轮",
-      "path": "questions/lenses/scale_shared_deep.json",
-      "applies_when": "当 ARCH_05（规模经济共享雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验结构性成本优势、毛利克制纪律与复购周转飞轮。",
-      "question_count": 3
+      "id": "operating",
+      "kind": "types",
+      "name": "一般经营公司",
+      "path": "questions/types/operating.json",
+      "question_count": 4,
+      "applies_when": "非金融、非地产资产主体、非控股平台，且已有实质商业收入。"
     },
     {
-      "id": "toll_pricing_deep",
-      "kind": "lenses",
-      "name": "深挖·稀缺特许与无痛提价收费站",
-      "path": "questions/lenses/toll_pricing_deep.json",
-      "applies_when": "当 ARCH_06（稀缺特许/心智垄断与无痛提价权雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验提价弹性、通胀资本税与特许权边界。",
-      "question_count": 3
+      "id": "pre_revenue",
+      "kind": "types",
+      "name": "商业化前企业",
+      "path": "questions/types/pre_revenue.json",
+      "question_count": 6,
+      "applies_when": "核心价值依赖尚未规模商业化的研发、许可、资源开发或技术项目。"
     },
     {
-      "id": "workflow_lockin_deep",
-      "kind": "lenses",
-      "name": "深挖·深度工作流嵌入与生态标准锁定",
-      "path": "questions/lenses/workflow_lockin_deep.json",
-      "applies_when": "当 ARCH_07（深度流程嵌入与生态标准雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验迁移成本、存量扩张（NDR）及AI/开源颠覆防御。",
-      "question_count": 3
+      "id": "property_developer",
+      "kind": "types",
+      "name": "房地产开发商",
+      "path": "questions/types/property_developer.json",
+      "question_count": 6,
+      "applies_when": "以土地开发、项目销售、预售交付为主要经济活动。"
+    },
+    {
+      "id": "property_owner",
+      "kind": "types",
+      "name": "REIT与持有型不动产",
+      "path": "questions/types/property_owner.json",
+      "question_count": 6,
+      "applies_when": "主要依靠长期持有物业、资产运营或租金，按当地REIT制度与经济口径判断。"
+    },
+    {
+      "id": "aerospace_defense",
+      "kind": "industries",
+      "name": "国防军工与航空航天",
+      "path": "questions/industries/aerospace_defense.json",
+      "question_count": 4,
+      "applies_when": "军工整机、航发、导弹/雷达/航电系统、卫星航天及民航航空航天核心分系统与大修服务；以型号批产周期、审价定价机制、合同负债与后市场MRO为核心驱动，区别于一般工业装备。"
+    },
+    {
+      "id": "agriculture",
+      "kind": "industries",
+      "name": "农业、养殖与农产品",
+      "path": "questions/industries/agriculture.json",
+      "question_count": 4,
+      "applies_when": "种植、养殖、种业及农业服务；区分商品价格与生物效率。"
+    },
+    {
+      "id": "auto",
+      "kind": "industries",
+      "name": "汽车、零部件与动力电池",
+      "path": "questions/industries/auto.json",
+      "question_count": 4,
+      "applies_when": "整车、关键零件、电池；按实际环节判断，不把销量等同盈利。"
+    },
+    {
+      "id": "construction",
+      "kind": "industries",
+      "name": "建筑、工程与项目承包",
+      "path": "questions/industries/construction.json",
+      "question_count": 4,
+      "applies_when": "以大型合同、施工、工程总包和长期项目结算为主。"
+    },
+    {
+      "id": "consumer",
+      "kind": "industries",
+      "name": "消费品牌、食品饮料与日用品",
+      "path": "questions/industries/consumer.json",
+      "question_count": 4,
+      "applies_when": "以品牌、复购与渠道覆盖驱动的实体消费品。"
+    },
+    {
+      "id": "energy_transition",
+      "kind": "industries",
+      "name": "新能源设备、发电与储能",
+      "path": "questions/industries/energy_transition.json",
+      "question_count": 4,
+      "applies_when": "光伏、风电、储能等；与实际制造或运营行业模板互补，避免重复题。"
+    },
+    {
+      "id": "hardware",
+      "kind": "industries",
+      "name": "硬件、通信设备与消费电子",
+      "path": "questions/industries/hardware.json",
+      "question_count": 4,
+      "applies_when": "终端、网络设备、计算设备与系统集成。"
+    },
+    {
+      "id": "healthcare",
+      "kind": "industries",
+      "name": "制药、生物科技与医疗服务",
+      "path": "questions/industries/healthcare.json",
+      "question_count": 4,
+      "applies_when": "药品、创新疗法、医院及医疗服务；按商业化阶段选择合适证据。"
+    },
+    {
+      "id": "industrial",
+      "kind": "industries",
+      "name": "工业装备与专用设备",
+      "path": "questions/industries/industrial.json",
+      "question_count": 4,
+      "applies_when": "资本品、专用设备、自动化装备、航空航天与国防装备的制造与销售。判定要点：以设备/项目交付与安装基数为商业模式（订单验收、质保、售后升级）；不含流程制造（化工、材料、电池、钢铁等），亦不含半导体专用设备（归属 semiconductors 并标注 equipment 子类型，避免与半导体模块重复）。"
+    },
+    {
+      "id": "internet",
+      "kind": "industries",
+      "name": "互联网平台、电商与数字内容",
+      "path": "questions/industries/internet.json",
+      "question_count": 4,
+      "applies_when": "匹配、广告、交易抽佣、内容订阅或流量分发平台。"
+    },
+    {
+      "id": "leisure_media",
+      "kind": "industries",
+      "name": "文旅、酒店、游戏与媒体娱乐",
+      "path": "questions/industries/leisure_media.json",
+      "question_count": 4,
+      "applies_when": "体验、内容与知识产权变现；区分单款项目与持续服务。"
+    },
+    {
+      "id": "materials",
+      "kind": "industries",
+      "name": "化工、钢铁、建材与纸业",
+      "path": "questions/industries/materials.json",
+      "question_count": 4,
+      "applies_when": "流程工业与大宗材料；用正常化价差和利用率评价。"
+    },
+    {
+      "id": "medtech",
+      "kind": "industries",
+      "name": "医疗器械、诊断与生命科学工具",
+      "path": "questions/industries/medtech.json",
+      "question_count": 4,
+      "applies_when": "设备、耗材、IVD、实验室工具与医疗供应链。"
+    },
+    {
+      "id": "other",
+      "kind": "industries",
+      "name": "未覆盖行业的经营关键点",
+      "path": "questions/industries/other.json",
+      "question_count": 4,
+      "applies_when": "仅当其他行业均不匹配；明确覆盖缺口，不能据此声称已完成行业深评。"
+    },
+    {
+      "id": "professional_services",
+      "kind": "industries",
+      "name": "专业服务、外包与人力服务",
+      "path": "questions/industries/professional_services.json",
+      "question_count": 4,
+      "applies_when": "咨询、检测、工程服务、教育培训及人力交付等。"
+    },
+    {
+      "id": "resources",
+      "kind": "industries",
+      "name": "矿业、油气与资源开采",
+      "path": "questions/industries/resources.json",
+      "question_count": 4,
+      "applies_when": "开采、勘探、上游油气；区分储量、资源量和未开发项目。"
+    },
+    {
+      "id": "retail",
+      "kind": "industries",
+      "name": "零售、餐饮与连锁服务",
+      "path": "questions/industries/retail.json",
+      "question_count": 4,
+      "applies_when": "门店、电商零售和加盟系统；区分自营与加盟经济性。"
+    },
+    {
+      "id": "semiconductors",
+      "kind": "industries",
+      "name": "半导体与电子零部件",
+      "path": "questions/industries/semiconductors.json",
+      "question_count": 4,
+      "applies_when": "设计、制造、封测、设备、材料、电子元件；以实际环节解释指标。"
+    },
+    {
+      "id": "software",
+      "kind": "industries",
+      "name": "软件、SaaS与IT服务",
+      "path": "questions/industries/software.json",
+      "question_count": 4,
+      "applies_when": "按订阅、许可证、实施或人力服务收入占比解释，不能默认都是SaaS。"
+    },
+    {
+      "id": "telecom",
+      "kind": "industries",
+      "name": "电信运营与通信基础设施",
+      "path": "questions/industries/telecom.json",
+      "question_count": 4,
+      "applies_when": "运营商、铁塔、光纤和通信租赁资产。"
+    },
+    {
+      "id": "transport",
+      "kind": "industries",
+      "name": "运输、物流、航运与航空",
+      "path": "questions/industries/transport.json",
+      "question_count": 4,
+      "applies_when": "运力、路线网络和仓配服务；区分运价周期与结构性增长。"
+    },
+    {
+      "id": "utilities",
+      "kind": "industries",
+      "name": "公用事业与受监管基础设施",
+      "path": "questions/industries/utilities.json",
+      "question_count": 4,
+      "applies_when": "电、水、燃气、收费基础设施；竞争发电另按市场敞口解释。"
+    },
+    {
+      "id": "commercialization",
+      "kind": "stages",
+      "name": "初步商业化期",
+      "path": "questions/stages/commercialization.json",
+      "question_count": 4,
+      "applies_when": "已形成初始付费或准入，尚未证明跨客户批次复制。"
+    },
+    {
+      "id": "cyclical",
+      "kind": "stages",
+      "name": "周期经营阶段",
+      "path": "questions/stages/cyclical.json",
+      "question_count": 4,
+      "applies_when": "商品、运价、库存、信贷或资本开支周期主导近年变化；记录当前周期位置但不对位置本身打高低分。"
+    },
+    {
+      "id": "declining",
+      "kind": "stages",
+      "name": "结构性收缩与收获期",
+      "path": "questions/stages/declining.json",
+      "question_count": 4,
+      "applies_when": "核心需求长期下降；不强行要求高速增长，单独评价收缩过程的现金回报。"
+    },
+    {
+      "id": "mature",
+      "kind": "stages",
+      "name": "成熟经营期",
+      "path": "questions/stages/mature.json",
+      "question_count": 4,
+      "applies_when": "核心业务现金与份额相对稳定，增长以更新、提效和分配为主。"
+    },
+    {
+      "id": "scaling",
+      "kind": "stages",
+      "name": "快速扩张期",
+      "path": "questions/stages/scaling.json",
+      "question_count": 4,
+      "applies_when": "产品与需求已有验证，正在显著增加客户、产能或地域。"
+    },
+    {
+      "id": "turnaround",
+      "kind": "stages",
+      "name": "转型与困境修复期",
+      "path": "questions/stages/turnaround.json",
+      "question_count": 4,
+      "applies_when": "经营恶化后依靠产品、成本、债务或治理修复改变结果。"
+    },
+    {
+      "id": "validation",
+      "kind": "stages",
+      "name": "研发与验证期",
+      "path": "questions/stages/validation.json",
+      "question_count": 4,
+      "applies_when": "核心产品尚处技术、临床或工程可行性验证；不因早期身份自动高分。"
+    },
+    {
+      "id": "acquisitive",
+      "kind": "overlays",
+      "name": "并购驱动增长",
+      "path": "questions/overlays/acquisitive.json",
+      "question_count": 3,
+      "applies_when": "并购是主要增长与资本用途之一。"
+    },
+    {
+      "id": "concentrated",
+      "kind": "overlays",
+      "name": "客户、供应或产品集中",
+      "path": "questions/overlays/concentrated.json",
+      "question_count": 3,
+      "applies_when": "单一客户、供应商、产品或产地对存续或利润有重大影响。"
+    },
+    {
+      "id": "controlled",
+      "kind": "overlays",
+      "name": "控股股东、国资或家族主导",
+      "path": "questions/overlays/controlled.json",
+      "question_count": 3,
+      "applies_when": "存在实质控制人；所有权身份本身不构成加分或扣分。"
+    },
+    {
+      "id": "cross_border",
+      "kind": "overlays",
+      "name": "跨境经营、全球出海与汇率关税敞口",
+      "path": "questions/overlays/cross_border.json",
+      "question_count": 3,
+      "applies_when": "跨境经营、海外扩张、关键供应或收入与成本币种显著错配（v4.0.0 已合并原出海扩张专题透镜）。"
+    },
+    {
+      "id": "distressed",
+      "kind": "overlays",
+      "name": "财务困境与持续经营压力",
+      "path": "questions/overlays/distressed.json",
+      "question_count": 3,
+      "applies_when": "违约、重大契约压力、重整、持续经营疑虑或融资中断。"
+    },
+    {
+      "id": "listing_structure",
+      "kind": "overlays",
+      "name": "ADR、VIE与特殊股权结构",
+      "path": "questions/overlays/listing_structure.json",
+      "question_count": 3,
+      "applies_when": "存托凭证、协议控制、双重股权或跨地挂牌导致权利与经济利益分离。"
+    },
+    {
+      "id": "recent_listing",
+      "kind": "overlays",
+      "name": "新上市、分拆与短历史",
+      "path": "questions/overlays/recent_listing.json",
+      "question_count": 3,
+      "applies_when": "可比公开经营历史较短或最近发生重大分拆与重组。"
+    },
+    {
+      "id": "subsidized",
+      "kind": "overlays",
+      "name": "补贴、政府订单或许可依赖",
+      "path": "questions/overlays/subsidized.json",
+      "question_count": 3,
+      "applies_when": "财政补贴、税收优惠、政府付款或特许许可决定主要经济性。"
+    },
+    {
+      "id": "dupont",
+      "kind": "diagnostics",
+      "name": "杜邦回报来源诊断",
+      "path": "questions/diagnostics/dupont.json",
+      "question_count": 7,
+      "applies_when": "对所有公司适用（所有者 2026-10-24 裁定：杜邦分析是所有公司的必做项，不是选做题）。仅在因子具经济含义时评分，不进入汇总。"
+    },
+    {
+      "id": "porter",
+      "kind": "diagnostics",
+      "name": "五力与利润池诊断",
+      "path": "questions/diagnostics/porter.json",
+      "question_count": 5,
+      "applies_when": "对所有公司适用（所有者 2026-10-24 裁定：波特五力是所有公司的必做项，不是选做题）。明确真实市场边界，不进入汇总。"
+    },
+    {
+      "id": "recovery",
+      "kind": "diagnostics",
+      "name": "低谷与恢复潜力诊断",
+      "path": "questions/diagnostics/recovery.json",
+      "question_count": 4,
+      "applies_when": "历史低谷与恢复诊断模块（v4.0.0 起退役，自动路由由 cycle_clearing_deep 与 turnaround_viability_deep 替代；保留定义以兼容历史 v3.x 观测可读）。"
     },
     {
       "id": "accounting_redflags_deep",
       "kind": "lenses",
       "name": "排雷·财务粉饰与会计红旗深查",
       "path": "questions/lenses/accounting_redflags_deep.json",
-      "applies_when": "当会计可信度构念 IQS_12（或其类型替换题如 BANK_04/INSURER_04/PROPERTY_DEVELOPER_04/HOLDING_05）评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，逐项排查财务造假与利润虚增红旗。",
-      "question_count": 3
-    },
-    {
-      "id": "governance_redflags_deep",
-      "kind": "lenses",
-      "name": "排雷·治理缺陷与利益输送深查",
-      "path": "questions/lenses/governance_redflags_deep.json",
-      "applies_when": "当公司治理与小股东保护构念 IQS_13 评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，深度排查关联利益输送、控制人质押传导与资本运作侵占。",
-      "question_count": 3
-    },
-    {
-      "id": "solvency_stress_deep",
-      "kind": "lenses",
-      "name": "排雷·偿债压力与破产重整深查",
-      "path": "questions/lenses/solvency_stress_deep.json",
-      "applies_when": "当两年刚性兑付构念 IQS_16（或其类型替换题如 BANK_01/INSURER_01/CAPITAL_MARKETS_02/PROPERTY_OWNER_02/PROPERTY_DEVELOPER_01/HOLDING_01/PRE_REVENUE_01）评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，深度测算债务到期墙、违约触发线与普通股剩余价值。",
-      "question_count": 3
-    },
-    {
-      "id": "global_expansion_deep",
-      "kind": "lenses",
-      "name": "专题·优势企业出海与全球化扩张",
-      "path": "questions/lenses/global_expansion_deep.json",
-      "applies_when": "当公司存在跨境经营（cross_border 叠加）或由研究者手动启用时，深度辨别“高毛利真出海成长”与“被迫内卷低价倾销出海”。",
-      "question_count": 3
-    },
-    {
-      "id": "shareholder_yield_asset_deep",
-      "kind": "lenses",
-      "name": "深挖·隐蔽资产折价与高股东回报释放",
-      "path": "questions/lenses/shareholder_yield_asset_deep.json",
-      "applies_when": "当估值安全边际构念 IQS_22（或其类型替换题如 BANK_06/INSURER_06/CAPITAL_MARKETS_06/PROPERTY_OWNER_06/PROPERTY_DEVELOPER_06/HOLDING_06/PRE_REVENUE_06）评分≥7分，或资本配置与股东回报构念 IQS_14（含 HOLDING_04）评分≥8分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验隐蔽资产安全垫、FCF覆盖与净缩股、资本分配纪律、中周期盈利抗竞争侵蚀以及未来3–5年CapEx可控度与税后实得股东总回报。",
-      "question_count": 5
-    },
-    {
-      "id": "semi_equip_mat_deep",
-      "kind": "lenses",
-      "name": "深挖·半导体设备与关键材料",
-      "path": "questions/lenses/semi_equip_mat_deep.json",
-      "applies_when": "当行业为 semiconductors 且子类型为 equipment 或 materials 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验产线认证壁垒、装机腔室耗材年金与国产替代/全球份额含金量。",
-      "question_count": 3
-    },
-    {
-      "id": "semi_foundry_osat_deep",
-      "kind": "lenses",
-      "name": "深挖·晶圆代工与封装测试重资产制造",
-      "path": "questions/lenses/semi_foundry_osat_deep.json",
-      "applies_when": "当行业为 semiconductors 且子类型为 foundry 或 osat 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验制程/先进封装良率壁垒、稼动率与折旧剪刀差及逆周期Capex全周期ROIC。",
-      "question_count": 3
-    },
-    {
-      "id": "pharma_biotech_deep",
-      "kind": "lenses",
-      "name": "深挖·创新药与生物科技管线经济性",
-      "path": "questions/lenses/pharma_biotech_deep.json",
-      "applies_when": "当行业为 healthcare 且子类型为 drug_developer 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验核心管线头对头临床优势与PoS、专利悬崖与支付准入及BD出海与研发转化率。",
-      "question_count": 3
-    },
-    {
-      "id": "healthcare_services_cxo_deep",
-      "kind": "lenses",
-      "name": "深挖·医疗服务连锁与医药研发外包（CXO）",
-      "path": "questions/lenses/healthcare_services_cxo_deep.json",
-      "applies_when": "当行业为 healthcare 且子类型为 hospital 或 research_services 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验单院/单产能爬坡与医保控费免疫度、在手订单漏斗及核心人才与合规尾部风险。",
-      "question_count": 3
-    },
-    {
-      "id": "premium_baijiu_luxury_deep",
-      "kind": "lenses",
-      "name": "深挖·高端白酒与奢侈品批价、库存与品牌势能",
-      "path": "questions/lenses/premium_baijiu_luxury_deep.json",
-      "applies_when": "当行业为 consumer 且子类型为 baijiu_luxury 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验批价倒挂与社会渠道库存、稀缺社交货币壁垒及提价后的终端真实动销承接。",
-      "question_count": 3
-    },
-    {
-      "id": "exchange_data_infra_deep",
-      "kind": "lenses",
-      "name": "深挖·交易所、清算与金融数据基础设施",
-      "path": "questions/lenses/exchange_data_infra_deep.json",
-      "applies_when": "当公司类型为 capital_markets 且子类型为 exchange_clearing 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验交易流动性与清算自然垄断、指数数据订阅定价权及非交易量周期的经常性收入韧性。",
-      "question_count": 3
-    },
-    {
-      "id": "cycle_clearing_deep",
-      "kind": "lenses",
-      "name": "深挖·周期底部供给侧出清、反颠覆与寒冬久期",
-      "path": "questions/lenses/cycle_clearing_deep.json",
-      "applies_when": "当公司处于周期经营阶段（cyclical / cycle_sensitive）时由声明式模块触发器自动追加，或由研究者手动启用，深度鉴别“可逆周期底部”与“行业结构性颠覆（胶卷/功能机陷阱）”及“僵尸产能多年磨底”。",
-      "question_count": 3
-    },
-    {
-      "id": "turnaround_viability_deep",
-      "kind": "lenses",
-      "name": "深挖·困境反转真伪、反颠覆与老股东留存",
-      "path": "questions/lenses/turnaround_viability_deep.json",
-      "applies_when": "当公司处于困境修复期（turnaround）、结构性收缩期（declining）或触发财务困境叠加（distressed）时由声明式触发器自动追加，或由研究者手动启用，深度鉴别“真困境反转”与“行业颠覆接飞刀”及“企业活着老股东归零”。",
-      "question_count": 3
-    },
-    {
-      "id": "aidd_discovery_platform_deep",
-      "kind": "lenses",
-      "name": "深挖·AI制药干湿闭环、临床硬验证与卡脖子高成长估值",
-      "path": "questions/lenses/aidd_discovery_platform_deep.json",
-      "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证、路线反绕开与竞品胜出能力，以及未来 5 年高营收增速与增速匹配估值（PEG/PSG）。",
-      "question_count": 5
-    },
-    {
-      "id": "aidd_enablers_manufacturing_deep",
-      "kind": "lenses",
-      "name": "深挖·AIDD 卖水人：不可绕开卡脖子咽喉、高成长与估值匹配",
-      "path": "questions/lenses/aidd_enablers_manufacturing_deep.json",
-      "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数 vs FTE 通缩、物理/法规咽喉卡位、路线无关反绕开与竞品胜出能力，以及未来 5 年高营收增速与 PEG/PSG 估值匹配度。",
-      "question_count": 5
-    },
-    {
-      "id": "ai_software_moat_deep",
-      "kind": "lenses",
-      "name": "深挖·AI时代企业软件：铁轨卡位、去席位定价与反Agent绕开",
-      "path": "questions/lenses/ai_software_moat_deep.json",
-      "applies_when": "当公司属于企业级软件、SaaS、网络安全、数据/云底座或垂直 AI 应用（software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或由研究者手动启用）时追加，按高盛/大摩 AI 软件框架深度核验 System of Record/底层铁轨卡位 vs 被动数据仓库、去席位化转用量/成果计费、安全税与强敌胜出壁垒、AI 真实付费 ARR 与推理成本毛利影响，以及扣 SBC 后真 FCF 与 PEG/PSG 估值匹配。",
-      "question_count": 5
+      "question_count": 3,
+      "applies_when": "当会计可信度构念 IQS_12（或其类型替换题如 BANK_04/INSURER_04/PROPERTY_DEVELOPER_04/HOLDING_05）评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，逐项排查财务造假与利润虚增红旗。"
     },
     {
       "id": "ai_knowledge_intermediary_deep",
       "kind": "lenses",
       "name": "深挖·AI时代知识服务与中介平台：法定信任、独家真值与反去中介化",
       "path": "questions/lenses/ai_knowledge_intermediary_deep.json",
-      "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。",
-      "question_count": 5
+      "question_count": 5,
+      "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。"
+    },
+    {
+      "id": "ai_software_moat_deep",
+      "kind": "lenses",
+      "name": "深挖·AI时代企业软件：铁轨卡位、去席位定价与反Agent绕开",
+      "path": "questions/lenses/ai_software_moat_deep.json",
+      "question_count": 5,
+      "applies_when": "当公司属于企业级软件、SaaS、网络安全、数据/云底座或垂直 AI 应用（software.enterprise_saas、software.cyber_data_rails 或 software.vertical_ai_app 子类型触发，或由研究者手动启用）时追加，按高盛/大摩 AI 软件框架深度核验 System of Record/底层铁轨卡位 vs 被动数据仓库、去席位化转用量/成果计费、安全税与强敌胜出壁垒、AI 真实付费 ARR 与推理成本毛利影响，以及扣 SBC 后真 FCF 与 PEG/PSG 估值匹配。"
+    },
+    {
+      "id": "aidd_discovery_platform_deep",
+      "kind": "lenses",
+      "name": "深挖·AI制药干湿闭环、临床硬验证与卡脖子高成长估值",
+      "path": "questions/lenses/aidd_discovery_platform_deep.json",
+      "question_count": 5,
+      "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证、路线反绕开与竞品胜出能力，以及未来 5 年高营收增速与增速匹配估值（PEG/PSG）。"
+    },
+    {
+      "id": "aidd_enablers_manufacturing_deep",
+      "kind": "lenses",
+      "name": "深挖·AIDD 卖水人：不可绕开卡脖子咽喉、高成长与估值匹配",
+      "path": "questions/lenses/aidd_enablers_manufacturing_deep.json",
+      "question_count": 5,
+      "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数 vs FTE 通缩、物理/法规咽喉卡位、路线无关反绕开与竞品胜出能力，以及未来 5 年高营收增速与 PEG/PSG 估值匹配度。"
+    },
+    {
+      "id": "bank_differentiation_deep",
+      "kind": "lenses",
+      "name": "深挖·银行负债优势、隐性资产质量与内生资本分红",
+      "path": "questions/lenses/bank_differentiation_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司类型为 bank（子类型 retail_wealth 或 regional_corporate）时自动触发，或由研究者手动启用；深度穿透低息存款与财富中收护城河、关注/逾期/城投地产隐性不良及CET1内生分红能力。"
     },
     {
       "id": "buy_side_inversion_catalyst_deep",
       "kind": "lenses",
       "name": "深挖·买方逆向追问、催化剂量化与组合权重定位",
       "path": "questions/lenses/buy_side_inversion_catalyst_deep.json",
-      "applies_when": "面向已通过一轮快筛进入核心/次选备选池的高优候选公司，由研究者或投委会（IC）在二轮精筛阶段显式启用；通过芒格“反过来想”量化政治/地缘/合规/人才/IP与分红削减左尾情景（概率×跌幅），同步量化正向催化剂（概率×涨幅），计算期望回报、下行半方差、赔率不对称比与组合风险预算定位，杜绝名单膨胀与低息高分错配。",
-      "question_count": 5
+      "question_count": 5,
+      "applies_when": "面向已通过一轮快筛进入核心/次选备选池的高优候选公司，由研究者或投委会（IC）在二轮精筛阶段显式启用；通过芒格“反过来想”量化政治/地缘/合规/人才/IP与分红削减左尾情景（概率×跌幅），同步量化正向催化剂（概率×涨幅），计算期望回报、下行半方差、赔率不对称比与组合风险预算定位，杜绝名单膨胀与低息高分错配。"
+    },
+    {
+      "id": "chain_retail_fnb_deep",
+      "kind": "lenses",
+      "name": "深挖·连锁零售与餐饮单店经济与加盟健康度",
+      "path": "questions/lenses/chain_retail_fnb_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 retail（子类型 chain_fnb）或 consumer（子类型 chain_retail_fnb）时自动触发，或由研究者手动启用；深度核验同店销售SSSG与单店回收期、加盟商盈亏与供应链管控及跨区复制天花板。"
+    },
+    {
+      "id": "critical_part_deep",
+      "kind": "lenses",
+      "name": "深挖·复杂系统低成本关键部件",
+      "path": "questions/lenses/critical_part_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_02（低占比关键部件雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验BOM占比与失效倍率、主机厂年降压榨及提价兑现。"
+    },
+    {
+      "id": "cycle_clearing_deep",
+      "kind": "lenses",
+      "name": "深挖·周期底部供给侧出清、反颠覆与寒冬久期",
+      "path": "questions/lenses/cycle_clearing_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司处于周期经营阶段（cyclical / cycle_sensitive）时由声明式模块触发器自动追加，或由研究者手动启用，深度鉴别“可逆周期底部”与“行业结构性颠覆（胶卷/功能机陷阱）”及“僵尸产能多年磨底”。"
+    },
+    {
+      "id": "exchange_data_infra_deep",
+      "kind": "lenses",
+      "name": "深挖·交易所、清算与金融数据基础设施",
+      "path": "questions/lenses/exchange_data_infra_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司类型为 capital_markets 且子类型为 exchange_clearing 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验交易流动性与清算自然垄断、指数数据订阅定价权及非交易量周期的经常性收入韧性。"
+    },
+    {
+      "id": "global_expansion_deep",
+      "kind": "lenses",
+      "name": "专题·优势企业出海与全球化扩张",
+      "path": "questions/lenses/global_expansion_deep.json",
+      "question_count": 3,
+      "applies_when": "优势企业出海专题透镜（v4.0.0 起已合并入 overlays/cross_border 4.0.0，避免跨境公司重复提问；保留定义以兼容历史 v3.x 观测可读）。"
+    },
+    {
+      "id": "governance_redflags_deep",
+      "kind": "lenses",
+      "name": "排雷·治理缺陷与利益输送深查",
+      "path": "questions/lenses/governance_redflags_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司治理与小股东保护构念 IQS_13 评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，深度排查关联利益输送、控制人质押传导与资本运作侵占。"
+    },
+    {
+      "id": "healthcare_services_cxo_deep",
+      "kind": "lenses",
+      "name": "深挖·医疗服务连锁与医药研发外包（CXO）",
+      "path": "questions/lenses/healthcare_services_cxo_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 healthcare 且子类型为 hospital 或 research_services 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验单院/单产能爬坡与医保控费免疫度、在手订单漏斗及核心人才与合规尾部风险。"
+    },
+    {
+      "id": "middleman_deep",
+      "kind": "lenses",
+      "name": "深挖·友好中介与代理人推荐定价权",
+      "path": "questions/lenses/middleman_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_01（友好中介雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验中介分散度、绑定合规性与溢价留存。"
+    },
+    {
+      "id": "network_deep",
+      "kind": "lenses",
+      "name": "深挖·双边与三边网络效应",
+      "path": "questions/lenses/network_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_04（网络效应雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验网络拓扑边界、多归属与防跳单及Take-rate与监管天花板。"
+    },
+    {
+      "id": "pharma_biotech_deep",
+      "kind": "lenses",
+      "name": "深挖·创新药与生物科技管线经济性",
+      "path": "questions/lenses/pharma_biotech_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 healthcare 且子类型为 drug_developer 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验核心管线头对头临床优势与PoS、专利悬崖与支付准入及BD出海与研发转化率。"
+    },
+    {
+      "id": "power_grid_ai_infra_deep",
+      "kind": "lenses",
+      "name": "深挖·电力电网与AI数据中心供电/散热基建",
+      "path": "questions/lenses/power_grid_ai_infra_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 industrial 或 energy_transition（子类型 power_grid_ai_infra）时自动触发，或由研究者手动启用；深度核验特高压/变压器/液冷/柴发认证产能咽喉、订单交期溢价与CapEx周期回落风险。"
+    },
+    {
+      "id": "premium_baijiu_luxury_deep",
+      "kind": "lenses",
+      "name": "深挖·高端白酒与奢侈品批价、库存与品牌势能",
+      "path": "questions/lenses/premium_baijiu_luxury_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 consumer 且子类型为 baijiu_luxury 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验批价倒挂与社会渠道库存、稀缺社交货币壁垒及提价后的终端真实动销承接。"
+    },
+    {
+      "id": "razor_blade_deep",
+      "kind": "lenses",
+      "name": "深挖·高值耗材与装机后服务年金",
+      "path": "questions/lenses/razor_blade_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_03（高值耗材/售后雷达）已评分且≥5分时由后台按需自动追加，或由研究者手动启用，深度核验装机利用率、封闭防副厂壁垒及后端毛利与控费韧性。"
+    },
+    {
+      "id": "scale_shared_deep",
+      "kind": "lenses",
+      "name": "深挖·规模经济共享飞轮",
+      "path": "questions/lenses/scale_shared_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_05（规模经济共享雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验结构性成本优势、毛利克制纪律与复购周转飞轮。"
+    },
+    {
+      "id": "semi_equip_mat_deep",
+      "kind": "lenses",
+      "name": "深挖·半导体设备与关键材料",
+      "path": "questions/lenses/semi_equip_mat_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 semiconductors 且子类型为 equipment 或 materials 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验产线认证壁垒、装机腔室耗材年金与国产替代/全球份额含金量。"
+    },
+    {
+      "id": "semi_foundry_osat_deep",
+      "kind": "lenses",
+      "name": "深挖·晶圆代工与封装测试重资产制造",
+      "path": "questions/lenses/semi_foundry_osat_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 semiconductors 且子类型为 foundry 或 osat 时由声明式子类型触发器自动追加，或由研究者手动启用，深度核验制程/先进封装良率壁垒、稼动率与折旧剪刀差及逆周期Capex全周期ROIC。"
+    },
+    {
+      "id": "shareholder_yield_asset_deep",
+      "kind": "lenses",
+      "name": "深挖·隐蔽资产折价与高股东回报释放",
+      "path": "questions/lenses/shareholder_yield_asset_deep.json",
+      "question_count": 5,
+      "applies_when": "当估值安全边际构念 IQS_22（或其类型替换题如 BANK_06/INSURER_06/CAPITAL_MARKETS_06/PROPERTY_OWNER_06/PROPERTY_DEVELOPER_06/HOLDING_06/PRE_REVENUE_06）评分≥7分，或资本配置与股东回报构念 IQS_14（含 HOLDING_04）评分≥8分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验隐蔽资产安全垫、FCF覆盖与净缩股、资本分配纪律、中周期盈利抗竞争侵蚀以及未来3–5年CapEx可控度与税后实得股东总回报。"
+    },
+    {
+      "id": "solvency_stress_deep",
+      "kind": "lenses",
+      "name": "排雷·偿债压力与破产重整深查",
+      "path": "questions/lenses/solvency_stress_deep.json",
+      "question_count": 3,
+      "applies_when": "当两年刚性兑付构念 IQS_16（或其类型替换题如 BANK_01/INSURER_01/CAPITAL_MARKETS_02/PROPERTY_OWNER_02/PROPERTY_DEVELOPER_01/HOLDING_01/PRE_REVENUE_01）评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，深度测算债务到期墙、违约触发线与普通股剩余价值。"
+    },
+    {
+      "id": "specialty_materials_deep",
+      "kind": "lenses",
+      "name": "深挖·特种配方材料壁垒、价差传导与反扩产周期",
+      "path": "questions/lenses/specialty_materials_deep.json",
+      "question_count": 3,
+      "applies_when": "当行业为 materials（子类型 specialty_formulation 或 bulk_commodity）时自动触发，或由研究者手动启用；深度鉴别配方认证壁垒vs纯大宗套利、原料剧烈波动下的单吨价差韧性及面对中国扩产的工艺代差。"
+    },
+    {
+      "id": "toll_pricing_deep",
+      "kind": "lenses",
+      "name": "深挖·稀缺特许与无痛提价收费站",
+      "path": "questions/lenses/toll_pricing_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_06（稀缺特许/心智垄断与无痛提价权雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验提价弹性、通胀资本税与特许权边界。"
+    },
+    {
+      "id": "turnaround_viability_deep",
+      "kind": "lenses",
+      "name": "深挖·困境反转真伪、反颠覆与老股东留存",
+      "path": "questions/lenses/turnaround_viability_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司处于困境修复期（turnaround）、结构性收缩期（declining）或触发财务困境叠加（distressed）时由声明式触发器自动追加，或由研究者手动启用，深度鉴别“真困境反转”与“行业颠覆接飞刀”及“企业活着老股东归零”。"
+    },
+    {
+      "id": "workflow_lockin_deep",
+      "kind": "lenses",
+      "name": "深挖·深度工作流嵌入与生态标准锁定",
+      "path": "questions/lenses/workflow_lockin_deep.json",
+      "question_count": 3,
+      "applies_when": "当 ARCH_07（深度流程嵌入与生态标准雷达）已评分且≥5分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验迁移成本、存量扩张（NDR）及AI/开源颠覆防御。"
     }
   ]
 }

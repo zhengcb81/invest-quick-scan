@@ -1,0 +1,168 @@
+{
+  "version": "2.0.0",
+  "module_id": "aidd_enablers_manufacturing_deep",
+  "kind": "lenses",
+  "name": "深挖·AIDD 卖水人：不可绕开卡脖子咽喉、高成长与估值匹配",
+  "applies_when": "当公司属于 AIDD 产业链上下游“卖水人”环节——生命科学仪器与自动化湿实验室、药物递送/制剂/色谱填料与高值试剂辅材、或 AI 赋能 CXO/CDMO 与智能制药装备（medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或由研究者手动启用）时追加，深度鉴别 AI 需求乘数 vs FTE 通缩、物理/法规咽喉卡位、路线无关反绕开与竞品胜出能力，以及未来 5 年高营收增速与 PEG/PSG 估值匹配度。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "medtech.life_science_tools、materials.bio_consumables_excipients、healthcare.aidd_cdmo_cro 或 industrial.pharma_automation 子类型触发，或研究者显式启用 AIDD 卖水人深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.8.0",
+  "questions": [
+    {
+      "id": "AIDDENAB_01_V4",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI将前端筛选通量放大5–10倍后，公司是迎来物理耗材/仪器/复杂工艺用量爆发，还是遭FTE通缩？",
+      "evidence": [
+        "高壁垒自动化仪器/专有耗材/复杂模态占比",
+        "手工FTE/动物实验/通用塑料敞口",
+        "近3年ASP与毛利率趋势"
+      ],
+      "anchors": {
+        "1": "高度暴露于低壁垒手工FTE、常规动物实验或通用耗材，AI提效直接压低需求与单价",
+        "5": "既有AI扩容的高值环节，也夹杂同质化低壁垒业务，处于结构对冲切换期",
+        "10": "精准卡位AI大爆发后的物理用量乘数环节(自动化湿实验/质谱/填料/ADC多肽CDMO)"
+      },
+      "metric_id": "score.aiddenab_01_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDENAB_01"
+    },
+    {
+      "id": "AIDDENAB_02_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "产品/产能是否嵌入临床III期与商业化DMF注册工艺，形成极高重审成本的物理法规咽喉？",
+      "evidence": [
+        "FDA/EMA/NMPA DMF关联审评绑定",
+        "cGMP零缺陷合规与纯度良率代差",
+        "头部MNC一供认证地位"
+      ],
+      "anchors": {
+        "1": "无注册绑定壁垒、工艺门槛低，客户可随时低成本比价切换供应商",
+        "5": "具细分认可或cGMP资质，但多处早期研发或二供位置，商业化锁定待建立",
+        "10": "深度嵌入主流药企III期与商业化注册工艺，BOM占比低而重审代价极高，几乎不可替代"
+      },
+      "metric_id": "score.aiddenab_02_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDENAB_02"
+    },
+    {
+      "id": "AIDDENAB_03_V4",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "经常性耗材/商业化订单占比与MNC在手Backlog能否穿越Biotech寒冬，地缘脱钩敞口是否可控？",
+      "evidence": [
+        "经常性试剂/耗材/商业化CDMO收入占比",
+        "MNC在手Backlog增速",
+        "生物安全法案/关税与海外产能护盾"
+      ],
+      "anchors": {
+        "1": "依赖一次性设备或早期Biotech融资，订单毛利断崖且叠加严重地缘制裁冲击",
+        "5": "具一定耗材或MNC订单底盘，但仍受下游CapEx周期、折旧或地缘不确定性压制",
+        "10": "高频耗材/商业化占比超60%，MNC订单穿越寒冬增长且具全球本土化产能护盾"
+      },
+      "metric_id": "score.aiddenab_03_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDENAB_03"
+    },
+    {
+      "id": "AIDDENAB_04_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "无论药物范式转向小分子/多肽/ADC/核酸或去动物化，公司卖铲子环节能否做到路线无关反绕开？",
+      "evidence": [
+        "跨药物模态通用覆盖度",
+        "面对NAMs去动物化/路线切换的韧性",
+        "同行扩产涌入下的份额与ASP守成"
+      ],
+      "anchors": {
+        "1": "强绑定单一老旧路线易被新进展绕开，且同行涌入即陷价格战失守份额",
+        "5": "具细分门槛但依赖单一模态或面临低价竞争，尚未形成跨模态不可绕开壁垒",
+        "10": "类似算力链台积电/HBM：跨模态通用且物理法规绝对不可绕开，强敌涌入仍赢家通吃"
+      },
+      "metric_id": "score.aiddenab_04_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDENAB_04"
+    },
+    {
+      "id": "AIDDENAB_05_V4",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI是否将该卡脖子环节推向供给紧缺/扩产周期长的未来5年15%+高速成长，且底层毛利过硬？",
+      "evidence": [
+        "产能利用率、2–4年扩产壁垒与Backlog增速",
+        "未来5年营收CAGR",
+        "底层毛利率与正常化FCF潜力"
+      ],
+      "anchors": {
+        "1": "行业成熟或供给过剩致未来5年增速<8%，或扩产重资产拖垮底层现金流",
+        "5": "卡位优秀但仅6%–10%稳态慢增长，缺乏供给紧缺驱动的量价齐升弹性",
+        "10": "正处AI引爆的供给紧缺高增主升浪(5年CAGR≥15%–25%)，底层高毛利强现金流扎实"
+      },
+      "metric_id": "score.aiddenab_05_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDENAB_05"
+    }
+  ],
+  "retired_question_ids": [
+    "AIDDENAB_01",
+    "AIDDENAB_02",
+    "AIDDENAB_03",
+    "AIDDENAB_04",
+    "AIDDENAB_05"
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "AIDD卖水人/咽喉",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AIDDENAB_01_V4",
+        "AIDDENAB_04_V4"
+      ],
+      "question_threshold": 3.0,
+      "reason": "AIDD卖水人遭FTE通缩或路线绕开风险"
+    },
+    "supersedes_lenses": [
+      "razor_blade_deep"
+    ],
+    "scoring_context": "AIDD卖水人深挖透镜（v4.0原子化，覆盖razor_blade_deep）：聚焦AI需求乘数vs FTE通缩、物理法规咽喉、订单地缘韧性、跨模态反绕开及供给紧缺高增速。",
+    "triggers": {
+      "subtypes": [
+        "healthcare.aidd_cdmo_cro",
+        "medtech.life_science_tools",
+        "materials.bio_consumables_excipients",
+        "industrial.pharma_automation"
+      ]
+    }
+  }
+}

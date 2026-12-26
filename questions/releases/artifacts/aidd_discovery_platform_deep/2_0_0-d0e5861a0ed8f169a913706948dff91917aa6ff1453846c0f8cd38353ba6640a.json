@@ -1,0 +1,166 @@
+{
+  "version": "2.0.0",
+  "module_id": "aidd_discovery_platform_deep",
+  "kind": "lenses",
+  "name": "深挖·AI制药干湿闭环、临床硬验证与卡脖子高成长估值",
+  "applies_when": "当公司属于 AI 原生制药/药物递送、计算生物 AI 平台或深度 AI 赋能生物医药研发（healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或由研究者手动启用）时追加，深度核验干湿闭环专有数据壁垒、临床 II/III 期与 MNC 真首付验证、路线反绕开与竞品胜出能力，以及未来 5 年高营收增速与增速匹配估值（PEG/PSG）。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "healthcare.aidd_biotech 或 software.bio_ai_platform 子类型触发，或研究者显式启用 AI 制药与生物计算平台深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.8.0",
+  "questions": [
+    {
+      "id": "AIDDDISC_01_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "随着开源生物模型商品化，公司是否拥有不可复制的自动化湿实验与专有人类多组学因果数据闭环？",
+      "evidence": [
+        "自有自动化湿实验与负样本数据规模",
+        "模型预测到湿实验闭环命中率提升",
+        "开源普及后定价权变化"
+      ],
+      "anchors": {
+        "1": "本质为公开数据加开源算法套壳，缺乏专有湿实验与因果生物学数据闭环",
+        "5": "具一定计算平台或合作湿实验，但数据飞轮尚未证明显著优于MNC内部或开源方案",
+        "10": "构建极难复制的专有人类多组学/自动化干湿闭环或行业标准物理引擎，开源反放大优势"
+      },
+      "metric_id": "score.aidddisc_01_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDDISC_01"
+    },
+    {
+      "id": "AIDDDISC_02_V4",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI管线是否已产出人体临床II/III期硬终点数据，或获头部MNC高额不可退还首付款兑现？",
+      "evidence": [
+        "临床II/III期随机对照硬终点数据",
+        "MNC不可退还现金首付占总包比例",
+        "首批项目续签或退货记录"
+      ],
+      "anchors": {
+        "1": "全靠PPT与低首付Biobucks框架讲故事，核心AI管线临床折戟或遭MNC退货",
+        "5": "部分管线入临床I/II期或获小额首付/订阅，但II/III期硬终点与大额兑现待验",
+        "10": "已用确凿临床II/III期硬数据、头部MNC高额真首付或顶级药企高频刚需续约验证"
+      },
+      "metric_id": "score.aidddisc_02_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDDISC_02"
+    },
+    {
+      "id": "AIDDDISC_03_V4",
+      "dimension": "financial",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "经常性软件/授权/药品收入能否支撑高昂湿实验与临床烧钱，现金跑道与抗摊薄纪律如何？",
+      "evidence": [
+        "经常性高毛利收入占比",
+        "净现金相对年度净烧钱的跑道月数",
+        "近3年折价增发摊薄幅度"
+      ],
+      "anchors": {
+        "1": "商业化微薄且巨额烧钱，现金跑道紧张并反复折价增发摊薄老股东",
+        "5": "商业化初具雏形且跑道超24个月，但单位经济转正仍高度依赖未来重磅兑现",
+        "10": "内生造血或高续费商业化收入强劲，现金极其充沛且几乎无低价摊薄压力"
+      },
+      "metric_id": "score.aidddisc_03_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDDISC_03"
+    },
+    {
+      "id": "AIDDDISC_04_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "面对开源模型迭代、科技巨头入局与MNC自研团队正面竞争，核心平台或管线能否防止被绕开？",
+      "evidence": [
+        "替代模态/开源迭代下的反绕开韧性",
+        "面对巨头与MNC自研的份额/续费记录",
+        "数据与法规审评复制周期"
+      ],
+      "anchors": {
+        "1": "极易被开源生物模型、MNC自研或新药物路线绕开，强敌进场即失定价权",
+        "5": "细分领域具先发特色，但面临巨头跨界或同类靶点激烈内卷，胜出确定性不足",
+        "10": "手握不可绕开的行业标准级数据/临床/递送壁垒，强敌重金涌入仍能持续胜出"
+      },
+      "metric_id": "score.aidddisc_04_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDDISC_04"
+    },
+    {
+      "id": "AIDDDISC_05_V4",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "剔除概念炒作后，未来5年是否具备15%+高确定性营收成长通道及高毛利长期造血底层模型？",
+      "evidence": [
+        "已验证商业化/高续费ACV/核心管线5年CAGR",
+        "底层毛利率与增量经营杠杆",
+        "研发投入期vs单位经济破产鉴别"
+      ],
+      "anchors": {
+        "1": "未来5年营收成长乏力(<8%)或纯靠故事无实质商业化路径，底层毛利薄弱",
+        "5": "具备中等成长潜力，但高增速兑现仍高度依赖单一临床节点或外部融资",
+        "10": "未来5年具15%–30%+高确定性营收增长，且高毛利与稳态FCF造血模型已验证"
+      },
+      "metric_id": "score.aidddisc_05_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIDDDISC_05"
+    }
+  ],
+  "retired_question_ids": [
+    "AIDDDISC_01",
+    "AIDDDISC_02",
+    "AIDDDISC_03",
+    "AIDDDISC_04",
+    "AIDDDISC_05"
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "AI制药干湿闭环",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AIDDDISC_01_V4",
+        "AIDDDISC_04_V4"
+      ],
+      "question_threshold": 3.0,
+      "reason": "AI制药开源套壳或技术路线可绕开风险"
+    },
+    "supersedes_lenses": [
+      "pharma_biotech_deep"
+    ],
+    "scoring_context": "AI制药平台深挖透镜（v4.0原子化，覆盖pharma_biotech_deep）：聚焦干湿闭环数据、临床II/III期与真首付、现金跑道、反开源绕开及5年营收弹性。",
+    "triggers": {
+      "subtypes": [
+        "healthcare.aidd_biotech",
+        "software.bio_ai_platform"
+      ]
+    }
+  }
+}

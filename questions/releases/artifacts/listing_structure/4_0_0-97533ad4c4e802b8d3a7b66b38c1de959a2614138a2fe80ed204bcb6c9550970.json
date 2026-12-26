@@ -1,0 +1,92 @@
+{
+  "version": "4.0.0",
+  "module_id": "listing_structure",
+  "kind": "overlays",
+  "name": "ADR、VIE与特殊股权结构",
+  "applies_when": "存托凭证、协议控制、双重股权或跨地挂牌导致权利与经济利益分离。",
+  "questions": [
+    {
+      "id": "LISTING_STRUCTURE_01",
+      "dimension": "governance",
+      "priority": 1,
+      "question": "所购买证券对经营资产与现金流的权利是否清晰可执行？",
+      "evidence": [
+        "ADR比例",
+        "VIE合同",
+        "股权层级",
+        "投票权"
+      ],
+      "anchors": {
+        "1": "核心权益不清或存在重大不可执行风险",
+        "5": "权利可理解但执行存在显著约束",
+        "10": "权利、救济与经济归属有可靠明确依据"
+      },
+      "metric_id": "score.listing_structure_01",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security"
+    },
+    {
+      "id": "LISTING_STRUCTURE_02",
+      "dimension": "resilience",
+      "priority": 2,
+      "question": "挂牌、审计或存托安排中断时投资者是否有可行替代？",
+      "evidence": [
+        "退市程序",
+        "转换",
+        "审计",
+        "托管与费用"
+      ],
+      "anchors": {
+        "1": "中断可能导致权益难处置且无替代",
+        "5": "存在替代路径但成本或限制明显",
+        "10": "可执行转换或处置路径清楚，风险有界"
+      },
+      "metric_id": "score.listing_structure_02",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security"
+    },
+    {
+      "id": "LISTING_STRUCTURE_03_V4",
+      "dimension": "financial",
+      "priority": 2,
+      "question": "跨地挂牌的股本换算、A+H折溢价、20%–28%跨境红利税及港股通踢出风险影响多大？",
+      "evidence": [
+        "ADR/A+H股本与币种换算",
+        "港股通现金分红20%–28%红利税",
+        "港股通市值门槛与日均流动性"
+      ],
+      "anchors": {
+        "1": "估值口径混乱、面临港股通踢出流动性枯竭或红利税严重吞噬回报",
+        "5": "股本与币种可核对，但A+H折溢价波动或跨境红利税损耗较明显",
+        "10": "跨地股本换算透明、流动性充沛无踢出风险且税后可得回报口径清晰"
+      },
+      "metric_id": "score.listing_structure_03_v4",
+      "construct_id": null,
+      "comparison_role": "context",
+      "rubric_version": "1.0.0",
+      "scope": "security",
+      "supersedes": "LISTING_STRUCTURE_03"
+    }
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "存在ADR、VIE、双重股权、红筹或A+H跨地挂牌结构"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "LISTING_STRUCTURE_03"
+  ],
+  "metadata": {
+    "scoring_context": "特殊上市结构叠加：核验VIE/ADR可执行权、转换退市路径、A+H折溢价、20%–28%红利税及港股通流动性踢出风险。"
+  }
+}

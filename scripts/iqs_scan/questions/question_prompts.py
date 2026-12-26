@@ -48,12 +48,22 @@ def applied_contexts(q, profile, contexts):
         standards.extend(contexts['industries'][key] for key in profile.get('industry_modules', []))
         if profile.get('cycle_sensitive'):
             standards.append(contexts['cycle_sensitive'])
+        raw_subtypes = profile.get('business_subtypes')
+        matched_subtypes = (
+            [str(s).strip() for s in raw_subtypes if isinstance(s, str) and s.strip()]
+            if isinstance(raw_subtypes, (list, tuple))
+            else []
+        )
+        single_sub = profile.get('business_subtype')
+        if isinstance(single_sub, str) and single_sub.strip() and single_sub.strip() not in matched_subtypes:
+            matched_subtypes.append(single_sub.strip())
         for key in [profile.get('company_type'), *profile.get('industry_modules', [])]:
             if not key:
                 continue
             subtypes = contexts['subtypes'].get(key, {})
-            if profile.get('business_subtype') in subtypes:
-                standards.append(subtypes[profile['business_subtype']])
+            hits = [subtypes[s] for s in matched_subtypes if s in subtypes]
+            if hits:
+                standards.extend(hits)
             elif subtypes:
                 standards.append('细分业务未明确：先说明适用分部/口径，不混用以下指标：' + json.dumps(subtypes, ensure_ascii=False))
         if not profile.get('company_type') or not profile.get('stage'):
@@ -64,6 +74,31 @@ def applied_contexts(q, profile, contexts):
         if value:
             standards.append(value)
     return standards
+
+
+def render_compact_fact_context(fact_observations, *, max_chars=1600):
+    """Build a compact verified-fact digest from collected FACT_* observations for prompt reuse."""
+    if not isinstance(fact_observations, dict) or not fact_observations:
+        return ''
+    parts = []
+    used = 0
+    for qid in sorted(fact_observations):
+        if not str(qid).startswith('FACT_'):
+            continue
+        obs = fact_observations[qid]
+        if not isinstance(obs, dict):
+            continue
+        summary = str(obs.get('summary') or '').strip()
+        if not summary:
+            continue
+        piece = f'[{qid}] {summary[:220]}'
+        if used + len(piece) + 1 > max_chars:
+            break
+        parts.append(piece)
+        used += len(piece) + 1
+    if not parts:
+        return ''
+    return '已采集基础事实摘要（供口径对齐，关键数字仍须核对原文）：\n' + '\n'.join(parts)
 
 
 def render_question(q, profile=None, contexts=None):

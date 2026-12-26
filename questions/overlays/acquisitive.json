@@ -1,32 +1,31 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "acquisitive",
   "kind": "overlays",
   "name": "并购驱动增长",
   "applies_when": "并购是主要增长与资本用途之一。",
   "questions": [
     {
-      "id": "ACQUISITIVE_01",
+      "id": "ACQUISITIVE_01_V4",
       "dimension": "governance",
       "priority": 1,
-      "question": "剔除商誉与融资叙事，并购实际是否增加每股经济价值？",
+      "question": "历次重大并购满3年的实绩ROIC与商誉减值记录如何，是否按期兑现当初业绩承诺？",
       "evidence": [
-        "收购对价",
-        "后续现金",
-        "整合",
-        "减值",
-        "摊薄"
+        "收购对价vs并购满3年税后现金流",
+        "历史商誉减值比例",
+        "对赌期后业绩悬崖记录"
       ],
       "anchors": {
-        "1": "高价收购反复减值且每股价值下降",
-        "5": "部分交易成功，整体回报一般",
-        "10": "多个收购批次创造可核实的每股回报"
+        "1": "高溢价收购屡次不达承诺、巨额商誉减值并持续毁损每股价值",
+        "5": "并购成败参半，整体含商誉回报仅勉强覆盖资金成本",
+        "10": "多批次并购满3年实绩ROIC持续超资金成本，极少减值且增厚每股价值"
       },
-      "metric_id": "score.acquisitive_01",
+      "metric_id": "score.acquisitive_01_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "ACQUISITIVE_01"
     },
     {
       "id": "ACQUISITIVE_02",
@@ -72,5 +71,22 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "并购构成历史或规划中主要资本开支与增长来源"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "ACQUISITIVE_01"
+  ],
+  "metadata": {
+    "scoring_context": "并购驱动叠加：聚焦历次重大并购满3年实绩ROIC、商誉减值与对赌兑现，不重复泛问IQS_14。"
+  }
 }

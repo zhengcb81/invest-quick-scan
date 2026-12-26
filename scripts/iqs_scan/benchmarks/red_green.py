@@ -261,10 +261,15 @@ def validate_cohort(
         raise ValueError(f"Failed to load catalog for package {resolved_pkg}")
 
     known_qids: set[str] = set()
+    supersedes_to_current: dict[str, str] = {}
     for mod in catalog["modules"].values():
         for q in mod.get("questions") or ():
             if isinstance(q, Mapping) and isinstance(q.get("id"), str):
-                known_qids.add(q["id"])
+                qid_cur = q["id"]
+                known_qids.add(qid_cur)
+                sup = q.get("supersedes")
+                if isinstance(sup, str) and sup:
+                    supersedes_to_current[sup] = qid_cur
     subtypes_ctx = catalog["contexts"].get("subtypes") or {}
 
     seen_ids: set[str] = set()
@@ -322,7 +327,7 @@ def validate_cohort(
         ref = c.get("reference_scores") or {}
         for section in ("core", "exp", "arch", "lenses"):
             for qid, val in (ref.get(section) or {}).items():
-                if qid not in known_qids:
+                if qid not in known_qids and qid not in supersedes_to_current:
                     issues.append(f"unknown_reference_qid:{eid}:{qid}")
                 if not isinstance(val, (int, float)) or isinstance(val, bool) or not 1 <= float(val) <= 10:
                     issues.append(f"invalid_reference_score:{eid}:{qid}:{val}")
@@ -900,6 +905,16 @@ def _write_simulated_obs_db(
         "BANK_06", "PROPERTY_DEVELOPER_06", "HOLDING_06", "CAPITAL_MARKETS_06",
     }
 
+    supersedes_to_current: dict[str, str] = {}
+    for mod in (catalog.get("modules") or {}).values():
+        if not isinstance(mod, Mapping):
+            continue
+        for q in mod.get("questions") or ():
+            if isinstance(q, Mapping) and isinstance(q.get("id"), str):
+                sup = q.get("supersedes")
+                if isinstance(sup, str) and sup:
+                    supersedes_to_current[sup] = q["id"]
+
     for c in companies:
         eid = str(c["entity_id"])
         sec_id = f"SEC_{eid}"
@@ -912,9 +927,11 @@ def _write_simulated_obs_db(
         all_scores: dict[str, float | None] = {}
         for qid, val in ref["core"].items():
             base = ref.get("wave_b_adj", {}).get(qid, val) if apply_wave_b else val
-            all_scores[qid] = _xform(base, is_trap_optical=(is_red and qid in optical_qids))
+            eff_qid = supersedes_to_current.get(qid, qid)
+            all_scores[eff_qid] = _xform(base, is_trap_optical=(is_red and qid in optical_qids))
         for qid, val in ref["exp"].items():
-            all_scores[qid] = _xform(val)
+            eff_qid = supersedes_to_current.get(qid, qid)
+            all_scores[eff_qid] = _xform(val)
         for i in range(1, 8):
             aqid = f"ARCH_0{i}"
             raw_a = ref["arch"].get(aqid)
@@ -935,8 +952,11 @@ def _write_simulated_obs_db(
             mod = catalog["modules"][lid]
             for q in mod["questions"]:
                 lqid = q["id"]
+                sup_qid = q.get("supersedes")
                 if lqid in ref["lenses"]:
                     all_scores[lqid] = _xform(ref["lenses"][lqid])
+                elif isinstance(sup_qid, str) and sup_qid in ref["lenses"]:
+                    all_scores[lqid] = _xform(ref["lenses"][sup_qid])
 
         for qid, sc in all_scores.items():
             seq += 1

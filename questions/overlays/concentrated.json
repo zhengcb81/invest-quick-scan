@@ -1,31 +1,31 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "concentrated",
   "kind": "overlays",
   "name": "客户、供应或产品集中",
   "applies_when": "单一客户、供应商、产品或产地对存续或利润有重大影响。",
   "questions": [
     {
-      "id": "CONCENTRATED_01",
+      "id": "CONCENTRATED_01_V4",
       "dimension": "resilience",
       "priority": 1,
-      "question": "集中对象中断或流失时，公司能否在可承受时间内替代？",
+      "question": "第一大客户/单一爆品若砍单30%或强制年降，利润下滑的非线性冲击与替代周期多长？",
       "evidence": [
-        "替代认证",
-        "客户迁移",
-        "合同",
-        "库存"
+        "CR1/CR5客户或单品利润占比",
+        "固定成本经营杠杆敏感度",
+        "历史砍单/二供引入冲击与切换周期"
       ],
       "anchors": {
-        "1": "单一中断即可长期停摆",
-        "5": "可替代但成本时间较大",
-        "10": "替代已验证且过渡成本与时间可承受"
+        "1": "大客户砍单或丢份额将导致利润腰斩甚至亏损，且短期无替代可能",
+        "5": "砍单对盈利冲击明显，具备部分备选客户但爬坡替代需1–2年以上",
+        "10": "即便最大客户或单品显著缩量，仍能凭稀缺卡位或多元承接守住盈利底盘"
       },
-      "metric_id": "score.concentrated_01",
+      "metric_id": "score.concentrated_01_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CONCENTRATED_01"
     },
     {
       "id": "CONCENTRATED_02",
@@ -70,5 +70,22 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "单一客户、供应商、爆品或产地对收入/利润占比重大"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "CONCENTRATED_01"
+  ],
+  "metadata": {
+    "scoring_context": "集中度叠加：量化单一大客户/单品砍单压价的非线性盈利冲击与替代周期，不重复泛问IQS_17。"
+  }
 }

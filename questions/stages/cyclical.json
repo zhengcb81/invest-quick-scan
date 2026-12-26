@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "cyclical",
   "kind": "stages",
   "name": "周期经营阶段",
@@ -27,69 +27,89 @@
       "scope": "entity"
     },
     {
-      "id": "CYCLICAL_02",
+      "id": "CYCLICAL_02_V4",
       "dimension": "resilience",
       "priority": 1,
-      "question": "在历史可比低谷下，存续和必要投资能力如何？",
+      "question": "在行业现金成本曲线中公司处于第几分位，可比历史低谷下现金能否撑过2年以上寒冬？",
       "evidence": [
-        "低谷价格",
-        "债务",
-        "现金",
-        "刚性开支"
+        "全球/行业现金成本曲线分位",
+        "低谷现金流与净债务",
+        "刚性维护与利息开支"
       ],
       "anchors": {
-        "1": "合理低谷即出现无法覆盖缺口",
-        "5": "能存续但需显著削减必要投入",
-        "10": "低谷仍可维护核心资产并保持资金余量"
+        "1": "成本处于曲线右侧50%以后，低谷即持续失血并面临流动性枯竭",
+        "5": "成本居中游，低谷能熬过但需大幅举债或削减必要资产维护",
+        "10": "成本稳居行业最左端前25%，历史最差低谷仍不失血且保持净现金余量"
       },
-      "metric_id": "score.cyclical_02",
+      "metric_id": "score.cyclical_02_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CYCLICAL_02"
     },
     {
-      "id": "CYCLICAL_03",
+      "id": "CYCLICAL_03_V4",
       "dimension": "governance",
       "priority": 2,
-      "question": "管理层的投资、库存与回报政策是否避免顺周期过度扩张？",
+      "question": "管理层在景气顶点的扩产克制力与低谷期的逆周期纪律如何，是否反复高位买顶低位割肉？",
       "evidence": [
-        "峰值扩产",
-        "低谷削减",
-        "套保",
-        "股东回报"
+        "峰值CapEx/OCF激增记录",
+        "低谷逆周期收购或回购实绩",
+        "库存与套期保值纪律"
       ],
       "anchors": {
-        "1": "反复高位扩张低位被迫处置",
-        "5": "周期管理有优劣",
-        "10": "能够克制峰值冲动并在低谷维持纪律"
+        "1": "屡次在行业高点举债大扩产，低谷被迫高折价出售资产或增发摊薄",
+        "5": "周期资本配置有优有劣，峰值仍有一定顺周期冲动但未伤及根本",
+        "10": "经多轮周期验证：高点克制扩产分红降债，低谷逆周期整合优质资产"
       },
-      "metric_id": "score.cyclical_03",
+      "metric_id": "score.cyclical_03_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "CYCLICAL_03"
     },
     {
-      "id": "CYCLICAL_04",
+      "id": "CYCLICAL_04_V4",
       "dimension": "valuation",
       "priority": 2,
-      "question": "当前价格隐含的周期假设是否有合理余地？",
+      "question": "按中周期正常化盈利(而非峰值暴利)重算EV/EBITDA与P/B，当前价格安全边际如何？",
       "evidence": [
-        "反推正常盈利",
-        "供给变化",
-        "股价日期"
+        "中周期正常化EBIT/EBITDA估值",
+        "重置成本与历史P/B区间",
+        "在建新增产能供给冲击"
       ],
       "anchors": {
-        "1": "估值便宜依赖峰值盈利持续",
-        "5": "价格对应合理正常化水平",
-        "10": "保守中周期与压力低谷下仍有价格缓冲"
+        "1": "表观低PE全靠峰值暴利支撑，按中周期盈利重算估值昂贵且面临供给潮",
+        "5": "中周期正常化估值大致合理，但下行至低谷仍缺乏足够折价缓冲",
+        "10": "按保守中周期盈利及重置成本计均处历史底部区间，严防峰值低PE陷阱"
       },
-      "metric_id": "score.cyclical_04",
+      "metric_id": "score.cyclical_04_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "security"
+      "scope": "security",
+      "supersedes": "CYCLICAL_04"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "商品、运价、库存、信贷或资本开支周期主导盈利波动"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "CYCLICAL_02",
+    "CYCLICAL_03",
+    "CYCLICAL_04"
+  ],
+  "metadata": {
+    "scoring_context": "周期阶段：锚定中周期正常化盈利、全球现金成本曲线分位与逆周期CapEx纪律，严防景气顶点低PE陷阱。"
+  }
 }

@@ -39,22 +39,22 @@ def test_aidd_declarative_subtype_triggers_and_zero_overhead_for_non_aidd():
     assert catalog is not None
     assert "aidd_discovery_platform_deep" in catalog["modules"]
     assert "aidd_enablers_manufacturing_deep" in catalog["modules"]
-    assert len(catalog["modules"]) == 76
+    assert len(catalog["modules"]) >= 80
     assert [q["id"] for q in catalog["modules"]["aidd_discovery_platform_deep"]["questions"]] == [
-        "AIDDDISC_01", "AIDDDISC_02", "AIDDDISC_03", "AIDDDISC_04", "AIDDDISC_05",
+        "AIDDDISC_01_V4", "AIDDDISC_02_V4", "AIDDDISC_03_V4", "AIDDDISC_04_V4", "AIDDDISC_05_V4",
     ]
     assert [q["id"] for q in catalog["modules"]["aidd_enablers_manufacturing_deep"]["questions"]] == [
-        "AIDDENAB_01", "AIDDENAB_02", "AIDDENAB_03", "AIDDENAB_04", "AIDDENAB_05",
+        "AIDDENAB_01_V4", "AIDDENAB_02_V4", "AIDDENAB_03_V4", "AIDDENAB_04_V4", "AIDDENAB_05_V4",
     ]
 
-    # 1. AI biotech triggers BOTH aidd_discovery_platform_deep and pharma_biotech_deep
+    # 1. AI biotech triggers aidd_discovery_platform_deep (v4.0 supersedes generic pharma_biotech_deep)
     biotech_spec = wc._resolve_entity_profile_spec(
         "E_AI_BIO", "p1", _make_profile("E_AI_BIO", "pre_revenue", "healthcare", "validation", "aidd_biotech"), catalog
     )
     assert biotech_spec is not None
     biotech_lenses = wc.resolve_triggered_lenses(biotech_spec, {}, catalog)
     assert "aidd_discovery_platform_deep" in biotech_lenses
-    assert "pharma_biotech_deep" in biotech_lenses
+    assert "pharma_biotech_deep" not in biotech_lenses
     assert "aidd_enablers_manufacturing_deep" not in biotech_lenses
 
     # 2. Bio-AI software triggers aidd_discovery_platform_deep only

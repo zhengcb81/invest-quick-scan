@@ -119,9 +119,27 @@ def validate_profile(profile, modules, contexts=None, *, root=None):
     if profile.get("recovery_review") and (not isinstance(profile.get("recovery_rationale"), str)
                                              or not profile["recovery_rationale"].strip()):
         raise ValueError("recovery_review requires recovery_rationale")
-    if profile.get("business_subtype"):
+    if profile.get("business_subtype") or profile.get("business_subtypes"):
         contexts = contexts or read_json(root / "questions/scoring-contexts.json")
         relevant = [profile["company_type"], *profile.get("industry_modules", [])]
         allowed = {key for module in relevant for key in contexts["subtypes"].get(module, {})}
-        if profile["business_subtype"] not in allowed:
-            raise ValueError("business_subtype does not match selected type/industry")
+        allowed_qualified = {
+            f"{module}.{key}"
+            for module in relevant
+            for key in contexts["subtypes"].get(module, {})
+        }
+        if profile.get("business_subtype"):
+            bs = profile["business_subtype"]
+            if bs not in allowed and bs not in allowed_qualified:
+                raise ValueError("business_subtype does not match selected type/industry")
+        if profile.get("business_subtypes") is not None:
+            raw_list = profile["business_subtypes"]
+            if (
+                not isinstance(raw_list, list)
+                or not all(isinstance(item, str) and item.strip() for item in raw_list)
+                or len(raw_list) != len(set(raw_list))
+            ):
+                raise ValueError("business_subtypes must be a list of unique nonempty strings")
+            for item in raw_list:
+                if item not in allowed and item not in allowed_qualified:
+                    raise ValueError(f"business_subtype does not match selected type/industry: {item}")

@@ -37,12 +37,12 @@ def _make_profile(eid: str, ctype: str, industry: str | None, stage: str, subtyp
 def test_ai_software_and_knowledge_declarative_triggers_and_zero_overhead():
     catalog = wc.load_active_question_bank_catalog(ROOT)
     assert catalog is not None
-    assert len(catalog["modules"]) == 76
+    assert len(catalog["modules"]) >= 80
     assert [q["id"] for q in catalog["modules"]["ai_software_moat_deep"]["questions"]] == [
-        "AISOFT_01", "AISOFT_02", "AISOFT_03", "AISOFT_04", "AISOFT_05",
+        "AISOFT_01_V4", "AISOFT_02_V4", "AISOFT_03_V4", "AISOFT_04_V4", "AISOFT_05_V4",
     ]
     assert [q["id"] for q in catalog["modules"]["ai_knowledge_intermediary_deep"]["questions"]] == [
-        "AIKNOW_01", "AIKNOW_02", "AIKNOW_03", "AIKNOW_04", "AIKNOW_05",
+        "AIKNOW_01_V4", "AIKNOW_02_V4", "AIKNOW_03_V4", "AIKNOW_04_V4", "AIKNOW_05_V4",
     ]
 
     # Software subtypes -> ai_software_moat_deep

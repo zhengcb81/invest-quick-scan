@@ -1,9 +1,9 @@
 {
-  "version": "3.0.0",
+  "version": "3.1.0",
   "module_id": "recovery",
   "kind": "diagnostics",
   "name": "低谷与恢复潜力诊断",
-  "applies_when": "周期下行或低谷、经营暂时困难、修复或衰退性质待辨别时追加；识别值得关注的特征，不调高当前质量分。",
+  "applies_when": "历史低谷与恢复诊断模块（v4.0.0 起退役，自动路由由 cycle_clearing_deep 与 turnaround_viability_deep 替代；保留定义以兼容历史 v3.x 观测可读）。",
   "questions": [
     {
       "id": "RECOVERY_01",
@@ -97,5 +97,24 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "diagnostic",
+    "required_evidence": [
+      "历史兼容低谷恢复诊断；v4.0.0起已由周期出清与困境反转深挖透镜替代"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "deprecated_in": "4.0.0",
+  "metadata": {
+    "replaced_by_modules": [
+      "cycle_clearing_deep",
+      "turnaround_viability_deep"
+    ],
+    "scoring_context": "历史低谷恢复诊断（v4.0.0 已退役，由周期出清与困境反转透镜替代，仅作历史观测兼容读取）。"
+  }
 }

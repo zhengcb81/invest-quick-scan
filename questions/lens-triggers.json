@@ -7,110 +7,128 @@
       "question_id": "ARCH_01",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "middleman_deep",
-      "reason": "友好中介雷达命中，触发3题中介分散度/合规/溢价留存深挖"
+      "reason": "友好中介雷达命中，触发3题深挖",
+      "lens_id": "middleman_deep"
     },
     {
       "id": "arch_02_critical_part",
       "question_id": "ARCH_02",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "critical_part_deep",
-      "reason": "低占比关键部件雷达命中，触发3题BOM失效倍率/年降压榨/提价深挖"
+      "reason": "低占比关键部件雷达命中，触发3题深挖",
+      "lens_id": "critical_part_deep"
     },
     {
       "id": "arch_03_razor_blade",
       "question_id": "ARCH_03",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "razor_blade_deep",
-      "reason": "高值耗材/售后雷达命中，触发3题装机利用率/封闭防副厂/后端毛利深挖"
+      "reason": "高值耗材/售后雷达命中，触发3题深挖",
+      "lens_id": "razor_blade_deep"
     },
     {
       "id": "arch_04_network",
       "question_id": "ARCH_04",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "network_deep",
-      "reason": "网络效应雷达命中，触发3题拓扑边界/多归属跳单/Take-rate监管深挖"
+      "reason": "网络效应雷达命中，触发3题深挖",
+      "lens_id": "network_deep"
     },
     {
       "id": "arch_05_scale_shared",
       "question_id": "ARCH_05",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "scale_shared_deep",
-      "reason": "规模经济共享雷达命中，触发3题成本结构/毛利克制/复购周转飞轮深挖"
+      "reason": "规模经济共享雷达命中，触发3题深挖",
+      "lens_id": "scale_shared_deep"
     },
     {
       "id": "arch_06_toll_pricing",
       "question_id": "ARCH_06",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "toll_pricing_deep",
-      "reason": "稀缺特许与无痛提价收费站雷达命中，触发3题提价弹性/通胀资本税/监管边界深挖"
+      "reason": "稀缺特许提价收费站雷达命中，触发3题深挖",
+      "lens_id": "toll_pricing_deep"
     },
     {
       "id": "arch_07_workflow_lockin",
       "question_id": "ARCH_07",
       "op": ">=",
       "threshold": 5.0,
-      "lens_id": "workflow_lockin_deep",
-      "reason": "深度流程嵌入与标准锁定雷达命中，触发3题迁移成本/NDR扩张/AI与开源颠覆防御深挖"
+      "reason": "深度工作流锁定雷达命中，触发3题深挖",
+      "lens_id": "workflow_lockin_deep"
     },
     {
       "id": "iqs_12_accounting_redflags",
       "construct_id": "IQS_12",
       "op": "<=",
       "threshold": 4.0,
-      "lens_id": "accounting_redflags_deep",
-      "reason": "会计可信度构念亮红灯（≤4分），自动触发3题财务排雷深挖（含林奇存货应收红旗）"
+      "reason": "会计可信度构念亮红灯（≤4分），自动触发3题财务排雷深挖",
+      "lens_id": "accounting_redflags_deep"
     },
     {
       "id": "iqs_13_governance_redflags",
       "construct_id": "IQS_13",
       "op": "<=",
       "threshold": 4.0,
-      "lens_id": "governance_redflags_deep",
-      "reason": "公司治理/小股东保护构念亮红灯（≤4分），自动触发3题治理与利益输送排雷深挖"
+      "reason": "公司治理/小股东保护构念亮红灯（≤4分），自动触发3题治理排雷深挖",
+      "lens_id": "governance_redflags_deep"
     },
     {
       "id": "iqs_16_solvency_stress",
       "construct_id": "IQS_16",
       "op": "<=",
       "threshold": 4.0,
-      "lens_id": "solvency_stress_deep",
-      "reason": "两年刚性兑付构念亮红灯（≤4分），自动触发3题债务到期墙与重整摊薄排雷深挖"
+      "reason": "两年刚性兑付构念亮红灯（≤4分），自动触发3题债务到期墙排雷深挖",
+      "lens_id": "solvency_stress_deep"
     },
     {
       "id": "iqs_22_deep_value_yield",
       "construct_id": "IQS_22",
       "op": ">=",
       "threshold": 7.0,
-      "lens_id": "shareholder_yield_asset_deep",
-      "reason": "估值安全边际突出（≥7分，兼顾LLM压缩下的真深度价值与假便宜陷阱甄别），自动触发5题隐蔽资产折价、FCF覆盖与净缩股、资本分配纪律、中周期抗侵蚀及未来CapEx可控度深挖"
+      "reason": "估值安全边际突出（≥7分），自动触发隐蔽资产与高股东回报深挖",
+      "lens_id": "shareholder_yield_asset_deep"
     },
     {
       "id": "iqs_14_shareholder_return_discipline",
       "construct_id": "IQS_14",
       "op": ">=",
       "threshold": 8.0,
-      "lens_id": "shareholder_yield_asset_deep",
-      "reason": "资本配置与股东回报纪律构念突出（≥8分，含控股型HOLDING_04），自动触发5题可持续高股息回购、中周期抗竞争侵蚀与未来CapEx可控度深挖"
+      "reason": "资本配置与股东回报纪律构念突出（≥8分），自动触发可持续高股息回购深挖",
+      "lens_id": "shareholder_yield_asset_deep"
     }
   ],
   "subtype_lenses": {
-    "semiconductors.equipment": [
-      "semi_equip_mat_deep"
+    "bank.regional_corporate": [
+      "bank_differentiation_deep"
     ],
-    "semiconductors.materials": [
-      "semi_equip_mat_deep"
+    "bank.retail_wealth": [
+      "bank_differentiation_deep"
     ],
-    "semiconductors.foundry": [
-      "semi_foundry_osat_deep"
+    "capital_markets.exchange_clearing": [
+      "exchange_data_infra_deep"
     ],
-    "semiconductors.osat": [
-      "semi_foundry_osat_deep"
+    "capital_markets.ratings_index_broker": [
+      "ai_knowledge_intermediary_deep",
+      "exchange_data_infra_deep"
+    ],
+    "consumer.baijiu_luxury": [
+      "premium_baijiu_luxury_deep"
+    ],
+    "consumer.chain_retail_fnb": [
+      "chain_retail_fnb_deep"
+    ],
+    "energy_transition.power_grid_ai_infra": [
+      "power_grid_ai_infra_deep"
+    ],
+    "healthcare.aidd_biotech": [
+      "aidd_discovery_platform_deep",
+      "pharma_biotech_deep"
+    ],
+    "healthcare.aidd_cdmo_cro": [
+      "aidd_enablers_manufacturing_deep",
+      "healthcare_services_cxo_deep"
     ],
     "healthcare.drug_developer": [
       "pharma_biotech_deep"
@@ -121,34 +139,29 @@
     "healthcare.research_services": [
       "healthcare_services_cxo_deep"
     ],
-    "healthcare.aidd_biotech": [
-      "aidd_discovery_platform_deep",
-      "pharma_biotech_deep"
-    ],
-    "healthcare.aidd_cdmo_cro": [
-      "aidd_enablers_manufacturing_deep",
-      "healthcare_services_cxo_deep"
-    ],
-    "medtech.life_science_tools": [
+    "industrial.pharma_automation": [
       "aidd_enablers_manufacturing_deep"
+    ],
+    "industrial.power_grid_ai_infra": [
+      "power_grid_ai_infra_deep"
+    ],
+    "internet.intermediary_marketplace": [
+      "ai_knowledge_intermediary_deep"
     ],
     "materials.bio_consumables_excipients": [
       "aidd_enablers_manufacturing_deep"
     ],
-    "industrial.pharma_automation": [
+    "materials.bulk_commodity": [
+      "specialty_materials_deep"
+    ],
+    "materials.specialty_formulation": [
+      "specialty_materials_deep"
+    ],
+    "medtech.life_science_tools": [
       "aidd_enablers_manufacturing_deep"
     ],
-    "software.bio_ai_platform": [
-      "aidd_discovery_platform_deep"
-    ],
-    "software.enterprise_saas": [
-      "ai_software_moat_deep"
-    ],
-    "software.cyber_data_rails": [
-      "ai_software_moat_deep"
-    ],
-    "software.vertical_ai_app": [
-      "ai_software_moat_deep"
+    "professional_services.consulting_bpo_staffing": [
+      "ai_knowledge_intermediary_deep"
     ],
     "professional_services.legal_reg_data": [
       "ai_knowledge_intermediary_deep"
@@ -156,38 +169,46 @@
     "professional_services.tic_certification": [
       "ai_knowledge_intermediary_deep"
     ],
-    "professional_services.consulting_bpo_staffing": [
-      "ai_knowledge_intermediary_deep"
+    "retail.chain_fnb": [
+      "chain_retail_fnb_deep"
     ],
-    "internet.intermediary_marketplace": [
-      "ai_knowledge_intermediary_deep"
+    "semiconductors.equipment": [
+      "semi_equip_mat_deep"
     ],
-    "capital_markets.ratings_index_broker": [
-      "ai_knowledge_intermediary_deep",
-      "exchange_data_infra_deep"
+    "semiconductors.foundry": [
+      "semi_foundry_osat_deep"
     ],
-    "consumer.baijiu_luxury": [
-      "premium_baijiu_luxury_deep"
+    "semiconductors.materials": [
+      "semi_equip_mat_deep"
     ],
-    "capital_markets.exchange_clearing": [
-      "exchange_data_infra_deep"
+    "semiconductors.osat": [
+      "semi_foundry_osat_deep"
+    ],
+    "software.bio_ai_platform": [
+      "aidd_discovery_platform_deep"
+    ],
+    "software.cyber_data_rails": [
+      "ai_software_moat_deep"
+    ],
+    "software.enterprise_saas": [
+      "ai_software_moat_deep"
+    ],
+    "software.vertical_ai_app": [
+      "ai_software_moat_deep"
     ]
   },
   "module_lenses": {
     "cyclical": [
       "cycle_clearing_deep"
     ],
-    "turnaround": [
+    "declining": [
       "turnaround_viability_deep"
     ],
-    "declining": [
+    "turnaround": [
       "turnaround_viability_deep"
     ]
   },
   "overlay_lenses": {
-    "cross_border": [
-      "global_expansion_deep"
-    ],
     "distressed": [
       "turnaround_viability_deep"
     ]

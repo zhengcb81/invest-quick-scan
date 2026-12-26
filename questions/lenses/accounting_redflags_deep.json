@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "accounting_redflags_deep",
   "kind": "lenses",
   "name": "排雷·财务粉饰与会计红旗深查",
@@ -85,5 +85,27 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "财务排雷",
+    "alert_category": "red_flag",
+    "scoring_gate": {
+      "max_quality_cap": 4.5,
+      "question_threshold": 3.0,
+      "avg_threshold": 4.0,
+      "reason": "财务排雷确认造假或严重失真风险"
+    },
+    "triggers": {
+      "observations": [
+        {
+          "id": "iqs_12_accounting_redflags",
+          "construct_id": "IQS_12",
+          "op": "<=",
+          "threshold": 4.0,
+          "reason": "会计可信度构念亮红灯（≤4分），自动触发3题财务排雷深挖"
+        }
+      ]
+    }
+  }
 }

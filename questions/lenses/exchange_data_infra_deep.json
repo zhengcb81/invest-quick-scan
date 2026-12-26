@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "exchange_data_infra_deep",
   "kind": "lenses",
   "name": "深挖·交易所、清算与金融数据基础设施",
@@ -85,5 +85,19 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "交易所/数据设施",
+    "alert_category": "subtype",
+    "supersedes_lenses": [
+      "toll_pricing_deep"
+    ],
+    "triggers": {
+      "subtypes": [
+        "capital_markets.exchange_clearing",
+        "capital_markets.ratings_index_broker"
+      ]
+    }
+  }
 }

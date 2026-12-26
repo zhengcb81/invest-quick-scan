@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "module_id": "turnaround",
   "kind": "stages",
   "name": "转型与困境修复期",
@@ -29,26 +29,26 @@
       "scope": "entity"
     },
     {
-      "id": "TURNAROUND_02",
+      "id": "TURNAROUND_02_V4",
       "dimension": "financial",
       "priority": 1,
-      "question": "公司是否有足够资金和时间完成修复？",
+      "question": "按当前季度失血速度，账面可用现金与已落实授信能否支撑至单季经营现金流转正？",
       "evidence": [
-        "可用现金",
-        "债务展期",
-        "修复投入",
-        "时间表"
+        "非受限现金与已落实授信",
+        "单季净烧钱率与跑道月数",
+        "扭亏止血里程碑时间表"
       ],
       "anchors": {
-        "1": "修复完成前资金大概率耗尽",
-        "5": "有时间但依赖融资或资产出售",
-        "10": "保守修复时间下资金和债务安排仍充足"
+        "1": "现金跑道不足12个月且尚无明确止血路径，完成修复前极可能资金断裂",
+        "5": "跑道可撑12–24个月，但仍需依赖阶段性融资或资产变现度过修复期",
+        "10": "保守修复周期下可用资金与已落实额度充裕，已清晰可见单季OCF转正节点"
       },
-      "metric_id": "score.turnaround_02",
+      "metric_id": "score.turnaround_02_v4",
       "construct_id": null,
       "comparison_role": "context",
       "rubric_version": "1.0.0",
-      "scope": "entity"
+      "scope": "entity",
+      "supersedes": "TURNAROUND_02"
     },
     {
       "id": "TURNAROUND_03",
@@ -94,5 +94,22 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "经营显著恶化后正在实施产品、成本、债务或治理修复"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.0.0",
+  "retired_question_ids": [
+    "TURNAROUND_02"
+  ],
+  "metadata": {
+    "scoring_context": "列经营问题、整改、止血现金跑道与恢复里程碑，计划与已兑现单季现金拐点分别记录。"
+  }
 }

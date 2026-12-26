@@ -1,0 +1,102 @@
+{
+  "version": "1.0.0",
+  "module_id": "chain_retail_fnb_deep",
+  "kind": "lenses",
+  "name": "深挖·连锁零售与餐饮单店经济与加盟健康度",
+  "applies_when": "当行业为 retail（子类型 chain_fnb）或 consumer（子类型 chain_retail_fnb）时自动触发，或由研究者手动启用；深度核验同店销售SSSG与单店回收期、加盟商盈亏与供应链管控及跨区复制天花板。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "retail.chain_fnb 或 consumer.chain_retail_fnb 子类型触发，或研究者显式启用连锁零售/餐饮深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.0.0",
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "连锁零售/餐饮",
+    "alert_category": "subtype",
+    "scoring_context": "连锁零售与餐饮深挖透镜（诊断扩展，不进24核心质量分母）：重点核验成熟同店SSSG与加密蚕食、加盟商真实回本周期与闭店率、中央厨房/冷链管控及跨区域复制天花板。",
+    "subtype_contexts": {
+      "retail.chain_fnb": "看成熟门店同店销售(SSSG)、单店投资回收期、加盟商真实盈亏与闭店率、外卖平台抽佣及加密开店蚕食。",
+      "consumer.chain_retail_fnb": "看连锁品牌餐饮/现制饮品/零食量贩的单店模型、供应链自控与加盟体系可持续性。"
+    },
+    "triggers": {
+      "subtypes": [
+        "retail.chain_fnb",
+        "consumer.chain_retail_fnb"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "CHAINRET_01",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "成熟单店同店销售(SSSG)、单店回收期与外卖/加密开店是否相互蚕食？",
+      "evidence": [
+        "近8季成熟门店SSSG与翻台/客单价",
+        "单店资本开支与回本周期(月)",
+        "新店加密与外卖抽佣对老店利润分流"
+      ],
+      "anchors": {
+        "1": "成熟同店持续负增长且靠高补贴或盲目加密开店硬撑营收，老店被严重蚕食",
+        "5": "同店表现温和波动、单店回收期尚可(18–24月)，但加密与外卖抽佣压制利润率",
+        "10": "成熟同店跨周期稳健、单店回本快(<15月)且新店加密与线上渠道协同增利"
+      },
+      "metric_id": "score.chainret_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "CHAINRET_02",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "加盟商真实盈亏、闭店率与总部的中央厨房/冷链供给管控力如何？",
+      "evidence": [
+        "年度闭店率与老加盟商复开比例",
+        "总部向加盟商供货加价率与毛利合理性",
+        "冷链/食安合规记录"
+      ],
+      "anchors": {
+        "1": "闭店率高企、靠割加盟商加盟费与设备暴利盈利，频繁爆发食安或渠道失控",
+        "5": "加盟网络总体可控，但部分低线门店盈利承压、需总部阶段性让利补贴稳盘",
+        "10": "老加盟商复开率高、闭店率极低，中央厨房/自建冷链构筑成本与品控硬护城河"
+      },
+      "metric_id": "score.chainret_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "CHAINRET_03",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "单店模型在跨区域/下沉市场复制的成功率及门店天花板还有多少空间？",
+      "evidence": [
+        "跨省/跨国新区域首年单店UE达标率",
+        "目标城市渗透率与开店饱和测算",
+        "第二店型/品类延展验证"
+      ],
+      "anchors": {
+        "1": "离开大本营即水土不服亏损，本地市场已高度饱和且无可持续扩张空间",
+        "5": "跨区复制局部成功但新区域利润率明显低于成熟区，剩余开店空间进入中后期",
+        "10": "高度标准化单店模型已在多区域与下沉/海外市场验证高成功率，门店天花板清晰可观"
+      },
+      "metric_id": "score.chainret_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "turnaround_viability_deep",
   "kind": "lenses",
   "name": "深挖·困境反转真伪、反颠覆与老股东留存",
@@ -85,5 +85,19 @@
       "rubric_version": "1.0.0",
       "scope": "security"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "困境真伪/反颠覆",
+    "alert_category": "reversal",
+    "triggers": {
+      "modules": [
+        "turnaround",
+        "declining"
+      ],
+      "overlays": [
+        "distressed"
+      ]
+    }
+  }
 }

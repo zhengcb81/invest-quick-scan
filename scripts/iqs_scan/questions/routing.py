@@ -38,7 +38,7 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.15.0"
+ROUTER_VERSION = "2.16.0"
 """2.15.0 adds the Stage-2 buy-side challenge lens
 buy_side_inversion_catalyst_deep (BSIC_01..05) for Munger-style inversion of
 geopolitical/legal/talent/IP/dividend-cut left-tail scenarios, upside catalyst
@@ -647,7 +647,7 @@ def resolve_route_decision(route_input, *, package_id, route_response=None, exec
     triggers = sorted(selected & {"distressed", "turnaround", "declining"})
     if cycle and position in RECOVERY_POSITIONS:
         triggers.append("cyclical")
-    if triggers:
+    if triggers and not modules["recovery"].get("deprecated_in"):
         if decisions["recovery"]["basis"] == "manual" and decisions["recovery"]["decision"] == "rejected":
             decisions["recovery"]["manual_override"]["override_suppressed_signal"] = True
         else:
@@ -835,6 +835,7 @@ def validate_route_snapshot(decision, *, root=ROOT):
     if ((selected & {"distressed", "turnaround", "declining"}
          or ("cyclical" in selected and profile["cycle_position"] in RECOVERY_POSITIONS))
             and "recovery" not in selected
+            and not modules.get("recovery", {}).get("deprecated_in")
             and not recovery_manually_suppressed):
         raise ValueError("route removed mandatory triggered recovery review")
     if tuple(map(int, policy["router_version"].split("."))) >= (2, 5, 0):

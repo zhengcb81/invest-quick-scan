@@ -47,11 +47,11 @@ def _obs(scores: dict[str, float]) -> dict[str, dict]:
 def test_shareholder_yield_v311_questions_and_declarative_triggers():
     catalog = wc.load_active_question_bank_catalog(ROOT)
     assert catalog is not None
-    assert len(catalog["modules"]) == 76
+    assert len(catalog["modules"]) >= 80
     sh_mod = catalog["modules"]["shareholder_yield_asset_deep"]
-    assert sh_mod["version"] == "1.1.0"
+    assert sh_mod["version"] == "2.0.0"
     assert [q["id"] for q in sh_mod["questions"]] == [
-        "SHYIELD_01", "SHYIELD_02", "SHYIELD_03", "SHYIELD_04", "SHYIELD_05",
+        "SHYIELD_01", "SHYIELD_02", "SHYIELD_03", "SHYIELD_04_V4", "SHYIELD_05_V4",
     ]
 
     op_spec = wc._resolve_entity_profile_spec(

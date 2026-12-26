@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "workflow_lockin_deep",
   "kind": "lenses",
   "name": "深挖·深度工作流嵌入与生态标准锁定",
@@ -85,5 +85,21 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 4320,
+    "alert_label": "深挖·工作流锁定",
+    "alert_category": "archetype",
+    "triggers": {
+      "observations": [
+        {
+          "id": "arch_07_workflow_lockin",
+          "question_id": "ARCH_07",
+          "op": ">=",
+          "threshold": 5.0,
+          "reason": "深度工作流锁定雷达命中，触发3题深挖"
+        }
+      ]
+    }
+  }
 }

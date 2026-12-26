@@ -1,0 +1,166 @@
+{
+  "version": "2.0.0",
+  "module_id": "ai_knowledge_intermediary_deep",
+  "kind": "lenses",
+  "name": "深挖·AI时代知识服务与中介平台：法定信任、独家真值与反去中介化",
+  "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "legal_reg_data、tic_certification、consulting_bpo_staffing、intermediary_marketplace 或 ratings_index_broker 子类型触发，或研究者显式启用 AI 知识服务与中介深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "3.10.0",
+  "questions": [
+    {
+      "id": "AIKNOW_01_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "客户买单的是法定签字担责/物理核验/零幻觉独家真值，还是易被大模型替代的初级工时与信息搬运？",
+      "evidence": [
+        "强制法规/实验室签字担责绑定",
+        "排他版权与零幻觉容错要求",
+        "初级重复脑力/模板收入敞口"
+      ],
+      "anchors": {
+        "1": "本质为初级工时套利(BPO/常规外包)或公开信息搬运，正遭通用大模型直接替代",
+        "5": "具一定品牌与复合服务，但底层相当比例常规文档或标准化流程面临AI压缩",
+        "10": "手握强法律担责的法定认证/评级签字权或独家权威数据库，AI幻觉反增其刚需"
+      },
+      "metric_id": "score.aiknow_01_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIKNOW_01"
+    },
+    {
+      "id": "AIKNOW_02_V4",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI压减单项目工时后，公司是遭遇按人天/佣金通缩，还是借提价提毛利并打开AI合规检测增量？",
+      "evidence": [
+        "按人天/佣金vs权威订阅/认证计费",
+        "人均产值与毛利率走势",
+        "AI安全认证/高价AI助手ARPU增量"
+      ],
+      "anchors": {
+        "1": "按人头工时或标准佣金收费，客户借AI自做或砍价导致营收与单价持续通缩",
+        "5": "AI带来内部降本，但效率红利多让渡给客户或仅对冲传统下滑，未见变现加速",
+        "10": "实现AI降本提毛利+权威订阅提价+切入AI合规安全认证新蓝海，业绩弹性扩大"
+      },
+      "metric_id": "score.aiknow_02_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIKNOW_02"
+    },
+    {
+      "id": "AIKNOW_03_V4",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "个人与企业AI智能体全网直连时代，平台是否锁死核验供给与履约托管，使外部Agent无法绕开？",
+      "evidence": [
+        "非标复杂供给核验与履约闭环深度",
+        "直接品牌/B端SaaS入口vs依赖SEO买量",
+        "交易清算风控控制力"
+      ],
+      "anchors": {
+        "1": "纯黄页/SEO导流或标准化撮合，极易被个人AI智能体与大厂入口直接去中介化",
+        "5": "有较高品牌认知，但标准化流量入口正受AI搜索分流，仍需持续对外买量",
+        "10": "锁死经核验的非标独家供给、线下履约信任网络或法定执行标准，反成Agent必经清算站"
+      },
+      "metric_id": "score.aiknow_03_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIKNOW_03"
+    },
+    {
+      "id": "AIKNOW_04_V4",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "面对科技巨头入口与AI原生垂直新贵正面攻防，凭牌照/网络密度/线下网点近2年能否守住份额？",
+      "evidence": [
+        "面对AI新贵/巨头跨界时的份额与续费",
+        "实验室/网点/牌照复制时间壁垒",
+        "自研或并购AI落地执行力"
+      ],
+      "anchors": {
+        "1": "强敌或AI新贵进场后立即流失核心客户与定价权，份额与利润率双杀",
+        "5": "具存量惯性，但增量市场面临AI原生竞品或平台巨头持续分流，格局仍在拉锯",
+        "10": "护城河经受实战检验，依托牌照/独家真值/供给网络反手收编AI红利、强者恒强"
+      },
+      "metric_id": "score.aiknow_04_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIKNOW_04"
+    },
+    {
+      "id": "AIKNOW_05_V4",
+      "dimension": "growth",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "剔除4%–8%稳态慢增长后，AI赋能是否推动未来5年营收迈向12%+高成长并保持高FCF转化？",
+      "evidence": [
+        "基于订单/提价/合规扩容的3–5年营收CAGR",
+        "FCF/净利润转化率与ROIC底盘",
+        "AI新产品增速贡献"
+      ],
+      "anchors": {
+        "1": "营收停滞萎缩、现金流恶化，或基本面正被AI证伪沦为伪防御陷阱",
+        "5": "质地抗颠覆但仅4%–8%慢增长防御属性，缺乏AI驱动的非线性成长弹性",
+        "10": "兼具12%–25%+未来5年高确定性营收成长与卓越自由现金流真赚钱能力"
+      },
+      "metric_id": "score.aiknow_05_v4",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity",
+      "supersedes": "AIKNOW_05"
+    }
+  ],
+  "retired_question_ids": [
+    "AIKNOW_01",
+    "AIKNOW_02",
+    "AIKNOW_03",
+    "AIKNOW_04",
+    "AIKNOW_05"
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "AI知识服务/反去中介",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AIKNOW_01_V4",
+        "AIKNOW_03_V4"
+      ],
+      "question_threshold": 3.0,
+      "reason": "AI去中介化或人力工时替代危机"
+    },
+    "scoring_context": "AI时代知识服务与中介深挖透镜（v4.0原子化）：单题聚焦法定签字/独家真值、AI扩容vs工时通缩、反去中介化、强敌胜出及真现金成长力。",
+    "triggers": {
+      "subtypes": [
+        "professional_services.legal_reg_data",
+        "professional_services.tic_certification",
+        "professional_services.consulting_bpo_staffing",
+        "internet.intermediary_marketplace",
+        "capital_markets.ratings_index_broker"
+      ]
+    }
+  }
+}

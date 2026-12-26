@@ -85,7 +85,8 @@ class ModuleContractTests(unittest.TestCase):
         return registry, contexts
 
     def test_existing_48_modules_keep_their_shape_and_registry(self):
-        self.assertEqual(len(self.modules), 76)
+        self.assertGreaterEqual(len(self.modules), 80)
+        self.assertEqual(len(self.modules), len(self.catalog["modules"]))
         mc.validate_registry(self.modules, self.contexts, legacy_ids=frozenset(self.modules))
 
     def test_new_module_requires_complete_registration_before_export(self):

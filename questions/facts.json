@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0",
+  "version": "2.0.0",
   "response_kind": "fact",
-  "description": "独立非评分问题，未知不等于不存在；只保留短结构化信息与URL。",
+  "description": "独立非评分问题，未知不等于不存在；只保留短结构化信息与URL。v2.0.0 声明式排除金融/控股物理供应链题，并新增股东回报税制与宏观风险因子事实。",
   "questions": [
     {
       "id": "FACT_01",
@@ -55,7 +55,13 @@
         "depends_on"
       ],
       "applies": {
-        "all": true
+        "all": true,
+        "exclude_types": [
+          "bank",
+          "insurer",
+          "capital_markets",
+          "holding"
+        ]
       },
       "max_items": 20
     },
@@ -69,7 +75,13 @@
         "serves"
       ],
       "applies": {
-        "all": true
+        "all": true,
+        "exclude_types": [
+          "bank",
+          "insurer",
+          "capital_markets",
+          "holding"
+        ]
       },
       "max_items": 20
     },
@@ -83,7 +95,13 @@
         "uses_equipment"
       ],
       "applies": {
-        "all": true
+        "all": true,
+        "exclude_types": [
+          "bank",
+          "insurer",
+          "capital_markets",
+          "holding"
+        ]
       },
       "max_items": 20
     },
@@ -97,7 +115,13 @@
         "uses_input"
       ],
       "applies": {
-        "all": true
+        "all": true,
+        "exclude_types": [
+          "bank",
+          "insurer",
+          "capital_markets",
+          "holding"
+        ]
       },
       "max_items": 20
     },
@@ -111,7 +135,13 @@
         "buys_equipment_from"
       ],
       "applies": {
-        "all": true
+        "all": true,
+        "exclude_types": [
+          "bank",
+          "insurer",
+          "capital_markets",
+          "holding"
+        ]
       },
       "max_items": 20
     },
@@ -125,7 +155,13 @@
         "buys_input_from"
       ],
       "applies": {
-        "all": true
+        "all": true,
+        "exclude_types": [
+          "bank",
+          "insurer",
+          "capital_markets",
+          "holding"
+        ]
       },
       "max_items": 20
     },
@@ -338,6 +374,34 @@
         "all": true
       },
       "max_items": 20
+    },
+    {
+      "id": "FACT_25",
+      "field_id": "facts.shareholder_return_policy",
+      "module_id": "facts_common",
+      "priority": 2,
+      "question": "股东回报与稀释条款：列已披露分红率承诺、常规息与特别息拆分、适用红利税口径（如港股通20%-28%）、回购是否注销、年度SBC占收比及存量可转债/定增潜在摊薄。",
+      "relations": [
+        "returns_capital_via"
+      ],
+      "applies": {
+        "all": true
+      },
+      "max_items": 12
+    },
+    {
+      "id": "FACT_26",
+      "field_id": "facts.macro_risk_factors",
+      "module_id": "facts_common",
+      "priority": 2,
+      "question": "宏观与相关性风险因子：列公司对核心宏观、地缘与监管因子的结构性敞口（如中国内需、欧美关税、生物安全/出口管制、利率NIM、大宗商品周期、集采控费及单一大客户），用于组合风险簇聚类。",
+      "relations": [
+        "exposed_to_factor"
+      ],
+      "applies": {
+        "all": true
+      },
+      "max_items": 12
     },
     {
       "id": "FACT_OPERATING",

@@ -26,6 +26,59 @@
     "introduced_in": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "deprecated_in": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
     "retired_question_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}},
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "ttl_hours": {"type": "integer", "minimum": 24, "maximum": 8760},
+        "alert_label": {"type": "string", "minLength": 1},
+        "alert_category": {"enum": ["red_flag", "paradigm_disruption", "subtype", "alpha", "archetype", "reversal"]},
+        "scoring_gate": {
+          "type": "object",
+          "properties": {
+            "max_quality_cap": {"type": "number", "minimum": 1.0, "maximum": 10.0},
+            "gate_question_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"}},
+            "question_threshold": {"type": "number", "minimum": 1.0, "maximum": 10.0},
+            "avg_threshold": {"type": "number", "minimum": 1.0, "maximum": 10.0},
+            "reason": {"type": "string", "minLength": 1}
+          },
+          "required": ["max_quality_cap"],
+          "additionalProperties": false
+        },
+        "supersedes_lenses": {"$ref": "#/$defs/ModuleIds"},
+        "replaced_by_modules": {"$ref": "#/$defs/ModuleIds"},
+        "scoring_context": {"type": "string", "minLength": 1},
+        "subtype_contexts": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "minLength": 1}
+        },
+        "triggers": {
+          "type": "object",
+          "properties": {
+            "subtypes": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+            "modules": {"$ref": "#/$defs/ModuleIds"},
+            "overlays": {"$ref": "#/$defs/ModuleIds"},
+            "observations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string", "minLength": 1},
+                  "question_id": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+                  "construct_id": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]*$"},
+                  "op": {"enum": [">=", "<=", ">", "<", "=="]},
+                  "threshold": {"type": "number"},
+                  "reason": {"type": "string", "minLength": 1}
+                },
+                "required": ["id", "op", "threshold"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "questions": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/ScoredQuestion"}}
   },
   "required": ["version", "module_id", "kind", "name", "applies_when", "questions"],

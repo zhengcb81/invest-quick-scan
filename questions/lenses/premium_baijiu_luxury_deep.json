@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "premium_baijiu_luxury_deep",
   "kind": "lenses",
   "name": "深挖·高端白酒与奢侈品批价、库存与品牌势能",
@@ -85,5 +85,18 @@
       "rubric_version": "1.0.0",
       "scope": "entity"
     }
-  ]
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "高端酒/奢侈品",
+    "alert_category": "subtype",
+    "supersedes_lenses": [
+      "toll_pricing_deep"
+    ],
+    "triggers": {
+      "subtypes": [
+        "consumer.baijiu_luxury"
+      ]
+    }
+  }
 }
