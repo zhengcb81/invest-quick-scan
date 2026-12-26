@@ -25,3 +25,9 @@
 - 不建立逐任务/逐文件审批回执、静态 anti-trick 门禁脚本、多代历史协议白名单或为了改题库错别字而设置的阻断式发布锁。
 - 诊断、日志、展示快照与可选元数据失败不得阻断核心扫描、保存或读取流程。
 - 生产配置 `config/dashboard.local.json` 为本机忽略文件，测试必须使用临时目录夹具。
+
+## CI 卫生与推送前预检
+
+- `.github/workflows/*.yml` 中的 lint/typecheck/测试工具须锁定版本（`requirements-ci.txt`），禁止无版本 `pip install`。
+- 删除或重命名模块、脚本、schema 或测试文件时，必须在同一提交同步清理 `tests/` 与 `.github/workflows/*.yml` 引用。
+- `git push` 前须通过 `python scripts/ci_preflight.py`（已由本地 `.git/hooks/pre-push` 自动执行，可用 `--install-hook` 安装）。
