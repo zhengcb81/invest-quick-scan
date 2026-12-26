@@ -38,16 +38,15 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.13.0"
-"""2.13.0 adds ai_software_moat_deep (AISOFT_01..05) and
-ai_knowledge_intermediary_deep (AIKNOW_01..05) conditional lenses plus
-declarative subtype triggers across software, professional_services (legal/reg
-data, TIC certification, consulting/BPO/staffing), internet marketplaces, and
-ratings/index/brokerage so companies are vetted under the Goldman/Wall Street
-AI-era framework (rails/System of Record vs passive data store, seat compression
-vs consumption/work-unit, statutory sign-off/proprietary ground truth vs labor
-arbitrage, Agentic-AI disintermediation, and growth-matched valuation) with zero
-overhead for unrelated sectors. Historical 2.4+ decisions retain read semantics.
+ROUTER_VERSION = "2.14.0"
+"""2.14.0 upgrades shareholder_yield_asset_deep from 1.0.0 to 1.1.0 (appending
+SHYIELD_04 normalized mid-cycle profit durability vs melting-ice-cube/peak-cycle
+yield traps and SHYIELD_05 3-5Y forward CapEx controllability, policy capital
+sinks & net-of-tax real shareholder yield; keeping SHYIELD_01..03 immutable) and
+adds the declarative IQS_14 >= 8.0 trigger in lens-triggers.json (1.4.0) so
+both deep-value and capital-allocation-disciplined cash cows are systematically
+vetted for sustainable dividend + cancellation buyback yield. Historical 2.4+
+decisions retain read semantics.
 """
 
 API_PROTOCOL = "iqs.question-routing-api/1.0.0"

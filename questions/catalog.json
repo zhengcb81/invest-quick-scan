@@ -1,5 +1,5 @@
 {
-  "version": "3.10.0",
+  "version": "3.11.0",
   "scope": "scored",
   "modules": [
     {
@@ -503,8 +503,8 @@
       "kind": "lenses",
       "name": "深挖·隐蔽资产折价与高股东回报释放",
       "path": "questions/lenses/shareholder_yield_asset_deep.json",
-      "applies_when": "当估值安全边际构念 IQS_22（或其类型替换题如 BANK_06/INSURER_06/CAPITAL_MARKETS_06/PROPERTY_OWNER_06/PROPERTY_DEVELOPER_06/HOLDING_06/PRE_REVENUE_06）评分≥8分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验隐蔽资产安全垫、分拆催化与高股息回购释放纪律。",
-      "question_count": 3
+      "applies_when": "当估值安全边际构念 IQS_22（或其类型替换题如 BANK_06/INSURER_06/CAPITAL_MARKETS_06/PROPERTY_OWNER_06/PROPERTY_DEVELOPER_06/HOLDING_06/PRE_REVENUE_06）评分≥7分，或资本配置与股东回报构念 IQS_14（含 HOLDING_04）评分≥8分时由声明式观测触发器自动追加，或由研究者手动启用，深度核验隐蔽资产安全垫、FCF覆盖与净缩股、资本分配纪律、中周期盈利抗竞争侵蚀以及未来3–5年CapEx可控度与税后实得股东总回报。",
+      "question_count": 5
     },
     {
       "id": "semi_equip_mat_deep",

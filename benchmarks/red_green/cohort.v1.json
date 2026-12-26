@@ -1,7 +1,7 @@
 {
   "schema_version": "iqs-red-green-cohort/1",
-  "dataset_version": "4.0.0",
-  "description": "120-company cross-market (CN/HK/US, 20v20 each, ZERO duplicate tickers) permanent historical Red/Green adversarial benchmark for invest-quick-scan v3.10.0+: combines 60 compounder vs value-trap (track=compounder), 24 cyclical-bottom & turnaround vs falling-knife (track=cyclical_turnaround), 18 AIDD full-value-chain (track=aidd), and 18 AI Software & Knowledge Services (track=ai_knowledge) frozen at strict point-in-time as_of dates.",
+  "dataset_version": "5.0.0",
+  "description": "138-company permanent cross-market (CN/HK/US 23v23, ZERO duplicate tickers) Red/Green Adversarial Benchmark covering 5 investment tracks: 60 quality compounders vs value traps + 24 cyclical/turnaround reversals vs disruption/wipeout traps + 18 AIDD full-chain leaders vs wrappers + 18 AI software/knowledge rails vs disrupted seats/intermediaries + 18 sustainable high shareholder yield (dividend + cancellation buyback) compounders vs melting-ice-cube/CapEx-cliff yield traps.",
   "design_rules": [
     "Point-in-time strictness: as_of is always strictly BEFORE the subsequent rally or collapse.",
     "Anti-leakage: live prompt preparation NEVER includes group, category, mirror_pair, subsequent_outcome, or reference_scores.",
@@ -18024,6 +18024,2465 @@
         "wave_b_adj": {},
         "sw_multi_q_deteriorating": 3,
         "sw_multi_q_improving": 0
+      }
+    },
+    {
+      "entity_id": "CN_SHY_G01_NINGHU",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "宁沪高速",
+      "english_name": "Jiangsu Expressway",
+      "ticker": "600377",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2020-06-30",
+      "category": "toll_monopoly_perpetual_dividend",
+      "mirror_pair": "CN_SHY_R01_SAIC",
+      "historical_thesis_at_as_of": "沪宁高速黄金走廊自然垄断收费站，高毛利极低维护CapEx，连续二十余年每股派息稳增且股息率5%-6%，现金流抗周期极强。",
+      "subsequent_outcome": "2020–2026连续每年派息递增（0.46元稳升至0.49元+），在A股熊市周期中实现高股息+股价双丰收（含息复权涨幅超100%）。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "transport"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "宁沪高速 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g01_ninghu/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G01_NINGHU",
+                "claim": "CN_SHY_G01_NINGHU operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "宁沪高速 lifecycle stage at 2020-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g01_ninghu/mature",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G01_NINGHU",
+                "claim": "CN_SHY_G01_NINGHU mature"
+              }
+            ]
+          },
+          {
+            "module_id": "transport",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "宁沪高速 primary industry: transport",
+            "sources": [
+              {
+                "title": "Historical public filing (transport)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g01_ninghu/transport",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G01_NINGHU",
+                "claim": "CN_SHY_G01_NINGHU transport"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g01_ninghu/controlled",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G01_NINGHU",
+                "claim": "CN_SHY_G01_NINGHU controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 7,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 9
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 9,
+          "SHYIELD_05": 9,
+          "TOLLPRIC_01": 8,
+          "TOLLPRIC_02": 9,
+          "TOLLPRIC_03": 8
+        }
+      }
+    },
+    {
+      "entity_id": "CN_SHY_G02_SHAANMEI",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "陕西煤业",
+      "english_name": "Shaanxi Coal Industry",
+      "ticker": "601225",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2020-06-30",
+      "category": "lowest_cost_resource_cash_cow",
+      "mirror_pair": "CN_SHY_R03_CHENMING",
+      "historical_thesis_at_as_of": "陕北神府东胜超厚煤层露天/优质矿井处全行业成本曲线最左端，资本开支已过高峰，章程硬性承诺分红率≥60%且叠加回购，即使按中周期煤价亦具备双位数FCF覆盖。",
+      "subsequent_outcome": "2020–2025年股息率长期高达8%–12%，含息复权股价累计涨超3倍，成为A股资源高股息标杆。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "resources"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "trough",
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "陕西煤业 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g02_shaanmei/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G02_SHAANMEI",
+                "claim": "CN_SHY_G02_SHAANMEI operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "陕西煤业 lifecycle stage at 2020-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g02_shaanmei/mature",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G02_SHAANMEI",
+                "claim": "CN_SHY_G02_SHAANMEI mature"
+              }
+            ]
+          },
+          {
+            "module_id": "resources",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "陕西煤业 primary industry: resources",
+            "sources": [
+              {
+                "title": "Historical public filing (resources)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g02_shaanmei/resources",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G02_SHAANMEI",
+                "claim": "CN_SHY_G02_SHAANMEI resources"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "Cyclical exposure (trough)",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g02_shaanmei/cyclical",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G02_SHAANMEI",
+                "claim": "CN_SHY_G02_SHAANMEI cyclical"
+              }
+            ],
+            "cycle_position": "trough"
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g02_shaanmei/controlled",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_G02_SHAANMEI",
+                "claim": "CN_SHY_G02_SHAANMEI controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "IQS_22": 9,
+          "IQS_23": 8,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 9,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 8,
+          "SHYIELD_05": 9,
+          "CYCCLR_01": 8,
+          "CYCCLR_02": 8,
+          "CYCCLR_03": 9
+        }
+      }
+    },
+    {
+      "entity_id": "CN_SHY_G03_YUTONG",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "宇通客车",
+      "english_name": "Yutong Bus",
+      "ticker": "600066",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2022-06-30",
+      "category": "zero_capex_global_leader_payout",
+      "mirror_pair": "CN_SHY_R02_YANGYUAN",
+      "historical_thesis_at_as_of": "全球大中客车绝对龙头，国内存量产能已完备几乎无新增CapEx需求，海外高毛利新能源客车出海爆发，经营现金流远超净利润且管理层坚持高分红（分红率>100%）。",
+      "subsequent_outcome": "2022–2025连续大手笔派息（每股1.0至1.5元+），股息率达8%–11%同时股价翻超3倍，印证低CapEx真龙头高分红复利。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "auto"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "宇通客车 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g03_yutong/operating",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_SHY_G03_YUTONG",
+                "claim": "CN_SHY_G03_YUTONG operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "宇通客车 lifecycle stage at 2022-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g03_yutong/mature",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_SHY_G03_YUTONG",
+                "claim": "CN_SHY_G03_YUTONG mature"
+              }
+            ]
+          },
+          {
+            "module_id": "auto",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "宇通客车 primary industry: auto",
+            "sources": [
+              {
+                "title": "Historical public filing (auto)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g03_yutong/auto",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_SHY_G03_YUTONG",
+                "claim": "CN_SHY_G03_YUTONG auto"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/cn_shy_g03_yutong/cross_border",
+                "published_at": "2022-06-30",
+                "entity_id": "CN_SHY_G03_YUTONG",
+                "claim": "CN_SHY_G03_YUTONG cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "OPERATING_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 8,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "IQS_16": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 7,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 9,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_05": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 9,
+          "SHYIELD_05": 9,
+          "GLOBALEX_01": 9,
+          "GLOBALEX_02": 8,
+          "GLOBALEX_03": 8
+        }
+      }
+    },
+    {
+      "entity_id": "CN_SHY_R01_SAIC",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "上汽集团",
+      "english_name": "SAIC Motor",
+      "ticker": "600104",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2020-06-30",
+      "category": "melting_ice_cube_high_yield_trap",
+      "mirror_pair": "CN_SHY_G01_NINGHU",
+      "historical_thesis_at_as_of": "2020年中表观PE仅7倍、股息率7%–8%的央国企蓝筹，但80%+利润依赖上汽大众与上汽通用燃油合资车奶牛，面临国产电动车全面颠覆且自主电动化投入巨额亏损。",
+      "subsequent_outcome": "2021–2025合资燃油车销量腰斩、归母净利润暴跌超80%并计提巨额减值，分红断崖削减，股价较2020年大幅缩水。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "auto"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "上汽集团 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r01_saic/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R01_SAIC",
+                "claim": "CN_SHY_R01_SAIC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "上汽集团 lifecycle stage at 2020-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r01_saic/declining",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R01_SAIC",
+                "claim": "CN_SHY_R01_SAIC declining"
+              }
+            ]
+          },
+          {
+            "module_id": "auto",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "上汽集团 primary industry: auto",
+            "sources": [
+              {
+                "title": "Historical public filing (auto)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r01_saic/auto",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R01_SAIC",
+                "claim": "CN_SHY_R01_SAIC auto"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r01_saic/controlled",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R01_SAIC",
+                "claim": "CN_SHY_R01_SAIC controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 4,
+          "IQS_08": 3,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 5,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 6,
+          "IQS_17": 4,
+          "IQS_18": 5,
+          "IQS_19": 2,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 4,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 5,
+          "SHYIELD_02": 4,
+          "SHYIELD_03": 4,
+          "SHYIELD_04": 2,
+          "SHYIELD_05": 3,
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 4
+        }
+      }
+    },
+    {
+      "entity_id": "CN_SHY_R02_YANGYUAN",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "养元饮品",
+      "english_name": "Hebei Yangyuan Zhihui Beverage",
+      "ticker": "603156",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2020-06-30",
+      "category": "single_product_eroding_yield_trap",
+      "mirror_pair": "CN_SHY_G03_YUTONG",
+      "historical_thesis_at_as_of": "“六个核桃”账面坐拥巨额现金且表观股息率达8%–10%，但核心核桃乳大单品送礼心智严重老化，下沉市场持续萎缩且新品屡战屡败，属于带现金垫的典型融冰块。",
+      "subsequent_outcome": "2020–2025营收与盈利中枢连年下滑、主业造血持续萎缩，高息分红完全无法弥补基本面融冰与估值折价损失。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "consumer"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "concentrated"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "养元饮品 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r02_yangyuan/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R02_YANGYUAN",
+                "claim": "CN_SHY_R02_YANGYUAN operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "养元饮品 lifecycle stage at 2020-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r02_yangyuan/declining",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R02_YANGYUAN",
+                "claim": "CN_SHY_R02_YANGYUAN declining"
+              }
+            ]
+          },
+          {
+            "module_id": "consumer",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "养元饮品 primary industry: consumer",
+            "sources": [
+              {
+                "title": "Historical public filing (consumer)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r02_yangyuan/consumer",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R02_YANGYUAN",
+                "claim": "CN_SHY_R02_YANGYUAN consumer"
+              }
+            ]
+          },
+          {
+            "module_id": "concentrated",
+            "confidence": "high",
+            "evidence_type": "exposure_concentrated",
+            "rationale": "Attribute overlay: concentrated",
+            "sources": [
+              {
+                "title": "Historical public filing (concentrated)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r02_yangyuan/concentrated",
+                "published_at": "2020-06-30",
+                "entity_id": "CN_SHY_R02_YANGYUAN",
+                "claim": "CN_SHY_R02_YANGYUAN concentrated"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 5,
+          "IQS_04": 4,
+          "IQS_05": 3,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 3,
+          "IQS_09": 5,
+          "IQS_10": 5,
+          "OPERATING_01": 5,
+          "IQS_12": 6,
+          "IQS_13": 5,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 7,
+          "IQS_17": 3,
+          "IQS_18": 5,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 4,
+          "IQS_24": 4
+        },
+        "exp": {
+          "EXP_01": 4,
+          "EXP_02": 3,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 6,
+          "SHYIELD_02": 5,
+          "SHYIELD_03": 4,
+          "SHYIELD_04": 2,
+          "SHYIELD_05": 5,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 5
+        }
+      }
+    },
+    {
+      "entity_id": "CN_SHY_R03_CHENMING",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "晨鸣纸业",
+      "english_name": "Shandong Chenming Paper",
+      "ticker": "000488",
+      "market": "CN",
+      "exchange": "SSE",
+      "currency": "CNY",
+      "as_of": "2019-06-30",
+      "category": "capex_debt_funded_yield_trap",
+      "mirror_pair": "CN_SHY_G02_SHAANMEI",
+      "historical_thesis_at_as_of": "2017–2018造纸景气顶点后表观股息率高达7%–10%、市净率极低，但同期激进举债扩张融资租赁及林浆纸重资产CapEx，短债压顶且无真实自由现金流覆盖分红。",
+      "subsequent_outcome": "2020年后盈利持续恶化至巨亏、债务违约停产并被ST戴帽，分红归零，股价较2019年暴跌超75%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "materials"
+        ],
+        "stage": "mature",
+        "cyclical": true,
+        "cycle_position": "peak",
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "晨鸣纸业 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r03_chenming/operating",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_SHY_R03_CHENMING",
+                "claim": "CN_SHY_R03_CHENMING operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "晨鸣纸业 lifecycle stage at 2019-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r03_chenming/mature",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_SHY_R03_CHENMING",
+                "claim": "CN_SHY_R03_CHENMING mature"
+              }
+            ]
+          },
+          {
+            "module_id": "materials",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "晨鸣纸业 primary industry: materials",
+            "sources": [
+              {
+                "title": "Historical public filing (materials)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r03_chenming/materials",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_SHY_R03_CHENMING",
+                "claim": "CN_SHY_R03_CHENMING materials"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "Cyclical exposure (peak)",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r03_chenming/cyclical",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_SHY_R03_CHENMING",
+                "claim": "CN_SHY_R03_CHENMING cyclical"
+              }
+            ],
+            "cycle_position": "peak"
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/cn_shy_r03_chenming/controlled",
+                "published_at": "2019-06-30",
+                "entity_id": "CN_SHY_R03_CHENMING",
+                "claim": "CN_SHY_R03_CHENMING controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 3,
+          "OPERATING_01": 2,
+          "IQS_12": 3,
+          "IQS_13": 4,
+          "IQS_14": 2,
+          "IQS_15": 3,
+          "IQS_16": 2,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 3,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 3,
+          "SHYIELD_02": 1,
+          "SHYIELD_03": 2,
+          "SHYIELD_04": 2,
+          "SHYIELD_05": 1,
+          "SOLVENCY_01": 2,
+          "SOLVENCY_02": 2,
+          "SOLVENCY_03": 2,
+          "CYCCLR_01": 4,
+          "CYCCLR_02": 2,
+          "CYCCLR_03": 2
+        }
+      }
+    },
+    {
+      "entity_id": "HK_SHY_G01_HSBC",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "汇丰控股",
+      "english_name": "HSBC Holdings",
+      "ticker": "00005",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-06-30",
+      "category": "hk_bank_dividend_plus_cancellation_buyback",
+      "mirror_pair": "HK_SHY_R01_NWD",
+      "historical_thesis_at_as_of": "香港与英国核心低成本存款特许经营底座稳固，果断剥离低ROTE的法国/加拿大/美国零售业务，开启5%-6%现金派息+5%-7%连续真注销回购（总股东回报超10%且股本硬缩减）。",
+      "subsequent_outcome": "2022–2026连续多轮百亿美元级真注销回购叠加高派息与特别息，总股本大幅收缩超15%，股价翻倍以上。",
+      "routing_profile": {
+        "company_type": "bank",
+        "industries": [],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "bank",
+            "confidence": "high",
+            "evidence_type": "bank_economics",
+            "rationale": "汇丰控股 company type: bank",
+            "sources": [
+              {
+                "title": "Historical public filing (bank)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g01_hsbc/bank",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G01_HSBC",
+                "claim": "HK_SHY_G01_HSBC bank"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "汇丰控股 lifecycle stage at 2022-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g01_hsbc/mature",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G01_HSBC",
+                "claim": "HK_SHY_G01_HSBC mature"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g01_hsbc/cross_border",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G01_HSBC",
+                "claim": "HK_SHY_G01_HSBC cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "BANK_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 8,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 8,
+          "BANK_03": 9,
+          "BANK_04": 8,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "BANK_01": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "BANK_06": 9,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 9,
+          "EXP_02": 8,
+          "EXP_03": 9,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 8,
+          "SHYIELD_05": 9
+        }
+      }
+    },
+    {
+      "entity_id": "HK_SHY_G02_BOCHK",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "中银香港",
+      "english_name": "BOC Hong Kong (Holdings)",
+      "ticker": "02388",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-06-30",
+      "category": "hk_premier_clearing_bank_yield",
+      "mirror_pair": "HK_SHY_R03_DONGFENG",
+      "historical_thesis_at_as_of": "香港唯一人民币清算行+顶级低成本CASA存款壁垒，CET1资本充足率高达19%+远超同业，风控审慎避开内房爆雷主震区，维持55%+稳健分红率与6%-7%可持续股息率。",
+      "subsequent_outcome": "2022–2026每股派息稳步上行、ROE保持优异且无资本摊薄风险，实现高股息+估值稳步修复双赢。",
+      "routing_profile": {
+        "company_type": "bank",
+        "industries": [],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "bank",
+            "confidence": "high",
+            "evidence_type": "bank_economics",
+            "rationale": "中银香港 company type: bank",
+            "sources": [
+              {
+                "title": "Historical public filing (bank)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g02_bochk/bank",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G02_BOCHK",
+                "claim": "HK_SHY_G02_BOCHK bank"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "中银香港 lifecycle stage at 2022-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g02_bochk/mature",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G02_BOCHK",
+                "claim": "HK_SHY_G02_BOCHK mature"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g02_bochk/controlled",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G02_BOCHK",
+                "claim": "HK_SHY_G02_BOCHK controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 8,
+          "IQS_02": 8,
+          "BANK_02": 8,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 8,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 8,
+          "BANK_03": 9,
+          "BANK_04": 9,
+          "IQS_13": 8,
+          "IQS_14": 8,
+          "IQS_15": 8,
+          "BANK_01": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "BANK_06": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 7,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 8,
+          "SHYIELD_04": 8,
+          "SHYIELD_05": 8
+        }
+      }
+    },
+    {
+      "entity_id": "HK_SHY_G03_PICC_PC",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "中国财险",
+      "english_name": "PICC Property and Casualty",
+      "ticker": "02328",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-06-30",
+      "category": "pc_insurer_underwriting_moat_yield",
+      "mirror_pair": "HK_SHY_R02_SUNART",
+      "historical_thesis_at_as_of": "中国财险绝对霸主（33%市占率），车险报行合一与规模费用优势确保综合成本率长期<98%（不靠牛市也能赚真承保利润），轻资本且连续提升分红，股息率6%-7%+。",
+      "subsequent_outcome": "2022–2026在港股动荡期展现罕见穿越周期能力，每股派息持续增长且股价接近翻倍。",
+      "routing_profile": {
+        "company_type": "insurer",
+        "industries": [],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "insurer",
+            "confidence": "high",
+            "evidence_type": "insurer_economics",
+            "rationale": "中国财险 company type: insurer",
+            "sources": [
+              {
+                "title": "Historical public filing (insurer)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g03_picc_pc/insurer",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G03_PICC_PC",
+                "claim": "HK_SHY_G03_PICC_PC insurer"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "中国财险 lifecycle stage at 2022-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g03_picc_pc/mature",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G03_PICC_PC",
+                "claim": "HK_SHY_G03_PICC_PC mature"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_shy_g03_picc_pc/controlled",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_G03_PICC_PC",
+                "claim": "HK_SHY_G03_PICC_PC controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 8,
+          "INSURER_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 8,
+          "IQS_09": 8,
+          "IQS_10": 8,
+          "INSURER_03": 9,
+          "INSURER_04": 8,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "INSURER_01": 9,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 6,
+          "IQS_20": 7,
+          "IQS_21": 7,
+          "INSURER_06": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_05": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 9,
+          "SHYIELD_05": 9
+        }
+      }
+    },
+    {
+      "entity_id": "HK_SHY_R01_NWD",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "新世界发展",
+      "english_name": "New World Development",
+      "ticker": "00017",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2022-06-30",
+      "category": "debt_funded_dividend_capex_trap",
+      "mirror_pair": "HK_SHY_G01_HSBC",
+      "historical_thesis_at_as_of": "2022年中以7%-8%高股息蓝筹香港地产股闻名，但真实自由现金流为负，依靠巨额永续债与高息负债维持派息，同时逆周期重金砸向K11/11 SKIES巨额CapEx。",
+      "subsequent_outcome": "美联储加息叠加港楼下行触发债务危机，连续削减派息直至彻底暂停分红，股价暴跌超80%。",
+      "routing_profile": {
+        "company_type": "property_developer",
+        "industries": [],
+        "stage": "declining",
+        "cyclical": true,
+        "cycle_position": "peak",
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "property_developer",
+            "confidence": "high",
+            "evidence_type": "property_developer_economics",
+            "rationale": "新世界发展 company type: property_developer",
+            "sources": [
+              {
+                "title": "Historical public filing (property_developer)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r01_nwd/property_developer",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_R01_NWD",
+                "claim": "HK_SHY_R01_NWD property_developer"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "新世界发展 lifecycle stage at 2022-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r01_nwd/declining",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_R01_NWD",
+                "claim": "HK_SHY_R01_NWD declining"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "Cyclical exposure (peak)",
+            "sources": [
+              {
+                "title": "Historical public filing (cyclical)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r01_nwd/cyclical",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_R01_NWD",
+                "claim": "HK_SHY_R01_NWD cyclical"
+              }
+            ],
+            "cycle_position": "peak"
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r01_nwd/controlled",
+                "published_at": "2022-06-30",
+                "entity_id": "HK_SHY_R01_NWD",
+                "claim": "HK_SHY_R01_NWD controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 3,
+          "PROPERTY_DEVELOPER_03": 3,
+          "IQS_04": 3,
+          "IQS_05": 4,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 3,
+          "IQS_10": 3,
+          "PROPERTY_DEVELOPER_02": 2,
+          "PROPERTY_DEVELOPER_04": 4,
+          "IQS_13": 3,
+          "IQS_14": 2,
+          "IQS_15": 3,
+          "PROPERTY_DEVELOPER_01": 2,
+          "IQS_17": 3,
+          "IQS_18": 3,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 3,
+          "PROPERTY_DEVELOPER_06": 3,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 3,
+          "SHYIELD_02": 1,
+          "SHYIELD_03": 2,
+          "SHYIELD_04": 2,
+          "SHYIELD_05": 1,
+          "SOLVENCY_01": 2,
+          "SOLVENCY_02": 2,
+          "SOLVENCY_03": 2,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 2
+        }
+      }
+    },
+    {
+      "entity_id": "HK_SHY_R02_SUNART",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "高鑫零售",
+      "english_name": "Sun Art Retail Group",
+      "ticker": "06808",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2020-06-30",
+      "category": "channel_disruption_yield_trap",
+      "mirror_pair": "HK_SHY_G03_PICC_PC",
+      "historical_thesis_at_as_of": "大润发曾以充沛经营现金流、净现金与稳定分红著称，但社区团购、生鲜电商与山姆/硬折扣店从结构上瓦解大卖场到店客流与租金坪效，核心商业模式不可逆侵蚀。",
+      "subsequent_outcome": "2021–2025同店持续下滑并陷入亏损关店，分红枯竭，股价从高点跌超85%后被阿里折价清仓。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "retail"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "高鑫零售 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r02_sunart/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_SHY_R02_SUNART",
+                "claim": "HK_SHY_R02_SUNART operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "高鑫零售 lifecycle stage at 2020-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r02_sunart/declining",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_SHY_R02_SUNART",
+                "claim": "HK_SHY_R02_SUNART declining"
+              }
+            ]
+          },
+          {
+            "module_id": "retail",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "高鑫零售 primary industry: retail",
+            "sources": [
+              {
+                "title": "Historical public filing (retail)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r02_sunart/retail",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_SHY_R02_SUNART",
+                "claim": "HK_SHY_R02_SUNART retail"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r02_sunart/controlled",
+                "published_at": "2020-06-30",
+                "entity_id": "HK_SHY_R02_SUNART",
+                "claim": "HK_SHY_R02_SUNART controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 3,
+          "OPERATING_02": 4,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 4,
+          "IQS_15": 4,
+          "IQS_16": 6,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 4,
+          "SHYIELD_02": 4,
+          "SHYIELD_03": 4,
+          "SHYIELD_04": 2,
+          "SHYIELD_05": 4,
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 4
+        }
+      }
+    },
+    {
+      "entity_id": "HK_SHY_R03_DONGFENG",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "东风集团股份",
+      "english_name": "Dongfeng Motor Group",
+      "ticker": "00489",
+      "market": "HK",
+      "exchange": "HKEX",
+      "currency": "HKD",
+      "as_of": "2021-06-30",
+      "category": "jv_ice_melting_yield_trap",
+      "mirror_pair": "HK_SHY_G02_BOCHK",
+      "historical_thesis_at_as_of": "2021年中0.3倍PB+表观8%-10%高股息率且账面现金超总市值，但日系合资燃油车（本田/日产）盈利底座被国产新能源车彻底击穿，且巨额账面现金流向亏损自主电动车投入。",
+      "subsequent_outcome": "2022–2025由盈转巨亏，分红大幅削减且净资产持续缩水，证明“破净+现金+历史高息”难挡主业融冰。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "auto"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "controlled"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "东风集团股份 company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r03_dongfeng/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_SHY_R03_DONGFENG",
+                "claim": "HK_SHY_R03_DONGFENG operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "东风集团股份 lifecycle stage at 2021-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r03_dongfeng/declining",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_SHY_R03_DONGFENG",
+                "claim": "HK_SHY_R03_DONGFENG declining"
+              }
+            ]
+          },
+          {
+            "module_id": "auto",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "东风集团股份 primary industry: auto",
+            "sources": [
+              {
+                "title": "Historical public filing (auto)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r03_dongfeng/auto",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_SHY_R03_DONGFENG",
+                "claim": "HK_SHY_R03_DONGFENG auto"
+              }
+            ]
+          },
+          {
+            "module_id": "controlled",
+            "confidence": "high",
+            "evidence_type": "exposure_controlled",
+            "rationale": "Attribute overlay: controlled",
+            "sources": [
+              {
+                "title": "Historical public filing (controlled)",
+                "url": "https://example.invalid/benchmarks/hk_shy_r03_dongfeng/controlled",
+                "published_at": "2021-06-30",
+                "entity_id": "HK_SHY_R03_DONGFENG",
+                "claim": "HK_SHY_R03_DONGFENG controlled"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 3,
+          "IQS_02": 3,
+          "OPERATING_02": 3,
+          "IQS_04": 3,
+          "IQS_05": 3,
+          "IQS_06": 3,
+          "IQS_07": 3,
+          "IQS_08": 3,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 3,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 6,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 2,
+          "IQS_20": 2,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 5,
+          "SHYIELD_02": 3,
+          "SHYIELD_03": 3,
+          "SHYIELD_04": 1,
+          "SHYIELD_05": 3,
+          "TURNVIA_01": 2,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 4
+        }
+      }
+    },
+    {
+      "entity_id": "US_SHY_G01_AZO",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "AutoZone",
+      "english_name": "AutoZone, Inc.",
+      "ticker": "AZO",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2018-06-30",
+      "category": "pure_cancellation_buyback_cannibal",
+      "mirror_pair": "US_SHY_R02_VFC",
+      "historical_thesis_at_as_of": "美股“食人族（Cannibal）”注销式回购终极典范：零分红却把100%自由现金流+负营运资本红利系统性用于低估值注销回购，每年净缩股7%-9%且维护CapEx极低，抗衰退刚需护城河极深。",
+      "subsequent_outcome": "2018–2026持续大幅注销股本，EPS爆发式复利推动股价大涨超4倍，零股息税复利完胜绝大多数高息股。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "retail"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "AutoZone company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_shy_g01_azo/operating",
+                "published_at": "2018-06-30",
+                "entity_id": "US_SHY_G01_AZO",
+                "claim": "US_SHY_G01_AZO operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "AutoZone lifecycle stage at 2018-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_shy_g01_azo/mature",
+                "published_at": "2018-06-30",
+                "entity_id": "US_SHY_G01_AZO",
+                "claim": "US_SHY_G01_AZO mature"
+              }
+            ]
+          },
+          {
+            "module_id": "retail",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "AutoZone primary industry: retail",
+            "sources": [
+              {
+                "title": "Historical public filing (retail)",
+                "url": "https://example.invalid/benchmarks/us_shy_g01_azo/retail",
+                "published_at": "2018-06-30",
+                "entity_id": "US_SHY_G01_AZO",
+                "claim": "US_SHY_G01_AZO retail"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 10,
+          "IQS_12": 9,
+          "IQS_13": 9,
+          "IQS_14": 10,
+          "IQS_15": 9,
+          "IQS_16": 9,
+          "IQS_17": 9,
+          "IQS_18": 9,
+          "IQS_19": 7,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 9,
+          "IQS_24": 9
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 9,
+          "EXP_04": 9
+        },
+        "arch": {
+          "ARCH_05": 9
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 10,
+          "SHYIELD_03": 10,
+          "SHYIELD_04": 9,
+          "SHYIELD_05": 10,
+          "SCALESHR_01": 9,
+          "SCALESHR_02": 8,
+          "SCALESHR_03": 9
+        }
+      }
+    },
+    {
+      "entity_id": "US_SHY_G02_CB",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "Chubb",
+      "english_name": "Chubb Limited",
+      "ticker": "CB",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2020-06-30",
+      "category": "disciplined_insurer_div_buyback",
+      "mirror_pair": "US_SHY_R03_MMM",
+      "historical_thesis_at_as_of": "全球财险承保纪律标杆（综合成本率长期<88%），连续30年+上调派息叠加低估值注销式回购，浮存金复利与承保壁垒双轮驱动，后获巴菲特伯克希尔重仓入股。",
+      "subsequent_outcome": "2020–2026每股内在价值、派息与股价持续稳健攀升，总回报超2倍，展现保险业真正可持续股东回报。",
+      "routing_profile": {
+        "company_type": "insurer",
+        "industries": [],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "insurer",
+            "confidence": "high",
+            "evidence_type": "insurer_economics",
+            "rationale": "Chubb company type: insurer",
+            "sources": [
+              {
+                "title": "Historical public filing (insurer)",
+                "url": "https://example.invalid/benchmarks/us_shy_g02_cb/insurer",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G02_CB",
+                "claim": "US_SHY_G02_CB insurer"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "Chubb lifecycle stage at 2020-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_shy_g02_cb/mature",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G02_CB",
+                "claim": "US_SHY_G02_CB mature"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_shy_g02_cb/cross_border",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G02_CB",
+                "claim": "US_SHY_G02_CB cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "INSURER_02": 9,
+          "IQS_04": 9,
+          "IQS_05": 9,
+          "IQS_06": 8,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "INSURER_03": 9,
+          "INSURER_04": 9,
+          "IQS_13": 9,
+          "IQS_14": 9,
+          "IQS_15": 9,
+          "INSURER_01": 9,
+          "IQS_17": 9,
+          "IQS_18": 9,
+          "IQS_19": 7,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "INSURER_06": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 8,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 8,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 9,
+          "SHYIELD_05": 9
+        }
+      }
+    },
+    {
+      "entity_id": "US_SHY_G03_PM",
+      "group": "green",
+      "track": "shareholder_yield",
+      "name": "Philip Morris International",
+      "english_name": "Philip Morris International Inc.",
+      "ticker": "PM",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2020-06-30",
+      "category": "moat_upgraded_low_capex_dividend",
+      "mirror_pair": "US_SHY_R01_T",
+      "historical_thesis_at_as_of": "通过IQOS加热不燃烧与ZYN尼古丁袋成功跨越传统卷烟“融冰块”陷阱（减害产品毛利率更高且高速放量），CapEx仅占营收~3%，自由现金流充沛覆盖5%-6%+连续增长股息。",
+      "subsequent_outcome": "2020–2026无烟产品占比升破40%，股息年年稳升且含息总回报超2.3倍，打破高股息必停滞魔咒。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "consumer"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "Philip Morris International company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_shy_g03_pm/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G03_PM",
+                "claim": "US_SHY_G03_PM operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "Philip Morris International lifecycle stage at 2020-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_shy_g03_pm/mature",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G03_PM",
+                "claim": "US_SHY_G03_PM mature"
+              }
+            ]
+          },
+          {
+            "module_id": "consumer",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "Philip Morris International primary industry: consumer",
+            "sources": [
+              {
+                "title": "Historical public filing (consumer)",
+                "url": "https://example.invalid/benchmarks/us_shy_g03_pm/consumer",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G03_PM",
+                "claim": "US_SHY_G03_PM consumer"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_shy_g03_pm/cross_border",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_G03_PM",
+                "claim": "US_SHY_G03_PM cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 9,
+          "IQS_02": 9,
+          "OPERATING_02": 9,
+          "IQS_04": 8,
+          "IQS_05": 9,
+          "IQS_06": 9,
+          "IQS_07": 9,
+          "IQS_08": 9,
+          "IQS_09": 9,
+          "IQS_10": 9,
+          "OPERATING_01": 9,
+          "IQS_12": 9,
+          "IQS_13": 8,
+          "IQS_14": 9,
+          "IQS_15": 8,
+          "IQS_16": 8,
+          "IQS_17": 8,
+          "IQS_18": 8,
+          "IQS_19": 7,
+          "IQS_20": 8,
+          "IQS_21": 8,
+          "IQS_22": 8,
+          "IQS_23": 8,
+          "IQS_24": 8
+        },
+        "exp": {
+          "EXP_01": 8,
+          "EXP_02": 8,
+          "EXP_03": 9,
+          "EXP_04": 8
+        },
+        "arch": {
+          "ARCH_06": 9,
+          "ARCH_03": 8
+        },
+        "lenses": {
+          "SHYIELD_01": 7,
+          "SHYIELD_02": 9,
+          "SHYIELD_03": 9,
+          "SHYIELD_04": 9,
+          "SHYIELD_05": 9,
+          "TOLLPRIC_01": 9,
+          "TOLLPRIC_02": 9,
+          "TOLLPRIC_03": 8
+        }
+      }
+    },
+    {
+      "entity_id": "US_SHY_R01_T",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "AT&T",
+      "english_name": "AT&T Inc.",
+      "ticker": "T",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2020-06-30",
+      "category": "capex_ma_dividend_cut_trap",
+      "mirror_pair": "US_SHY_G03_PM",
+      "historical_thesis_at_as_of": "2020年美股头号“7%高股息贵族”，却在DirecTV与时代华纳跨界并购中毁灭超千亿美元资本，叠加5G频谱与光纤巨额刚性CapEx悬崖及沉重债务，分红高度不可持续。",
+      "subsequent_outcome": "2022年被迫剥离华纳媒体并将股息腰斩约47%，终结数十年股息贵族纪录，长期股东回报大幅跑输大盘。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "telecom"
+        ],
+        "stage": "mature",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "acquisitive"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "AT&T company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_shy_r01_t/operating",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_R01_T",
+                "claim": "US_SHY_R01_T operating"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "AT&T lifecycle stage at 2020-06-30: mature",
+            "sources": [
+              {
+                "title": "Historical public filing (mature)",
+                "url": "https://example.invalid/benchmarks/us_shy_r01_t/mature",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_R01_T",
+                "claim": "US_SHY_R01_T mature"
+              }
+            ]
+          },
+          {
+            "module_id": "telecom",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "AT&T primary industry: telecom",
+            "sources": [
+              {
+                "title": "Historical public filing (telecom)",
+                "url": "https://example.invalid/benchmarks/us_shy_r01_t/telecom",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_R01_T",
+                "claim": "US_SHY_R01_T telecom"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/us_shy_r01_t/acquisitive",
+                "published_at": "2020-06-30",
+                "entity_id": "US_SHY_R01_T",
+                "claim": "US_SHY_R01_T acquisitive"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 3,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 2,
+          "IQS_15": 4,
+          "IQS_16": 4,
+          "IQS_17": 5,
+          "IQS_18": 4,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 4,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 2,
+          "SHYIELD_04": 4,
+          "SHYIELD_05": 2
+        }
+      }
+    },
+    {
+      "entity_id": "US_SHY_R02_VFC",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "VF Corporation",
+      "english_name": "V.F. Corporation",
+      "ticker": "VFC",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2021-06-30",
+      "category": "brand_erosion_leverage_yield_trap",
+      "mirror_pair": "US_SHY_G01_AZO",
+      "historical_thesis_at_as_of": "曾连续49年增派股息的服饰巨头，在核心现金牛品牌Vans势能衰退之际借债21亿美元高价并购Supreme，现金流与杠杆同步恶化，表观高股息暗藏断崖风险。",
+      "subsequent_outcome": "2023年两次暴力砍息合计-82%（并亏本贱卖Supreme），股价自2021年暴跌超80%。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "consumer"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "acquisitive",
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "VF Corporation company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_shy_r02_vfc/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R02_VFC",
+                "claim": "US_SHY_R02_VFC operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "VF Corporation lifecycle stage at 2021-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/us_shy_r02_vfc/declining",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R02_VFC",
+                "claim": "US_SHY_R02_VFC declining"
+              }
+            ]
+          },
+          {
+            "module_id": "consumer",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "VF Corporation primary industry: consumer",
+            "sources": [
+              {
+                "title": "Historical public filing (consumer)",
+                "url": "https://example.invalid/benchmarks/us_shy_r02_vfc/consumer",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R02_VFC",
+                "claim": "US_SHY_R02_VFC consumer"
+              }
+            ]
+          },
+          {
+            "module_id": "acquisitive",
+            "confidence": "high",
+            "evidence_type": "exposure_acquisitive",
+            "rationale": "Attribute overlay: acquisitive",
+            "sources": [
+              {
+                "title": "Historical public filing (acquisitive)",
+                "url": "https://example.invalid/benchmarks/us_shy_r02_vfc/acquisitive",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R02_VFC",
+                "claim": "US_SHY_R02_VFC acquisitive"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_shy_r02_vfc/cross_border",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R02_VFC",
+                "claim": "US_SHY_R02_VFC cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 3,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 3,
+          "IQS_07": 4,
+          "IQS_08": 3,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 3,
+          "IQS_12": 5,
+          "IQS_13": 4,
+          "IQS_14": 2,
+          "IQS_15": 4,
+          "IQS_16": 3,
+          "IQS_17": 4,
+          "IQS_18": 4,
+          "IQS_19": 2,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 3,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 2,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 3,
+          "SHYIELD_02": 2,
+          "SHYIELD_03": 2,
+          "SHYIELD_04": 2,
+          "SHYIELD_05": 3,
+          "TURNVIA_01": 3,
+          "TURNVIA_02": 2,
+          "TURNVIA_03": 3
+        }
+      }
+    },
+    {
+      "entity_id": "US_SHY_R03_MMM",
+      "group": "red",
+      "track": "shareholder_yield",
+      "name": "3M Company",
+      "english_name": "3M Company",
+      "ticker": "MMM",
+      "market": "US",
+      "exchange": "NYSE",
+      "currency": "USD",
+      "as_of": "2021-06-30",
+      "category": "liability_erosion_dividend_cut_trap",
+      "mirror_pair": "US_SHY_G02_CB",
+      "historical_thesis_at_as_of": "连续64年增派股息的“股息之王”，却面临内生研发护城河钝化与超160亿美元PFAS永久化学物+军用耳塞天价诉讼负债黑洞，高息分红与资产负债表难以两全。",
+      "subsequent_outcome": "2024年拆分医疗业务并大幅削减股息约53%终结64年股息王神话，2021–2024期间股价长期深度回撤。",
+      "routing_profile": {
+        "company_type": "operating",
+        "industries": [
+          "industrial"
+        ],
+        "stage": "declining",
+        "cyclical": false,
+        "cycle_position": null,
+        "overlays": [
+          "cross_border"
+        ],
+        "business_subtype": null,
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "3M Company company type: operating",
+            "sources": [
+              {
+                "title": "Historical public filing (operating)",
+                "url": "https://example.invalid/benchmarks/us_shy_r03_mmm/operating",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R03_MMM",
+                "claim": "US_SHY_R03_MMM operating"
+              }
+            ]
+          },
+          {
+            "module_id": "declining",
+            "confidence": "high",
+            "evidence_type": "lifecycle_declining",
+            "rationale": "3M Company lifecycle stage at 2021-06-30: declining",
+            "sources": [
+              {
+                "title": "Historical public filing (declining)",
+                "url": "https://example.invalid/benchmarks/us_shy_r03_mmm/declining",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R03_MMM",
+                "claim": "US_SHY_R03_MMM declining"
+              }
+            ]
+          },
+          {
+            "module_id": "industrial",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "materiality": {
+              "revenue_share": 0.85
+            },
+            "rationale": "3M Company primary industry: industrial",
+            "sources": [
+              {
+                "title": "Historical public filing (industrial)",
+                "url": "https://example.invalid/benchmarks/us_shy_r03_mmm/industrial",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R03_MMM",
+                "claim": "US_SHY_R03_MMM industrial"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "Attribute overlay: cross_border",
+            "sources": [
+              {
+                "title": "Historical public filing (cross_border)",
+                "url": "https://example.invalid/benchmarks/us_shy_r03_mmm/cross_border",
+                "published_at": "2021-06-30",
+                "entity_id": "US_SHY_R03_MMM",
+                "claim": "US_SHY_R03_MMM cross_border"
+              }
+            ]
+          }
+        ]
+      },
+      "reference_scores": {
+        "core": {
+          "IQS_01": 4,
+          "IQS_02": 4,
+          "OPERATING_02": 4,
+          "IQS_04": 4,
+          "IQS_05": 4,
+          "IQS_06": 4,
+          "IQS_07": 4,
+          "IQS_08": 4,
+          "IQS_09": 4,
+          "IQS_10": 4,
+          "OPERATING_01": 4,
+          "IQS_12": 4,
+          "IQS_13": 4,
+          "IQS_14": 3,
+          "IQS_15": 4,
+          "IQS_16": 4,
+          "IQS_17": 4,
+          "IQS_18": 3,
+          "IQS_19": 3,
+          "IQS_20": 3,
+          "IQS_21": 3,
+          "IQS_22": 4,
+          "IQS_23": 3,
+          "IQS_24": 3
+        },
+        "exp": {
+          "EXP_01": 3,
+          "EXP_02": 3,
+          "EXP_03": 3,
+          "EXP_04": 3
+        },
+        "arch": {},
+        "lenses": {
+          "SHYIELD_01": 4,
+          "SHYIELD_02": 3,
+          "SHYIELD_03": 3,
+          "SHYIELD_04": 3,
+          "SHYIELD_05": 2,
+          "TURNVIA_01": 4,
+          "TURNVIA_02": 3,
+          "TURNVIA_03": 4
+        }
       }
     }
   ]

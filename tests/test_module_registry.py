@@ -96,7 +96,7 @@ class ModuleRegistryTests(unittest.TestCase):
         module = qs.read_json(module_path)
         edit(module)
         entry["question_count"] = len(module["questions"])
-        catalog["version"] = "3.11.0"
+        catalog["version"] = "3.12.0"
         qs.write_json(module_path, module)
         qs.write_json(catalog_path, catalog)
 
@@ -109,7 +109,7 @@ class ModuleRegistryTests(unittest.TestCase):
     def test_mod_02_release_is_deterministic_and_historical_archive_is_authority(self):
         first = self.publish()
         self.assertEqual(first["modules"], 75)
-        self.assertEqual(first["questions"], 317)
+        self.assertEqual(first["questions"], 319)
         self.assertEqual(self.publish(), first)
         manifest = self.manifest(profile={**self.profile, "entity_id": "EXAMPLE_ENTITY_A"})
         self.assertEqual(manifest["module_package_id"], first["package_id"])
@@ -206,7 +206,7 @@ class ModuleRegistryTests(unittest.TestCase):
                                    "path": "questions/industries/unregistered_industry.json",
                                    "applies_when": module["applies_when"],
                                    "question_count": len(module["questions"])})
-        catalog["version"] = "3.11.0"
+        catalog["version"] = "3.12.0"
         qs.write_json(catalog_path, catalog)
         with self.assertRaisesRegex(ValueError, "untrusted legacy module archive"):
             self.publish()
@@ -344,7 +344,7 @@ class ModuleRegistryTests(unittest.TestCase):
                                    "name": clone["name"], "path": "questions/industries/future_industry.json",
                                    "applies_when": clone["applies_when"],
                                    "question_count": len(clone["questions"])})
-        catalog["version"] = "3.11.0"
+        catalog["version"] = "3.12.0"
         qs.write_json(catalog_path, catalog)
         with self.assertRaisesRegex(ValueError, "missing scoring context"):
             self.publish()

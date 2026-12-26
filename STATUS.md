@@ -1,6 +1,6 @@
 # invest-quick-scan 当前状态（PWF）
 
-> 最后更新：2026-12-25
+> 最后更新：2026-12-26
 > 归档基线 Tag：`archive/pre-simplification-2026-12-23`（commit `7fcc9b16`）
 > 本文件与 `AGENTS.md`、`docs/ACTIVE_PLAN.md` 共同构成最小三文件 PWF。
 
@@ -53,11 +53,19 @@
     3. `chronic_trough_or_bleeding`（`premature`，封顶 `4.8`）：`CYCCLR_02`/`CYCCLR_03`/`TURNVIA_02`/`TURNAROUND_01`/`RECOVERY_03`/`EXP_02 ≤ 3.0` 或反转透镜均分 `≤ 4.5`。
   - **已与 `investment-dashboard` 全链路同步**（OpenAPI、生成契约、Adapter、M6 Ops、React 排行榜/筛选器/详情页支持 `reversal_score` 排序与 `reversal_status` / `min_reversal_score` 筛选，Dashboard 侧 18/18 单元测试全绿）。
   - **已发布 `3.7.0` / `router 2.10.0` 不可变包**：library（已激活于 `current.json`）：`pkg_4040c7779f49e09eb3f9e0d5307dd8743b21e6251b85c63f5661ee62f6b6cb92`；routing：`pkg_e23ca5169afd75326d5ad1bf20275145821feece34fa15ead4a4f1719ad828fa`；含事实库：`pkg_5c64dd8ff9dd45230c1cb4fa563f2ed5aa0f1c81fb16937af142faed4d121125`。
-- **120 家永久统一红绿对抗评测体系（60 家复利/陷阱 + 24 家周期底部/困境反转飞刀 + 18 家 AIDD + 18 家 AI 软件与知识服务正反对照，零重复代码）**：
-  - `benchmarks/red_green/cohort.v1.json`（`dataset_version: 4.0.0`，**120 家三地均衡池**：A/H/US 各 `20v20`，`60 GREEN vs 60 RED`，`track=compounder` 60 家 + `track=cyclical_turnaround` 24 家 + `track=aidd` 18 家 + `track=ai_knowledge` 18 家，零重复证券代码，已永久合入 `tests/test_red_green_benchmark.py` 自动化回归）；
+- **138 家永久统一红绿对抗评测体系（60 家复利/陷阱 + 24 家周期底部/困境反转飞刀 + 18 家 AIDD + 18 家 AI 软件与知识服务 + 18 家可持续高股东回报正反对照，零重复代码）**：
+  - `benchmarks/red_green/cohort.v1.json`（`dataset_version: 5.0.0`，**138 家三地均衡池**：A/H/US 各 `23v23`，`69 GREEN vs 69 RED`，`track=compounder` 60 家 + `track=cyclical_turnaround` 24 家 + `track=aidd` 18 家 + `track=ai_knowledge` 18 家 + `track=shareholder_yield` 18 家，零重复证券代码，已永久合入 `tests/test_red_green_benchmark.py` 自动化回归）；
+  - `benchmarks/red_green/shareholder_yield.v1.json`（18 家可持续高股东回报专项子集切片：A/H/US 各 `3v3`，9 家真可持续高股息/注销式回购复利赢家含宁沪高速/陕西煤业/宇通客车/汇丰控股/中银香港/中国财险/AutoZone/Chubb/Philip Morris vs 9 家高表观股息陷阱/融冰块/借债与 CapEx 悬崖含上汽集团/养元饮品/晨鸣纸业/新世界发展/高鑫零售/东风集团股份/AT&T/VF Corp/3M，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）；
   - `benchmarks/red_green/cyclical_turnaround.v1.json`（24 家反转专项子集切片：A/H/US 各 `4v4`，离线压测 **`REV_AUC = 1.00`，12/12 飞刀 100% 拦截、12/12 真反转 100% 放行**）；
   - `benchmarks/red_green/aidd.v1.json`（18 家 AIDD 全产业链专项子集切片：A/H/US 各 `3v3`，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）；
   - `benchmarks/red_green/ai_knowledge.v1.json`（18 家 AI 软件与知识服务专项子集切片：A/H/US 各 `3v3`，9 家 AI 时代铁轨/零幻觉专有数据/法定 TIC/物理核验中介赢家含 CrowdStrike/RELX/FICO/携程/贝壳/BOSS直聘/柏楚电子/同花顺/华测检测 vs 9 家 AI 问答穿透/BPO席位通缩/静态目录/薄壳与定制假SaaS/传统招聘/脉冲TIC陷阱含 Chegg/Concentrix/ZoomInfo/微盟/明源云/同道猎聘/用友网络/广联达/谱尼测试，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）。
+- **可持续高股东回报引擎升级（`3.11.0` / `router 2.14.0` / `75 模块 · 319 题 · 24 透镜 · 62 事实题`，2026-12-26）**：
+  - **无破坏 Minor 升级 `shareholder_yield_asset_deep`（`1.0.0 -> 1.1.0`，保留 `SHYIELD_01..03` 原字节，追加 `SHYIELD_04` 与 `SHYIELD_05`）**：
+    - `SHYIELD_04`：核心盈利底座抗竞争侵蚀与中周期正常化分红可持续性（专打“融冰块业务”与“周期顶点暴利假高息”）；
+    - `SHYIELD_05`：未来 3–5 年 CapEx 可控度、刚性/政策资本消耗风险与税后实得股东总回报（穿透维护性 CapEx/OCF、港股通 20%–28% 红利税 vs 0% 税真注销回购、及 A/H 折价实得套利）。
+  - **声明式触发升级（`lens-triggers.json 1.4.0`）**：在保留 `IQS_22 ≥ 7.0` 触发基础上新增 `IQS_14 ≥ 8.0`（含控股型 `HOLDING_04`）触发规则，让估值公允但资本配置/股东回报纪律优异的现金牛同样自动接受 5 题可持续高回报核验（其余无关公司 0 增题/0 开销）。
+  - **已发布 `3.11.0` / `router 2.14.0` 不可变包**：library（已激活于 `current.json`）：`pkg_8cf141d9fa110ca5aa4764f20ad42cbf59a5c2625fadad824f5af5484e3b3dba`；routing（`2.14.0`）：`pkg_b0bd59a1b5d4f419dac834f283b7bbae543dceb11d6f0629c5171e068d90ad98`；`2.14.0` 含事实库：`pkg_92b250736ee731ca841bdf711211b3f2f7c7519a1003df9ac2088c7d32077aca`。
+  - **全体 A 股 + 全体港股无上限可持续高股东回报全景快筛榜（`reports/2026-12-26_shareholder_yield_v311/`）**：无指数限制、无数量上限、100% 普查全市场 **8,280 家**独立活跃上市公司（A 股 5,388 + 港股 3,104，去重 212 对 A+H 双地主体、剔除 40 只 B 股及 647 只港股人民币/临时柜台）→ 对全部 **1,231 家**高股息/高回购达标池零抄近道实跑 `v3.11.0` 评分 → 对全部 **119 家**冒头头部入围标的完成 2nd-Pass 实时网页法证审计（穿透 2026-12 真实 CapEx 峰值、一次性特别息、港股通税后实得与美/英跨市场真注销回购）；最终分层：**31 家 🏆 核心可持续高股东回报精锐榜（全数 31/31 通过二次法证）｜9 家 🔄 强注销回购成长复利池（京东、渣打、快手、网易云音乐、亚宝药业等）｜246 家 🛡️ 优质稳健现金牛/观察击球池（长江电力、港交所、福耀玻璃、中国移动、格力电器、中国财险、腾讯控股等）｜127 家 ⛏️ 优质周期/资源现金牛（须防高点：中国宏桥、中国海油、宇通客车、潍柴动力、天山铝业等）｜818 家 🚫 融冰块/周期顶假高息/CapEx黑洞排雷池**，交付交互式 `v311_shareholder_yield_shortlist.html` 与 `v311_shareholder_yield_shortlist.md`。
 - **AI 软件与知识服务业重塑升级（`3.10.0` / `router 2.13.0` / `75 模块 · 317 题 · 24 透镜 · 62 事实题`，2026-12-25）**：
   - **新增 2 套条件触发 5 题专项深挖透镜（共 24 套透镜、80 题；非软件/非知识服务公司 0 增题/0 开销）**：
     - `ai_software_moat_deep`（`AISOFT_01..05`，90 天 TTL，由 `software.enterprise_saas` / `software.cyber_data_rails` / `software.vertical_ai_app` 声明式触发）：系统覆盖底层铁轨/System of Record 执行权威反 AI Agent 与 Vibe Coding 绕开（01）、去席位化按用量/工作单元计费跃迁（02）、专有数据与刚性安全/治理税防云巨头捆绑（03）、AI 独立 ARR 兑现与推理毛利检验（04）、以及 5 年高增速+扣 SBC 真 FCF+PEG/PSG 估值匹配（05）；
