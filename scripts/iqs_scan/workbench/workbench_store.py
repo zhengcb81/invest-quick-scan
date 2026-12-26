@@ -987,7 +987,8 @@ def migrate_workbench_state(
         shutil.copy2(cfg_path, backup_path)
 
     store = WorkbenchStore(resolved_state)
-    bundles = raw_doc.get("execution_bundles") if isinstance(raw_doc.get("execution_bundles"), Mapping) else {}
+    raw_bundles = raw_doc.get("execution_bundles")
+    bundles: Mapping[str, Any] = raw_bundles if isinstance(raw_bundles, Mapping) else {}
     imported_bundles = store.import_bundles_if_needed(bundles)
     imported_runs = store.sync_runs_from_dir(resolved_state)
     imported_jobs = store.sync_jobs_from_dir(resolved_state)

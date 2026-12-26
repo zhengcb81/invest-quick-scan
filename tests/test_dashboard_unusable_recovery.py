@@ -295,6 +295,7 @@ def _synthetic_response(store, bundle, qid, *, compact=False):
     from src.utils import quick_scan_subject_journal as sj
     from src.utils.quick_scan_c06_authority import load_c06_authority
     from src.utils.quick_scan_subject_owner import register
+
     from tests.unit.test_quick_scan_observation_context import content
     from tests.unit.test_quick_scan_question_pack_store import _prepare, _receipt
 

@@ -117,7 +117,7 @@ EXCHANGE_SCHEMA = read_schema_json("quick_scan/exchange.schema.json")
 OBSERVATION_SCHEMA = read_schema_json("observation.schema.json")
 ANSWER_SCHEMA = read_schema_json("answer-content.schema.json")
 
-REGISTRY = Registry().with_resources([
+REGISTRY: Registry[Any] = Registry[Any]().with_resources([
     ("urn:iqs:observation:1", Resource.from_contents(OBSERVATION_SCHEMA)),
     ("urn:iqs:answer-content:1", Resource.from_contents(ANSWER_SCHEMA)),
     ("urn:iqs:quick-scan:exchange:1", Resource.from_contents(EXCHANGE_SCHEMA)),

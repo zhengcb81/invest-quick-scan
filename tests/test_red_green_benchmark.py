@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-from iqs_scan.benchmarks import (
+from iqs_scan.benchmarks import (  # noqa: E402
     DEFAULT_COHORT_PATH,
     compare_scorecards,
     evaluate_live_run,
@@ -19,7 +19,7 @@ from iqs_scan.benchmarks import (
     simulate_cohort,
     validate_cohort,
 )
-from iqs_scan.benchmarks.red_green import _OBS_SCHEMA_SQL
+from iqs_scan.benchmarks.red_green import _OBS_SCHEMA_SQL  # noqa: E402
 
 
 def test_cohort_v1_validates_all_138_companies_and_balanced_markets():
@@ -57,7 +57,10 @@ def test_cohort_v1_validates_all_138_companies_and_balanced_markets():
     assert sum(1 for c in companies if c.get("track") == "shareholder_yield") == 18
 
     # Also verify real v3.11.0 routing.resolve_route_decision across every company_type + reversal + AIDD + AI knowledge + shareholder yield
-    from iqs_scan.benchmarks.red_green import _resolve_benchmark_package_id, _route_company
+    from iqs_scan.benchmarks.red_green import (
+        _resolve_benchmark_package_id,
+        _route_company,
+    )
 
     pkg_id = _resolve_benchmark_package_id(ROOT)
     by_id = {c["entity_id"]: c for c in companies}

@@ -8,6 +8,7 @@ module has no databases, authentication, queue, model client or HTTP execution.
 
 import copy
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validators
 from referencing import Registry, Resource
@@ -33,7 +34,7 @@ TARGET_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.3.schema.json")
 EXPOSURE_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.4.schema.json")
 PROFILE_EXPOSURE_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.5.schema.json")
 ORDERED_SCHEMA = read_bundled_schema("quick_scan/refresh-v1.6.schema.json")
-REGISTRY = Registry().with_resources(
+REGISTRY: Registry[Any] = Registry[Any]().with_resources(
     [
         (s["$id"], Resource.from_contents(s))
         for s in (

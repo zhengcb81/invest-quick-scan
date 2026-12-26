@@ -28,7 +28,12 @@ from .dashboard_configuration_file import (
 from .dashboard_deployment import DashboardDeployment
 from .dashboard_iqs_link import normalize_loopback_origin
 from .dashboard_request_context import ObservedResponse, RequestContext
-from .dashboard_requests import DashboardRequest, EntityReadCache, ResultSnapshots, setup_view
+from .dashboard_requests import (
+    DashboardRequest,
+    EntityReadCache,
+    ResultSnapshots,
+    setup_view,
+)
 from .workbench_store import WorkbenchStore
 
 __all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
@@ -120,8 +125,10 @@ class DashboardService:
             if stat_key == self._config_stat_key:
                 return
         stat_before = None if snapshot_supplied else self._stat_config_file()
-        snapshot = self.__settings_file.read() if not snapshot_supplied else snapshot
-        revision = snapshot.sha256
+        active_snapshot: ConfigurationRevision = (
+            self.__settings_file.read() if snapshot is None else snapshot
+        )
+        revision = active_snapshot.sha256
         current_wb_fp = (
             WorkbenchStore(self.__config["state_root"]).file_fingerprint()
             if isinstance(self.__config, dict) and self.__config.get("state_root")
@@ -129,7 +136,7 @@ class DashboardService:
         )
         if (
             revision == self._config_revision
-            and snapshot.exists == self.__config_persisted
+            and active_snapshot.exists == self.__config_persisted
             and current_wb_fp == self._workbench_fingerprint
         ):
             stat_after = None if snapshot_supplied else self._stat_config_file()
@@ -139,7 +146,7 @@ class DashboardService:
                 self._config_stat_key = _UNSET_STAT
             return
         try:
-            supplied = snapshot.document()
+            supplied = active_snapshot.document()
         except (ValueError, UnicodeError) as exc:
             raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
         config = validate_config(supplied, self.root)
@@ -160,7 +167,7 @@ class DashboardService:
         self._config_json = json.dumps(config, ensure_ascii=False)
         self._config_revision = revision
         self._workbench_fingerprint = wb_fp
-        self.__config_persisted = snapshot.exists
+        self.__config_persisted = active_snapshot.exists
         stat_after = None if snapshot_supplied else self._stat_config_file()
         self._config_stat_key = (
             stat_after if (not snapshot_supplied and stat_before == stat_after) else _UNSET_STAT

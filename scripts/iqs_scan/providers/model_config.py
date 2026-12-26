@@ -158,7 +158,8 @@ def _collect_routing_candidate_paths(
 ) -> dict[str, list[Path]]:
     root = Path(iqs_root).resolve() if iqs_root is not None else ROOT.resolve()
     cfg = config if isinstance(config, Mapping) else {}
-    prepare_cfg = cfg.get("prepare") if isinstance(cfg.get("prepare"), Mapping) else {}
+    raw_prep = cfg.get("prepare")
+    prepare_cfg: Mapping[str, Any] = raw_prep if isinstance(raw_prep, Mapping) else {}
 
     runtime_dirs: list[Path] = []
     for raw_rt in (runtime_dir, cfg.get("runtime_dir"), prepare_cfg.get("runtime_dir")):
@@ -429,11 +430,8 @@ def load_model_routing(
             providers[ref] = {**providers.get(ref, {}), **clean}
 
     # Extract quota groups, budget, failover, generation_defaults.
-    qs_policy = (
-        policy_doc.get("quick_scan_model_policy")
-        if isinstance(policy_doc, Mapping) and isinstance(policy_doc.get("quick_scan_model_policy"), Mapping)
-        else {}
-    )
+    raw_qs_policy = policy_doc.get("quick_scan_model_policy") if isinstance(policy_doc, Mapping) else None
+    qs_policy: Mapping[str, Any] = raw_qs_policy if isinstance(raw_qs_policy, Mapping) else {}
     quota_groups: dict[str, dict[str, Any]] = {}
     raw_groups = (
         unified_doc.get("quota_groups")
@@ -449,39 +447,48 @@ def load_model_routing(
             if isinstance(gid, str) and isinstance(grp, Mapping):
                 quota_groups[gid] = {"id": gid, **dict(grp)}
 
-    budget = dict(
-        unified_doc.get("budget")
-        if isinstance(unified_doc, Mapping) and isinstance(unified_doc.get("budget"), Mapping)
-        else (qs_policy.get("budget") if isinstance(qs_policy.get("budget"), Mapping) else {})
+    raw_budget = unified_doc.get("budget") if isinstance(unified_doc, Mapping) else None
+    raw_qs_budget = qs_policy.get("budget")
+    budget: dict[str, Any] = dict(
+        raw_budget
+        if isinstance(raw_budget, Mapping)
+        else (raw_qs_budget if isinstance(raw_qs_budget, Mapping) else {})
     )
 
     failover = dict(DEFAULT_FAILOVER_POLICY)
-    if isinstance(qs_policy.get("fallback"), Mapping):
-        failover.update(qs_policy["fallback"])
+    raw_qs_fb = qs_policy.get("fallback")
+    if isinstance(raw_qs_fb, Mapping):
+        failover.update(raw_qs_fb)
     if isinstance(unified_doc, Mapping):
         for fk in ("failover", "fallback"):
-            if isinstance(unified_doc.get(fk), Mapping):
-                failover.update(unified_doc[fk])
+            raw_u_fb = unified_doc.get(fk)
+            if isinstance(raw_u_fb, Mapping):
+                failover.update(raw_u_fb)
 
     generation_defaults = dict(DEFAULT_GENERATION_CONTROLS)
-    dispatch_cfg = qs_policy.get("dispatch") if isinstance(qs_policy.get("dispatch"), Mapping) else {}
-    if isinstance(dispatch_cfg.get("max_questions_per_pack"), int) and not isinstance(dispatch_cfg.get("max_questions_per_pack"), bool):
-        generation_defaults["pack_size"] = dispatch_cfg["max_questions_per_pack"]
-    if isinstance(unified_doc, Mapping) and isinstance(unified_doc.get("generation_defaults"), Mapping):
+    raw_dispatch = qs_policy.get("dispatch")
+    dispatch_cfg: Mapping[str, Any] = raw_dispatch if isinstance(raw_dispatch, Mapping) else {}
+    raw_pack = dispatch_cfg.get("max_questions_per_pack")
+    if isinstance(raw_pack, int) and not isinstance(raw_pack, bool):
+        generation_defaults["pack_size"] = raw_pack
+    raw_u_gen = unified_doc.get("generation_defaults") if isinstance(unified_doc, Mapping) else None
+    if isinstance(raw_u_gen, Mapping):
         for gk in ("pack_size", "thinking", "max_output_tokens"):
-            if gk in unified_doc["generation_defaults"]:
-                generation_defaults[gk] = unified_doc["generation_defaults"][gk]
+            if gk in raw_u_gen:
+                generation_defaults[gk] = raw_u_gen[gk]
 
     # Build tier-ordered models list.
     raw_tiers: list[Mapping[str, Any]] = []
     source_kind = "merged_legacy"
-    if isinstance(unified_doc, Mapping) and isinstance(unified_doc.get("models"), list) and unified_doc["models"]:
-        raw_tiers = [m for m in unified_doc["models"] if isinstance(m, Mapping)]
+    raw_u_models = unified_doc.get("models") if isinstance(unified_doc, Mapping) else None
+    raw_qs_models = qs_policy.get("models")
+    if isinstance(raw_u_models, list) and raw_u_models:
+        raw_tiers = [m for m in raw_u_models if isinstance(m, Mapping)]
         source_kind = "model_routing"
-    elif isinstance(qs_policy.get("models"), list) and qs_policy["models"]:
-        raw_tiers = [m for m in qs_policy["models"] if isinstance(m, Mapping)]
+    elif isinstance(raw_qs_models, list) and raw_qs_models:
+        raw_tiers = [m for m in raw_qs_models if isinstance(m, Mapping)]
     elif models_json_list:
-        raw_tiers = models_json_list
+        raw_tiers = list(models_json_list)
 
     normalized_models: list[dict[str, Any]] = []
     zero_cost_set: set[tuple[str, str]] = set()
@@ -505,7 +512,7 @@ def load_model_routing(
         if zero_cost and prov and mod:
             zero_cost_set.add(pair)
 
-        entry: dict[str, Any] = {
+        model_entry: dict[str, Any] = {
             "id": str(raw.get("id") or f"{prov or 'route'}-{idx}"),
             "tier": int(raw.get("tier") or raw.get("priority") or idx),
             "provider": prov,
@@ -523,14 +530,14 @@ def load_model_routing(
             "key_env": raw.get("key_env") or raw.get("api_key_env") or prov_info.get("key_env") or mj.get("api_key_env"),
         }
         if raw.get("reasoning_effort") is not None:
-            entry["reasoning_effort"] = raw["reasoning_effort"]
+            model_entry["reasoning_effort"] = raw["reasoning_effort"]
         elif prov_info.get("reasoning_effort") is not None:
-            entry["reasoning_effort"] = prov_info["reasoning_effort"]
+            model_entry["reasoning_effort"] = prov_info["reasoning_effort"]
         if raw.get("thinking") is not None:
-            entry["thinking"] = raw["thinking"]
+            model_entry["thinking"] = raw["thinking"]
         elif prov_info.get("thinking") is not None:
-            entry["thinking"] = prov_info["thinking"]
-        normalized_models.append(entry)
+            model_entry["thinking"] = prov_info["thinking"]
+        normalized_models.append(model_entry)
 
     # Include any additional $0-cost pairs from rate cards / models.json.
     for pair, rates in rate_cards_by_pair.items():
@@ -588,7 +595,8 @@ def resolve_runtime_controls(
 ) -> dict[str, Any]:
     """Dynamically resolve active runtime_dir, model_policy_path, provider, and generation controls."""
     cfg = config if isinstance(config, Mapping) else {}
-    prepare_cfg = cfg.get("prepare") if isinstance(cfg.get("prepare"), Mapping) else {}
+    raw_prep = cfg.get("prepare")
+    prepare_cfg: Mapping[str, Any] = raw_prep if isinstance(raw_prep, Mapping) else {}
 
     if runtime_dir is not None:
         active_rt = str(runtime_dir)

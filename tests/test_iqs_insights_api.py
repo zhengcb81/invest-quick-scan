@@ -279,7 +279,9 @@ def test_api_only_link_returns_unavailable_without_dead_urls(tmp_path: Path):
 def test_config_stat_cache_and_entity_read_cache_behavior(tmp_path: Path, monkeypatch):
     import os
 
-    from iqs_scan.workbench.dashboard_configuration_file import DashboardConfigurationFile
+    from iqs_scan.workbench.dashboard_configuration_file import (
+        DashboardConfigurationFile,
+    )
     from iqs_scan.workbench.dashboard_service import DashboardService
 
     cfg_path, _ = _seed_dbs(tmp_path)
@@ -882,7 +884,9 @@ def test_health_endpoint_zero_reload_and_status_ttl_cache(tmp_path: Path, monkey
     from types import SimpleNamespace
 
     from iqs_scan.workbench import dashboard_service
-    from iqs_scan.workbench.dashboard_configuration_file import DashboardConfigurationFile
+    from iqs_scan.workbench.dashboard_configuration_file import (
+        DashboardConfigurationFile,
+    )
     from iqs_scan.workbench.dashboard_service import DashboardService
 
     cfg_path, _ = _seed_dbs(tmp_path)

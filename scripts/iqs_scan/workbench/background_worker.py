@@ -33,12 +33,8 @@ from xml.etree import ElementTree as xml_et
 
 from iqs_scan import REPO_ROOT
 
-from ..foundation import module_contract as _module_contract
 from ..foundation.api import atomic_write_json
 from ..providers.model_config import load_zero_cost_models
-from ..questions import api as _questions_api
-from ..questions import module_registry as _module_registry
-from ..questions import question_sets as _question_sets
 from .dashboard_batches import BatchGateway
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .dashboard_execution import ExecutionGateway
@@ -50,23 +46,13 @@ from .dashboard_service import DashboardService
 from .iqs_queries import read_latest_entity_observations_cached
 from .workbench_store import WorkbenchStore
 from .worker_catalog import (
-    DEFAULT_DIMENSION_TTL_HOURS,
-    DEFAULT_TTL_HOURS,
-    MAX_TRIGGERED_LENSES,
-    MOAT_ARCHETYPE_DEEP_DIVE_MIN_SCORE,
-    MOAT_ARCHETYPE_DEEP_DIVE_TRIGGERS,
-    STAGE_ORDER,
     _HARD_FAILURE_STATUSES,
-    _NON_COOLDOWN_STATUSES,
-    _PERMANENT_BLOCK_ERROR_CODES,
-    _PERMANENT_BLOCK_STATUSES,
     _SUCCESS_STATUSES,
     _TRANSIENT_BACKOFF_SECONDS,
-    _TRANSIENT_ERROR_HINTS,
-    _TRANSIENT_FAILURE_STATUSES,
+    DEFAULT_DIMENSION_TTL_HOURS,
+    DEFAULT_TTL_HOURS,
+    STAGE_ORDER,
     _classify_failure_cooldown,
-    _dedup_tick_history,
-    _default_basic_profile,
     _evaluate_question_freshness,
     _index_entity_routing_profiles,
     _nonnegative_int,
@@ -79,16 +65,19 @@ from .worker_catalog import (
     cooled_down_entities,
     expand_specialized_spec_with_triggered_lenses,
     load_active_question_bank_catalog,
-    load_lens_triggers,
     read_owner_refresh_policy,
     read_owner_refresh_ttl_hours,
     recently_cached_entities,
     resolve_observations_db_path,
     resolve_question_ttl_hours,
-    resolve_triggered_archetype_lenses,
-    resolve_triggered_lenses,
     resolve_work_db_path,
 )
+from .worker_catalog import MAX_TRIGGERED_LENSES as MAX_TRIGGERED_LENSES
+from .worker_catalog import load_lens_triggers as load_lens_triggers
+from .worker_catalog import (
+    resolve_triggered_archetype_lenses as resolve_triggered_archetype_lenses,
+)
+from .worker_catalog import resolve_triggered_lenses as resolve_triggered_lenses
 
 __all__ = [
     "CLEAN_EXIT_STATUSES",
@@ -673,10 +662,14 @@ def _is_pid_alive(pid: int) -> bool | None:
         try:
             import ctypes
 
-            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            windll_cls = getattr(ctypes, "WinDLL", None)
+            get_last_err = getattr(ctypes, "get_last_error", None)
+            if windll_cls is None or get_last_err is None:
+                return None
+            kernel32 = windll_cls("kernel32", use_last_error=True)
             handle = kernel32.OpenProcess(0x1000, False, int(pid))
             if not handle:
-                err = ctypes.get_last_error()
+                err = get_last_err()
                 if err == 5:  # ERROR_ACCESS_DENIED -> process exists
                     return True
                 if err == 87:  # ERROR_INVALID_PARAMETER -> PID does not exist
@@ -1829,17 +1822,12 @@ def run_iqs_background_tick(
         if eff_dim_ttl_hours
         else eff_ttl_hours
     )
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    routing_profiles = (
-        prepare_section.get("routing_profiles")
-        if isinstance(prepare_section.get("routing_profiles"), Mapping)
-        else None
-    )
-    configured_pkg = (
-        prepare_section.get("module_package_id")
-        if isinstance(prepare_section.get("module_package_id"), str)
-        else None
-    )
+    raw_prepare = config.get("prepare")
+    prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
+    raw_rp = prepare_section.get("routing_profiles")
+    routing_profiles = raw_rp if isinstance(raw_rp, Mapping) else None
+    raw_pkg = prepare_section.get("module_package_id")
+    configured_pkg = raw_pkg if isinstance(raw_pkg, str) else None
     zero_cost_models = _load_zero_cost_models(root, config)
     deliver = deliver_fn or deliver_scope
 
@@ -2765,7 +2753,6 @@ def read_iqs_background_status(
     state_root = Path(config["state_root"])
     universe_id = str(config.get("universe_id") or "default")
     resolved_work_db = Path(work_db_path) if work_db_path is not None else resolve_work_db_path(config)
-    min_reserve_micros = resolve_min_attempt_reserve_micros(config)
     resolved_obs_db = (
         Path(observations_db_path)
         if observations_db_path is not None
@@ -2778,22 +2765,12 @@ def read_iqs_background_status(
     else:
         eff_ttl_hours = _positive_int(ttl_hours, "ttl_hours")
         eff_dim_ttl_hours = None
-    eff_max_ttl_hours = (
-        max([eff_ttl_hours, *eff_dim_ttl_hours.values()])
-        if eff_dim_ttl_hours
-        else eff_ttl_hours
-    )
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    routing_profiles = (
-        prepare_section.get("routing_profiles")
-        if isinstance(prepare_section.get("routing_profiles"), Mapping)
-        else None
-    )
-    configured_pkg = (
-        prepare_section.get("module_package_id")
-        if isinstance(prepare_section.get("module_package_id"), str)
-        else None
-    )
+    raw_prepare = config.get("prepare")
+    prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
+    raw_rp = prepare_section.get("routing_profiles")
+    routing_profiles = raw_rp if isinstance(raw_rp, Mapping) else None
+    raw_pkg = prepare_section.get("module_package_id")
+    configured_pkg = raw_pkg if isinstance(raw_pkg, str) else None
     zero_cost_models = _load_zero_cost_models(root, config)
     observed = now_fn()
 

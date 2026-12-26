@@ -6,6 +6,7 @@ import hashlib
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 from referencing import Registry, Resource
@@ -32,7 +33,7 @@ MAX_INPUT_BYTES=None
 # Uncapped to match StockWiki; callers/tests may still monkeypatch a finite bound.
 MAX_OBSERVATION_BYTES=None
 _ANSWER_SCHEMA=read_bundled_schema("answer-content.schema.json")
-_ANSWER_REGISTRY=Registry().with_resource(_ANSWER_SCHEMA['$id'],Resource.from_contents(_ANSWER_SCHEMA))
+_ANSWER_REGISTRY: Registry[Any] = Registry[Any]().with_resource(_ANSWER_SCHEMA['$id'], Resource.from_contents(_ANSWER_SCHEMA))
 
 
 def _portable_schema(schema, schema_id):

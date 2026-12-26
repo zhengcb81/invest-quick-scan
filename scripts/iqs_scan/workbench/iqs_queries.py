@@ -270,6 +270,7 @@ def read_observations_summary_and_latest_cached(
     conn = _open_readonly_sqlite(path)
     with contextlib.closing(conn):
         cols = _table_columns(conn, "quick_scan_observation")
+        totals: tuple[int, int, int, str | None]
         if cols is None:
             latest = None
             totals = (0, 0, 0, None)

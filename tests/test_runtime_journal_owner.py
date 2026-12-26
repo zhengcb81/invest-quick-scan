@@ -1,8 +1,6 @@
 """Recover an IQS owner failure without its optional per-cause record."""
 
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest

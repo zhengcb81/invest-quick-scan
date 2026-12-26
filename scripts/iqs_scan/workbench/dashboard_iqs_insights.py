@@ -364,12 +364,10 @@ def _load_zero_cost_models(
 
 def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
     """Extract canonical industry sector IDs from `config['prepare']['routing_profiles']`."""
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    routing_profiles = (
-        prepare_section.get("routing_profiles")
-        if isinstance(prepare_section.get("routing_profiles"), Mapping)
-        else None
-    )
+    raw_prepare = config.get("prepare")
+    prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
+    raw_rp = prepare_section.get("routing_profiles")
+    routing_profiles = raw_rp if isinstance(raw_rp, Mapping) else None
     if not routing_profiles:
         return {}
     sectors: dict[str, str] = {}
@@ -411,12 +409,10 @@ def _extract_entity_sectors(config: Mapping[str, Any]) -> dict[str, str]:
 
 def _extract_entity_profile_modules(config: Mapping[str, Any]) -> dict[str, set[str]]:
     """Extract routed module IDs (e.g. cyclical/turnaround/declining/distressed) per entity."""
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    routing_profiles = (
-        prepare_section.get("routing_profiles")
-        if isinstance(prepare_section.get("routing_profiles"), Mapping)
-        else None
-    )
+    raw_prepare = config.get("prepare")
+    prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
+    raw_rp = prepare_section.get("routing_profiles")
+    routing_profiles = raw_rp if isinstance(raw_rp, Mapping) else None
     if not routing_profiles:
         return {}
     by_entity: dict[str, set[str]] = {}
@@ -506,12 +502,10 @@ def _load_question_meta(
     iqs_root: Path,
     config: Mapping[str, Any],
 ) -> dict[str, Any]:
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    pkg_id = (
-        prepare_section.get("module_package_id")
-        if isinstance(prepare_section.get("module_package_id"), str)
-        else None
-    )
+    raw_prepare = config.get("prepare")
+    prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
+    raw_pkg = prepare_section.get("module_package_id")
+    pkg_id = raw_pkg if isinstance(raw_pkg, str) else None
     cache_key = (str(iqs_root.resolve()), pkg_id)
     with _CATALOG_LOCK:
         cached = _CATALOG_CACHE.get(cache_key)
@@ -1009,14 +1003,16 @@ def _read_active_runs_fast(
         if isinstance(pid, int) and pid > 0 and os.name == "nt":
             try:
                 import ctypes
-                handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
-                if not handle:
-                    continue
-                exit_code = ctypes.c_ulong()
-                ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
-                ctypes.windll.kernel32.CloseHandle(handle)
-                if exit_code.value != 259:  # STILL_ACTIVE == 259
-                    continue
+                windll = getattr(ctypes, "windll", None)
+                if windll is not None:
+                    handle = windll.kernel32.OpenProcess(0x1000, False, pid)
+                    if not handle:
+                        continue
+                    exit_code = ctypes.c_ulong()
+                    windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))
+                    windll.kernel32.CloseHandle(handle)
+                    if exit_code.value != 259:  # STILL_ACTIVE == 259
+                        continue
             except Exception:
                 pass
         eid = str(rec.get("entity_id") or "")
@@ -1077,19 +1073,14 @@ def _get_or_warm_profile_specs(
     """Return cached routing-profile specs immediately; warm once in background (or inline when `blocking=True`)."""
     if not isinstance(question_catalog, Mapping):
         return None
-    prepare_section = config.get("prepare") if isinstance(config.get("prepare"), Mapping) else {}
-    routing_profiles = (
-        prepare_section.get("routing_profiles")
-        if isinstance(prepare_section.get("routing_profiles"), Mapping)
-        else None
-    )
+    raw_prepare = config.get("prepare")
+    prepare_section: Mapping[str, Any] = raw_prepare if isinstance(raw_prepare, Mapping) else {}
+    raw_rp = prepare_section.get("routing_profiles")
+    routing_profiles = raw_rp if isinstance(raw_rp, Mapping) else None
     if not routing_profiles:
         return {}
-    pkg_id = (
-        prepare_section.get("module_package_id")
-        if isinstance(prepare_section.get("module_package_id"), str)
-        else None
-    )
+    raw_pkg = prepare_section.get("module_package_id")
+    pkg_id = raw_pkg if isinstance(raw_pkg, str) else None
     cache_key = _profile_specs_cache_key(iqs_root, pkg_id, routing_profiles, config_path=config_path)
     root_pkg_prefix = (cache_key[0], cache_key[1])
     with _PROFILE_SPECS_LOCK:
@@ -2470,7 +2461,8 @@ def read_company_answers(
         qid = str(row["question_id"] or "")
         meta = question_info.get(qid) or {}
         ans = _parse_answer_payload(row["payload_json"])
-        coverage = ans.get("coverage") if isinstance(ans.get("coverage"), Mapping) else {}
+        raw_cov = ans.get("coverage")
+        coverage: Mapping[str, Any] = raw_cov if isinstance(raw_cov, Mapping) else {}
         evidence_clean: list[dict[str, Any]] = []
         for ev in ans.get("evidence") or ():
             if not isinstance(ev, Mapping):

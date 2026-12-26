@@ -682,8 +682,8 @@ def test_happy_path_deliver_pending_prepare_execute_deliver_and_readonly_status(
 
     # Verify bundle was persisted in WAL workbench.sqlite without rewriting dashboard.local.json,
     # and reloads cleanly in a fresh DashboardService / worker config load.
-    from iqs_scan.workbench.workbench_store import WorkbenchStore
     from iqs_scan.workbench.dashboard_service import DashboardService
+    from iqs_scan.workbench.workbench_store import WorkbenchStore
 
     persisted_db_bundles = WorkbenchStore(state_root).list_bundles()
     assert new_bundle_id in persisted_db_bundles
@@ -3304,7 +3304,10 @@ def test_dimension_tiered_ttl_and_financial_fact_exclusion_and_market_expectatio
 def test_radar_hit_triggers_conditional_archetype_deep_dive_lenses_only(tmp_path: Path):
     from iqs_scan.questions import question_sets as qs
     from iqs_scan.questions import routing as route_engine
-    from iqs_scan.workbench.dashboard_prepare import DashboardPrepareError, PrepareGateway
+    from iqs_scan.workbench.dashboard_prepare import (
+        DashboardPrepareError,
+        PrepareGateway,
+    )
 
     pkg_350_facts = "pkg_553998864d33a333db3210c14f054f930a499371f930aa78d0d1c2a4e97ddaf6"
     cat = bw.load_active_question_bank_catalog(ROOT, module_package_id=pkg_350_facts)

@@ -972,11 +972,6 @@ def _evaluate_question_freshness(
     expired: list[str] = []
     upgraded: list[str] = []
     needed: list[str] = []
-    use_per_question_ttl = (
-        dimension_ttl_hours is not None
-        and reference_utc is not None
-        and default_ttl_hours is not None
-    )
     for qid in question_ids:
         obs = obs_map.get(qid)
         if obs is None:
@@ -992,14 +987,18 @@ def _evaluate_question_freshness(
                 upgraded.append(qid)
                 needed.append(qid)
                 continue
-        if use_per_question_ttl:
+        if (
+            dimension_ttl_hours is not None
+            and reference_utc is not None
+            and default_ttl_hours is not None
+        ):
             q_ttl = resolve_question_ttl_hours(
                 qid,
-                default_ttl_hours=default_ttl_hours,  # type: ignore[arg-type]
+                default_ttl_hours=default_ttl_hours,
                 dimension_ttl_hours=dimension_ttl_hours,
                 question_ttl_keys=question_ttl_keys,
             )
-            q_cutoff = reference_utc - timedelta(hours=q_ttl)  # type: ignore[operator]
+            q_cutoff = reference_utc - timedelta(hours=q_ttl)
         else:
             q_cutoff = cutoff_utc
         obs_dt = obs.get("observed_at")

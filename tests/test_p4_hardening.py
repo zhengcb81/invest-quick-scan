@@ -4,8 +4,6 @@ from __future__ import annotations
 import errno
 import json
 import os
-import sqlite3
-from contextlib import closing
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from typing import Any, cast

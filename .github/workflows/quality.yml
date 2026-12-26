@@ -40,7 +40,6 @@ jobs:
           python -B -m pytest --strict-markers
           tests/contract/test_redaction_compliance.py
           tests/contract/test_rollover_durability.py
-          tests/test_runtime_feedback_boundaries.py
           tests/test_runtime_failure_diagnostics.py
           -m "not live and not owner_assets and not windows_only"
       - name: Run offline pytest suite

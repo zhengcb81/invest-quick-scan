@@ -24,10 +24,8 @@ if str(SCRIPTS) not in sys.path:
 
 from iqs_scan.answers import standard_answers as sa  # noqa: E402
 from iqs_scan.execution import thin_scan  # noqa: E402
-from iqs_scan.providers import model_config  # noqa: E402
-from iqs_scan.providers import provider_transport  # noqa: E402
+from iqs_scan.providers import model_config, provider_transport  # noqa: E402
 from iqs_scan.workbench import background_worker as bw  # noqa: E402
-from iqs_scan.workbench import dashboard_company_projection as proj  # noqa: E402
 from iqs_scan.workbench import dashboard_execution as de  # noqa: E402
 from iqs_scan.workbench import dashboard_iqs_insights as ins  # noqa: E402
 from iqs_scan.workbench import dashboard_return_bridge as rb  # noqa: E402
