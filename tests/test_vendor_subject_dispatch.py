@@ -176,12 +176,11 @@ def test_profile_dialects_cannot_use_private_contract_helpers():
         'query_contract', 'query_vendor_contract', 'query_contract_cli',
         'query_field_assessment', 'query_research_contract',
         'query_review_lead_contract', 'query_pool_contract',
-        'subject_dispatch_contract', 'subject_dispatch_cli', 'refresh_contract',
+        'subject_dispatch_contract', 'refresh_contract',
     ) + tuple(sorted(own_resource_consumers))
     violations = []
     for name in consumers:
-        package = 'execution' if name == 'subject_dispatch_cli' else 'query'
-        source = scripts / 'iqs_scan' / package / f'{name}.py'
+        source = scripts / 'iqs_scan' / 'query' / f'{name}.py'
         tree = ast.parse(source.read_text(encoding='utf-8-sig'), filename=str(source))
         aliases = {
             entry.asname or entry.name

@@ -14,9 +14,6 @@ def test_minimax_model_is_canonical_and_single_sourced():
     assert model_config.get("minimax_flash")["model"] == "MiniMax-M3.1-Flash"
     for path in (
         ROOT / "scripts/iqs_scan/execution/thin_scan.py",
-        ROOT / "scripts/iqs_scan/experiments/batching_benchmark.py",
-        ROOT / "scripts/iqs_scan/experiments/batching_benchmark_report.py",
-        ROOT / "scripts/iqs_scan/experiments/accuracy_pilot.py",
     ):
         text = path.read_text(encoding="utf-8")
         assert not re.search(r"MiniMax-M3(?!\.1-Flash)", text), path.name
@@ -57,11 +54,6 @@ def test_unknown_model_id_is_rejected():
         raise AssertionError("unknown model id was accepted")
 
 
-def test_batching_routes_are_loaded_from_the_config():
-    from iqs_scan.experiments import batching_benchmark
-    assert batching_benchmark.configured_routes() == model_config.routes()
-
-
 def test_search_entries_expose_key_env_like_routes_do():
     """RED regression: config/models.json stores `api_key_env`, but consumers read `key_env`.
 
@@ -90,28 +82,3 @@ def test_thin_scan_consumes_the_mapped_search_provider():
     source = (ROOT / "scripts/iqs_scan/execution/thin_scan.py").read_text(encoding="utf-8")
     assert 'provider["api_key_env"]' not in source
 
-def test_hardcoded_provider_tables_do_not_drift_from_the_config():
-    """Scripts with their own provider table must still agree with models.json.
-
-    company_agent_contrast_launcher.py and batching_benchmark_report.py keep local
-    tables (predating the single-source change). They are not rewritten here, but
-    their endpoint/model/key_env triples must match the canonical config so a model
-    rename cannot silently leave one script pointing at a retired model.
-    """
-    canonical = {(m["model"], m["endpoint"], m["key_env"]): m["id"]
-                 for m in model_config.models()}
-
-    from iqs_scan.experiments import company_agent_contrast_launcher as launcher
-
-    for alias, entry in launcher.PROVIDERS.items():
-        triple = (entry["model"], entry["endpoint"], entry["key_env"])
-        assert triple in canonical, f"{alias} in contrast launcher is not in config/models.json"
-
-    # batching_benchmark_report keeps LEGACY_ROUTES: a frozen pricing snapshot for
-    # historical receipts. It is intentionally NOT required to track models.json,
-    # but its credential field must stay `key_env` so the shared readers work.
-    from iqs_scan.experiments import batching_benchmark_report as report
-
-    for alias, entry in report.LEGACY_ROUTES.items():
-        assert "key_env" in entry, f"LEGACY_ROUTES[{alias}] lost its key_env field"
-        assert entry["key_env"].endswith("_API_KEY")

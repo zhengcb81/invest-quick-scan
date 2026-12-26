@@ -382,23 +382,21 @@ def _questions_catalog(directory: Path) -> Path:
 
 @pytest.mark.e2e_offline
 def test_zero_new_visible_console_windows_for_real_product_subprocesses(tmp_path):
-    """The ``iqs-snapshot`` and ``iqs-thin-scan`` console targets plus a real listener stay windowless."""
+    """The ``iqs-query`` and ``iqs-thin-scan`` console targets plus a real listener stay windowless."""
     data_root = tmp_path / "data"
     data_root.mkdir()
     ui_root = support.write_ui_root(tmp_path / "ui")
     support.write_config(data_root, state_root=tmp_path / "state")
     questions = _questions_catalog(tmp_path)
     scan_out = tmp_path / "scan-out"
-    plan_out = tmp_path / "plan.json"
+    query_in = support.write_json(tmp_path / "query-in.json", {})
     specifiers = support.entrypoint_specifiers()
-    assert {"iqs-snapshot", "iqs-thin-scan"} <= set(specifiers)
+    assert {"iqs-query", "iqs-thin-scan", "iqs-workbench"} <= set(specifiers)
 
     def _run_batch() -> dict[str, object]:
-        # The exact ``[project.scripts]`` callables behind the console wrappers:
-        # ``iqs-snapshot`` and ``iqs-thin-scan`` (installed_main for the latter).
-        snapshot = support.run_entrypoint(
-            specifiers["iqs-snapshot"],
-            args=["--data-root", support.ROOT, "--output", str(plan_out), "--plan"],
+        query = support.run_entrypoint(
+            specifiers["iqs-query"],
+            args=["--input", str(query_in), "--operation", "facts-capabilities"],
             timeout=PROCESS_TIMEOUT_SECONDS,
         )
         scan = support.run_entrypoint(
@@ -419,18 +417,13 @@ def test_zero_new_visible_console_windows_for_real_product_subprocesses(tmp_path
             stderr_path=tmp_path / "workbench.err",
         ) as server:
             server_pid = server.process.pid
-            root_status, _root_headers, root_body = support.http_get(server.url)
-            snapshot_status, _snapshot_headers, snapshot_body = support.http_get(
-                server.url + "generated/snapshot.json",
-            )
+            api_status, _api_headers, api_body = support.http_get(server.url + "api/product/status")
             return {
-                "snapshot": snapshot,
+                "query": query,
                 "scan": scan,
                 "server_pid": server_pid,
-                "root_status": root_status,
-                "root_body": root_body,
-                "snapshot_status": snapshot_status,
-                "snapshot_body": snapshot_body,
+                "api_status": api_status,
+                "api_body": api_body,
             }
 
     monitor = assert_no_new_console_windows(_run_batch)
@@ -446,13 +439,10 @@ def test_zero_new_visible_console_windows_for_real_product_subprocesses(tmp_path
     batch = monitor["result"]
     assert isinstance(batch, dict)
 
-    snapshot = batch["snapshot"]
-    assert snapshot.returncode == 0, support.stderr_text(snapshot)[-2000:]
-    plan = support.machine_stdout(snapshot, context="workbench-snapshot-plan")
-    assert plan["output"] == str(plan_out)
-    assert plan["writes"] is False
-    assert plan["model_calls"] is False
-    assert not plan_out.exists()
+    query = batch["query"]
+    assert query.returncode == 0, support.stderr_text(query)[-2000:]
+    query_report = support.machine_stdout(query, context="query-facts-capabilities")
+    assert isinstance(query_report, dict) and query_report
 
     scan = batch["scan"]
     assert scan.returncode == 0, support.stderr_text(scan)[-2000:]
@@ -466,11 +456,9 @@ def test_zero_new_visible_console_windows_for_real_product_subprocesses(tmp_path
     assert (scan_out / "index.html").is_file()
 
     assert batch["server_pid"] != os.getpid()
-    assert batch["root_status"] == 200
-    assert b"iqs-p5" in batch["root_body"]
-    assert batch["snapshot_status"] == 200
-    document = json.loads(batch["snapshot_body"].decode("utf-8"))
-    assert document["protocol"].startswith("iqs.workbench-snapshot/")
+    assert batch["api_status"] == 200
+    document = json.loads(batch["api_body"].decode("utf-8"))
+    assert document["ok"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -505,8 +493,8 @@ def test_hash_percent_and_long_paths_stay_literal_for_a_real_cli(tmp_path):
     assert plan_run.returncode == 0, support.stderr_text(plan_run)[-2000:]
     plan = support.machine_stdout(plan_run, context="dashboard-plan-under-stressed-cwd")
     assert plan["data_root"] == str(data_root)
-    assert plan["ui_static_root"] == str(ui_root / "src" / "app")
-    assert plan["snapshot_path"] == str(root / "state" / "workbench" / "snapshot.json")
+    assert plan["api_only"] is True
+    assert plan["ui_static_root"] is None
     assert plan["listener"] is False
     assert plan["writes"] is False
     # Exact equality is the no-expansion proof: a '%VAR%' rewrite or a '#'
@@ -514,7 +502,6 @@ def test_hash_percent_and_long_paths_stay_literal_for_a_real_cli(tmp_path):
     assert plan["data_root"].count("%TEMP%") == 1
     assert plan["data_root"].count("#") == 1
     assert plan["data_root"] == os.path.join(str(root), "data")
-    assert plan["ui_static_root"] == os.path.join(str(root), "ui", "src", "app")
 
     # Absolute --out on the long leaf proves the product itself can publish there.
     long_run = support.run_cli(

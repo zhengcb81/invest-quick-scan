@@ -16,7 +16,6 @@ LEGACY_OPERATIONS = (
     ("dashboard_prepare", "worker_main"),
     ("dashboard_service", "DashboardService"),
     ("open_dashboard", "main"),
-    ("view_quick_scan", "main"),
 )
 CHECK_ENTRY = """
 from importlib import import_module
@@ -52,7 +51,7 @@ def test_published_workbench_file_is_a_static_entrypoint(tmp_path, name, operati
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("name", ["c06_authority", "open_dashboard", "view_quick_scan"])
+@pytest.mark.parametrize("name", ["c06_authority", "open_dashboard"])
 def test_published_legacy_help_requires_no_data_or_running_service(tmp_path, name):
     result = invoke(tmp_path, ROOT / f"scripts/{name}.py", "--help")
     assert result.returncode == 0, result.stderr

@@ -92,6 +92,6 @@ def test_selected_checkout_launcher_passes_windowless_options(tmp_path, monkeypa
 
     assert open_dashboard.main(["--data-root", str(data), "--ui-root", str(ui), "--port", "0", "--plan"]) == 7
     command, options = seen[0]
-    assert command[-3:] == ["--port", "0", "--plan"]
+    assert command[-4:] == ["--port", "0", "--api-only", "--plan"]
     assert options["creationflags"] == 0x08000000
     assert options["stdin"] == _background_process.subprocess.DEVNULL

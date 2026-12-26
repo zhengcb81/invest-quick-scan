@@ -71,13 +71,6 @@ def test_work_binding_transport_refuses_duplicate_projection_keys(monkeypatch, t
         _read_continuation_bank({'stockqa_root': str(tmp_path)}, {}, ledger=tmp_path/'not-opened.sqlite')
 
 
-@pytest.mark.parametrize('arguments', [[], ['--apply']])
-def test_legacy_subject_apply_is_retired_before_any_workspace_access(tmp_path, arguments):
-    from iqs_scan.execution.owner_admission_subject import main
-    with pytest.raises(SystemExit, match='Legacy subject generation is retired'):
-        main(['--ticker', 'AMBIGUOUS', '--workspace', str(tmp_path / 'absent'), *arguments])
-    assert not list(tmp_path.iterdir())
-
 
 def test_frozen_bank_equivalence_keeps_subject_question_ids_cutoff_and_allows_wording_additive():
     from iqs_scan.workbench.dashboard_prepare import _equivalent_frozen_bank

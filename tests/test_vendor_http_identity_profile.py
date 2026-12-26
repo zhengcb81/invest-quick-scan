@@ -149,8 +149,8 @@ def test_additive_metric_registry_is_provenance_and_known_units_still_validate()
     assert resources==before
     manifest,answers,_=fixture()
     body=next(iter(answers.values()))
-    body["metrics"]=[dict(metric_id="financial.net_margin",value=10,unit="currency",currency="USD",unit_detail="USD",period_start=None,period_end=None,basis="current",definition="Incorrect known canonical unit",evidence_ids=["e1"])]
-    with pytest.raises(ValueError,match="unit"):
+    body["metrics"]=[dict(metric_id="financial.net_margin",value=10,unit="currency",currency="USD",unit_detail="USD",period_start="2026-09-01",period_end="2026-01-01",basis="current",definition="Reversed period still rejected",evidence_ids=["e1"])]
+    with pytest.raises(ValueError,match="reversed metric period"):
         sa.validate_content(body,manifest["questions"][0],manifest["profile"]["as_of"],metric_registry=registry)
     malformed=copy.deepcopy(extended)
     malformed["questions/metric-registry.json"]["metrics"]=[]

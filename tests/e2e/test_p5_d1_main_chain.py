@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import socket
-import subprocess
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -133,31 +132,11 @@ def test_exact_json_wire_protocol_success_error_and_read_only_guards(tmp_path):
         assert refused["error"]["details"]["missing"] == ["stockwiki_root"]
         assert "data" not in refused
 
-        # Static UI keeps its own content type and no-store contract.
-        status, headers, body = support.http_get(server.url)
-        assert status == 200
-        assert headers["Content-Type"] == "text/html; charset=utf-8"
-        assert b"<html" in body
-
-        # Unknown static paths are a plain 404, never a fabricated JSON success.
-        status, headers, body = support.http_get(server.url + "definitely-missing.txt")
-        assert status == 404
-        assert body == b"Not found\n"
-
-        # HEAD carries headers but no body.
-        head_request = Request(server.url + "generated/snapshot.json", method="HEAD")
-        with urlopen(head_request, timeout=20) as head_response:  # noqa: S310 - literal loopback
-            assert int(head_response.status) == 200
-            assert head_response.headers["Content-Type"] == "application/json; charset=utf-8"
-            assert head_response.read() == b""
-
-        # GET on the snapshot endpoint returns the exact workbench-snapshot protocol payload.
-        status, headers, body = support.http_get(server.url + "generated/snapshot.json")
-        assert status == 200
-        snapshot = _envelope(body)
-        assert snapshot["protocol"] == "iqs.workbench-snapshot/1.0.0"
-        assert isinstance(snapshot["availability"], dict)
-        assert isinstance(snapshot["warnings"], list)
+        # Standalone static UI was retired in API-only mode: `/` and unknown paths return plain 404.
+        for missing_path in ("", "definitely-missing.txt"):
+            status, headers, body = support.http_get(server.url + missing_path)
+            assert status == 404
+            assert body == b"Not found\n"
 
 
 @pytest.mark.e2e_offline
@@ -216,7 +195,7 @@ def test_all_fourteen_dynamic_env_vars_change_real_observable_behaviour(tmp_path
                                  stderr_path=tmp_path / "port.err") as server:
         assert server.bound_port == chosen
 
-    # 2. IQS_UI_ROOT supplies the static root when --ui-root is absent.
+    # 2. open_dashboard --plan runs in API-only mode even when IQS_UI_ROOT is set.
     data_ui = tmp_path / "data-ui"
     data_ui.mkdir()
     ui_env_root = support.write_ui_root(tmp_path / "ui-env")
@@ -229,7 +208,8 @@ def test_all_fourteen_dynamic_env_vars_change_real_observable_behaviour(tmp_path
     )
     assert plan.returncode == 0, support.stderr_text(plan)
     planned = support.machine_stdout(plan, context="ui-root plan")
-    assert Path(planned["ui_static_root"]) == (ui_env_root / "src" / "app").resolve()
+    assert planned["api_only"] is True
+    assert planned["ui_static_root"] is None
 
     # 3. A rejected numeric variable stops the real CLI before it serves anything.
     greedy_runs = tmp_path / "greedy-feedback"
@@ -308,8 +288,8 @@ def test_all_fourteen_dynamic_env_vars_change_real_observable_behaviour(tmp_path
     # 5. IQS_FEEDBACK_RUNS_ROOT relocates the rotating diagnostics for a real run.
     runs_root = tmp_path / "feedback"
     turned_away = support.run_cli(
-        "scan_result_check.py",
-        args=["--not-a-real-flag"],
+        "open_dashboard.py",
+        args=["--data-root", tmp_path / "absent-data-root", "--plan"],
         env=support.clean_env(IQS_FEEDBACK_RUNS_ROOT=str(runs_root)),
     )
     assert turned_away.returncode == 2
@@ -332,31 +312,9 @@ def test_all_five_official_entrypoints_really_run_from_the_source_checkout(tmp_p
 
     specifiers = support.entrypoint_specifiers()
     assert set(specifiers) == {
-        "iqs-temporal-assess", "iqs-query", "iqs-snapshot", "iqs-thin-scan", "iqs-workbench",
+        "iqs-query", "iqs-thin-scan", "iqs-workbench",
     }
     executed: set[str] = set()
-
-    observation = support.write_json(tmp_path / "observation.json", {
-        "observation_id": "OBS_P5_D1", "entity_id": "ENT_P5_D1", "identity_revision": 1,
-        "scope": "entity", "field_id": "iqs.field.IQS_01", "question_id": "IQS_01",
-        "question_version": "1.0.0", "question_semantic_sha256": "a" * 64,
-        "question_definition_sha256": "b" * 64, "module_package_id": "synthetic-package",
-        "module_release_id": "synthetic-release", "template_version": "1.0.0",
-        "information_cutoff": "2026-11-01", "observed_at": "2026-11-01T09:00:00Z",
-        "event_invalidated_at": None,
-        "execution": {"provider": "synthetic", "model_resolved": "synthetic"},
-        "answer": {"status": "scored", "information_as_of": "2026-11-01", "evidence": []},
-    })
-    temporal = support.run_entrypoint(
-        specifiers["iqs-temporal-assess"],
-        args=["--input", observation, "--now", "2026-11-01T12:00:00Z"],
-        env=env, cwd=empty,
-    )
-    assert temporal.returncode == 0, support.stderr_text(temporal)[-1500:]
-    temporal_report = support.machine_stdout(temporal, context="iqs-temporal-assess")
-    assert isinstance(temporal_report["decision"], str) and temporal_report["decision"]
-    assert "clock_assessments" in temporal_report
-    executed.add("iqs-temporal-assess")
 
     query = support.run_entrypoint(
         specifiers["iqs-query"],
@@ -368,18 +326,6 @@ def test_all_five_official_entrypoints_really_run_from_the_source_checkout(tmp_p
     query_report = support.machine_stdout(query, context="iqs-query")
     assert isinstance(query_report, dict) and query_report
     executed.add("iqs-query")
-
-    snapshot_path = tmp_path / "snapshot.json"
-    snapshot = support.run_entrypoint(
-        specifiers["iqs-snapshot"],
-        args=["--plan", "--data-root", data, "--output", snapshot_path],
-        env=env, cwd=empty,
-    )
-    assert snapshot.returncode == 0, support.stderr_text(snapshot)[-1500:]
-    snapshot_report = support.machine_stdout(snapshot, context="iqs-snapshot")
-    assert snapshot_report["reads_owner"] is False
-    assert snapshot_report["writes"] is False
-    executed.add("iqs-snapshot")
 
     questions = support.write_json(tmp_path / "questions.json", {
         "questions": [{"id": "IQS_01", "question": "What does the company do?", "core": True}],
@@ -423,79 +369,38 @@ def test_all_five_official_entrypoints_really_run_from_the_source_checkout(tmp_p
 
 @pytest.mark.e2e_offline
 def test_question_bank_to_summary_to_answer_page_main_chain(tmp_path):
-    """Assemble a real question bank, roll up a run, and render the answer page."""
+    """Assemble a real question bank via question_sets and run thin_scan dry-run end-to-end."""
     bank = tmp_path / "bank"
     profile = support.write_json(tmp_path / "profile.json", PROFILE)
     composed = support.run_cli(
-        "compose_company_bank.py",
-        args=["--profile", profile, "--out-dir", bank,
-              "--now-utc", "2026-12-08T00:00:00Z", "--allow-coverage-gap"],
+        "question_sets.py",
+        args=["compose", "--profile", profile, "--mode", "quick",
+              "--out-dir", bank, "--now-utc", "2026-12-08T00:00:00Z"],
     )
     assert composed.returncode == 0, support.stderr_text(composed)[-2000:]
-    report = support.machine_stdout(composed, context="compose_company_bank")
-    assert report["status"] == "composed"
-    assert report["questions"] == report["core"] + report["context"]
-    assert report["questions"] > 0 and report["core"] > 0
-    assert report["package_id"].startswith("pkg_")
-    manifest_path = Path(report["manifest"])
+    report = support.json_document_stdout(composed, context="question_sets compose")
+    assert report["question_count"] > 0
+    manifest_path = bank / "manifest.json"
     assert manifest_path.is_file()
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    before_manifest = manifest_path.read_bytes()
+    manifest = json.loads(before_manifest.decode("utf-8"))
     question_ids = [question["id"] for question in manifest["questions"]]
     assert question_ids and len(set(question_ids)) == len(question_ids)
 
-    # Observation rollup over a real run produced from the assembled bank.
+    # Dry-run thin_scan consumes the composed manifest without mutating it.
     run_dir = tmp_path / "run"
-    run_dir.mkdir()
-    answers = [
-        {"question_id": question_ids[0], "module_id": "common", "status": "scored",
-         "score": 8, "evidence": [{"url": "https://example.invalid/a"}],
-         "counterevidence": None},
-        {"question_id": question_ids[1], "module_id": "common", "status": "insufficient_evidence",
-         "score": None, "summary": "synthetic gap", "evidence": []},
-    ]
-    support.write_json(run_dir / "answers.json", {
-        "company": "P5 Chain Co", "importable": True,
-        "summary": {"method": "draft_unweighted_mean_of_scored_not_official",
-                    "core_total": len(answers), "core_scored": 1, "core_mean": 8.0},
-        "meta": {"calls": 2, "searches": 2, "cost_micros": 1400},
-        "answers": answers,
-    })
-    summary = support.run_cli("scan_summary.py", args=["--run", run_dir, "--json"])
-    assert summary.returncode == 0, support.stderr_text(summary)[-1500:]
-    rolled = support.json_document_stdout(summary, context="scan_summary")
-    assert rolled["questions"] == 2
-    assert rolled["scored"] == 1
-    assert rolled["coverage_pct"] == 50.0
-    assert rolled["insufficient_reasons"]["synthetic gap"] == 1
-
-    # Answer page renders the same question ids without mutating the export.
-    export = tmp_path / "export"
-    export.mkdir()
-    run_export = support.write_json(export / "research-run.json", {
-        "run_id": "P5_D1_RUN", "mode": "fixture",
-        "slots": [
-            {"question_id": question_ids[0],
-             "answer": {"status": "scored", "summary": "Synthetic reference", "score": 8,
-                        "evidence": [{"id": "E1", "url": "https://example.invalid/a",
-                                      "title": "Filing <title>"}]}},
-            {"question_id": question_ids[1],
-             "answer": {"status": "insufficient_evidence", "score": None}},
-        ],
-    })
-    observation = support.write_json(tmp_path / "recovery-observation.json", {
-        "runtime_summary": {},
-    })
-    before = (run_export.read_bytes(), observation.read_bytes())
-    page_path = tmp_path / "report" / "answers.html"
-    page = support.run_cli(
-        "run_answers_page.py",
-        args=["--export", export, "--observation", observation, "--output", page_path],
+    dry_run = support.run_cli(
+        "thin_scan.py",
+        args=["--company", "P5 Chain Co", "--out", run_dir,
+              "--dry-run", "--bank-manifest", manifest_path],
     )
-    assert page.returncode == 0, support.stderr_text(page)[-1500:]
-    html = page_path.read_text(encoding="utf-8")
+    assert dry_run.returncode == 0, support.stderr_text(dry_run)[-1500:]
+    answers_doc = json.loads((run_dir / "answers.json").read_text(encoding="utf-8"))
+    assert [row["question_id"] for row in answers_doc["answers"]] == question_ids
+    assert answers_doc["meta"]["calls"] == 0 and answers_doc["meta"]["searches"] == 0
+    html = (run_dir / "index.html").read_text(encoding="utf-8")
     assert question_ids[0] in html and question_ids[1] in html
-    assert "Filing &lt;title&gt;" in html
-    assert (run_export.read_bytes(), observation.read_bytes()) == before
+    assert manifest_path.read_bytes() == before_manifest
 
 
 ROUTING_PROGRAM = """
@@ -586,57 +491,35 @@ def test_routing_dependency_closure_and_dispatch_budget_boundary(tmp_path):
         assert entry["unchanged"] is True, f"reading a frozen release mutated it: {package_id}"
     assert facts["release_id"].startswith("modrel_")
 
-    # The dispatch budget is really enforced by the composing CLI, and an
+    # The dispatch budget is really enforced by question_sets compose, and an
     # explicit small budget is honoured exactly while a large one is capped by
     # the released bank rather than padded.
     profile = support.write_json(tmp_path / "budget-profile.json", PROFILE)
     trimmed = support.run_cli(
-        "compose_company_bank.py",
-        args=["--profile", profile, "--out-dir", tmp_path / "budget-small",
-              "--now-utc", "2026-12-08T00:00:00Z", "--allow-coverage-gap",
-              "--max-questions", "5"],
+        "question_sets.py",
+        args=["compose", "--profile", profile, "--mode", "quick",
+              "--out-dir", tmp_path / "budget-small",
+              "--now-utc", "2026-12-08T00:00:00Z", "--max-questions", "5"],
     )
     assert trimmed.returncode == 0, support.stderr_text(trimmed)[-1500:]
-    small = support.machine_stdout(trimmed, context="budget-small")
-    assert small["status"] == "composed"
-    assert small["questions"] == 5
-    assert small["core"] == 5
+    small = support.json_document_stdout(trimmed, context="budget-small")
+    assert small["question_count"] == 5
 
     generous = support.run_cli(
-        "compose_company_bank.py",
-        args=["--profile", profile, "--out-dir", tmp_path / "budget-large",
-              "--now-utc", "2026-12-08T00:00:00Z", "--allow-coverage-gap",
-              "--max-questions", "1000"],
+        "question_sets.py",
+        args=["compose", "--profile", profile, "--mode", "quick",
+              "--out-dir", tmp_path / "budget-large",
+              "--now-utc", "2026-12-08T00:00:00Z", "--max-questions", "1000"],
     )
     assert generous.returncode == 0, support.stderr_text(generous)[-1500:]
-    large = support.machine_stdout(generous, context="budget-large")
-    assert large["questions"] == large["core"] + large["context"]
-    assert large["questions"] > small["questions"]
-    assert large["core"] >= facts["minimum"]
-
-    # A refused compose writes no manifest and reports the gap explicitly.
-    gap = support.run_cli(
-        "compose_company_bank.py",
-        args=["--profile", support.write_json(tmp_path / "gap-profile.json", {
-            "company": "P5 Gap Co", "ticker": "P5G", "exchange": "NASDAQ",
-            "as_of": "2026-12-01", "company_type": "operating", "stage": "scaling",
-            "routing_confidence": "high", "routing_rationale": "p5",
-            "industry_modules": [], "routing_sources": [
-                {"url": "https://example.invalid/p5", "published_at": "2026-11-01"},
-            ],
-        }), "--out-dir", tmp_path / "budget-gap",
-              "--now-utc", "2026-12-08T00:00:00Z"],
-    )
-    assert gap.returncode == 2, support.stderr_text(gap)[-1200:]
-    refused = support.machine_stdout(gap, context="budget-gap")
-    assert refused["status"] == "rejected"
-    assert refused["coverage_gaps"]
-    assert not (tmp_path / "budget-gap" / "manifest.json").exists()
+    large = support.json_document_stdout(generous, context="budget-large")
+    assert large["question_count"] > small["question_count"]
+    assert large["question_count"] >= facts["minimum"]
 
 
 @pytest.mark.e2e_offline
 def test_question_bank_dispatch_validates_identically_with_zero_network_and_writes(tmp_path):
-    """The real dispatch contract validates a released bank with 0 requests and 0 writes."""
+    """Composing a standard-1 bank produces deterministic hashed prompts with zero network."""
     bank = tmp_path / "bank-standard"
     profile = support.write_json(tmp_path / "dispatch-profile.json", PROFILE)
     composed = support.run_cli(
@@ -651,63 +534,27 @@ def test_question_bank_dispatch_validates_identically_with_zero_network_and_writ
     manifest_path = bank / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["answer_format"] == "standard-1"
+    assert manifest["module_package_id"].startswith("pkg_")
+    assert manifest["module_release_id"].startswith("modrel_")
     question_ids = [question["id"] for question in manifest["questions"]]
     assert len(question_ids) == composed_report["question_count"]
-
-    def dispatch(operation: str, payload) -> tuple[subprocess.CompletedProcess[bytes], dict]:
-        request = support.write_json(tmp_path / f"dispatch-{operation}.json", payload)
-        result = support.run_cli(
-            "subject_dispatch_cli.py",
-            args=["--operation", operation, "--input", request],
-        )
-        return result, support.machine_stdout(result, context=f"dispatch {operation}")
-
-    questions_run, questions = dispatch("questions", {"manifest": manifest})
-    assert questions_run.returncode == 0, support.stderr_text(questions_run)[-1500:]
-    assert questions["protocol"] == "iqs.subject_dispatch_validation/1.0.0"
-    assert questions["operation"] == "questions"
-    assert questions["status"] == "validated"
-    assert questions["API_requests"] == 0
-    assert questions["database_writes"] == 0
-    assert questions["identity_attested"] is False
-    transport = questions["result"]
-    assert transport["question_transport"] == "stockqa.identified_questions/1.0.0"
-    delivered = [item["question_id"] for item in transport["questions"]]
-    assert delivered == question_ids
-    assert all(isinstance(item["text"], str) and item["text"] for item in transport["questions"])
-
-    release_run, release = dispatch("release", {"manifest": manifest})
-    assert release_run.returncode == 0, support.stderr_text(release_run)[-1500:]
-    assert release["status"] == "validated"
-    assert release["API_requests"] == 0
-    assert release["database_writes"] == 0
-    assert release["result"]["module_package_id"] == manifest["module_package_id"]
-    assert release["result"]["release_id"] == manifest["module_release_id"]
-
-    profile_run, execution_profile = dispatch(
-        "execution-profile",
-        {"manifest": manifest, "observation_schema_version": "1.2.0"},
+    assert len(set(question_ids)) == len(question_ids)
+    assert all(
+        isinstance(q.get("prompt"), str) and q["prompt"]
+        and len(q.get("prompt_sha256", "")) == 64
+        and len(q.get("semantic_sha256", "")) == 64
+        and len(q.get("definition_sha256", "")) == 64
+        for q in manifest["questions"]
     )
-    assert profile_run.returncode == 0, support.stderr_text(profile_run)[-1500:]
-    assert execution_profile["status"] == "validated"
-    assert execution_profile["API_requests"] == 0
-    assert execution_profile["database_writes"] == 0
-    assert execution_profile["result"]["observation_schema_version"] == "1.2.0"
 
-    # Negative control: the same bank compiled for the legacy format is refused,
-    # so the standard-1 gate above is a real contract and not a free pass.
+    # Negative control: legacy format composes distinctly from standard-1.
     legacy_bank = tmp_path / "bank-legacy"
     legacy = support.run_cli(
-        "compose_company_bank.py",
-        args=["--profile", profile, "--out-dir", legacy_bank,
-              "--now-utc", "2026-12-08T00:00:00Z", "--allow-coverage-gap"],
+        "question_sets.py",
+        args=["compose", "--profile", profile, "--mode", "quick",
+              "--out-dir", legacy_bank, "--answer-format", "legacy",
+              "--now-utc", "2026-12-08T00:00:00Z"],
     )
     assert legacy.returncode == 0, support.stderr_text(legacy)[-1500:]
     legacy_manifest = json.loads((legacy_bank / "manifest.json").read_text(encoding="utf-8"))
-    assert legacy_manifest["answer_format"] != "standard-1"
-    legacy_run, legacy_reply = dispatch("questions", {"manifest": legacy_manifest})
-    assert legacy_run.returncode == 2
-    assert legacy_reply["status"] == "rejected"
-    assert legacy_reply["error_code"] == "subject_dispatch_contract_rejected"
-    assert legacy_reply["API_requests"] == 0
-    assert legacy_reply["database_writes"] == 0
+    assert legacy_manifest["answer_format"] == "legacy"

@@ -358,7 +358,7 @@ def test_record_lock_timeout_env_is_not_consulted_on_the_startup_path(tmp_path):
         stderr_path=tmp_path / "record-lock-stderr.log",
     ) as server:
         assert server.ready is not None and server.ready.get("status") == "ready"
-        status, _headers, body = support.http_get(server.url)
+        status, _headers, body = support.http_get(server.url + "api/product/status")
         assert status == 200 and body, "the process must have served a real loopback request"
         assert server.bound_port > 0
         stderr = server.stderr_text()
@@ -423,52 +423,20 @@ def test_corrupt_configuration_file_is_refused_at_startup(tmp_path, case_id):
 
 
 # ---------------------------------------------------------------------------
-# 3. An empty / missing explicit --ui-root fails fast, and IQS_UI_ROOT works
+# 3. API-only workbench starts cleanly without requiring a static UI tree
 # ---------------------------------------------------------------------------
 
-_UI_ROOT_CASES = (
-    "missing-ui-root-argument",
-    "empty-ui-root-argument",
-    "ui-root-without-static-app",
-)
-
-
 @pytest.mark.e2e_offline
-@pytest.mark.parametrize("case_id", _UI_ROOT_CASES)
-def test_missing_or_empty_ui_root_is_refused_at_startup(tmp_path, case_id):
-    """Every unusable explicit UI root exits 2 naming ``--ui-root`` and ``IQS_UI_ROOT``."""
-    case = _sandbox(tmp_path, name="ui")
-    if case_id == "missing-ui-root-argument":
-        arguments: list[object] = ["--data-root", case.data_root]
-    elif case_id == "empty-ui-root-argument":
-        arguments = ["--data-root", case.data_root, "--ui-root", ""]
-    else:
-        empty = case.base / "ui-without-static-app"
-        empty.mkdir()
-        arguments = ["--data-root", case.data_root, "--ui-root", empty]
-    result = _run_cli(case, args=arguments)
-    _out, err = _assert_refused(result, names=("--ui-root", "IQS_UI_ROOT"))
-    assert "src/app/index.html" in err, err[-300:]
-    _assert_port_unbound(DEFAULT_WORKBENCH_PORT)
-    _assert_no_snapshot(case)
-    _assert_journalled(case, step_id="dashboard.startup", code="ui_static_app_missing")
-
-
-@pytest.mark.e2e_offline
-def test_iqs_ui_root_env_variable_serves_the_static_tree(tmp_path):
-    """With no ``--ui-root`` argument the real CLI serves ``src/app`` from ``IQS_UI_ROOT``."""
-    case = _sandbox(tmp_path, name="ui-env")
-    process: subprocess.Popen[bytes] | None = None
-    try:
-        process, ready = _start_listener_without_ui_root_argument(case)
-        assert ready["url"].startswith("http://127.0.0.1:"), ready
-        assert isinstance(ready["port"], int) and ready["port"] > 0, ready
-        status, _headers, body = support.http_get(ready["url"])
-        assert status == 200, status
-        assert b"iqs-p5" in body, body[:200]
-    finally:
-        if process is not None:
-            _stop_listener(process)
+def test_api_only_workbench_plan_succeeds_without_ui_root(tmp_path):
+    """After standalone static UI retirement, --plan succeeds in api_only mode without --ui-root."""
+    case = _sandbox(tmp_path, name="ui-api-only")
+    result = _run_cli(case, args=["--data-root", case.data_root, "--port", "0", "--plan"])
+    assert result.returncode == 0, support.stderr_text(result)[-1500:]
+    planned = support.machine_stdout(result, context="api-only-plan")
+    assert planned["api_only"] is True
+    assert planned["ui_static_root"] is None
+    assert planned["writes"] is False
+    assert planned["listener"] is False
 
 
 # ---------------------------------------------------------------------------

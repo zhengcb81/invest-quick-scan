@@ -29,24 +29,6 @@ def test_thin_default_cli_covers_dynamic_basic_and_preserves_explicit_legacy(tmp
         assert doc['summary']['diagnostic_total'] == (sum(len(modules[m]['questions']) for m in ('dupont', 'porter')) if mode == 'basic' else 0)
 
 
-def test_thin_compare_preserves_type_core_and_excludes_diagnostic_score(tmp_path, monkeypatch):
-    from iqs_scan.execution import thin_compare
-    from iqs_scan.questions import question_sets
-    _, modules = question_sets.load_library()
-    replacement = next(q for q in modules['bank']['questions'] if q.get('comparison_role') == 'core')
-    run = tmp_path/'runs'/'thin-scan-test-2026-10-18'
-    run.mkdir(parents=True)
-    (run/'answers.json').write_text(json.dumps({'company': 'test', 'meta': {'cost_micros': 0}, 'answers': [
-        {'question_id': replacement['id'], 'question': replacement['question'], 'core': True, 'status': 'scored', 'score': 3},
-        {'question_id': 'DUPONT_01', 'question': 'diagnostic', 'core': False, 'comparison_role': 'diagnostic', 'status': 'scored', 'score': 10},
-    ]}), encoding='utf8')
-    out = tmp_path/'compare'
-    monkeypatch.setattr(sys, 'argv', ['thin_compare.py', '--runs', str(tmp_path/'runs'), '--out', str(out)])
-    assert thin_compare.main() == 0
-    page = (out/'compare.html').read_text(encoding='utf8')
-    assert '<td>2/2</td><td>3.0</td>' in page
-    assert "<td class='s'>10</td>" in page and '核心题草稿均分' in page
-
 
 def _manifest(path: Path) -> Path:
     document = {
@@ -181,11 +163,3 @@ def test_normalize_bank_answer_reads_engine_schema():
     assert answer["summary"] == "理由"
     assert answer["evidence"] == ["https://example.com/a"]
 
-
-def test_compose_gate_requires_industry_for_operating():
-    from iqs_scan.tools import compose_company_bank
-
-    assert compose_company_bank.coverage_gap({"company_type": "operating", "industry_modules": []}) == [
-        "industry_unresolved_for_operating"]
-    assert compose_company_bank.coverage_gap({"company_type": "operating", "industry_modules": ["auto"]}) == []
-    assert compose_company_bank.coverage_gap({"company_type": "bank", "industry_modules": []}) == []

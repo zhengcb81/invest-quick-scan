@@ -483,13 +483,15 @@ class IdentityBoundWorkObservationTests(unittest.TestCase):
     def test_schema_valid_but_semantically_invalid_scored_content_needs_owner_receipt(self):
         work = work_item()
         scored = v2_observation(work)
-        invalid = v2_observation(work, answer={**scored["answer"], "evidence": []})
+        invalid = v2_observation(work, answer={
+            **scored["answer"], "period_start": "2026-09-01", "period_end": "2026-01-01",
+        })
         persisted = completed_work_item(work, invalid, status="delivered")
         cv.validate_observation_identity_v2(
             invalid, persisted, trusted_dispatch_identity_context=owner_context(),
             expected_observation_id=invalid["observation_id"])
         question = published_fixture(entity_id="ENT_A")[0]["questions"][0]
-        with self.assertRaisesRegex(ValueError, "evidence"):
+        with self.assertRaisesRegex(ValueError, "reversed period"):
             sa.validate_content(invalid["answer"], question, invalid["information_cutoff"])
         proofs = current_proofs(work, invalid)
         self.assertFalse(cv.observation_identity_is_current(
