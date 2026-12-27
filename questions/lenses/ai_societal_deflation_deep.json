@@ -1,9 +1,9 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "module_id": "ai_societal_deflation_deep",
   "kind": "lenses",
-  "name": "深挖·AI大规模失业、中美政策干预与通缩剪刀差压力测试",
-  "applies_when": "当公司在全市场雷达 ai_societal_shock_radar 中任一题（AISHOCK_01..04）得分≤5.0亮黄/红灯，或由研究者手动启用时自动触发；按分部营收穿透量化AI直接/二阶受损占比、区分欧美QE/UBI通胀vs中国限裁员通缩两类干预情景下的盈利与分红底线、检验限裁员/用工刚性成本剪刀差，并标定跨组合隐性宏观看跌因子。对免疫公司零额外题数。",
+  "name": "深挖·AI大规模失业、五类人群传导与中美政策干预压力测试",
+  "applies_when": "当公司在全市场雷达 ai_societal_shock_radar 中 AISHOCK_01..04 或 AISHOCK_06 得分≤5.0亮黄/红灯，或由研究者手动启用时自动触发；按分部营收穿透量化受损占比、区分欧美QE/UBI通胀vs中国限裁员通缩两类干预情景下的盈利与分红底线、检验限裁员成本剪刀差、标定跨组合隐性因子，并按五类精准人群拆解二阶传染。对免疫公司零额外题数。",
   "activation": {
     "mode": "manual",
     "required_evidence": [
@@ -103,6 +103,28 @@
       "comparison_role": "diagnostic",
       "rubric_version": "1.0.0",
       "scope": "entity"
+    },
+    {
+      "id": "AISOC_05",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "按五大受损人群(初级白领/中产主力/K型顶层/零工/老龄财政)穿透，消费/信贷/地产/医保传染方向与弹性多大？",
+      "evidence": [
+        "22-35岁初级白领(阶梯消失)对首套房、乙丙级商办、次级消费贷与招聘培训的直接冲击",
+        "32-48岁高负债城市中产对轻奢、择期消费医疗、储蓄寿险与商旅的削减弹性",
+        "K型上翼顶层稀缺/私行财富与国家医保/财政挤出(保救命药与基建、压非刚需)的净暴露"
+      ],
+      "anchors": {
+        "1": "核心营收高度集中于初级白领或高负债中产可选/次级信用/非刚需财政，衰退期面临剧烈负向传染",
+        "5": "存在局部人群传染敞口(15%–35%)，但被顶层K型上翼、基础刚需或海外多元客群部分中和",
+        "10": "精准站在K型上翼稀缺、十元民生刚需、救命刚需医疗或国家基建安全托底的正向端"
+      },
+      "metric_id": "score.aisoc_05",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
     }
   ],
   "metadata": {
@@ -148,7 +170,14 @@
           "question_id": "AISHOCK_04",
           "op": "<=",
           "threshold": 5.0,
-          "reason": "中美政策干预（限裁员/国企稳就业/AI税）与通缩杠杆雷达亮灯（≤5分），自动触发AI社会冲击4题深挖"
+          "reason": "中美政策干预（限裁员/国企稳就业/AI税）与通缩杠杆雷达亮灯（≤5分），自动触发AI社会冲击深挖"
+        },
+        {
+          "id": "aishock_06_agentic_kshape",
+          "question_id": "AISHOCK_06",
+          "op": "<=",
+          "threshold": 5.0,
+          "reason": "智能体商业去中介与22-48岁白领K型人群传导雷达亮灯（≤5分），自动触发AI社会冲击深挖"
         }
       ]
     }

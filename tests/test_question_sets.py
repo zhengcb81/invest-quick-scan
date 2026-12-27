@@ -1505,8 +1505,8 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         quick = self.compose_route(self.route(), 'quick')
         full = self.compose_route(self.route(input_changes={'requested_mode': 'full'}), 'full')
         self.assertEqual(quick['question_count'], 40)
-        # v4.1.0: automatic common_extensions now adds ai_societal_shock_radar (+4 => 60 in full mode).
-        self.assertEqual(full['question_count'], 60)
+        # v4.2.0: automatic common_extensions ai_societal_shock_radar now has 6 questions (+2 => 62 in full mode).
+        self.assertEqual(full['question_count'], 62)
         self.assertEqual(quick['method_id'], full['method_id'])
         self.assertEqual(
             quick['replacements'],
@@ -1517,8 +1517,8 @@ class RouteCompositionTests(_route_fixture_module.RoutingFixture):
         facts = self.normal('mature') + [self.fact('cyclical', cycle_position='trough')]
         quick = self.compose_route(self.route(facts), 'quick')
         full = self.compose_route(self.route(facts, input_changes={'requested_mode': 'full'}), 'full')
-        # v4.1.0: full mode includes ai_societal_shock_radar (+4 => 64).
-        self.assertEqual((quick['question_count'], full['question_count']), (42, 64))
+        # v4.2.0: full mode includes 6-question ai_societal_shock_radar (+2 => 66).
+        self.assertEqual((quick['question_count'], full['question_count']), (42, 66))
         self.assertEqual(quick['profile']['stage'], 'mature')
         self.assertEqual(quick['method_id'], full['method_id'])
         self.assertEqual(len([q for q in quick['questions'] if q['module_id'] == 'recovery']), 0)

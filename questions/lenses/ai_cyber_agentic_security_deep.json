@@ -1,0 +1,112 @@
+{
+  "version": "1.0.0",
+  "module_id": "ai_cyber_agentic_security_deep",
+  "kind": "lenses",
+  "name": "深挖·AI智能体时代网络安全、非人类身份(NHI)与运行时防御",
+  "applies_when": "当公司属于网络安全、身份治理、边缘安全或安全运营赛道（software.cybersecurity 或 software.cyber_data_rails 子类型触发，或研究者手动启用）时追加，深度甄别非人类身份(NHI)与Agent攻击面扩容真赢家 vs 传统人头席位杀毒与重人工项目制安全输家。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "software.cybersecurity 或 software.cyber_data_rails 子类型触发，或研究者显式启用"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.2.0",
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "网安/NHI智能体防御",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AICYB_01",
+        "AICYB_03"
+      ],
+      "question_threshold": 3.0,
+      "reason": "传统人头席位安全或重人工项目外包SOC遭AI自动化与云巨头挤压"
+    },
+    "supersedes_lenses": [
+      "workflow_lockin_deep"
+    ],
+    "scoring_context": "AI时代网络安全与非人类身份(NHI)深挖透镜（v4.2.0原子化）：核验自主Agent并发带来的NHI/API运行时攻击面扩容、平台整合抗云巨头捆绑壁垒，以及按资产/负载/流量计费替代人头席位与扣SBC真FCF兑现。",
+    "subtype_contexts": {
+      "software.cybersecurity": "看非人类身份(NHI)与Agent运行时治理卡位、平台整合NDR、脱离人类桌面席位的用量计费占比，以及扣SBC后真FCF与项目制应收风险。"
+    },
+    "triggers": {
+      "subtypes": [
+        "software.cybersecurity"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "AICYB_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI自主代理激增非人类身份(NHI)与机速攻击时，公司是否卡住运行时权限或API边界必经关口？",
+      "evidence": [
+        "NHI身份治理、API/零信任边界或云工作负载运行时防护ARR占比与增速",
+        "大客户部署AI Agent后安全模块增购与单客消费扩展",
+        "是否仅做传统PC桌面杀毒或事后合规日志审计"
+      ],
+      "anchors": {
+        "1": "局限于传统人类桌面杀毒或低壁垒合规项目，与AI Agent攻击面与NHI治理脱节",
+        "5": "已发布AI安全功能，但核心收入仍依赖传统边界防火墙或被动合规采购",
+        "10": "直接卡位NHI身份、Agent运行时权限或全球边缘API防护必经关口，Agent越多预算越爆"
+      },
+      "metric_id": "score.aicyb_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AICYB_02",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "面对云巨头原生安全捆绑，平台整合度与独家遥测数据能否守住份额并淘汰分散点方案与人工SOC？",
+      "evidence": [
+        "多模块平台化采纳率(每客户模块数)与客户流失率",
+        "面对Microsoft/云厂商免费捆绑时的中标率与定价权",
+        "是否依赖重人力定制交付/低效L1人工值守外包"
+      ],
+      "anchors": {
+        "1": "单一脆弱点方案或重人工定制项目制，遭云巨头捆绑与平台龙头整合持续丢单",
+        "5": "具备区域/垂直客户关系，但跨云平台化不足且获客与交付人工成本高企",
+        "10": "跨云统一安全平台+海量独家实时威胁遥测飞轮，持续整合小厂且AI自驱SOC提效显著"
+      },
+      "metric_id": "score.aicyb_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AICYB_03",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "计费是否脱离人头席位转向按资产/工作负载/流量计费，且扣SBC后具备真FCF与估值匹配？",
+      "evidence": [
+        "按云工作负载/端点资产/API流量/数据量计费占比 vs 人类员工席位占比",
+        "应收账款周转天数、净现比与扣除真实SBC后的GAAP盈利与FCF率",
+        "前瞻PE/EV-FCF与未来5年复合增速匹配度(防100x+泡沫)"
+      ],
+      "anchors": {
+        "1": "绑定人类席位或重项目垫资导致常年负FCF/高应收，或极端高估值透支十年增长",
+        "5": "计费正从席位向负载切换但尚未充分兑现扣SBC真现金流，或估值偏贵赔率一般",
+        "10": "原生按负载/流量/资产计费顺应AI扩容，扣SBC后真FCF强劲且估值具备买方安全边际"
+      },
+      "metric_id": "score.aicyb_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

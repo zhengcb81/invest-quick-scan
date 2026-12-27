@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "声明式条件透镜触发规则（L3 观测触发 + 行业子类型触发 + 周期/阶段模块触发 + 风险叠加触发）。无关公司零额外题数，命中信号自动按需深挖。",
   "observation_triggers": [
     {
@@ -127,11 +127,30 @@
       "question_id": "AISHOCK_04",
       "op": "<=",
       "threshold": 5.0,
-      "reason": "中美政策干预（限裁员/国企稳就业/AI税）与通缩杠杆雷达亮灯（≤5分），自动触发AI社会冲击4题深挖",
+      "reason": "中美政策干预（限裁员/国企稳就业/AI税）与通缩杠杆雷达亮灯（≤5分），自动触发AI社会冲击深挖",
+      "lens_id": "ai_societal_deflation_deep"
+    },
+    {
+      "id": "aishock_05_zero_cost_glut",
+      "question_id": "AISHOCK_05",
+      "op": "<=",
+      "threshold": 4.0,
+      "reason": "AI零边际成本平替/供给爆炸雷达亮红灯（≤4分），自动触发生成式内容与智能体商业深挖",
+      "lens_id": "ai_media_agentic_commerce_deep"
+    },
+    {
+      "id": "aishock_06_agentic_kshape",
+      "question_id": "AISHOCK_06",
+      "op": "<=",
+      "threshold": 5.0,
+      "reason": "智能体商业去中介与22-48岁白领K型人群传导雷达亮灯（≤5分），自动触发AI社会冲击深挖",
       "lens_id": "ai_societal_deflation_deep"
     }
   ],
   "subtype_lenses": {
+    "agriculture.precision_ai_breeding": [
+      "ai_science_eda_simulation_deep"
+    ],
     "bank.regional_corporate": [
       "bank_differentiation_deep"
     ],
@@ -177,8 +196,20 @@
     "industrial.power_grid_ai_infra": [
       "power_grid_ai_infra_deep"
     ],
+    "insurer.broker_agency": [
+      "ai_media_agentic_commerce_deep"
+    ],
     "internet.intermediary_marketplace": [
       "ai_knowledge_intermediary_deep"
+    ],
+    "leisure_media.ad_agency_stock": [
+      "ai_media_agentic_commerce_deep"
+    ],
+    "leisure_media.ip_live_experience": [
+      "ai_media_agentic_commerce_deep"
+    ],
+    "materials.ai_discovery": [
+      "ai_science_eda_simulation_deep"
     ],
     "materials.bio_consumables_excipients": [
       "aidd_enablers_manufacturing_deep"
@@ -192,6 +223,9 @@
     "medtech.life_science_tools": [
       "aidd_enablers_manufacturing_deep"
     ],
+    "medtech.surgical_diagnostics": [
+      "ai_science_eda_simulation_deep"
+    ],
     "professional_services.consulting_bpo_staffing": [
       "ai_knowledge_intermediary_deep"
     ],
@@ -201,8 +235,20 @@
     "professional_services.tic_certification": [
       "ai_knowledge_intermediary_deep"
     ],
+    "property_owner.office_reit": [
+      "ai_media_agentic_commerce_deep"
+    ],
+    "resources.ai_subsurface_energy": [
+      "ai_science_eda_simulation_deep"
+    ],
+    "retail.agentic_ecommerce": [
+      "ai_media_agentic_commerce_deep"
+    ],
     "retail.chain_fnb": [
       "chain_retail_fnb_deep"
+    ],
+    "semiconductors.eda_ip_test": [
+      "ai_science_eda_simulation_deep"
     ],
     "semiconductors.equipment": [
       "semi_equip_mat_deep"
@@ -219,8 +265,14 @@
     "software.bio_ai_platform": [
       "aidd_discovery_platform_deep"
     ],
+    "software.cad_cae_bim": [
+      "ai_science_eda_simulation_deep"
+    ],
     "software.cyber_data_rails": [
       "ai_software_moat_deep"
+    ],
+    "software.cybersecurity": [
+      "ai_cyber_agentic_security_deep"
     ],
     "software.enterprise_saas": [
       "ai_software_moat_deep"

@@ -1,0 +1,159 @@
+{
+  "version": "1.1.0",
+  "module_id": "ai_societal_shock_radar",
+  "kind": "common_extensions",
+  "name": "AI双向正负冲击、智能体商业与中美政策干预全覆盖雷达",
+  "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量构念分母），双向覆盖负向外部性（白领缩编、中产通缩、阶段2自动化、中美分化政策干预）与正向乘数（AI攻击面/物理仿真验证/能源散热/版权稀缺杰文斯扩容，以及智能体商业与五类人群K型传导）。负向轴任一题≤5.0自动触发 ai_societal_deflation_deep，AISHOCK_05≤4.0触发 ai_media_agentic_commerce_deep，免疫公司零额外负担。",
+  "activation": {
+    "mode": "automatic",
+    "required_evidence": [
+      "分部营收与客户结构、客单价与价格带、用工密度与国企/民企属性、固定成本与资产负债表、国内外收入货币分布"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "medium"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.1.0",
+  "questions": [
+    {
+      "id": "AISHOCK_01",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "数字AI致白领与脑力岗缩编20%–40%时，收入是否依赖客户雇员数、招聘差旅办公预算、脑力培训或个人信贷按揭偿付？",
+      "evidence": [
+        "按客户雇员数/席位/招聘预算计费的收入占比",
+        "商旅、写字楼办公及纯脑力/IT培训营收占比",
+        "个人按揭、消费贷及中产保单续缴对白领就业的敏感度",
+        "是否存在蓝领/物理手艺转轨或基础民生刚需对冲"
+      ],
+      "anchors": {
+        "1": "核心营收或资产质量直接随白领雇员数与招聘/办公预算塌方，缺乏缓冲垫",
+        "5": "局部板块(15%–35%)暴露于白领缩编或存在二阶信用/退保传染风险，需定量折价",
+        "10": "核心需求与白领雇员数几乎无关，或因技能转轨/刚需基础设施呈中性乃至逆周期韧性"
+      },
+      "metric_id": "score.aishock_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISHOCK_02",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI致中产塌方、欧美QE/UBI通胀与中国偏通缩并存时，产品属易降级中产可选消费，还是刚需、口红效应或抗通胀稀缺供给？",
+      "evidence": [
+        "目标客群价格带（中产面子/轻奢可选 vs 低客单口红效应 vs 刚需）",
+        "海外美元/欧元营收占比（能否受益欧美QE/UBI名义需求托底与抗法币贬值定价权）",
+        "内地内需消费降级或行业名义价格通缩10%–20%下的销量与毛利弹性",
+        "是否属于择期自费消费医疗或高弹性可选服务"
+      ],
+      "anchors": {
+        "1": "典型中产可选/面子消费或无定价权内需通缩品，中产萎缩期面临量价齐杀",
+        "5": "具备一定品牌或刚需属性，但客单价、频次或渠道扩张仍受中产收缩与通缩压制",
+        "10": "绝对民生/基础设施刚需、十元口红效应或拥硬通胀定价权的稀缺资产/出海多元货币龙头"
+      },
+      "metric_id": "score.aishock_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISHOCK_03",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "阶段1是否受物理实操/制造精度/法定担责保护？阶段2具身机器人普及或AI供给平权时，是借自动化降本还是核心壁垒被替代？",
+      "evidence": [
+        "莫拉维克悖论保护度（物理实操、精密制造、生物化学、法定强检签字、物理管网/履约）",
+        "AI设计/编程/营销拉低竞争门槛引发供给大爆炸与毛利压缩风险",
+        "阶段2（5–15年）具身机器人、无人驾驶或炒菜机普及对公司是降本顺风还是替代需求底座"
+      ],
+      "anchors": {
+        "1": "阶段1即遭直接绕开，或AI大幅降低仿制/研发门槛引发供给大爆炸彻底打平产品壁垒",
+        "5": "阶段1受物理壁垒保护，但阶段2面临无人化/机器人替代卖点或竞品平权压利隐忧",
+        "10": "双阶段硬赢家：物理/法规壁垒极深，且可作为自动化买家大幅降本进一步甩开对手"
+      },
+      "metric_id": "score.aishock_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISHOCK_04",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "大规模失业引发政府干预时，中国限裁员/国企稳就业/强制社保或欧美AI暴利税与通缩高固定杠杆，是否会挤压利润并击穿分红？",
+      "evidence": [
+        "用工密度、国企/央企或大型用工平台身份及受“稳就业/限裁员/强制全员社保”约束程度",
+        "欧美AI暴利税/资本税、医保财政赤字挤出或反算法监管风险",
+        "重资产园区/直营门店固定折旧、有息负债与高应收在2–3年通缩期的反向经营杠杆",
+        "账面净现金占比、海外本土化产能与吃政府逆周期基建/公共投资财政托底的能力"
+      ],
+      "anchors": {
+        "1": "高用工刚性/限裁员包袱或高固定负债杠杆叠加监管重税/社保飙升，现金流与分红极易击穿",
+        "5": "现金垫尚可，但存在国企稳就业冗员、重资产折旧、社保加码或医保财政控费拖累利润率",
+        "10": "极低人工密度/净现金轻资产/海外多元货币或直吃逆周期基建水电财政托底，分红固若金汤"
+      },
+      "metric_id": "score.aishock_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISHOCK_05",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI代理并发、科学计算或生成供给爆发，是让公司攻击面/仿真验证/电力散热/版权稀缺扩容，还是被零成本平替？",
+      "evidence": [
+        "非人类身份(NHI)/API安全、芯片EDA与光电测试、物理液冷供电或实验验证的杰文斯需求乘数",
+        "顶级不可替代IP版权或真实线下体验的稀缺溢价弹性",
+        "零边际成本生成式内容、通用代码/绘图或普通配方平权对主业定价权的挤压"
+      ],
+      "anchors": {
+        "1": "主业沦为零边际成本AI生成/代理直接平替标的（如素材库、传统代理、纯人头外包），利润池加速萎缩",
+        "5": "AI带来局部提效但同时压低行业准入门槛，供需两抵呈中性，缺乏明显互补瓶颈溢价",
+        "10": "AI越普及越引爆公司需求：卡住安全/仿真验证/能源散热/版权或物理体验等稀缺互补咽喉"
+      },
+      "metric_id": "score.aishock_05",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISHOCK_06",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI代理直采比价与22-48岁白领阶梯消失/K型分化下，公司靠信息差营销溢价，还是履约支付铁轨/顶层稀缺/刚需？",
+      "evidence": [
+        "智能体商业(Agentic Commerce)下对机器可读标准、支付安全托管与物理履约确定性的卡位",
+        "22-35岁初级白领(阶梯消失)与32-48岁中产主力收缩对客户群及信贷/租金的二阶传导",
+        "K型分化顶层稀缺消费/财富管理或十元级刚需口红效应的正向承接力"
+      ],
+      "anchors": {
+        "1": "高度依赖界面摩擦/信息差/营销故事税，或精准命中初级白领与中产收缩核心受损带",
+        "5": "存在局部渠道比价或中产降级压力，但凭一定品牌或刚需底盘保持中性",
+        "10": "智能体商业必经支付/履约铁轨，或精准卡位K型顶层稀缺与十元级必选刚需"
+      },
+      "metric_id": "score.aishock_06",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "scoring_context": "AI双向正负冲击与中美政策干预全覆盖雷达（v4.2.0全公司必答，不进24核心质量分母）：前4题排查白领缩编、中产通缩、阶段2自动化与中美政策干预负向冲击，后2题核验正向杰文斯互补瓶颈扩容与智能体商业/五类人群K型传导。"
+  }
+}

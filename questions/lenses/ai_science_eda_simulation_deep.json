@@ -1,0 +1,119 @@
+{
+  "version": "1.0.0",
+  "module_id": "ai_science_eda_simulation_deep",
+  "kind": "lenses",
+  "name": "深挖·AI科学发现、芯片EDA/光电测试、3D仿真与物理验证咽喉",
+  "applies_when": "当公司属于芯片EDA/IP与先进测试设备、工业3D CAD/CAE物理仿真、AI新材料研发与科学仪器、手术机器人/精准医疗诊断、或AI精准农业与能源勘探等硬科技物理验证赛道时自动触发，深度甄别杰文斯复杂度扩容真赢家 vs 纯绘图席位/低端组装/伪AI概念输家。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "semiconductors.eda_ip_test、software.cad_cae_bim、materials.ai_discovery、medtech.surgical_diagnostics、agriculture.precision_ai_breeding 或 resources.ai_subsurface_energy 子类型触发，或研究者显式启用"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.2.0",
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "AI科学/EDA物理验证",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AISCI_01",
+        "AISCI_02"
+      ],
+      "question_threshold": 3.0,
+      "reason": "缺乏物理验证咽喉或遭AI绘图平权与工艺架构迁移挤压利润池"
+    },
+    "scoring_context": "AI科学发现、芯片EDA/测试与3D物理仿真深挖透镜（v4.2.0原子化）：检验零幻觉物理验证/认证咽喉、AI是否触发杰文斯效应放大工具测试与耗材消耗，以及工艺向CPO/Chiplet/新配方/具身自动化迁移时的利润归属。",
+    "subtype_contexts": {
+      "semiconductors.eda_ip_test": "看亚3nm/Chiplet/ASIC复杂流片签核EDA壁垒、CPO/HBM光电热多域联测ATE门槛与杰文斯验证算力扩容。",
+      "software.cad_cae_bim": "看物理求解器/公差制造/法定BIM签字深度 vs 易遭Text-to-3D与AI绘图压缩的轻量2D/3D人头席位。",
+      "materials.ai_discovery": "看AI加速配方筛选背后的自动化中试放大、稀缺纯化工艺、高端科学分析仪器与下游2-4年产线POR认证咽喉。",
+      "medtech.surgical_diagnostics": "看物理手术机器人高值耗材装机年金与医院RCM/急诊影像硬ROI vs 烧钱无盈利的伪医疗AI硬件/软件。",
+      "agriculture.precision_ai_breeding": "看AI基因育种专利性状、精准喷洒农机闭环数据与真实亩产降本回报。",
+      "resources.ai_subsurface_energy": "看AI地震成像/自主钻井降本壁垒与AI电力扩张驱动的稀缺关键矿产/能源定价权。"
+    },
+    "triggers": {
+      "subtypes": [
+        "semiconductors.eda_ip_test",
+        "software.cad_cae_bim",
+        "materials.ai_discovery",
+        "medtech.surgical_diagnostics",
+        "agriculture.precision_ai_breeding",
+        "resources.ai_subsurface_energy"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "AISCI_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "在芯片EDA/物理仿真/光电联测/新材料/精准农勘/手术执行中，是否卡住零幻觉物理验证或认证咽喉？",
+      "evidence": [
+        "流片签核、多物理场求解、光电热联测、临床手术执行或下游产线POR认证不可替代度",
+        "出错代价倍率（流片/手术/停产损失 vs 工具或耗材费用占比）",
+        "是否仅做无物理约束的外观建模、纯概念预测软件或低门槛组装"
+      ],
+      "anchors": {
+        "1": "无物理法则约束或硬认证壁垒（如纯外观建模/薄壳AI预测软件/低端组装），极易被替代",
+        "5": "具备一定工业软件或实验工艺积累，但核心物理求解器、高端认证或精密部件仍受制于人",
+        "10": "牢牢卡住零幻觉物理验证、法定签核、精密执行或2-4年产线认证咽喉，失效代价极高"
+      },
+      "metric_id": "score.aisci_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISCI_02",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI代理与科学计算是否触发杰文斯效应放大工具/测试/耗材消耗，而非压缩绘图或低端组装利润池？",
+      "evidence": [
+        "AI辅助探索后设计迭代次数、仿真核时、芯片/材料测试时长或手术开机率变化",
+        "收入增长与客户工程师人头数脱钩程度（按仿真算力/IP/测试量/耗材收费）",
+        "毛利率与研发回报率在AI普及期是扩张还是受平权竞争压缩"
+      ],
+      "anchors": {
+        "1": "AI直接减少初级绘图/人工实验室人头或打平中低端配方门槛，导致订单与利润率双杀",
+        "5": "AI带来内部研发提效但尚未显著扩大单客工具/耗材总消耗量，净弹性中性",
+        "10": "典型杰文斯效应：AI生成越多芯片/分子/配方方案，公司的仿真/测试/耗材/精密设备卖得越爆"
+      },
+      "metric_id": "score.aisci_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISCI_03",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "工艺向CPO/Chiplet/新配方/具身自动化演进时，利润池是流向公司还是被上游芯片或客户截留？",
+      "evidence": [
+        "架构代际演进（如可插拔光模块→LPO/NPO→CPO、传统组装→一体化封装）下的价值量迁移方向",
+        "下游云巨头/主机厂自研绕开或强制多供压价风险",
+        "财务健康度（自造血FCF vs 持续烧钱增发摊薄）"
+      ],
+      "anchors": {
+        "1": "架构升级正把利润池抽离公司所在环节（如低附加值组装/烧钱伪硬件），面临路线绕开与摊薄",
+        "5": "身处演进主赛道但存在大客户压价、路线过渡不确定性或较高并购债务杠杆",
+        "10": "跨技术路线通吃且价值量单机/单环节持续上移，具备强自造血FCF与技术代差保护"
+      },
+      "metric_id": "score.aisci_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

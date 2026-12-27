@@ -71,14 +71,14 @@ def test_v410_ai_societal_radar_universal_and_atomic():
     deep = modules["ai_societal_deflation_deep"]
     assert radar["kind"] == "common_extensions"
     assert radar["activation"]["mode"] == "automatic"
-    assert [q["id"] for q in radar["questions"]] == [
+    assert [q["id"] for q in radar["questions"][:4]] == [
         "AISHOCK_01",
         "AISHOCK_02",
         "AISHOCK_03",
         "AISHOCK_04",
     ]
     assert deep["kind"] == "lenses"
-    assert [q["id"] for q in deep["questions"]] == [
+    assert [q["id"] for q in deep["questions"][:4]] == [
         "AISOC_01",
         "AISOC_02",
         "AISOC_03",

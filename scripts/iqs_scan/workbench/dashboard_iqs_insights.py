@@ -90,6 +90,9 @@ LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
     "ai_software_moat_deep": ("AI软件铁轨/去席位", "paradigm_disruption"),
     "ai_knowledge_intermediary_deep": ("AI知识服务/反去中介", "paradigm_disruption"),
     "ai_societal_deflation_deep": ("AI社会/就业与政策干预风险", "paradigm_disruption"),
+    "ai_cyber_agentic_security_deep": ("网安/NHI智能体防御", "paradigm_disruption"),
+    "ai_science_eda_simulation_deep": ("AI科学/EDA物理验证", "paradigm_disruption"),
+    "ai_media_agentic_commerce_deep": ("生成式内容/智能体商业冲击", "paradigm_disruption"),
     "buy_side_inversion_catalyst_deep": ("买方逆向/催化剂量化", "alpha"),
     "chain_retail_fnb_deep": ("连锁零售/餐饮", "subtype"),
     "power_grid_ai_infra_deep": ("电力电网/AI基建", "subtype"),
@@ -157,9 +160,27 @@ _DEFAULT_LENS_SCORING_GATES: dict[str, dict[str, Any]] = {
     },
     "ai_societal_deflation_deep": {
         "max_quality_cap": 5.0,
-        "gate_question_ids": ["AISOC_01", "AISOC_02", "AISOC_03", "AISOC_04"],
+        "gate_question_ids": ["AISOC_01", "AISOC_02", "AISOC_03", "AISOC_04", "AISOC_05"],
         "question_threshold": 3.0,
         "reason_label": "AI社会通缩/政策限裁与就业结构崩塌风险",
+    },
+    "ai_cyber_agentic_security_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AICYB_01", "AICYB_03"],
+        "question_threshold": 3.0,
+        "reason_label": "传统人头席位安全或人工SOC外包遭AI与云平台挤压",
+    },
+    "ai_science_eda_simulation_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AISCI_01", "AISCI_02"],
+        "question_threshold": 3.0,
+        "reason_label": "缺乏物理验证咽喉或被AI绘图与工艺迁徙挤压利润池",
+    },
+    "ai_media_agentic_commerce_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AIMAC_01", "AIMAC_02"],
+        "question_threshold": 3.0,
+        "reason_label": "生成式内容供给爆炸或智能体商业去中介化风险",
     },
 }
 _REVERSAL_STATUS_FILTER_VALUES = frozenset({"any", "eligible", "premature", "blocked"})
@@ -284,6 +305,9 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "moat_archetypes",
     "ai_societal_shock_radar",
     "ai_societal_deflation_deep",
+    "ai_cyber_agentic_security_deep",
+    "ai_science_eda_simulation_deep",
+    "ai_media_agentic_commerce_deep",
     "middleman_deep",
     "critical_part_deep",
     "razor_blade_deep",

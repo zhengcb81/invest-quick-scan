@@ -1,0 +1,148 @@
+{
+  "version": "1.0.0",
+  "module_id": "ai_media_agentic_commerce_deep",
+  "kind": "lenses",
+  "name": "深挖·生成式文娱版权、稀缺现场体验与智能体商业重塑",
+  "applies_when": "当公司属于传媒文娱/广告代理/素材库/游戏影视、电商零售、保险经纪、商办REIT，或全市场雷达 AISHOCK_05≤4.0 亮红灯时自动触发；深度穿透零边际成本内容供给爆炸、智能体商业(Agentic Commerce)去中介化以及22-48岁白领K型分化对盈利模式与定价权的净影响。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "leisure_media.*、retail.agentic_ecommerce、insurer.broker_agency、property_owner.office_reit 子类型触发，或 AISHOCK_05 <= 4.0 自动触发，或研究者显式启用"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.2.0",
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "生成式内容/智能体商业冲击",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AIMAC_01",
+        "AIMAC_02"
+      ],
+      "question_threshold": 3.0,
+      "reason": "生成式内容零成本供给爆炸或AI智能体商业去中介化摧毁核心盈利模式"
+    },
+    "scoring_context": "生成式文娱版权、稀缺体验与智能体商业深挖透镜（v4.2.0原子化）：甄别顶级IP版权/现场体验/支付履约铁轨真赢家 vs 广告代理/图库素材/VFX外包/传统保险经纪/乙丙级商办与靠营销智商税收税的输家。",
+    "subtype_contexts": {
+      "leisure_media.ip_live_experience": "看顶级不可替代IP版权库授权定价权、真实线下演艺/体育稀缺溢价与AI降低内容制作成本的净弹性。",
+      "leisure_media.ad_agency_stock": "看4A广告代理工时费、商用图库/音频素材库与影视游戏美术外包遭零成本GenAI替代的收缩速度。",
+      "retail.agentic_ecommerce": "看智能体商业下物流履约确定性、可信支付铁轨、机器可读API标准 vs 靠高营销漏斗截流的D2C与弱壁垒电商。",
+      "insurer.broker_agency": "看标准化车险/个人险/中小企保单遭AI代理一键穿透比价切换对传统经纪佣金的挤压。",
+      "property_owner.office_reit": "看初级白领缩编与组织扁平化对乙丙级传统写字楼空置率/租金的冲击 vs 顶级甲级协同物业与数据中心REIT。"
+    },
+    "triggers": {
+      "subtypes": [
+        "leisure_media.ip_live_experience",
+        "leisure_media.ad_agency_stock",
+        "retail.agentic_ecommerce",
+        "insurer.broker_agency",
+        "property_owner.office_reit"
+      ],
+      "observations": [
+        {
+          "id": "aishock_05_zero_cost_glut",
+          "question_id": "AISHOCK_05",
+          "op": "<=",
+          "threshold": 4.0,
+          "reason": "AI零边际成本平替/供给爆炸雷达亮红灯（≤4分），自动触发生成式内容与智能体商业深挖"
+        }
+      ]
+    }
+  },
+  "questions": [
+    {
+      "id": "AIMAC_01",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "零成本生成内容供给爆炸下，公司凭不可替代IP版权/实体现场体验收税，还是做易替代代理/素材外包？",
+      "evidence": [
+        "顶级存量版权库/粉丝生态/线下演艺体育等稀缺供给占比与授权提价能力",
+        "广告代理工时、商用图库/配乐素材或游戏影视外包等易被GenAI零成本替代业务占比",
+        "AI是否直接缩短核心精品研发周期并扩大利润率（如顶级游戏/平台广告定向）"
+      ],
+      "anchors": {
+        "1": "主业属图库素材、常规4A广告代理、初级VFX/美术外包或纯流量中介，正遭零成本GenAI直接摧毁",
+        "5": "手握一定中等IP或渠道但面临海量AI廉价内容争夺用户时长，盈利弹性受限",
+        "10": "垄断顶级不可替代版权库、真实线下现场体验或AI广告定向超级平台，内容越泛滥稀缺溢价越高"
+      },
+      "metric_id": "score.aimac_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIMAC_02",
+      "dimension": "moat",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "AI智能体替用户比价下单/选保单时，公司掌握可信支付履约与机器可读标准，还是赚界面摩擦信息差？",
+      "evidence": [
+        "支付清算网络、反欺诈托管、极速可靠物理履约或机器可读API生态卡位",
+        "过去是否依赖复杂页面跳转、隐性比价摩擦或传统人工经纪/聚合导流赚取佣金",
+        "外部通用AI入口（ChatGPT/Gemini等）兴起后，自有流量与转化率走势"
+      ],
+      "anchors": {
+        "1": "商业模式建立在信息差、保险/票务比价摩擦或高买量导流之上，正被AI代理直接绕开",
+        "5": "具备一定平台规模或API对接，但面临外部AI入口截流与佣金率下行博弈",
+        "10": "智能体商业必经的支付铁轨、反欺诈托管或高确定性物理履约巨头，代理交易越爆越受益"
+      },
+      "metric_id": "score.aimac_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIMAC_03",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "剔除营销洗脑与流量漏斗截流后，品牌产品力或平台抽佣在AI客观比价下能否守住毛利率与定价权？",
+      "evidence": [
+        "销售营销费用占营收比与重复购买的自然留存率",
+        "产品硬参数/成本效率/真实口碑在无广告干预比价中的竞争力",
+        "面对白牌平替与价格透明化时，近4–8季毛利率与ASP稳定性"
+      ],
+      "anchors": {
+        "1": "高营销费用维持虚高溢价的中端品牌或靠流量税生存的中间商，价格透明化即毛利塌方",
+        "5": "具备一定品牌认知但存在营销依赖或局部同质化竞争，毛利率承压",
+        "10": "极强真实产品力/规模成本领先或法定/网络垄断，无需营销洗脑即可稳守高毛利"
+      },
+      "metric_id": "score.aimac_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AIMAC_04",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "22-48岁白领阶梯消失与K型分化下，业务属承压的中产面子/商办/代理，还是顶层稀缺或十元刚需？",
+      "evidence": [
+        "核心客群收入分层（22-35岁初级白领/32-48岁中产可选 vs K型顶层稀缺 vs 十元必选刚需）",
+        "写字楼/商铺租户中易被AI精简的后台行政/客服/初级白领占比",
+        "在K型消费分化与欧美QE/中国偏通缩格局下的营收净方向"
+      ],
+      "anchors": {
+        "1": "精准踩中初级白领/高负债中产可选收缩或乙丙级传统写字楼空置潮，面临结构性去化",
+        "5": "客群横跨中产与大众，存在局部消费降级或续租压力但具一定抗跌底盘",
+        "10": "精准受益K型顶层稀缺体验/私行财富，或十元级民生刚需与数据中心等AI物理基建"
+      },
+      "metric_id": "score.aimac_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ]
+}

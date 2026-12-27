@@ -1,5 +1,5 @@
 {
-  "version": "4.1.1",
+  "version": "4.2.0",
   "scope": "scored",
   "modules": [
     {
@@ -13,10 +13,10 @@
     {
       "id": "ai_societal_shock_radar",
       "kind": "common_extensions",
-      "name": "AI社会负外部性、就业通缩与中美政策干预全覆盖雷达",
+      "name": "AI双向正负冲击、智能体商业与中美政策干预全覆盖雷达",
       "path": "questions/common_extensions/ai_societal_shock_radar.json",
-      "question_count": 4,
-      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量构念分母），用于提前暴露非科技“好公司”在AI引发大规模失业、消费分层通缩、具身自动化演进及中美分化政策干预（美式QE/UBI通胀+AI税 vs 中式限裁员/国企稳就业/强制社保）下的隐藏二阶风险。任一题得分≤5.0自动触发 ai_societal_deflation_deep 4题深挖，免疫公司零额外负担。"
+      "question_count": 6,
+      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量构念分母），双向覆盖负向外部性（白领缩编、中产通缩、阶段2自动化、中美分化政策干预）与正向乘数（AI攻击面/物理仿真验证/能源散热/版权稀缺杰文斯扩容，以及智能体商业与五类人群K型传导）。负向轴任一题≤5.0自动触发 ai_societal_deflation_deep，AISHOCK_05≤4.0触发 ai_media_agentic_commerce_deep，免疫公司零额外负担。"
     },
     {
       "id": "market_expectations",
@@ -427,6 +427,14 @@
       "applies_when": "当会计可信度构念 IQS_12（或其类型替换题如 BANK_04/INSURER_04/PROPERTY_DEVELOPER_04/HOLDING_05）评分≤4分时由声明式观测触发器自动追加，或由研究者手动启用，逐项排查财务造假与利润虚增红旗。"
     },
     {
+      "id": "ai_cyber_agentic_security_deep",
+      "kind": "lenses",
+      "name": "深挖·AI智能体时代网络安全、非人类身份(NHI)与运行时防御",
+      "path": "questions/lenses/ai_cyber_agentic_security_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司属于网络安全、身份治理、边缘安全或安全运营赛道（software.cybersecurity 或 software.cyber_data_rails 子类型触发，或研究者手动启用）时追加，深度甄别非人类身份(NHI)与Agent攻击面扩容真赢家 vs 传统人头席位杀毒与重人工项目制安全输家。"
+    },
+    {
       "id": "ai_knowledge_intermediary_deep",
       "kind": "lenses",
       "name": "深挖·AI时代知识服务与中介平台：法定信任、独家真值与反去中介化",
@@ -435,12 +443,28 @@
       "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。"
     },
     {
+      "id": "ai_media_agentic_commerce_deep",
+      "kind": "lenses",
+      "name": "深挖·生成式文娱版权、稀缺现场体验与智能体商业重塑",
+      "path": "questions/lenses/ai_media_agentic_commerce_deep.json",
+      "question_count": 4,
+      "applies_when": "当公司属于传媒文娱/广告代理/素材库/游戏影视、电商零售、保险经纪、商办REIT，或全市场雷达 AISHOCK_05≤4.0 亮红灯时自动触发；深度穿透零边际成本内容供给爆炸、智能体商业(Agentic Commerce)去中介化以及22-48岁白领K型分化对盈利模式与定价权的净影响。"
+    },
+    {
+      "id": "ai_science_eda_simulation_deep",
+      "kind": "lenses",
+      "name": "深挖·AI科学发现、芯片EDA/光电测试、3D仿真与物理验证咽喉",
+      "path": "questions/lenses/ai_science_eda_simulation_deep.json",
+      "question_count": 3,
+      "applies_when": "当公司属于芯片EDA/IP与先进测试设备、工业3D CAD/CAE物理仿真、AI新材料研发与科学仪器、手术机器人/精准医疗诊断、或AI精准农业与能源勘探等硬科技物理验证赛道时自动触发，深度甄别杰文斯复杂度扩容真赢家 vs 纯绘图席位/低端组装/伪AI概念输家。"
+    },
+    {
       "id": "ai_societal_deflation_deep",
       "kind": "lenses",
-      "name": "深挖·AI大规模失业、中美政策干预与通缩剪刀差压力测试",
+      "name": "深挖·AI大规模失业、五类人群传导与中美政策干预压力测试",
       "path": "questions/lenses/ai_societal_deflation_deep.json",
-      "question_count": 4,
-      "applies_when": "当公司在全市场雷达 ai_societal_shock_radar 中任一题（AISHOCK_01..04）得分≤5.0亮黄/红灯，或由研究者手动启用时自动触发；按分部营收穿透量化AI直接/二阶受损占比、区分欧美QE/UBI通胀vs中国限裁员通缩两类干预情景下的盈利与分红底线、检验限裁员/用工刚性成本剪刀差，并标定跨组合隐性宏观看跌因子。对免疫公司零额外题数。"
+      "question_count": 5,
+      "applies_when": "当公司在全市场雷达 ai_societal_shock_radar 中 AISHOCK_01..04 或 AISHOCK_06 得分≤5.0亮黄/红灯，或由研究者手动启用时自动触发；按分部营收穿透量化受损占比、区分欧美QE/UBI通胀vs中国限裁员通缩两类干预情景下的盈利与分红底线、检验限裁员成本剪刀差、标定跨组合隐性因子，并按五类精准人群拆解二阶传染。对免疫公司零额外题数。"
     },
     {
       "id": "ai_software_moat_deep",

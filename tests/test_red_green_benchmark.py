@@ -1,4 +1,4 @@
-"""Automated verification for the permanent 138-company Red/Green Adversarial Benchmark system."""
+"""Automated verification for the permanent 174-company Red/Green Adversarial Benchmark system."""
 from __future__ import annotations
 
 import json
@@ -22,39 +22,42 @@ from iqs_scan.benchmarks import (  # noqa: E402
 from iqs_scan.benchmarks.red_green import _OBS_SCHEMA_SQL  # noqa: E402
 
 
-def test_cohort_v1_validates_all_138_companies_and_balanced_markets():
-    # Fast full-cohort structural/spec/subtype/reference-score check for all 138 companies
+def test_cohort_v1_validates_all_174_companies_and_balanced_markets():
+    # Fast full-cohort structural/spec/subtype/reference-score check for all 174 companies
     res = validate_cohort(cohort_path=DEFAULT_COHORT_PATH, iqs_root=ROOT, route_check=False)
     assert res["valid"] is True
-    assert res["total_companies"] == 138
+    assert res["total_companies"] == 174
     assert res["by_market_group"] == {
-        "CN": {"green": 23, "red": 23},
-        "HK": {"green": 23, "red": 23},
-        "US": {"green": 23, "red": 23},
+        "CN": {"green": 29, "red": 29},
+        "HK": {"green": 29, "red": 29},
+        "US": {"green": 29, "red": 29},
     }
-    assert len(res["red_categories"]) >= 34
+    assert len(res["red_categories"]) >= 50
     assert "aerospace_defense" in res["industries_covered"]
     assert "semiconductors" in res["industries_covered"]
     assert "agriculture" in res["industries_covered"]
     assert "bank" in res["types_covered"]
     assert "capital_markets" in res["types_covered"]
     assert "property_developer" in res["types_covered"]
+    assert "property_owner" in res["types_covered"]
     assert "holding" in res["types_covered"]
     assert "pre_revenue" in res["types_covered"]
 
-    # Zero duplicate (market, normalized_ticker) across all 138 permanent benchmark companies,
-    # and all five tracks (60 compounder + 24 cyclical_turnaround + 18 aidd + 18 ai_knowledge + 18 shareholder_yield) are permanently present.
+    # Zero duplicate (market, normalized_ticker) across all 174 permanent benchmark companies,
+    # and all six tracks (60 compounder + 24 cyclical_turnaround + 18 aidd + 18 ai_knowledge
+    # + 18 shareholder_yield + 36 ai_frontier_ecosystem) are permanently present.
     companies = load_cohort(DEFAULT_COHORT_PATH)["companies"]
     norm_keys = [
         (c["market"].upper(), c["ticker"].lstrip("0").upper() if c["market"].upper() == "HK" else c["ticker"].upper())
         for c in companies
     ]
-    assert len(norm_keys) == len(set(norm_keys)) == 138
+    assert len(norm_keys) == len(set(norm_keys)) == 174
     assert sum(1 for c in companies if c.get("track") == "compounder") == 60
     assert sum(1 for c in companies if c.get("track") == "cyclical_turnaround") == 24
     assert sum(1 for c in companies if c.get("track") == "aidd") == 18
     assert sum(1 for c in companies if c.get("track") == "ai_knowledge") == 18
     assert sum(1 for c in companies if c.get("track") == "shareholder_yield") == 18
+    assert sum(1 for c in companies if c.get("track") == "ai_frontier_ecosystem") == 36
 
     # Also verify real v3.11.0 routing.resolve_route_decision across every company_type + reversal + AIDD + AI knowledge + shareholder yield
     from iqs_scan.benchmarks.red_green import (
@@ -90,6 +93,12 @@ def test_cohort_v1_validates_all_138_companies_and_balanced_markets():
         "HK_SHY_R01_NWD",
         "US_SHY_G01_AZO",
         "US_SHY_R01_T",
+        "US_AIF_G01_PANW",
+        "US_AIF_R01_SSTK",
+        "CN_AIF_G01_SIEYUAN",
+        "CN_AIF_R04_QIANXIN",
+        "HK_AIF_G02_ASMPT",
+        "HK_AIF_R02_SENSETIME",
     ):
         dec = _route_company(by_id[eid], package_id=pkg_id, iqs_root=ROOT)
         assert dec["status"] == "resolved"

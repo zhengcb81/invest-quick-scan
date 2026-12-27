@@ -1,0 +1,234 @@
+{
+  "schema_version": "iqs.stockwiki_bridge/1",
+  "source_schema_version": null,
+  "decisions_included": [
+    "core_buy",
+    "tail_capped_buy"
+  ],
+  "total_selected_unique": 10,
+  "already_tracked_count": 0,
+  "pending_onboarding_count": 10,
+  "already_tracked": [],
+  "pending_onboarding": [
+    {
+      "uid": "US_V",
+      "name": "Visa",
+      "ticker": "V",
+      "market": "US",
+      "cluster": "agentic_payments_commerce",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 15.0,
+      "expected_return_ann_pct": 15.97,
+      "effective_yield_pct": 3.3,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-ea8655314cef5abe",
+        "display_name": "Visa",
+        "market": "US",
+        "ticker": "V",
+        "issuer": "Visa"
+      }
+    },
+    {
+      "uid": "NL_UMG",
+      "name": "环球音乐(Universal Music)",
+      "ticker": "UMG.AS",
+      "market": "US",
+      "cluster": "copyright_live_experience",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 14.2,
+      "expected_return_ann_pct": 20.65,
+      "effective_yield_pct": 3.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-5809db5b97cfb094",
+        "display_name": "环球音乐(Universal Music)",
+        "market": "US",
+        "ticker": "UMG.AS",
+        "issuer": "环球音乐(Universal Music)"
+      }
+    },
+    {
+      "uid": "HK_01698",
+      "name": "腾讯音乐-SW",
+      "ticker": "01698.HK",
+      "market": "HK",
+      "cluster": "copyright_live_experience",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 11.8,
+      "expected_return_ann_pct": 19.77,
+      "effective_yield_pct": 2.5,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-1964051404278ffa",
+        "display_name": "腾讯音乐-SW",
+        "market": "HK",
+        "ticker": "01698.HK",
+        "issuer": "腾讯音乐-SW"
+      }
+    },
+    {
+      "uid": "FR_DSY",
+      "name": "达索系统(Dassault Systèmes)",
+      "ticker": "DSY.PA",
+      "market": "US",
+      "cluster": "cad_materials_science",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 10.6,
+      "expected_return_ann_pct": 19.23,
+      "effective_yield_pct": 1.4,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-5d6672a0b28a3e8b",
+        "display_name": "达索系统(Dassault Systèmes)",
+        "market": "US",
+        "ticker": "DSY.PA",
+        "issuer": "达索系统(Dassault Systèmes)"
+      }
+    },
+    {
+      "uid": "US_SLB",
+      "name": "SLB (斯伦贝谢)",
+      "ticker": "SLB",
+      "market": "US",
+      "cluster": "cad_materials_science",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 9.4,
+      "expected_return_ann_pct": 18.42,
+      "effective_yield_pct": 4.37,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-3721f8277c55acc6",
+        "display_name": "SLB (斯伦贝谢)",
+        "market": "US",
+        "ticker": "SLB",
+        "issuer": "SLB (斯伦贝谢)"
+      }
+    },
+    {
+      "uid": "CN_002028",
+      "name": "思源电气",
+      "ticker": "002028.SZ",
+      "market": "CN",
+      "cluster": "ai_grid_cooling",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 8.2,
+      "expected_return_ann_pct": 21.7,
+      "effective_yield_pct": 1.5,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-0da1601fef650f51",
+        "display_name": "思源电气",
+        "market": "CN",
+        "ticker": "002028.SZ",
+        "issuer": "思源电气"
+      }
+    },
+    {
+      "uid": "US_AMZN",
+      "name": "Amazon",
+      "ticker": "AMZN",
+      "market": "US",
+      "cluster": "agentic_payments_commerce",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 7.6,
+      "expected_return_ann_pct": 20.22,
+      "effective_yield_pct": 0.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-ddc83576dd11073a",
+        "display_name": "Amazon",
+        "market": "US",
+        "ticker": "AMZN",
+        "issuer": "Amazon"
+      }
+    },
+    {
+      "uid": "US_VST",
+      "name": "Vistra Corp",
+      "ticker": "VST",
+      "market": "US",
+      "cluster": "ai_grid_cooling",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 7.2,
+      "expected_return_ann_pct": 21.43,
+      "effective_yield_pct": 2.5,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-87e4a5662420e621",
+        "display_name": "Vistra Corp",
+        "market": "US",
+        "ticker": "VST",
+        "issuer": "Vistra Corp"
+      }
+    },
+    {
+      "uid": "HK_00522",
+      "name": "ASMPT",
+      "ticker": "00522.HK",
+      "market": "HK",
+      "cluster": "eda_cpo_testing",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 7.0,
+      "expected_return_ann_pct": 23.22,
+      "effective_yield_pct": 2.8,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-0b4406804cda1eb6",
+        "display_name": "ASMPT",
+        "market": "HK",
+        "ticker": "00522.HK",
+        "issuer": "ASMPT"
+      }
+    },
+    {
+      "uid": "CN_300037_T5",
+      "name": "新宙邦",
+      "ticker": "300037.SZ",
+      "market": "CN",
+      "cluster": "cad_materials_science",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_frontier_v420"
+      ],
+      "max_weight_pct": 6.0,
+      "expected_return_ann_pct": 21.0,
+      "effective_yield_pct": 1.9,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-2ad78e0b71d5cd1c",
+        "display_name": "新宙邦",
+        "market": "CN",
+        "ticker": "300037.SZ",
+        "issuer": "新宙邦"
+      }
+    }
+  ]
+}

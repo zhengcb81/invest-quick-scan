@@ -87,9 +87,15 @@
   - 30 只原持仓中 10 只触发 `ai_societal_deflation_deep` 深挖、**0 只**触发硬封顶（校准锚 `02076.HK BOSS直聘-W` 以 `AISOC_01=3.0` 触发 `lens_veto_capped=True` 封顶 `5.0`，验证门禁生效）；7 只命中 v4.0 新子类型透镜（银行分化/电网AI基建/特种材料）全员高分通过；
   - 实盘财报 + Wave B `IQS_20/22` 纠偏 5 项实质发现：`TLX.AX`（收购 ITM 增发 1.058 亿股约 31% 摊薄）触发 Kill-Switch 调降至 `8.0%`（`EUZ.DE` 升至 `16.0%`、现金升至 `28.0%`）；轨道 4 中 `00855.HK` 中国水务（FY26 直饮水溢利 -49.7%）、`600566.SH` 济川药业（9M-26 营收仍 -7.5%）、`600309.SH` 万华化学（3.08 万国企用工刚性 + 63.4% 负债率 + 307 亿 FY25 CapEx）转入观察待价，确定性引擎自动晋级 **`300037.SZ` 新宙邦（10.0%）**、**`00700.HK` 腾讯控股（9.9%）** 与 **`02378.HK` 保诚（10.5%）**；轨道 1 与轨道 3 全部持仓稳健通过（`00667.HK` 补记 `china_rigid_labor_policy` 因子严控上限）。
 
+### 第一步（续）：`IQS v4.2.0` 跨行业 AI 正负冲击全生态升级、174 家红绿基准与范围 B 全量重扫（✅ 已完成，2026-12-27）
+
+- **题库发版（`IQS v4.2.0 / router v2.19.0`，85 模块 · 357 题 · 33 透镜 · 64 事实题）**：`ai_societal_shock_radar` 升至 `1.1.0`（追加 `AISHOCK_05/06` 双向雷达）、`ai_societal_deflation_deep` 升至 `1.1.0`（追加 `AISOC_05` 5 类人群传导），新增 3 套高泛化原子透镜 `ai_cyber_agentic_security_deep`、`ai_science_eda_simulation_deep`、`ai_media_agentic_commerce_deep`（均含 `scoring_gate: 5.0` 封顶）；生产目标 fact-bank 不可变包已更新至 **`pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe`**，并同步刷新 `config/dashboard.local.template.json`。
+- **174 家永久红绿对抗基准（`cohort.v1.json 6.0.0`）**：新增 36 家 `ai_frontier_ecosystem.v1.json`（CN/HK/US 各 6v6，零重复代码），常规/5–7 压缩/表观陷阱三场景全部 **`AUC = 1.0000` / 陷阱召回 `100%` / 误杀 `0%`**，174 家全集压缩场景 `V360_AUC = 1.0000`、`Q_AUC = 0.9999`。
+- **范围 B 全量零抄近道重扫（`reports/2026-12-27_v420_ai_frontier_rescan/`）**：完成 1,194 家 A+H 双向雷达与五类人群重扫（🚀瓶颈赢家 147｜🛡️免疫 570｜⚖️中性 101｜⚠️人群暴露 366｜🚨高危震中 10，5 家原高分标的硬封顶 5.0）、既有 128 家买方池双向升级，以及全新 **轨道 5（全球 AI 跨行业生态 ¥100 万组合：10 只标的、年化 E[R] 19.25%、赔率 4.73x、现金 3.0%）** 与 `stockwiki_onboarding_handoff_v420_track5.json`。
+
 ### 第二步：将压测精选核心持仓分批入库 `StockWiki` 启动长期证据库与跨期追踪（⏳ 待执行）
 
-> 目标：不盲目重扫上万家大池，而是将经 `IQS v4.1.1` 烤火过检的 **29 家待入库持仓**（外加已在库 `603259.SH` 药明康德）分三批正式入库 `StockWiki`，接入 `company-wiki` 原始财报/公告/电话会并建立长期跨季度观测账本。
+> 目标：不盲目重扫上万家大池，而是将经 `IQS v4.1.1` / `v4.2.0` 烤火过检的 **Tracks 1–4 29 家待入库持仓**（外加已在库 `603259.SH` 药明康德）与 **Track 5 新增 8 家净增全球 AI 生态持仓**（`V` / `UMG.AS` / `01698.HK` / `DSY.PA` / `SLB` / `002028.SZ` / `AMZN` / `VST` / `00522.HK`，`300037.SZ` 与 Track 4 重叠）分批正式入库 `StockWiki`，接入 `company-wiki` 原始财报/公告/电话会并建立长期跨季度观测账本。
 
 1. **Batch 1 — 首批高确信基石（13 家，覆盖四条轨道，优先落地）**：
    - 轨道 1（高股东回报）：`09985.HK` 卫龙美味（16%）、`02888.HK` 渣打集团（16%）、`000333.SZ` 美的集团（9.9%）；
@@ -101,8 +107,8 @@
 3. **Batch 3 — 第三批卫星/周期观察仓（4 家现持仓 + 1 家转观察标的）**：
    - `00667.HK` 中国东方教育、`02111.HK` 超盈国际控股、`WISE.L`、`03339.HK` 中国龙工（及移出转观察：`600566.SH` 济川药业）。
 4. **标准落地执行链路**：
-   - **生产切包（一次性）**：复制 `config/dashboard.local.template.json` 为本机 `config/dashboard.local.json`，锁定 `v4.1.1` fact-bank 包 `pkg_abeabcb0897112dc9e99af9eb4a5ba232b1df022c634abc75a20f8f4b6cb1de7`；
-   - **公开 CLI 幂等提交入库**：基于 `reports/2026-12-27_v411_ai_societal_stress_test/stockwiki_onboarding_handoff_v411_post_stress.json` 执行 `python scripts/stockwiki_bridge.py submit-handoff` 按 Batch 1 → Batch 2 → Batch 3 提交至 `StockWiki/dashboard_onboarding_cli.py`；
+   - **生产切包（一次性）**：复制 `config/dashboard.local.template.json` 为本机 `config/dashboard.local.json`，锁定 `v4.2.0` fact-bank 包 `pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe`；
+   - **公开 CLI 幂等提交入库**：基于 `reports/2026-12-27_v411_ai_societal_stress_test/stockwiki_onboarding_handoff_v411_post_stress.json` 与 `reports/2026-12-27_v420_ai_frontier_rescan/stockwiki_onboarding_handoff_v420_track5.json` 执行 `python scripts/stockwiki_bridge.py submit-handoff` 按 Batch 1 → Batch 2 → Batch 3 → Track 5 提交至 `StockWiki/dashboard_onboarding_cli.py`；
    - **原件采集与深研闭环**：在 `company-wiki` 下载对应公司财报/公告/电话会，在 `StockWiki` 侧完成审核建档与 `run-company` / `weekly-cycle` 建立证据库与问题时间线；
    - **跨期观测与校准**：配置外部 LLM API Key 后按季度沉淀 `IQS v4.1.1` 观测至 `StockWiki/data/quick_scan/scan_observations.sqlite`，运行 `StockWiki/stockwiki/quick_scan_calibration_cli.py` 自动审计 5–7 分压缩与 `T-2 -> T-1 -> T0` 慢失血；
    - **大池重扫触发条件**：仅在半年报/年报披露季结束后，或新开独立赛道专题（如全球电网/AI 能源基建、银行业分化）时才触发全市场大池重扫。

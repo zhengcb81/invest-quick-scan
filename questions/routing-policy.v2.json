@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3.0",
-  "router_version": "2.18.0",
+  "router_version": "2.19.0",
   "materiality": {
     "enter_share": 0.15,
     "retain_share": 0.1,
@@ -73,7 +73,40 @@
       "mandatory_question_ids": []
     },
     {
+      "module_id": "ai_cyber_agentic_security_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
       "module_id": "ai_knowledge_intermediary_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "ai_media_agentic_commerce_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "ai_science_eda_simulation_deep",
       "axis": "lens",
       "predicate": "user_lens",
       "minimum_confidence": "high",

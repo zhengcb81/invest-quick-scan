@@ -936,6 +936,9 @@ def _write_simulated_obs_db(
             aqid = f"ARCH_0{i}"
             raw_a = ref["arch"].get(aqid)
             all_scores[aqid] = None if raw_a is None else _xform(raw_a)
+        for rqid, rval in (ref.get("ai_radar") or {}).items():
+            eff_rqid = supersedes_to_current.get(rqid, rqid)
+            all_scores[eff_rqid] = None if rval is None else _xform(rval)
 
         obs_for_triggers = {
             qid: (
