@@ -1,0 +1,668 @@
+{
+  "schema_version": "iqs.stockwiki_bridge/1",
+  "source_schema_version": "iqs_buy_side_v4.1.1",
+  "decisions_included": [
+    "core_buy",
+    "tail_capped_buy"
+  ],
+  "total_selected_unique": 30,
+  "already_tracked_count": 1,
+  "pending_onboarding_count": 29,
+  "already_tracked": [
+    {
+      "uid": "CN_603259",
+      "name": "药明康德",
+      "ticker": "603259.SH",
+      "market": "CN",
+      "cluster": "cn_cxo_biosecure",
+      "ic_decision": "tail_capped_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "aidd"
+      ],
+      "max_weight_pct": 8.0,
+      "expected_return_ann_pct": 19.21,
+      "effective_yield_pct": 2.96
+    }
+  ],
+  "pending_onboarding": [
+    {
+      "uid": "CN_601965",
+      "name": "中国汽研",
+      "ticker": "601965.SH",
+      "market": "CN",
+      "cluster": "cn_tech_tic_industrial",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 16.0,
+      "expected_return_ann_pct": 14.49,
+      "effective_yield_pct": 2.71,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-106429ba10231cee",
+        "display_name": "中国汽研",
+        "market": "CN",
+        "ticker": "601965.SH",
+        "issuer": "中国汽研"
+      }
+    },
+    {
+      "uid": "DE_EUZ",
+      "name": "Eckert & Ziegler",
+      "ticker": "EUZ.DE",
+      "market": "US",
+      "cluster": "radiopharma_isotopes",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "aidd"
+      ],
+      "max_weight_pct": 16.0,
+      "expected_return_ann_pct": 18.94,
+      "effective_yield_pct": 1.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-bc893c8367ceb862",
+        "display_name": "Eckert & Ziegler",
+        "market": "US",
+        "ticker": "EUZ.DE",
+        "issuer": "Eckert & Ziegler"
+      }
+    },
+    {
+      "uid": "HK_02888",
+      "name": "渣打集团",
+      "ticker": "02888.HK",
+      "market": "HK",
+      "cluster": "hk_crossborder_financial",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 16.0,
+      "expected_return_ann_pct": 10.77,
+      "effective_yield_pct": 6.19,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-b2ad659116df4586",
+        "display_name": "渣打集团",
+        "market": "HK",
+        "ticker": "02888.HK",
+        "issuer": "渣打集团"
+      }
+    },
+    {
+      "uid": "HK_09985",
+      "name": "卫龙美味",
+      "ticker": "09985.HK",
+      "market": "HK",
+      "cluster": "china_consumer_brand",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 16.0,
+      "expected_return_ann_pct": 12.87,
+      "effective_yield_pct": 5.37,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-3ff47c7f1f5687e5",
+        "display_name": "卫龙美味",
+        "market": "HK",
+        "ticker": "09985.HK",
+        "issuer": "卫龙美味"
+      }
+    },
+    {
+      "uid": "KR_237690",
+      "name": "ST Pharm",
+      "ticker": "237690.KQ",
+      "market": "US",
+      "cluster": "non_cn_cdmo",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "aidd"
+      ],
+      "max_weight_pct": 16.0,
+      "expected_return_ann_pct": 20.15,
+      "effective_yield_pct": 0.8,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-246ec7e566f6d689",
+        "display_name": "ST Pharm",
+        "market": "US",
+        "ticker": "237690.KQ",
+        "issuer": "ST Pharm"
+      }
+    },
+    {
+      "uid": "US_ALNY",
+      "name": "Alnylam",
+      "ticker": "ALNY",
+      "market": "US",
+      "cluster": "bio_royalty_platform",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "aidd"
+      ],
+      "max_weight_pct": 16.0,
+      "expected_return_ann_pct": 14.84,
+      "effective_yield_pct": 0.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-3b75527420e581ec",
+        "display_name": "Alnylam",
+        "market": "US",
+        "ticker": "ALNY",
+        "issuer": "Alnylam"
+      }
+    },
+    {
+      "uid": "CA_CSU",
+      "name": "Constellation Software",
+      "ticker": "CSU.TO",
+      "market": "US",
+      "cluster": "vertical_sor_software",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 15.0,
+      "expected_return_ann_pct": 16.54,
+      "effective_yield_pct": 0.4,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-c6d779368842e0a6",
+        "display_name": "Constellation Software",
+        "market": "US",
+        "ticker": "CSU.TO",
+        "issuer": "Constellation Software"
+      }
+    },
+    {
+      "uid": "CN_600872_F",
+      "name": "中炬高新",
+      "ticker": "600872.SH",
+      "market": "CN",
+      "cluster": "cn_consumer_turnaround",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 15.0,
+      "expected_return_ann_pct": 20.85,
+      "effective_yield_pct": 3.64,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-cb752d641b3026bc",
+        "display_name": "中炬高新",
+        "market": "CN",
+        "ticker": "600872.SH",
+        "issuer": "中炬高新"
+      }
+    },
+    {
+      "uid": "HK_03339_F",
+      "name": "中国龙工",
+      "ticker": "03339.HK",
+      "market": "HK",
+      "cluster": "cn_cyclical_resource",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 15.0,
+      "expected_return_ann_pct": 18.61,
+      "effective_yield_pct": 5.61,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-dc2dd43df2097243",
+        "display_name": "中国龙工",
+        "market": "HK",
+        "ticker": "03339.HK",
+        "issuer": "中国龙工"
+      }
+    },
+    {
+      "uid": "UK_LSEG",
+      "name": "伦交所集团(LSEG)",
+      "ticker": "LSEG.L",
+      "market": "US",
+      "cluster": "global_fin_exchange_data",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 15.0,
+      "expected_return_ann_pct": 16.04,
+      "effective_yield_pct": 3.46,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-105343196b2643f5",
+        "display_name": "伦交所集团(LSEG)",
+        "market": "US",
+        "ticker": "LSEG.L",
+        "issuer": "伦交所集团(LSEG)"
+      }
+    },
+    {
+      "uid": "CN_002901_F",
+      "name": "大博医疗",
+      "ticker": "002901.SZ",
+      "market": "CN",
+      "cluster": "cn_pharma_medtech",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 13.6,
+      "expected_return_ann_pct": 17.56,
+      "effective_yield_pct": 2.85,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-518065238760e7b8",
+        "display_name": "大博医疗",
+        "market": "CN",
+        "ticker": "002901.SZ",
+        "issuer": "大博医疗"
+      }
+    },
+    {
+      "uid": "CN_002322",
+      "name": "理工能科",
+      "ticker": "002322.SZ",
+      "market": "CN",
+      "cluster": "china_niche_service_edu",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 13.5,
+      "expected_return_ann_pct": 11.07,
+      "effective_yield_pct": 6.22,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-ca3ebd483e6a9101",
+        "display_name": "理工能科",
+        "market": "CN",
+        "ticker": "002322.SZ",
+        "issuer": "理工能科"
+      }
+    },
+    {
+      "uid": "US_ICE",
+      "name": "洲际交易所(ICE)",
+      "ticker": "ICE",
+      "market": "US",
+      "cluster": "global_fin_exchange_data",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 13.0,
+      "expected_return_ann_pct": 12.97,
+      "effective_yield_pct": 1.8,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-8d4ce6aca0902d4b",
+        "display_name": "洲际交易所(ICE)",
+        "market": "US",
+        "ticker": "ICE",
+        "issuer": "洲际交易所(ICE)"
+      }
+    },
+    {
+      "uid": "CN_002003_F",
+      "name": "伟星股份",
+      "ticker": "002003.SZ",
+      "market": "CN",
+      "cluster": "cn_global_mfg_export",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 11.8,
+      "expected_return_ann_pct": 17.97,
+      "effective_yield_pct": 4.28,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-7491a0deb2bbdd67",
+        "display_name": "伟星股份",
+        "market": "CN",
+        "ticker": "002003.SZ",
+        "issuer": "伟星股份"
+      }
+    },
+    {
+      "uid": "NL_ADYEN",
+      "name": "Adyen",
+      "ticker": "ADYEN.AS",
+      "market": "US",
+      "cluster": "global_payments_marketplace",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 11.7,
+      "expected_return_ann_pct": 17.02,
+      "effective_yield_pct": 0.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-3ad994f92ad760f0",
+        "display_name": "Adyen",
+        "market": "US",
+        "ticker": "ADYEN.AS",
+        "issuer": "Adyen"
+      }
+    },
+    {
+      "uid": "HK_00667",
+      "name": "中国东方教育",
+      "ticker": "00667.HK",
+      "market": "HK",
+      "cluster": "china_niche_service_edu",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "C",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 11.5,
+      "expected_return_ann_pct": 12.3,
+      "effective_yield_pct": 5.82,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-9691038e6bc987cd",
+        "display_name": "中国东方教育",
+        "market": "HK",
+        "ticker": "00667.HK",
+        "issuer": "中国东方教育"
+      }
+    },
+    {
+      "uid": "US_MSFT",
+      "name": "微软(MSFT)",
+      "ticker": "MSFT",
+      "market": "US",
+      "cluster": "us_hyperscaler_capex",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 10.8,
+      "expected_return_ann_pct": 14.93,
+      "effective_yield_pct": 1.4,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-1c4925325f86d16b",
+        "display_name": "微软(MSFT)",
+        "market": "US",
+        "ticker": "MSFT",
+        "issuer": "微软(MSFT)"
+      }
+    },
+    {
+      "uid": "HK_02378_F",
+      "name": "保诚",
+      "ticker": "02378.HK",
+      "market": "HK",
+      "cluster": "pan_asia_financial",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "C",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 10.5,
+      "expected_return_ann_pct": 15.27,
+      "effective_yield_pct": 3.48,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-57bbf822e6131caa",
+        "display_name": "保诚",
+        "market": "HK",
+        "ticker": "02378.HK",
+        "issuer": "保诚"
+      }
+    },
+    {
+      "uid": "CN_300037_F",
+      "name": "新宙邦",
+      "ticker": "300037.SZ",
+      "market": "CN",
+      "cluster": "cn_cyclical_resource",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 10.0,
+      "expected_return_ann_pct": 16.49,
+      "effective_yield_pct": 1.92,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-b1ab403d58121b16",
+        "display_name": "新宙邦",
+        "market": "CN",
+        "ticker": "300037.SZ",
+        "issuer": "新宙邦"
+      }
+    },
+    {
+      "uid": "AH_000333",
+      "name": "美的集团(A)",
+      "ticker": "000333.SZ",
+      "market": "CN",
+      "cluster": "china_global_mfg",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 9.9,
+      "expected_return_ann_pct": 13.47,
+      "effective_yield_pct": 6.49,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-06366da80568f360",
+        "display_name": "美的集团(A)",
+        "market": "CN",
+        "ticker": "000333.SZ",
+        "issuer": "美的集团(A)"
+      }
+    },
+    {
+      "uid": "AH_600690",
+      "name": "海尔智家(A)",
+      "ticker": "600690.SH",
+      "market": "CN",
+      "cluster": "china_global_mfg",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 9.9,
+      "expected_return_ann_pct": 11.68,
+      "effective_yield_pct": 6.1,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-835ec3dcd608d517",
+        "display_name": "海尔智家(A)",
+        "market": "CN",
+        "ticker": "600690.SH",
+        "issuer": "海尔智家(A)"
+      }
+    },
+    {
+      "uid": "HK_00700_F",
+      "name": "腾讯控股",
+      "ticker": "00700.HK",
+      "market": "HK",
+      "cluster": "cn_internet_platform",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 9.9,
+      "expected_return_ann_pct": 15.77,
+      "effective_yield_pct": 2.52,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-4c0ab36481582eaf",
+        "display_name": "腾讯控股",
+        "market": "HK",
+        "ticker": "00700.HK",
+        "issuer": "腾讯控股"
+      }
+    },
+    {
+      "uid": "US_SNPS",
+      "name": "新思科技(Synopsys)",
+      "ticker": "SNPS",
+      "market": "US",
+      "cluster": "eda_silicon_geopolitics",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 9.8,
+      "expected_return_ann_pct": 14.52,
+      "effective_yield_pct": 0.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-a23dfbef1f39fcc9",
+        "display_name": "新思科技(Synopsys)",
+        "market": "US",
+        "ticker": "SNPS",
+        "issuer": "新思科技(Synopsys)"
+      }
+    },
+    {
+      "uid": "UK_WISE",
+      "name": "Wise",
+      "ticker": "WISE.L",
+      "market": "US",
+      "cluster": "global_payments_marketplace",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "max_weight_pct": 8.6,
+      "expected_return_ann_pct": 14.9,
+      "effective_yield_pct": 0.5,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-33372c6cf0651869",
+        "display_name": "Wise",
+        "market": "US",
+        "ticker": "WISE.L",
+        "issuer": "Wise"
+      }
+    },
+    {
+      "uid": "HK_01651_F",
+      "name": "津上机床中国",
+      "ticker": "01651.HK",
+      "market": "HK",
+      "cluster": "cn_global_mfg_export",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 8.2,
+      "expected_return_ann_pct": 17.25,
+      "effective_yield_pct": 3.96,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-06af51368ebd5d98",
+        "display_name": "津上机床中国",
+        "market": "HK",
+        "ticker": "01651.HK",
+        "issuer": "津上机床中国"
+      }
+    },
+    {
+      "uid": "AU_TLX",
+      "name": "Telix Pharma",
+      "ticker": "TLX.AX",
+      "market": "US",
+      "cluster": "radiopharma_isotopes",
+      "ic_decision": "tail_capped_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "aidd"
+      ],
+      "max_weight_pct": 8.0,
+      "expected_return_ann_pct": 16.39,
+      "effective_yield_pct": 0.0,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-c83ee5a8da1c5840",
+        "display_name": "Telix Pharma",
+        "market": "US",
+        "ticker": "TLX.AX",
+        "issuer": "Telix Pharma"
+      }
+    },
+    {
+      "uid": "HK_02268",
+      "name": "药明合联",
+      "ticker": "02268.HK",
+      "market": "HK",
+      "cluster": "cn_cxo_biosecure",
+      "ic_decision": "tail_capped_buy",
+      "ai_shock_grade": "B",
+      "tracks": [
+        "aidd"
+      ],
+      "max_weight_pct": 8.0,
+      "expected_return_ann_pct": 18.57,
+      "effective_yield_pct": 0.5,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-0f56a9df39f91677",
+        "display_name": "药明合联",
+        "market": "HK",
+        "ticker": "02268.HK",
+        "issuer": "药明合联"
+      }
+    },
+    {
+      "uid": "CN_300750_F",
+      "name": "宁德时代(A)",
+      "ticker": "300750.SZ",
+      "market": "CN",
+      "cluster": "cn_global_mfg_export",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "flagship_ah"
+      ],
+      "max_weight_pct": 5.9,
+      "expected_return_ann_pct": 17.73,
+      "effective_yield_pct": 4.65,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-63239357ec4e0fe0",
+        "display_name": "宁德时代(A)",
+        "market": "CN",
+        "ticker": "300750.SZ",
+        "issuer": "宁德时代(A)"
+      }
+    },
+    {
+      "uid": "HK_02111",
+      "name": "超盈国际控股",
+      "ticker": "02111.HK",
+      "market": "HK",
+      "cluster": "china_global_mfg",
+      "ic_decision": "core_buy",
+      "ai_shock_grade": "A",
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "max_weight_pct": 5.3,
+      "expected_return_ann_pct": 10.43,
+      "effective_yield_pct": 6.9,
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v411-post-stress-d724ef29471dbc72",
+        "display_name": "超盈国际控股",
+        "market": "HK",
+        "ticker": "02111.HK",
+        "issuer": "超盈国际控股"
+      }
+    }
+  ]
+}
