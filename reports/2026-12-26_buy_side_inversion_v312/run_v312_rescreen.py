@@ -49,6 +49,13 @@ from portfolio_briefs import (  # noqa: E402
     get_holding_brief,
     get_notable_omissions,
 )
+from v420_upgrade_layer import (  # noqa: E402
+    COHORT_META,
+    QUADRANT_META,
+    V420_FACT_BANK_PKG,
+    apply_v420_refinements,
+    evaluate_v420_signals_for_track,
+)
 
 from iqs_scan.foundation.buy_side_scenarios import (  # noqa: E402
     CandidateScenarioInput,
@@ -144,16 +151,64 @@ def evaluate_track(
     candidates: tuple[CandidateScenarioInput, ...],
     stress_shocks: tuple[tuple[str, str, dict[str, float]], ...],
 ) -> dict[str, Any]:
-    config, candidates, stress_shocks = apply_ai_societal_overlay(
+    config, cands_v410, stress_shocks = apply_ai_societal_overlay(
         track_id, config, candidates, stress_shocks
     )
-    evaluated = [evaluate_candidate(c, config) for c in candidates]
-    portfolio = construct_model_portfolio(
-        evaluated,
+    # 1. Baseline v4.1.0 snapshot for exact Before -> After diff auditing
+    eval_v410 = [evaluate_candidate(c, config) for c in cands_v410]
+    port_v410 = construct_model_portfolio(
+        eval_v410,
         config,
         capital_rmb=CAPITAL_RMB,
         stress_shocks=stress_shocks,
     )
+    v410_w = {p.uid: p.weight_pct for p in port_v410.positions}
+    v410_ev = {e.uid: e for e in eval_v410}
+
+    # 2. Apply v4.2.0 bidirectional AI + 5-cohort + Wave B live-earnings refinements
+    cands_v420 = apply_v420_refinements(cands_v410)
+    v420_signals = evaluate_v420_signals_for_track(track_id, cands_v420)
+    evaluated = [evaluate_candidate(c, config) for c in cands_v420]
+    # Hard v4.2.0 lens veto gate: never allow a 5.0-capped company into active portfolio
+    admissible = [e for e in evaluated if not v420_signals[e.uid]["lens_veto_capped"]]
+    portfolio = construct_model_portfolio(
+        admissible,
+        config,
+        capital_rmb=CAPITAL_RMB,
+        stress_shocks=stress_shocks,
+    )
+    v420_w = {p.uid: p.weight_pct for p in portfolio.positions}
+
+    # Compute exact Before -> After change log per track
+    change_records: list[dict[str, Any]] = []
+    for e in evaluated:
+        eb = v410_ev[e.uid]
+        wb = v410_w.get(e.uid, 0.0)
+        wa = v420_w.get(e.uid, 0.0)
+        sig = v420_signals[e.uid]
+        w_changed = abs(wa - wb) >= 0.05
+        dec_changed = e.ic_decision != eb.ic_decision
+        grade_changed = e.ai_shock_grade != eb.ai_shock_grade
+        if w_changed or dec_changed or grade_changed or sig["lens_veto_capped"] or sig["v420_change_tag"]:
+            change_records.append({
+                "uid": e.uid,
+                "ticker": e.ticker,
+                "name": e.name,
+                "w_before": wb,
+                "w_after": wa,
+                "dec_before": eb.ic_decision,
+                "dec_after": e.ic_decision,
+                "grade_before": eb.ai_shock_grade,
+                "grade_after": e.ai_shock_grade,
+                "lens_veto_capped": sig["lens_veto_capped"],
+                "tag": sig["v420_change_tag"] or (
+                    f"权重 {wb:.1f}%→{wa:.1f}%" if w_changed else ""
+                ),
+                "note": sig["v420_change_note"] or (
+                    f"组合随调仓自动再平衡（{wb:.1f}% → {wa:.1f}%）" if w_changed else ""
+                ),
+            })
+
     decision_order = {"core_buy": 0, "tail_capped_buy": 1, "watch_wait_price": 2, "reject": 3}
     evaluated_sorted = sorted(
         evaluated,
@@ -179,6 +234,9 @@ def evaluate_track(
         "counts": counts,
         "evaluated": evaluated_sorted,
         "portfolio": portfolio,
+        "portfolio_v410": port_v410,
+        "v420_signals": v420_signals,
+        "v420_changes": change_records,
     }
 
 
@@ -438,11 +496,25 @@ def build_markdown_report(tracks: list[dict[str, Any]]) -> str:
     weilong = t1_by_uid.get("HK_09985")
 
     lines: list[str] = [
-        "# IQS v4.1.0 买方深度复筛、AI 社会冲击压力测试与 ¥100万量化模型组合报告",
+        "# IQS v4.2.0 买方深度复筛、双向 AI 冲击（5 类人群）压力测试与 ¥100万量化模型组合报告",
         "",
-        "> **生成日期**：2026-12-27 | **题库版本**：`IQS v4.1.0 / router v2.17.0`（82模块 / 344题，新增全市场雷达 `ai_societal_shock_radar` `AISHOCK_01..04` + 自动深挖透镜 `ai_societal_deflation_deep` `AISOC_01..04`，显式区分美式 QE/UBI 通胀与中式限裁员/国企稳就业/通缩分化）| **量化引擎**：`scripts/iqs_scan/foundation/buy_side_scenarios.py`",
+        f"> **生成日期**：2026-12-27 | **题库版本**：`IQS v4.2.0 / router v2.19.0`（85模块 / 357题 / 33透镜，不可变 Fact-Bank 包 `{V420_FACT_BANK_PKG}`；新增双向 6 题雷达 `AISHOCK_01..06`、5 类人群传导 `AISOC_05` 及 3 套新原子透镜 `AICYB`/`AISCI`/`AIMAC` 并同步落地 Wave B 实盘财报纠偏）| **量化引擎**：`scripts/iqs_scan/foundation/buy_side_scenarios.py`",
         "",
-        "## 一、买方深度复盘：为什么一阶段名单偏大，以及 v3.12.0 的五项结构性升级",
+        "## 零、v4.1.0 → v4.2.0 新增 AI 检测与实盘复核：核心结论变动总览",
+        "",
+        "| 轨道 | 公司 | 代码 | 仓位变化 | 裁决/AI评级变化 | v4.2.0 变动摘要 |",
+        "|---|---|---|---:|---|---|",
+    ]
+    for tr in tracks:
+        for ch in tr["v420_changes"]:
+            w_s = f"{ch['w_before']:.1f}% → **{ch['w_after']:.1f}%**" if abs(ch["w_after"] - ch["w_before"]) >= 0.05 else (f"{ch['w_after']:.1f}% (不变)" if ch["w_after"] > 0 else "—")
+            g_s = f"AI {ch['grade_before']}→**{ch['grade_after']}**" if ch["grade_before"] != ch["grade_after"] else f"AI {ch['grade_after']}"
+            d_s = f"{DECISION_LABELS[ch['dec_before']][0]}→**{DECISION_LABELS[ch['dec_after']][0]}**" if ch["dec_before"] != ch["dec_after"] else DECISION_LABELS[ch["dec_after"]][0]
+            cap_s = " · 🔒硬封顶5.0" if ch["lens_veto_capped"] else ""
+            lines.append(f"| {tr['config'].name.split('：')[0]} | **{ch['name']}** | `{ch['ticker']}` | {w_s} | {d_s} / {g_s}{cap_s} | {esc_md_dollar(ch['note'])} |")
+    lines.extend([
+        "",
+        "## 一、买方深度复盘：为什么一阶段名单偏大，以及买方量化模型公式",
         "",
         "一阶段 IQS 题库擅长**商业模式质检与排雷**（有效踢出价值陷阱、伪高息、AI 受害者），但当它直接输出“核心池”时，会出现买方投委会最忌讳的五个系统性盲区：",
         "",
@@ -467,7 +539,7 @@ def build_markdown_report(tracks: list[dict[str, Any]]) -> str:
         "",
         "## 二、经典案例解剖：贵州茅台（红利悖论）与 英伟达 / 药明康德（地缘尾险硬限仓）",
         "",
-    ]
+    ])
 
     if moutai is not None:
         lines.append(
@@ -596,6 +668,39 @@ def _factor_chips_html(factors: tuple[str, ...]) -> str:
     return "".join(chips)
 
 
+def _aishock_pills_html(sig: dict[str, Any]) -> str:
+    ai = sig["aishock"]
+    labels = (
+        ("01就业", ai["AISHOCK_01"]),
+        ("02通缩", ai["AISHOCK_02"]),
+        ("03物理", ai["AISHOCK_03"]),
+        ("04政策", ai["AISHOCK_04"]),
+        ("05正向", ai["AISHOCK_05"]),
+        ("06智能体/K型", ai["AISHOCK_06"]),
+    )
+    parts: list[str] = []
+    for lbl, val in labels:
+        cls = "sp-hi" if val >= 7 else ("sp-lo" if val <= 4 else "sp-mid")
+        parts.append(f"<span class='aishock-chip {cls}'>{lbl} <b>{val}</b></span>")
+    return "".join(parts)
+
+
+def _v420_badges_html(sig: dict[str, Any]) -> str:
+    coh_lbl, coh_css = COHORT_META.get(sig["primary_cohort"], (sig["primary_cohort"], "coh-mid"))
+    q_lbl, q_css = QUADRANT_META.get(sig["quadrant"], (sig["quadrant"], "q-neu"))
+    out = [
+        f"<span class='v42-pill {q_css}'>{_esc(q_lbl)}</span>",
+        f"<span class='v42-pill {coh_css}'>{_esc(coh_lbl)}</span>",
+    ]
+    if sig["lens_veto_capped"]:
+        out.append(
+            f"<span class='v42-pill v42-cap'>🔒 v4.2.0 透镜硬封顶 {sig['v420_quality']:.1f}</span>"
+        )
+    if sig["v420_change_tag"]:
+        out.append(f"<span class='v42-pill v42-chg'>{_esc(sig['v420_change_tag'])}</span>")
+    return "".join(out)
+
+
 def _render_ic_card_html(
     *,
     tid: str,
@@ -608,6 +713,7 @@ def _render_ic_card_html(
     back_anchor: str,
     back_label: str,
     bench_group: str = "",
+    v420_sig: dict[str, Any] | None = None,
 ) -> str:
     """Render a unified Buy-Side IC one-pager decision card for either a portfolio holding or bench stock."""
     dec_cn, dec_css = DECISION_LABELS[e.ic_decision]
@@ -734,12 +840,22 @@ def _render_ic_card_html(
     )
     ai_lbl, ai_css, ai_icon = _ai_grade_label(e.ai_shock_grade)
     ai_pill_html = f"<span class='ai-pill {ai_css}'>{ai_icon} {_esc(ai_lbl)}</span>"
+    v420_bar_html = ""
+    if v420_sig:
+        v420_bar_html = (
+            f"<div class='v42-radar-row'>"
+            f"<span class='v42-radar-lbl'>v4.2.0 双向雷达：</span>"
+            f"{_aishock_pills_html(v420_sig)}"
+            f"{_v420_badges_html(v420_sig)}"
+            f"</div>"
+        )
     ai_strip_html = (
         f"<div class='ai-shock-box {ai_css}'>"
         f"<div class='ai-shock-top'>"
-        f"<span class='ai-shock-tag'>🤖 AI社会冲击与中美政策干预（{_esc(ai_lbl)}）</span>"
+        f"<span class='ai-shock-tag'>🤖 IQS v4.2.0 双向 AI 冲击、5 类人群与中美政策审计（{_esc(ai_lbl)}）</span>"
         f"<span class='ai-fchips'>{_factor_chips_html(e.secondary_factors)}</span>"
         f"</div>"
+        f"{v420_bar_html}"
         f"<div class='ai-shock-text'>{_esc(e.ai_shock_note)}</div>"
         f"</div>"
     )
@@ -920,12 +1036,18 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 else f"<span class='muted-val'>{e.after_tax_yield_pct:.1f}%</span><div class='sub'>成长再投资</div>"
             )
             kill_mini = " <span class='mini-kill'>⚡限仓8%</span>" if pos.ic_decision == "tail_capped_buy" else ""
+            chg_mini = (
+                f" <span class='v42-mini-chg'>{_esc(t['v420_signals'][pos.uid]['v420_change_tag'])}</span>"
+                if t["v420_signals"][pos.uid]["v420_change_tag"]
+                else ""
+            )
             port_rows.append(
                 f"<tr class='quick-row' onclick=\"jumpToCard('{card_id}')\">"
                 f"<td><span class='rank-dot' style='background:{color}'>{rank}</span></td>"
-                f"<td><strong>{_esc(pos.name)}</strong>{kill_mini}"
+                f"<td><strong>{_esc(pos.name)}</strong>{kill_mini}{chg_mini}"
                 f"<div class='sub'>{_esc(pos.ticker)} · {_esc(brief['role_tag'])}</div></td>"
-                f"<td><span class='ai-badge {ai_css}'>{ai_icon} {e.ai_shock_grade}级</span></td>"
+                f"<td><span class='ai-badge {ai_css}'>{ai_icon} {e.ai_shock_grade}级</span>"
+                f"<div class='sub'>05:{t['v420_signals'][pos.uid]['aishock']['AISHOCK_05']} / 06:{t['v420_signals'][pos.uid]['aishock']['AISHOCK_06']}</div></td>"
                 f"<td class='num'><strong>{pos.weight_pct:.1f}%</strong><div class='sub'>{fmt_rmb(pos.amount_rmb)}</div></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{yield_cell}</td>"
@@ -947,6 +1069,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                     pos=pos,
                     back_anchor=f"top-{tid}",
                     back_label="返回组合总览",
+                    v420_sig=t["v420_signals"][pos.uid],
                 )
             )
 
@@ -1010,12 +1133,15 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
             search_blob = _esc(
                 f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']} {e.ai_shock_grade} {e.ai_shock_note}".lower()
             )
+            b_sig = t["v420_signals"][e.uid]
+            b_chg = f" <span class='v42-mini-chg'>{_esc(b_sig['v420_change_tag'])}</span>" if b_sig["v420_change_tag"] else ""
             bench_rows.append(
                 f"<tr class='quick-row bench-row' data-bench-group='{group_key}' data-text='{search_blob}' onclick=\"jumpToCard('{card_id}')\">"
                 f"<td><span class='rank-pill' style='background:{accent}'>{rank_lbl}</span></td>"
                 f"<td>{st_badge}</td>"
-                f"<td><strong>{_esc(e.name)}</strong><div class='sub'>{_esc(e.ticker)} · {_esc(brief['role_tag'])}</div></td>"
-                f"<td><span class='ai-badge {ai_css}'>{ai_icon} {e.ai_shock_grade}级</span></td>"
+                f"<td><strong>{_esc(e.name)}</strong>{b_chg}<div class='sub'>{_esc(e.ticker)} · {_esc(brief['role_tag'])}</div></td>"
+                f"<td><span class='ai-badge {ai_css}'>{ai_icon} {e.ai_shock_grade}级</span>"
+                f"<div class='sub'>05:{b_sig['aishock']['AISHOCK_05']} / 06:{b_sig['aishock']['AISHOCK_06']}</div></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{yield_cell}</td>"
                 f"<td class='num {'pos' if e.expected_return_ann_pct >= cfg.min_er_ann_pct else ''}'><strong>{e.expected_return_ann_pct:.1f}%</strong></td>"
@@ -1037,6 +1163,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                     back_anchor=f"bench-top-{tid}",
                     back_label="返回备选速览",
                     bench_group=group_key,
+                    v420_sig=b_sig,
                 )
             )
 
@@ -1118,10 +1245,13 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 + f"（窗口 {u.horizon_months} 个月）</li>"
                 for u in e.upside_catalysts
             )
+            c_sig = t["v420_signals"][e.uid]
+            c_chg = f" <span class='v42-mini-chg'>{_esc(c_sig['v420_change_tag'])}</span>" if c_sig["v420_change_tag"] else ""
+            c_cap = " <span class='v42-mini-cap'>🔒5.0封顶</span>" if c_sig["lens_veto_capped"] else ""
             cand_rows.append(
-                f"<tr class='cand-row' data-decision='{e.ic_decision}' data-text='{_esc((e.name + ' ' + e.ticker + ' ' + clabel(e.cluster) + ' ' + one_liner + ' ' + e.ai_shock_grade + ' ' + e.ai_shock_note).lower())}'>"
+                f"<tr class='cand-row' data-decision='{e.ic_decision}' data-text='{_esc((e.name + ' ' + e.ticker + ' ' + clabel(e.cluster) + ' ' + one_liner + ' ' + e.ai_shock_grade + ' ' + e.ai_shock_note + ' ' + c_sig['primary_cohort'] + ' ' + c_sig['v420_change_tag']).lower())}'>"
                 f"<td><span class='badge {dec_css}'>{star}{dec_cn}</span>{jump_chip}</td>"
-                f"<td><strong>{_esc(e.name)}</strong> <span class='ai-badge {_ai_grade_label(e.ai_shock_grade)[1]}'>{_ai_grade_label(e.ai_shock_grade)[2]}{e.ai_shock_grade}</span><div class='sub'>{_esc(e.ticker)} · {_esc(clabel(e.cluster))}</div></td>"
+                f"<td><strong>{_esc(e.name)}</strong> <span class='ai-badge {_ai_grade_label(e.ai_shock_grade)[1]}'>{_ai_grade_label(e.ai_shock_grade)[2]}{e.ai_shock_grade}</span>{c_cap}{c_chg}<div class='sub'>{_esc(e.ticker)} · {_esc(clabel(e.cluster))} · {_esc(COHORT_META[c_sig['primary_cohort']][0])}</div></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{e.after_tax_yield_pct:.2f}%</td>"
                 f"<td class='num'><strong>{e.effective_yield_pct:.2f}%</strong></td>"
@@ -1135,7 +1265,8 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 f"<td><details><summary>{_esc(e.top_downside_summary)} | {_esc(e.top_catalyst_summary)}</summary>"
                 f"<div class='detail-box'>"
                 f"<div class='reason-line'><b>公司画像：</b>{_esc(one_liner)}</div>"
-                f"<div class='reason-line'><b>🤖 AI社会冲击（{_esc(_ai_grade_label(e.ai_shock_grade)[0])}）：</b>{_esc(e.ai_shock_note)}</div>"
+                f"<div class='v42-radar-row'>{_aishock_pills_html(c_sig)}{_v420_badges_html(c_sig)}</div>"
+                f"<div class='reason-line'><b>🤖 IQS v4.2.0 双向 AI 冲击（{_esc(_ai_grade_label(e.ai_shock_grade)[0])}）：</b>{_esc(e.ai_shock_note)}</div>"
                 f"<div class='reason-line'><b>裁决依据：</b>{_esc('；'.join(e.ic_reasons))}</div>"
                 f"<div class='reason-line'><b>实证备注：</b>{_esc(e.notes)}</div>"
                 f"<div class='detail-grid'>"
@@ -1336,12 +1467,67 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
     )
     total_all = sum(t["counts"]["total"] for t in tracks)
 
+    # Build top executive v4.1.0 -> v4.2.0 conclusion change dashboard
+    diff_rows_html: list[str] = []
+    for tr in tracks:
+        t_short = tr["config"].name.split("：")[0]
+        for ch in tr["v420_changes"]:
+            if not ch["tag"] and abs(ch["w_after"] - ch["w_before"]) < 0.05:
+                continue
+            w_cell = (
+                f"{ch['w_before']:.1f}% → <strong>{ch['w_after']:.1f}%</strong>"
+                if abs(ch["w_after"] - ch["w_before"]) >= 0.05
+                else (f"{ch['w_after']:.1f}% (不变)" if ch["w_after"] > 0 else "—")
+            )
+            g_cell = (
+                f"AI {ch['grade_before']} → <strong>{ch['grade_after']}</strong>"
+                if ch["grade_before"] != ch["grade_after"]
+                else f"AI {ch['grade_after']}"
+            )
+            d_cell = (
+                f"{DECISION_LABELS[ch['dec_before']][0]} → <strong>{DECISION_LABELS[ch['dec_after']][0]}</strong>"
+                if ch["dec_before"] != ch["dec_after"]
+                else DECISION_LABELS[ch["dec_after"]][0]
+            )
+            diff_rows_html.append(
+                f"<tr>"
+                f"<td><span class='badge watch'>{_esc(t_short)}</span></td>"
+                f"<td><strong>{_esc(ch['name'])}</strong> <span class='sub'>{_esc(ch['ticker'])}</span></td>"
+                f"<td><span class='v42-mini-chg'>{_esc(ch['tag'])}</span></td>"
+                f"<td class='num'>{w_cell}</td>"
+                f"<td>{d_cell} / {g_cell}</td>"
+                f"<td>{_esc(ch['note'])}</td>"
+                f"</tr>"
+            )
+
+    v420_banner_html = f"""
+  <div class="v42-diff-card">
+    <details open>
+      <summary class="v42-diff-sum">
+        <div>
+          <strong>🔄 IQS v4.1.0 → v4.2.0 新增 AI 正负冲击、5 类人群与 Wave B 实盘复核：核心结论变动一览（共 {len(diff_rows_html)} 项关键变动）</strong>
+          <div class="sub">轨道 1（7 只）与轨道 3（8 只）核心持仓 100% 通过零换股；轨道 2 触发 TLX.AX 8% Kill-Switch 熔断；轨道 4 发生「3 进 3 出」大换血；多只标的 AI 评级正名升级或降为观察待价。</div>
+        </div>
+        <span class="hint-chip">点击折叠/展开明细</span>
+      </summary>
+      <div class="v42-diff-body">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>轨道</th><th>公司</th><th>v4.2.0 变动标签</th><th class="num">组合仓位</th><th>裁决 / AI 评级</th><th>核心触发机制</th></tr></thead>
+            <tbody>{''.join(diff_rows_html)}</tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+  </div>
+"""
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>IQS v4.1.0 买方投委会持仓 &amp; 备选决策书（含 AI 社会冲击与中美政策干预压力测试）</title>
+<title>IQS v4.2.0 买方投委会持仓 &amp; 备选决策书（含双向 AI 冲击、5 类人群与 Wave B 复核）</title>
 <style>
   :root {{
     --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
@@ -1580,6 +1766,29 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
   .detail-grid ul {{ margin: 0; padding-left: 16px; font-size: 12px; }}
   .detail-grid li {{ margin-bottom: 4px; }}
 
+  /* v4.2.0 Diff Banner & Bidirectional Radar Chips */
+  .v42-diff-card {{ background: #fff; border: 1px solid #93c5fd; border-left: 5px solid #1d4ed8; border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(29,78,216,0.07); }}
+  .v42-diff-sum {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; list-style: none; font-size: 14px; color: #0f172a; }}
+  .v42-diff-body {{ margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0; }}
+  .v42-radar-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 6px 0 7px 0; }}
+  .v42-radar-lbl {{ font-size: 11px; font-weight: 700; color: #334155; }}
+  .aishock-chip {{ display: inline-block; font-size: 10.5px; padding: 1px 6px; border-radius: 5px; font-variant-numeric: tabular-nums; }}
+  .aishock-chip.sp-hi {{ background: #dcfce7; color: #166534; }}
+  .aishock-chip.sp-mid {{ background: #fef3c7; color: #92400e; }}
+  .aishock-chip.sp-lo {{ background: #fee2e2; color: #991b1b; }}
+  .v42-pill {{ display: inline-block; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; }}
+  .v42-pill.q-win {{ background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }}
+  .v42-pill.q-shield {{ background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }}
+  .v42-pill.q-neu {{ background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }}
+  .v42-pill.q-exp {{ background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }}
+  .v42-pill.q-trap {{ background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }}
+  .v42-pill.coh-safe {{ background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }}
+  .v42-pill.coh-upper {{ background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd; }}
+  .v42-pill.coh-mid {{ background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }}
+  .v42-pill.coh-warn {{ background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }}
+  .v42-pill.v42-cap, .v42-mini-cap {{ background: #991b1b; color: #fff; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }}
+  .v42-pill.v42-chg, .v42-mini-chg {{ display: inline-block; background: #ede9fe; color: #5b21b6; border: 1px solid #c4b5fd; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 5px; vertical-align: middle; }}
+
   @media (max-width: 980px) {{
     .ic-metrics-row, .ic-grid, .omit-grid {{ grid-template-columns: 1fr; }}
     .ic-alloc-box {{ text-align: left; width: 100%; }}
@@ -1588,10 +1797,11 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
 </head>
 <body>
 <header>
-  <h1>IQS v4.1.0 买方投委会持仓 &amp; 备选决策书（含 AI 社会冲击 &amp; 中美政策干预测试）</h1>
-  <p>升级至 IQS v4.1.0 / router v2.17.0（82模块/344题）：全量 {total_all} 家股票纳入「AI大规模失业 + 美式QE/UBI通胀 vs 中式限裁员/国企稳就业/偏通缩」量化压力测试与跨簇因子上限，覆盖 {total_holdings} 只实盘持仓 + {total_bench} 只备选/观察股（共 {total_holdings + total_bench} 张一页纸决策卡）。</p>
+  <h1>IQS v4.2.0 买方投委会持仓 &amp; 备选决策书（含双向 AI 冲击、5 类人群传导 &amp; Wave B 实盘复核）</h1>
+  <p>升级至 IQS v4.2.0 / router v2.19.0（85模块 / 357题 / 33透镜）：全量 {total_all} 家标的接入双向 6 题雷达（AISHOCK_01..06）、五类人群传导（AISOC_05）、网安 NHI / AI 科学仿真 / 版权与智能体商业 3 套新透镜硬门禁及 Wave B 实盘财报纠偏，覆盖 {total_holdings} 只实盘持仓 + {total_bench} 只备选/观察股（共 {total_holdings + total_bench} 张一页纸决策卡）。注：全新「轨道 5：全球 AI 跨行业生态 ¥100 万组合」详见独立全景报告 v420_ai_frontier_scope_b_report.html。</p>
 </header>
 <div class="container">
+  {v420_banner_html}
   <div class="tabs">{''.join(tabs_html)}</div>
   {''.join(panels_html)}
 </div>
@@ -1716,7 +1926,10 @@ def main() -> None:
 
     # Write JSON
     json_payload = {
-        "schema_version": "iqs_buy_side_v4.1.0",
+        "schema_version": "iqs_buy_side_v4.2.0",
+        "iqs_bank_version": "4.2.0",
+        "router_version": "2.19.0",
+        "fact_bank_package_id": V420_FACT_BANK_PKG,
         "capital_rmb": CAPITAL_RMB,
         "total_candidates_evaluated": sum(t["counts"]["total"] for t in tracks),
         "tracks": [
@@ -1727,6 +1940,8 @@ def main() -> None:
                 "prior_core_count": t["prior_core_count"],
                 "counts": t["counts"],
                 "portfolio": t["portfolio"].to_dict(),
+                "v420_changes": t["v420_changes"],
+                "v420_signals": t["v420_signals"],
                 "evaluated": [e.to_dict() for e in t["evaluated"]],
             }
             for t in tracks

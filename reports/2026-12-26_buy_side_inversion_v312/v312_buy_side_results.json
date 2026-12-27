@@ -1,5 +1,8 @@
 {
-  "schema_version": "iqs_buy_side_v4.1.0",
+  "schema_version": "iqs_buy_side_v4.2.0",
+  "iqs_bank_version": "4.2.0",
+  "router_version": "2.19.0",
+  "fact_bank_package_id": "pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe",
   "capital_rmb": 1000000,
   "total_candidates_evaluated": 128,
   "tracks": [
@@ -120,7 +123,8 @@
             "binding_constraint": "同簇相关上限(china_niche_service_edu≤25%)",
             "secondary_factors": [
               "china_labor_employment",
-              "phase2_automation"
+              "phase2_automation",
+              "china_rigid_labor_policy"
             ],
             "ai_shock_grade": "C"
           },
@@ -259,6 +263,1082 @@
             ]
           }
         ]
+      },
+      "v420_changes": [
+        {
+          "uid": "HK_02076",
+          "ticker": "02076.HK",
+          "name": "BOSS直聘-W",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "D",
+          "grade_after": "D",
+          "lens_veto_capped": true,
+          "tag": "🔒 v4.2.0硬封顶 5.0",
+          "note": "触发AISOC_01≤3透镜硬封顶，确认永久淘汰。"
+        },
+        {
+          "uid": "HK_01698",
+          "ticker": "01698.HK",
+          "name": "腾讯音乐-SW",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "⬆️ AI评级 C→A(纯低息淘汰)",
+          "note": "AIMAC_01正名版权IP护城河；轨道1仅因股息率不足淘汰，轨道5重仓11.8%。"
+        },
+        {
+          "uid": "HK_00667",
+          "ticker": "00667.HK",
+          "name": "中国东方教育",
+          "w_before": 11.5,
+          "w_after": 11.5,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "C",
+          "grade_after": "C",
+          "lens_veto_capped": false,
+          "tag": "⚠️ 补记人群1/4刚性约束",
+          "note": "维持11.5%仓位，但补记china_rigid_labor_policy因子严防跨簇集中。"
+        },
+        {
+          "uid": "CN_603444",
+          "ticker": "603444.SH",
+          "name": "吉比特",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "B",
+          "lens_veto_capped": false,
+          "tag": "⬆️ AI评级 C→B",
+          "note": "自研游戏受益AI降本，轨道1仍因单品周期淘汰。"
+        }
+      ],
+      "v420_signals": {
+        "AH_000333": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "power_grid_ai_infra_deep"
+          ],
+          "core_quality": 8.57,
+          "v420_quality": 8.57,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02076": {
+          "aishock": {
+            "AISHOCK_01": 2,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 4,
+            "AISHOCK_04": 3,
+            "AISHOCK_05": 2,
+            "AISHOCK_06": 2
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q5_AI_DISRUPTION_TRAP",
+          "triggered_lenses": [
+            "ai_knowledge_intermediary_deep",
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.05,
+          "v420_quality": 5.0,
+          "lens_veto_capped": true,
+          "lens_alerts_count": 1,
+          "v420_change_tag": "🔒 v4.2.0硬封顶 5.0",
+          "v420_change_note": "触发AISOC_01≤3透镜硬封顶，确认永久淘汰。"
+        },
+        "HK_03998": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.08,
+          "v420_quality": 8.08,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600519": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 9.18,
+          "v420_quality": 9.18,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_300750": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "power_grid_ai_infra_deep"
+          ],
+          "core_quality": 8.63,
+          "v420_quality": 8.63,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01681": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.12,
+          "v420_quality": 8.12,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_09987": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 5
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "chain_retail_fnb_deep"
+          ],
+          "core_quality": 8.42,
+          "v420_quality": 8.42,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_600690": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.85,
+          "v420_quality": 7.85,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00005": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "bank_differentiation_deep"
+          ],
+          "core_quality": 7.68,
+          "v420_quality": 7.68,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_06936": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.75,
+          "v420_quality": 7.75,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00945": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.87,
+          "v420_quality": 7.87,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_600036": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.38,
+          "v420_quality": 8.38,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00270": {
+          "aishock": {
+            "AISHOCK_01": 10,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 10,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.93,
+          "v420_quality": 7.93,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02057": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.83,
+          "v420_quality": 7.83,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00315": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.57,
+          "v420_quality": 7.57,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01789": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.88,
+          "v420_quality": 7.88,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01698": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep"
+          ],
+          "core_quality": 8.15,
+          "v420_quality": 8.15,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬆️ AI评级 C→A(纯低息淘汰)",
+          "v420_change_note": "AIMAC_01正名版权IP护城河；轨道1仅因股息率不足淘汰，轨道5重仓11.8%。"
+        },
+        "HK_06823": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.45,
+          "v420_quality": 7.45,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600285": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.22,
+          "v420_quality": 8.22,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_00728": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.12,
+          "v420_quality": 8.12,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600887": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.97,
+          "v420_quality": 7.97,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01209": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 5
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.68,
+          "v420_quality": 8.68,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02378": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.82,
+          "v420_quality": 7.82,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_03288": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.57,
+          "v420_quality": 8.57,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01299": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.03,
+          "v420_quality": 8.03,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_603508": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.58,
+          "v420_quality": 7.58,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00135": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.78,
+          "v420_quality": 7.78,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01523": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.28,
+          "v420_quality": 8.28,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02388": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.63,
+          "v420_quality": 7.63,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_603345": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.65,
+          "v420_quality": 7.65,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02688": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.43,
+          "v420_quality": 7.43,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02888": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "bank_differentiation_deep"
+          ],
+          "core_quality": 6.98,
+          "v420_quality": 6.98,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_09618": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 5
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.47,
+          "v420_quality": 7.47,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_09985": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.73,
+          "v420_quality": 7.73,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00667": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 6,
+            "AISHOCK_03": 5,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 5
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.38,
+          "v420_quality": 7.38,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⚠️ 补记人群1/4刚性约束",
+          "v420_change_note": "维持11.5%仓位，但补记china_rigid_labor_policy因子严防跨簇集中。"
+        },
+        "HK_03306": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.17,
+          "v420_quality": 8.17,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_002322": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 9,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "power_grid_ai_infra_deep"
+          ],
+          "core_quality": 7.15,
+          "v420_quality": 7.15,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600987": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.4,
+          "v420_quality": 7.4,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_06601": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.78,
+          "v420_quality": 7.78,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_000651": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.78,
+          "v420_quality": 7.78,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600351": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.62,
+          "v420_quality": 7.62,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600380": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 6.87,
+          "v420_quality": 6.87,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AH_01513": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.33,
+          "v420_quality": 7.33,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_000848": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.23,
+          "v420_quality": 7.23,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_03978": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.3,
+          "v420_quality": 7.3,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_603558": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 6.93,
+          "v420_quality": 6.93,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02111": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [
+            "specialty_materials_deep"
+          ],
+          "core_quality": 6.48,
+          "v420_quality": 6.48,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01378": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.25,
+          "v420_quality": 7.25,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_603444": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep"
+          ],
+          "core_quality": 7.02,
+          "v420_quality": 7.02,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬆️ AI评级 C→B",
+          "v420_change_note": "自研游戏受益AI降本，轨道1仍因单品周期淘汰。"
+        },
+        "CN_600900": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "power_grid_ai_infra_deep"
+          ],
+          "core_quality": 8.67,
+          "v420_quality": 8.67,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        }
       },
       "evaluated": [
         {
@@ -686,10 +1766,11 @@
           "notes": "【次选逆袭晋级核心候选】学费预收+19.5亿净现金+CapEx明确下行+6.24%税后高息+8.3x PE，赔率极突出！",
           "secondary_factors": [
             "china_labor_employment",
-            "phase2_automation"
+            "phase2_automation",
+            "china_rigid_labor_policy"
           ],
           "ai_shock_grade": "C",
-          "ai_shock_note": "阶段1靠81%物理手艺(烹饪/汽修/美业)对冲白领转轨，但16.6%新华电脑已失速；中国偏通缩无UBI叠加阶段2炒菜机与自建园区固定用工/折旧刚性，须严控仓位。"
+          "ai_shock_note": "阶段1靠81%物理手艺(烹饪/汽修/美业)对冲白领转轨，但16.6%新华电脑已失速；中国偏通缩无UBI叠加阶段2炒菜机与自建园区固定用工/折旧刚性，须严控仓位。 [v4.2.0人群审计] 81%物理手艺受莫拉维克保护，但16.6%IT培训直面人群1白领阶梯消失+四省重资产园区受人群4刚性师资折旧牵制，补记限裁员因子严锁单票≤11.5%。"
         },
         {
           "uid": "HK_02888",
@@ -2851,7 +3932,7 @@
             "china_rigid_labor_policy"
           ],
           "ai_shock_grade": "D",
-          "ai_shock_note": "直接命中AI就业震中：约58%白领基本盘遭雇员缩编+买方市场杀ARPU，且中国“稳就业/限裁员”下企业冻招(不招不裁)冻结招聘周转，大平台亦受监管约束。"
+          "ai_shock_note": "直接命中AI就业震中：约58%白领基本盘遭雇员缩编+买方市场杀ARPU，且中国“稳就业/限裁员”下企业冻招(不招不裁)冻结招聘周转，大平台亦受监管约束。 [v4.2.0硬门禁] 真实v4.2.0引擎中以AISOC_01=3.0触发5.0质量分硬封顶（人群1初级白领阶梯消失核心震中），永久禁入红利组合。"
         },
         {
           "uid": "HK_09618",
@@ -3198,12 +4279,9 @@
             }
           ],
           "notes": "轻资产极高FCF转化游戏现金牛，但产品周期波动导致削息概率偏高。",
-          "secondary_factors": [
-            "ai_disintermediation",
-            "phase2_automation"
-          ],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "AI生成代码与美术素材引发中小游戏供给大爆炸，大幅压缩传统中型游戏研发商的内容壁垒与买量ROI。"
+          "secondary_factors": [],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "[v4.2.0重检 C→B] 经AIMAC_01审视：自研精品游戏IP反而受益AI美术/程序研发降本与十元级口红效应，并非被零成本平替的图库/代理；在轨道1淘汰纯因单品周期与高派息稳定性不足。"
         },
         {
           "uid": "HK_06823",
@@ -3357,12 +4435,9 @@
             }
           ],
           "notes": "4.18%有效回报低于红利硬门槛且汽水音乐分流压力显性化（Q3增速已放缓至5.6%）。",
-          "secondary_factors": [
-            "ai_disintermediation",
-            "middle_class_deflation"
-          ],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "AI生成音乐降低版权稀缺性叠加字节汽水音乐免费分流，中产订阅提价空间受阻。"
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "[v4.2.0正名升级 C→A] 经AIMAC_01版权守门人透镜重检：1.25亿十元级付费会员正版音乐库+线下粉丝演出属AI合法训练必经收费站与口红效应资产（非AI平替受害者）！在轨道1淘汰纯因~2.5%回报率低于高息4%硬线，已在全新轨道5获11.8%核心重仓。"
         },
         {
           "uid": "CN_600285",
@@ -4421,34 +5496,56 @@
       "prior_core_count": 16,
       "counts": {
         "total": 24,
-        "core_buy": 4,
-        "tail_capped_buy": 2,
+        "core_buy": 3,
+        "tail_capped_buy": 3,
         "watch_wait_price": 7,
         "reject": 11
       },
       "portfolio": {
         "sleeve_name": "AIDD卡脖子瓶颈精锐组合 (¥100万)",
         "capital_rmb": 1000000,
-        "invested_rmb": 760000,
-        "cash_reserve_rmb": 240000,
-        "invested_pct": 76.0,
-        "cash_pct": 24.0,
+        "invested_rmb": 720000,
+        "cash_reserve_rmb": 280000,
+        "invested_pct": 72.0,
+        "cash_pct": 28.0,
         "position_count": 6,
-        "effective_n": 5.6,
-        "top3_weight_pct": 46.0,
-        "portfolio_er_ann_pct": 15.19,
-        "portfolio_effective_yield_pct": 1.38,
-        "portfolio_expected_downside_pct": 13.0,
-        "portfolio_downside_vol_proxy_pct": 12.62,
-        "portfolio_payoff_ratio": 3.55,
+        "effective_n": 5.4,
+        "top3_weight_pct": 48.0,
+        "portfolio_er_ann_pct": 13.94,
+        "portfolio_effective_yield_pct": 1.54,
+        "portfolio_expected_downside_pct": 12.29,
+        "portfolio_downside_vol_proxy_pct": 12.05,
+        "portfolio_payoff_ratio": 3.46,
         "cluster_weights_pct": {
+          "radiopharma_isotopes": 24.0,
           "non_cn_cdmo": 16.0,
           "bio_royalty_platform": 16.0,
-          "radiopharma_isotopes": 28.0,
           "cn_cxo_biosecure": 16.0,
-          "cash_reserve": 24.0
+          "cash_reserve": 28.0
         },
         "positions": [
+          {
+            "uid": "DE_EUZ",
+            "name": "Eckert & Ziegler",
+            "ticker": "EUZ.DE",
+            "market": "EU",
+            "cluster": "radiopharma_isotopes",
+            "weight_pct": 16.0,
+            "amount_rmb": 160000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 18.94,
+            "effective_yield_pct": 1.0,
+            "expected_downside_pct": 11.8,
+            "downside_vol_pct": 14.86,
+            "payoff_ratio": 4.51,
+            "sortino_ratio": 2.31,
+            "kelly_raw_pct": 388.9,
+            "binding_constraint": "单票上限(16%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
           {
             "uid": "KR_237690",
             "name": "ST Pharm",
@@ -4488,51 +5585,6 @@
             "sortino_ratio": 1.11,
             "kelly_raw_pct": 125.5,
             "binding_constraint": "单票上限(16%)",
-            "secondary_factors": [
-              "healthcare_fiscal_squeeze",
-              "us_qe_inflation_hedge"
-            ],
-            "ai_shock_grade": "B"
-          },
-          {
-            "uid": "DE_EUZ",
-            "name": "Eckert & Ziegler",
-            "ticker": "EUZ.DE",
-            "market": "EU",
-            "cluster": "radiopharma_isotopes",
-            "weight_pct": 14.0,
-            "amount_rmb": 140000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 18.94,
-            "effective_yield_pct": 1.0,
-            "expected_downside_pct": 11.8,
-            "downside_vol_pct": 14.86,
-            "payoff_ratio": 4.51,
-            "sortino_ratio": 2.31,
-            "kelly_raw_pct": 388.9,
-            "binding_constraint": "同簇相关上限(radiopharma_isotopes≤28%)",
-            "secondary_factors": [
-              "us_qe_inflation_hedge"
-            ],
-            "ai_shock_grade": "A"
-          },
-          {
-            "uid": "AU_TLX",
-            "name": "Telix Pharma",
-            "ticker": "TLX.AX",
-            "market": "AU",
-            "cluster": "radiopharma_isotopes",
-            "weight_pct": 14.0,
-            "amount_rmb": 140000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 21.96,
-            "effective_yield_pct": 0.0,
-            "expected_downside_pct": 18.8,
-            "downside_vol_pct": 21.48,
-            "payoff_ratio": 3.59,
-            "sortino_ratio": 1.94,
-            "kelly_raw_pct": 225.5,
-            "binding_constraint": "同簇相关上限(radiopharma_isotopes≤28%)",
             "secondary_factors": [
               "healthcare_fiscal_squeeze",
               "us_qe_inflation_hedge"
@@ -4582,14 +5634,37 @@
               "us_qe_inflation_hedge"
             ],
             "ai_shock_grade": "B"
+          },
+          {
+            "uid": "AU_TLX",
+            "name": "Telix Pharma",
+            "ticker": "TLX.AX",
+            "market": "AU",
+            "cluster": "radiopharma_isotopes",
+            "weight_pct": 8.0,
+            "amount_rmb": 80000,
+            "ic_decision": "tail_capped_buy",
+            "expected_return_ann_pct": 16.39,
+            "effective_yield_pct": 0.0,
+            "expected_downside_pct": 21.08,
+            "downside_vol_pct": 24.93,
+            "payoff_ratio": 2.68,
+            "sortino_ratio": 1.14,
+            "kelly_raw_pct": 114.0,
+            "binding_constraint": "尾险单票硬顶(8%)",
+            "secondary_factors": [
+              "healthcare_fiscal_squeeze",
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           }
         ],
         "stress_tests": [
           {
             "name": "美国BIOSECURE Act清单落地与中资CXO制裁",
             "description": "OMB将药明系/中资龙头列入BCC限制清单并限制联邦医保关联采购",
-            "portfolio_drawdown_pct": 8.68,
-            "loss_rmb": 86800,
+            "portfolio_drawdown_pct": 8.56,
+            "loss_rmb": 85600,
             "hardest_hit_clusters": [
               "cn_cxo_biosecure",
               "radiopharma_isotopes",
@@ -4599,8 +5674,8 @@
           {
             "name": "英伟达SEC/合规暴雷 + AI算力CapEx冬眠",
             "description": "云巨头削减GPU资本开支、SEC调查升级引发AI硬件链估值腰斩",
-            "portfolio_drawdown_pct": 4.6,
-            "loss_rmb": 46000,
+            "portfolio_drawdown_pct": 4.4,
+            "loss_rmb": 44000,
             "hardest_hit_clusters": [
               "cn_cxo_biosecure",
               "radiopharma_isotopes",
@@ -4610,8 +5685,8 @@
           {
             "name": "欧美Biotech融资二次冰封 + 临床读出不及预期",
             "description": "高利率压制Biotech二级市场融资，早期药物发现与仪器订单萎缩",
-            "portfolio_drawdown_pct": 13.44,
-            "loss_rmb": 134400,
+            "portfolio_drawdown_pct": 12.8,
+            "loss_rmb": 128000,
             "hardest_hit_clusters": [
               "radiopharma_isotopes",
               "non_cn_cdmo",
@@ -4621,8 +5696,8 @@
           {
             "name": "AI失业引发医保财政挤出 + 欧美QE滞胀利率波动",
             "description": "各国财政向失业救济/UBI倾斜，压低非救命医保支付预算并推高长端通胀预期，高PE创新药承压而硬刚需核素/小核酸与特许权抗跌",
-            "portfolio_drawdown_pct": 10.54,
-            "loss_rmb": 105400,
+            "portfolio_drawdown_pct": 9.76,
+            "loss_rmb": 97600,
             "hardest_hit_clusters": [
               "radiopharma_isotopes",
               "bio_royalty_platform",
@@ -4632,8 +5707,8 @@
           {
             "name": "AI全面就业冲击 + 欧美加征AI/资本利得暴利税",
             "description": "极端左尾：美欧为UBI筹资对科技与高盈利医药平台加税，同时医疗研发融资分化，物理产能咽喉与净现金龙头相对韧性最强",
-            "portfolio_drawdown_pct": 14.64,
-            "loss_rmb": 146400,
+            "portfolio_drawdown_pct": 13.6,
+            "loss_rmb": 136000,
             "hardest_hit_clusters": [
               "radiopharma_isotopes",
               "bio_royalty_platform",
@@ -4641,6 +5716,532 @@
             ]
           }
         ]
+      },
+      "v420_changes": [
+        {
+          "uid": "US_NVDA",
+          "ticker": "NVDA",
+          "name": "英伟达(NVDA)",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "⬆️ AI评级 C→A(纯左尾淘汰)",
+          "note": "明确区分A级AI瓶颈与35.8%地缘/合规高波动左尾，仍维持量化淘汰。"
+        },
+        {
+          "uid": "DE_EUZ",
+          "ticker": "EUZ.DE",
+          "name": "Eckert & Ziegler",
+          "w_before": 14.0,
+          "w_after": 16.0,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "权重 14.0%→16.0%",
+          "note": "组合随调仓自动再平衡（14.0% → 16.0%）"
+        },
+        {
+          "uid": "AU_TLX",
+          "ticker": "TLX.AX",
+          "name": "Telix Pharma",
+          "w_before": 14.0,
+          "w_after": 8.0,
+          "dec_before": "core_buy",
+          "dec_after": "tail_capped_buy",
+          "grade_before": "B",
+          "grade_after": "B",
+          "lens_veto_capped": false,
+          "tag": "⬇️ 触发Kill-Switch 14%→8%",
+          "note": "AISCI基本面过关，但31%增发摊薄触发尾险熔断降仓6%，现金升至28%。"
+        }
+      ],
+      "v420_signals": {
+        "US_NVDA": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 10,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 10,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 9.0,
+          "v420_quality": 9.0,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬆️ AI评级 C→A(纯左尾淘汰)",
+          "v420_change_note": "明确区分A级AI瓶颈与35.8%地缘/合规高波动左尾，仍维持量化淘汰。"
+        },
+        "CN_603259": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "aidd_enablers_manufacturing_deep",
+            "healthcare_services_cxo_deep"
+          ],
+          "core_quality": 8.72,
+          "v420_quality": 8.72,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "DE_EUZ": {
+          "aishock": {
+            "AISHOCK_01": 10,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 10,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "aidd_enablers_manufacturing_deep"
+          ],
+          "core_quality": 8.4,
+          "v420_quality": 8.4,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_RPRX": {
+          "aishock": {
+            "AISHOCK_01": 10,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 10,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.32,
+          "v420_quality": 8.32,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "KR_237690": {
+          "aishock": {
+            "AISHOCK_01": 10,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "aidd_enablers_manufacturing_deep",
+            "healthcare_services_cxo_deep"
+          ],
+          "core_quality": 7.3,
+          "v420_quality": 7.3,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "AU_TLX": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 4,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "aidd_discovery_platform_deep"
+          ],
+          "core_quality": 7.2,
+          "v420_quality": 7.2,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬇️ 触发Kill-Switch 14%→8%",
+          "v420_change_note": "AISCI基本面过关，但31%增发摊薄触发尾险熔断降仓6%，现金升至28%。"
+        },
+        "US_ALNY": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "aidd_discovery_platform_deep"
+          ],
+          "core_quality": 8.28,
+          "v420_quality": 8.28,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02268": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "aidd_enablers_manufacturing_deep",
+            "healthcare_services_cxo_deep"
+          ],
+          "core_quality": 8.17,
+          "v420_quality": 8.17,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_IQV": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.88,
+          "v420_quality": 7.88,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CH_SFZN": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "aidd_enablers_manufacturing_deep",
+            "healthcare_services_cxo_deep"
+          ],
+          "core_quality": 6.98,
+          "v420_quality": 6.98,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "KR_207940": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.37,
+          "v420_quality": 8.37,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_GOOGL": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.0,
+          "v420_quality": 8.0,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02269": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.33,
+          "v420_quality": 7.33,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_VEEV": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.85,
+          "v420_quality": 8.85,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CH_LONN": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.47,
+          "v420_quality": 8.47,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_DHR": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.9,
+          "v420_quality": 8.9,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_WST": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 9.32,
+          "v420_quality": 9.32,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_301080": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.9,
+          "v420_quality": 7.9,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_688690": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.42,
+          "v420_quality": 7.42,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01548": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.57,
+          "v420_quality": 7.57,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CH_BANB": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 6.67,
+          "v420_quality": 6.67,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "IN_DIVISLAB": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.45,
+          "v420_quality": 8.45,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_RGEN": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.9,
+          "v420_quality": 7.9,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_01763": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.03,
+          "v420_quality": 7.03,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        }
       },
       "evaluated": [
         {
@@ -4812,92 +6413,6 @@
           ],
           "ai_shock_grade": "A",
           "ai_shock_note": "韩国小核酸CDMO物理化学合成瓶颈，美元结算直吃欧美医药研发与QE流动性，完全独立于中国限裁员与就业通缩。"
-        },
-        {
-          "uid": "AU_TLX",
-          "name": "Telix Pharma",
-          "ticker": "TLX.AX",
-          "market": "AU",
-          "sleeve": "aidd",
-          "cluster": "radiopharma_isotopes",
-          "stage1_tier": "watch_v310",
-          "current_pe": 24.0,
-          "iqs_quality": 7.2,
-          "after_tax_yield_pct": 0.0,
-          "base_eps_cagr_pct": 20.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 40.0,
-          "expected_downside_pct": 18.8,
-          "downside_vol_pct": 21.48,
-          "severe_tail_pct": 26.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 27.54,
-          "total_upside_2y_pct": 67.54,
-          "expected_return_2y_pct": 48.74,
-          "expected_return_ann_pct": 21.96,
-          "expected_div_cut_pct": 0.0,
-          "effective_yield_pct": 0.0,
-          "payoff_ratio": 3.59,
-          "sortino_ratio": 1.94,
-          "kelly_raw_weight": 2.2554,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "ITM并购30%增发摊薄+整合不及预期与$6亿可转债压力(30%×-26%)",
-          "top_catalyst_summary": "2027年1月完成ITM并表锁死Lu-177/Ac-225核素供给，3.2x EV/Sales大幅重估(55%×+31%)",
-          "downside_scenarios": [
-            {
-              "name": "ITM并购30%增发摊薄+整合不及预期与$6亿可转债压力",
-              "category": "valuation_capex_trap",
-              "probability": 0.3,
-              "price_impact_pct": 26.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "Zircaix肾癌诊断剂FDA重审再次受阻(CRL)",
-              "category": "geopolitical_regulatory",
-              "probability": 0.22,
-              "price_impact_pct": 25.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "诺华Pluvicto/礼来/BMS核药巨头临床与商业围剿",
-              "category": "competition_disruption",
-              "probability": 0.25,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "2027年1月完成ITM并表锁死Lu-177/Ac-225核素供给，3.2x EV/Sales大幅重估",
-              "category": "science_product_inflection",
-              "probability": 0.55,
-              "price_impact_pct": 30.6,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "Zircaix获批+前列腺癌治疗管线III期成功读出",
-              "category": "science_product_inflection",
-              "probability": 0.45,
-              "price_impact_pct": 23.8,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "并购ITM后pro-forma仅3.2x 27E EV/Sales，上行弹性巨大，唯需与EUZ共享radiopharma簇上限。",
-          "secondary_factors": [
-            "healthcare_fiscal_squeeze",
-            "us_qe_inflation_hedge"
-          ],
-          "ai_shock_grade": "B",
-          "ai_shock_note": "前列腺癌等肿瘤诊疗刚需抗经济衰退且美元营收享欧美通胀顺价，仅需留意美欧财政紧张时医保对创新核药的报销谈判节奏。"
         },
         {
           "uid": "US_ALNY",
@@ -5154,6 +6669,92 @@
           ],
           "ai_shock_grade": "B",
           "ai_shock_note": "全球ADC偶联药物理制造咽喉，客户高度国际化且吃全球抗癌新药爆发红利，仅受药明系地缘左尾限制仓位。"
+        },
+        {
+          "uid": "AU_TLX",
+          "name": "Telix Pharma",
+          "ticker": "TLX.AX",
+          "market": "AU",
+          "sleeve": "aidd",
+          "cluster": "radiopharma_isotopes",
+          "stage1_tier": "watch_v310",
+          "current_pe": 24.0,
+          "iqs_quality": 7.2,
+          "after_tax_yield_pct": 0.0,
+          "base_eps_cagr_pct": 14.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 29.0,
+          "expected_downside_pct": 21.08,
+          "downside_vol_pct": 24.93,
+          "severe_tail_pct": 36.0,
+          "kill_switch_risk": true,
+          "expected_upside_catalyst_pct": 27.54,
+          "total_upside_2y_pct": 56.54,
+          "expected_return_2y_pct": 35.46,
+          "expected_return_ann_pct": 16.39,
+          "expected_div_cut_pct": 0.0,
+          "effective_yield_pct": 0.0,
+          "payoff_ratio": 2.68,
+          "sortino_ratio": 1.14,
+          "kelly_raw_weight": 1.1401,
+          "tail_cap_pct": 8.0,
+          "ic_decision": "tail_capped_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛；存在重度尾险(-36%)触发单票硬限仓≤8%"
+          ],
+          "top_downside_summary": "ITM并购1.058亿股(~31%)增发摊薄+$3亿承债+ITM-11 CMC/FDA整合延迟(28%×-36%)",
+          "top_catalyst_summary": "2027年1月完成ITM并表锁死Lu-177/Ac-225核素供给，3.2x EV/Sales大幅重估(55%×+31%)",
+          "downside_scenarios": [
+            {
+              "name": "Zircaix肾癌诊断剂FDA重审再次受阻(CRL)",
+              "category": "geopolitical_regulatory",
+              "probability": 0.22,
+              "price_impact_pct": 25.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "诺华Pluvicto/礼来/BMS核药巨头临床与商业围剿",
+              "category": "competition_disruption",
+              "probability": 0.25,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "ITM并购1.058亿股(~31%)增发摊薄+$3亿承债+ITM-11 CMC/FDA整合延迟",
+              "category": "valuation_capex_trap",
+              "probability": 0.28,
+              "price_impact_pct": 36.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": "ITM并表后2027年EBITDA转正跳票或Zircaix/ITM-11再收CRL"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "2027年1月完成ITM并表锁死Lu-177/Ac-225核素供给，3.2x EV/Sales大幅重估",
+              "category": "science_product_inflection",
+              "probability": 0.55,
+              "price_impact_pct": 30.6,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "Zircaix获批+前列腺癌治疗管线III期成功读出",
+              "category": "science_product_inflection",
+              "probability": 0.45,
+              "price_impact_pct": 23.8,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "并购ITM后pro-forma仅3.2x 27E EV/Sales，上行弹性巨大，唯需与EUZ共享radiopharma簇上限。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "前列腺癌等肿瘤诊疗刚需抗经济衰退且美元营收享欧美通胀顺价，仅需留意美欧财政紧张时医保对创新核药的报销谈判节奏。 [v4.2.0 AISCI+Wave B纠偏] 核药诊疗一体化高分通过AI科学湿实验物理咽喉（AISHOCK_05=9），但IQS_22全稀释口径核实收购ITM增发31%新股，触发Kill-Switch单票硬顶由14.0%砍至8.0%！"
         },
         {
           "uid": "US_RPRX",
@@ -5836,10 +7437,10 @@
           ],
           "notes": "【用户点名核心案例】9x PE赔率虽诱人，但政治管制+SEC内控+人才IP/ASIC+CapEx周期四重左尾使ED高达-34.7%、下行半标准差38.1%且触发杀伤开关->即便入选也强制硬限仓≤8%（且非纯AIDD核心）！",
           "secondary_factors": [
-            "ai_disintermediation"
+            "us_qe_inflation_hedge"
           ],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "AI算力总龙头虽直吃AI资本开支，但在大规模失业引发的社会政治反噬中处于欧美AI暴利税、反垄断与地缘出口管制的第一政治靶心。"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "[v4.2.0正名升级 C→A] AI算力底座本身属A级顶级瓶颈赢家（AISHOCK_05=10）；在AIDD轨道淘汰绝非因AI基本面弱，而纯因出口管制+SEC合规+人才/ASIC替代+CapEx周期四重左尾致下行σ高达35.8%（Sortino 0.57 < 1.0）。"
         },
         {
           "uid": "HK_02269",
@@ -6634,10 +8235,10 @@
       "prior_core_count": 18,
       "counts": {
         "total": 26,
-        "core_buy": 12,
+        "core_buy": 11,
         "tail_capped_buy": 2,
         "watch_wait_price": 5,
-        "reject": 7
+        "reject": 8
       },
       "portfolio": {
         "sleeve_name": "AI铁轨与抗颠覆收费站组合 (¥100万)",
@@ -6897,6 +8498,617 @@
             ]
           }
         ]
+      },
+      "v420_changes": [
+        {
+          "uid": "US_NET",
+          "ticker": "NET",
+          "name": "Cloudflare",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "⬆️ AI评级 C→A(纯估值淘汰)",
+          "note": "AICYB正名为边缘AI安全铁轨，仍因210x高估淘汰。"
+        },
+        {
+          "uid": "US_CRWD",
+          "ticker": "CRWD",
+          "name": "CrowdStrike",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "⬆️ AI评级 C→A(纯估值淘汰)",
+          "note": "AICYB正名为A级AI网安瓶颈，仍因175x泡沫PE淘汰。"
+        },
+        {
+          "uid": "US_PANW",
+          "ticker": "PANW",
+          "name": "Palo Alto",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "⬆️ AI评级 C→A(纯估值淘汰)",
+          "note": "AICYB确认NHI与代理运行时安全顶级瓶颈，维持纯估值过贵淘汰。"
+        },
+        {
+          "uid": "US_INTU",
+          "ticker": "INTU",
+          "name": "Intuit",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "core_buy",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "C",
+          "lens_veto_capped": false,
+          "tag": "⬇️ 达标候补→淘汰/证伪",
+          "note": "AISHOCK_06智能体财税穿透情景致E[R]/赔率/Sortino三项跌破门槛，移出候补池。"
+        }
+      ],
+      "v420_signals": {
+        "US_PLTR": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "ai_software_moat_deep"
+          ],
+          "core_quality": 8.85,
+          "v420_quality": 8.85,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_NET": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_cyber_agentic_security_deep"
+          ],
+          "core_quality": 7.6,
+          "v420_quality": 7.6,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬆️ AI评级 C→A(纯估值淘汰)",
+          "v420_change_note": "AICYB正名为边缘AI安全铁轨，仍因210x高估淘汰。"
+        },
+        "US_CRWD": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 10,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_cyber_agentic_security_deep"
+          ],
+          "core_quality": 8.17,
+          "v420_quality": 8.17,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬆️ AI评级 C→A(纯估值淘汰)",
+          "v420_change_note": "AICYB正名为A级AI网安瓶颈，仍因175x泡沫PE淘汰。"
+        },
+        "US_PANW": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 10,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_cyber_agentic_security_deep"
+          ],
+          "core_quality": 8.37,
+          "v420_quality": 8.37,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬆️ AI评级 C→A(纯估值淘汰)",
+          "v420_change_note": "AICYB确认NHI与代理运行时安全顶级瓶颈，维持纯估值过贵淘汰。"
+        },
+        "US_SHOP": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep"
+          ],
+          "core_quality": 8.33,
+          "v420_quality": 8.33,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_301269": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 7.72,
+          "v420_quality": 7.72,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_MSFT": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 6
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "ai_software_moat_deep"
+          ],
+          "core_quality": 8.73,
+          "v420_quality": 8.73,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00700": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 8.83,
+          "v420_quality": 8.83,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "NL_ADYEN": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 10
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep"
+          ],
+          "core_quality": 8.62,
+          "v420_quality": 8.62,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "UK_LSEG": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "exchange_data_infra_deep"
+          ],
+          "core_quality": 8.8,
+          "v420_quality": 8.8,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CA_CSU": {
+          "aishock": {
+            "AISHOCK_01": 6,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q3_NEUTRAL_SELECTIVE",
+          "triggered_lenses": [
+            "ai_software_moat_deep"
+          ],
+          "core_quality": 8.7,
+          "v420_quality": 8.7,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_SNPS": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 10,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 8.82,
+          "v420_quality": 8.82,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_ICE": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "exchange_data_infra_deep"
+          ],
+          "core_quality": 8.68,
+          "v420_quality": 8.68,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "UK_WISE": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep"
+          ],
+          "core_quality": 8.42,
+          "v420_quality": 8.42,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "DE_NEM": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 8.43,
+          "v420_quality": 8.43,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_UBER": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 5
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_knowledge_intermediary_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.18,
+          "v420_quality": 8.18,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_INTU": {
+          "aishock": {
+            "AISHOCK_01": 4,
+            "AISHOCK_02": 6,
+            "AISHOCK_03": 5,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep",
+            "ai_software_moat_deep"
+          ],
+          "core_quality": 8.02,
+          "v420_quality": 8.02,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "⬇️ 达标候补→淘汰/证伪",
+          "v420_change_note": "AISHOCK_06智能体财税穿透情景致E[R]/赔率/Sortino三项跌破门槛，移出候补池。"
+        },
+        "US_RDDT": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.38,
+          "v420_quality": 8.38,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_CDNS": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 10,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 9.38,
+          "v420_quality": 9.38,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_SPGI": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 10,
+            "AISHOCK_04": 9,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_knowledge_intermediary_deep",
+            "exchange_data_infra_deep"
+          ],
+          "core_quality": 9.5,
+          "v420_quality": 9.5,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_NOW": {
+          "aishock": {
+            "AISHOCK_01": 4,
+            "AISHOCK_02": 6,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "ai_software_moat_deep"
+          ],
+          "core_quality": 8.43,
+          "v420_quality": 8.43,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_601965": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_knowledge_intermediary_deep"
+          ],
+          "core_quality": 8.08,
+          "v420_quality": 8.08,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CA_WSP": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [
+            "ai_knowledge_intermediary_deep",
+            "power_grid_ai_infra_deep"
+          ],
+          "core_quality": 8.12,
+          "v420_quality": 8.12,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_TOST": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.82,
+          "v420_quality": 7.82,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_688188": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 8.82,
+          "v420_quality": 8.82,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "US_META": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep"
+          ],
+          "core_quality": 8.35,
+          "v420_quality": 8.35,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        }
       },
       "evaluated": [
         {
@@ -7844,92 +10056,6 @@
           "ai_shock_note": "美国餐饮物理POS按名义餐费抽佣：美国UBI发钱与通胀反而托底平价快餐名义GTV流水，且帮助餐厅自动化降人工成本。"
         },
         {
-          "uid": "US_INTU",
-          "name": "Intuit",
-          "ticker": "INTU",
-          "market": "US",
-          "sleeve": "ai_knowledge",
-          "cluster": "vertical_sor_software",
-          "stage1_tier": "rejected_v310",
-          "current_pe": 12.0,
-          "iqs_quality": 8.02,
-          "after_tax_yield_pct": 3.5,
-          "base_eps_cagr_pct": 11.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 29.0,
-          "expected_downside_pct": 20.44,
-          "downside_vol_pct": 23.59,
-          "severe_tail_pct": 32.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 20.37,
-          "total_upside_2y_pct": 49.37,
-          "expected_return_2y_pct": 28.93,
-          "expected_return_ann_pct": 13.55,
-          "expected_div_cut_pct": 0.0,
-          "effective_yield_pct": 3.5,
-          "payoff_ratio": 2.42,
-          "sortino_ratio": 0.92,
-          "kelly_raw_weight": 0.9798,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "TurboTax DIY与Credit Karma遭通用AI代理与IRS免费报税实质吞噬(35%×-32%)",
-          "top_catalyst_summary": "QuickBooks SMB(+20%)证明法定财税SoR零幻觉壁垒，12x PE暴力重估至18x(45%×+29%)",
-          "downside_scenarios": [
-            {
-              "name": "TurboTax DIY与Credit Karma遭通用AI代理与IRS免费报税实质吞噬",
-              "category": "competition_disruption",
-              "probability": 0.35,
-              "price_impact_pct": 32.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "AI免费记账工具削弱QuickBooks中小企业提价权",
-              "category": "competition_disruption",
-              "probability": 0.22,
-              "price_impact_pct": 24.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "美国中小微企业倒闭率上升冲击QuickBooks订阅净留存",
-              "category": "macro_smb",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": "SMB付费客户增速放缓"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "QuickBooks SMB(+20%)证明法定财税SoR零幻觉壁垒，12x PE暴力重估至18x",
-              "category": "policy_rerating",
-              "probability": 0.45,
-              "price_impact_pct": 28.6,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "剥离Mailchimp换回$33亿现金+30%扣SBC真FCF猛烈回购",
-              "category": "capital_return_stepup",
-              "probability": 0.5,
-              "price_impact_pct": 15.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "【典型AI恐慌深度错杀博弈】PE被杀至12x、P/FCF仅8.5x，但个人报税去中介化风险确实真实存在。",
-          "secondary_factors": [
-            "ai_disintermediation",
-            "white_collar_seat_risk"
-          ],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "虽然QuickBooks中小企业财税记录壁垒深，但个人报税TurboTax直面通用AI代理与政府免费报税去中介化冲击，叠加中小白领创业周期波动。"
-        },
-        {
           "uid": "US_UBER",
           "name": "优步(Uber)",
           "ticker": "UBER",
@@ -8498,6 +10624,102 @@
           "ai_shock_note": "传统企业ITSM工单席位直面企业大裁员缩席位与模型原生Agent抢夺编排层的双重夹击。"
         },
         {
+          "uid": "US_INTU",
+          "name": "Intuit",
+          "ticker": "INTU",
+          "market": "US",
+          "sleeve": "ai_knowledge",
+          "cluster": "vertical_sor_software",
+          "stage1_tier": "rejected_v310",
+          "current_pe": 12.0,
+          "iqs_quality": 8.02,
+          "after_tax_yield_pct": 3.5,
+          "base_eps_cagr_pct": 11.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 29.0,
+          "expected_downside_pct": 27.16,
+          "downside_vol_pct": 27.29,
+          "severe_tail_pct": 32.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 20.37,
+          "total_upside_2y_pct": 49.37,
+          "expected_return_2y_pct": 22.21,
+          "expected_return_ann_pct": 10.55,
+          "expected_div_cut_pct": 0.0,
+          "effective_yield_pct": 3.5,
+          "payoff_ratio": 1.82,
+          "sortino_ratio": 0.55,
+          "kelly_raw_weight": 0.5066,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "reject",
+          "ic_reasons": [
+            "年化期望回报 10.5% < 门槛 12.0%",
+            "赔率比 1.82x < 门槛 1.85x",
+            "下行调整边际 Sortino 0.55 < 门槛 0.85"
+          ],
+          "top_downside_summary": "TurboTax DIY与Credit Karma遭通用AI代理与IRS免费报税实质吞噬(35%×-32%)",
+          "top_catalyst_summary": "QuickBooks SMB(+20%)证明法定财税SoR零幻觉壁垒，12x PE暴力重估至18x(45%×+29%)",
+          "downside_scenarios": [
+            {
+              "name": "TurboTax DIY与Credit Karma遭通用AI代理与IRS免费报税实质吞噬",
+              "category": "competition_disruption",
+              "probability": 0.35,
+              "price_impact_pct": 32.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "AI免费记账工具削弱QuickBooks中小企业提价权",
+              "category": "competition_disruption",
+              "probability": 0.22,
+              "price_impact_pct": 24.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "美国中小微企业倒闭率上升冲击QuickBooks订阅净留存",
+              "category": "macro_smb",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": "SMB付费客户增速放缓"
+            },
+            {
+              "name": "智能体商业时代免费AI财税代理+IRS直报穿透TurboTax与QuickBooks初级席位",
+              "category": "ai_societal_shock",
+              "probability": 0.24,
+              "price_impact_pct": 28.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": "TurboTax付费报税用户数连续两季同比负增长或QuickBooks小微流失率跳升"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "QuickBooks SMB(+20%)证明法定财税SoR零幻觉壁垒，12x PE暴力重估至18x",
+              "category": "policy_rerating",
+              "probability": 0.45,
+              "price_impact_pct": 28.6,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "剥离Mailchimp换回$33亿现金+30%扣SBC真FCF猛烈回购",
+              "category": "capital_return_stepup",
+              "probability": 0.5,
+              "price_impact_pct": 15.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "【典型AI恐慌深度错杀博弈】PE被杀至12x、P/FCF仅8.5x，但个人报税去中介化风险确实真实存在。",
+          "secondary_factors": [
+            "ai_disintermediation",
+            "white_collar_seat_risk"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "虽然QuickBooks中小企业财税记录壁垒深，但个人报税TurboTax直面通用AI代理与政府免费报税去中介化冲击，叠加中小白领创业周期波动。 [v4.2.0降级：达标候补→淘汰/证伪] 新增AISHOCK_06智能体穿透与人群1/2小微报税替代情景后，年化E[R]跌至10.5%、赔率1.82x、Sortino骤降至0.55三项跌破门槛，直接从达标候补移出至淘汰池，须等待TurboTax留存财报实证！"
+        },
+        {
           "uid": "US_CDNS",
           "name": "Cadence",
           "ticker": "CDNS",
@@ -8805,9 +11027,11 @@
             }
           ],
           "notes": "顶级AI边缘铁轨但38x Sales零安全边际，期望回报为负。",
-          "secondary_factors": [],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "业务卡位AI边缘推理，但210x PE在欧美QE滞胀引发长端利率波动与AI暴利税情景下估值泡沫极度脆弱。"
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "[v4.2.0正名升级 C→A] 经AICYB_01..03重检：全球边缘WAF与AI代理流量门控卡位极硬（AISHOCK_05=9），淘汰纯因210x PE严重透支5年增长。"
         },
         {
           "uid": "US_PLTR",
@@ -8960,10 +11184,10 @@
           ],
           "notes": "好赛道但估值泡沫+天价并购整合风险，期望回报为负。",
           "secondary_factors": [
-            "white_collar_seat_risk"
+            "us_qe_inflation_hedge"
           ],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "AI安全刚需但部分按终端设备/员工数计费，叠加175x PE极致泡沫在滞胀利率周期中极度脆弱。"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "[v4.2.0正名升级 C→A] 经AICYB_01..03重检：AI自动化攻防使实时终端与身份检测刚需激增（AISHOCK_05=10），无白领席位崩塌风险；淘汰纯因175x PE极端估值无安全边际。"
         },
         {
           "uid": "US_PANW",
@@ -9038,9 +11262,11 @@
             }
           ],
           "notes": "年内暴涨170%透支多年增长，坚决拒绝接盘。",
-          "secondary_factors": [],
-          "ai_shock_grade": "C",
-          "ai_shock_note": "网络安全刚需但108x PE透支多年增长，欧美QE滞胀期高久期泡沫股杀估值最狠。"
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "[v4.2.0正名升级 C→A] 经AICYB_01..03网安/NHI透镜重检：AI代理使非人类身份数量暴增100:1，网络安全从席位软件跃升为A级AI攻击面硬瓶颈（AISHOCK_05=10）；淘汰纯因高PE估值泡沫，回调≤32x即买。"
         }
       ]
     },
@@ -9051,32 +11277,34 @@
       "prior_core_count": 40,
       "counts": {
         "total": 28,
-        "core_buy": 15,
+        "core_buy": 12,
         "tail_capped_buy": 0,
-        "watch_wait_price": 6,
+        "watch_wait_price": 9,
         "reject": 7
       },
       "portfolio": {
         "sleeve_name": "A+H全市场白马+反转旗舰组合 (¥100万)",
         "capital_rmb": 1000000,
-        "invested_rmb": 1000000,
-        "cash_reserve_rmb": 0,
-        "invested_pct": 100.0,
-        "cash_pct": 0.0,
+        "invested_rmb": 999000,
+        "cash_reserve_rmb": 1000,
+        "invested_pct": 99.9,
+        "cash_pct": 0.1,
         "position_count": 9,
-        "effective_n": 8.39,
-        "top3_weight_pct": 42.4,
-        "portfolio_er_ann_pct": 17.67,
-        "portfolio_effective_yield_pct": 4.35,
-        "portfolio_expected_downside_pct": 12.65,
-        "portfolio_downside_vol_proxy_pct": 10.05,
-        "portfolio_payoff_ratio": 4.04,
+        "effective_n": 8.43,
+        "top3_weight_pct": 43.6,
+        "portfolio_er_ann_pct": 17.7,
+        "portfolio_effective_yield_pct": 3.69,
+        "portfolio_expected_downside_pct": 14.12,
+        "portfolio_downside_vol_proxy_pct": 10.89,
+        "portfolio_payoff_ratio": 3.73,
         "cluster_weights_pct": {
           "cn_consumer_turnaround": 15.0,
-          "cn_utility_infra": 14.0,
-          "cn_pharma_medtech": 23.6,
-          "cn_global_mfg_export": 26.0,
-          "cn_cyclical_resource": 21.4
+          "cn_cyclical_resource": 25.0,
+          "cn_pharma_medtech": 13.6,
+          "cn_global_mfg_export": 25.9,
+          "pan_asia_financial": 10.5,
+          "cn_internet_platform": 9.9,
+          "cash_reserve": 0.1
         },
         "positions": [
           {
@@ -9100,75 +11328,13 @@
             "ai_shock_grade": "A"
           },
           {
-            "uid": "HK_00855_F",
-            "name": "中国水务",
-            "ticker": "00855.HK",
-            "market": "HK",
-            "cluster": "cn_utility_infra",
-            "weight_pct": 14.0,
-            "amount_rmb": 140000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 16.76,
-            "effective_yield_pct": 4.87,
-            "expected_downside_pct": 11.72,
-            "downside_vol_pct": 14.41,
-            "payoff_ratio": 4.1,
-            "sortino_ratio": 2.17,
-            "kelly_raw_pct": 376.7,
-            "binding_constraint": "1/4凯利比例风险预算",
-            "secondary_factors": [],
-            "ai_shock_grade": "A"
-          },
-          {
-            "uid": "CN_600566_F",
-            "name": "济川药业",
-            "ticker": "600566.SH",
-            "market": "A",
-            "cluster": "cn_pharma_medtech",
-            "weight_pct": 13.4,
-            "amount_rmb": 134000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 15.39,
-            "effective_yield_pct": 4.87,
-            "expected_downside_pct": 10.88,
-            "downside_vol_pct": 13.95,
-            "payoff_ratio": 4.05,
-            "sortino_ratio": 2.01,
-            "kelly_raw_pct": 360.8,
-            "binding_constraint": "1/4凯利比例风险预算",
-            "secondary_factors": [],
-            "ai_shock_grade": "A"
-          },
-          {
-            "uid": "CN_002003_F",
-            "name": "伟星股份",
-            "ticker": "002003.SZ",
-            "market": "A",
-            "cluster": "cn_global_mfg_export",
-            "weight_pct": 12.7,
-            "amount_rmb": 127000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 17.97,
-            "effective_yield_pct": 4.28,
-            "expected_downside_pct": 10.72,
-            "downside_vol_pct": 13.55,
-            "payoff_ratio": 4.65,
-            "sortino_ratio": 2.52,
-            "kelly_raw_pct": 464.6,
-            "binding_constraint": "同簇相关上限(cn_global_mfg_export≤26%)",
-            "secondary_factors": [
-              "us_qe_inflation_hedge"
-            ],
-            "ai_shock_grade": "A"
-          },
-          {
             "uid": "HK_03339_F",
             "name": "中国龙工",
             "ticker": "03339.HK",
             "market": "HK",
             "cluster": "cn_cyclical_resource",
-            "weight_pct": 12.5,
-            "amount_rmb": 125000,
+            "weight_pct": 15.0,
+            "amount_rmb": 150000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 18.61,
             "effective_yield_pct": 5.61,
@@ -9177,7 +11343,7 @@
             "payoff_ratio": 4.04,
             "sortino_ratio": 2.19,
             "kelly_raw_pct": 335.9,
-            "binding_constraint": "1/4凯利比例风险预算",
+            "binding_constraint": "单票上限(15%)",
             "secondary_factors": [
               "us_qe_inflation_hedge"
             ],
@@ -9189,8 +11355,8 @@
             "ticker": "002901.SZ",
             "market": "A",
             "cluster": "cn_pharma_medtech",
-            "weight_pct": 10.2,
-            "amount_rmb": 102000,
+            "weight_pct": 13.6,
+            "amount_rmb": 136000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 17.56,
             "effective_yield_pct": 2.85,
@@ -9206,24 +11372,92 @@
             "ai_shock_grade": "B"
           },
           {
-            "uid": "CN_600309_F",
-            "name": "万华化学",
-            "ticker": "600309.SH",
+            "uid": "CN_002003_F",
+            "name": "伟星股份",
+            "ticker": "002003.SZ",
+            "market": "A",
+            "cluster": "cn_global_mfg_export",
+            "weight_pct": 11.8,
+            "amount_rmb": 118000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 17.97,
+            "effective_yield_pct": 4.28,
+            "expected_downside_pct": 10.72,
+            "downside_vol_pct": 13.55,
+            "payoff_ratio": 4.65,
+            "sortino_ratio": 2.52,
+            "kelly_raw_pct": 464.6,
+            "binding_constraint": "同簇相关上限(cn_global_mfg_export≤26%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "HK_02378_F",
+            "name": "保诚",
+            "ticker": "02378.HK",
+            "market": "HK",
+            "cluster": "pan_asia_financial",
+            "weight_pct": 10.5,
+            "amount_rmb": 105000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 15.27,
+            "effective_yield_pct": 3.48,
+            "expected_downside_pct": 17.1,
+            "downside_vol_pct": 18.11,
+            "payoff_ratio": 2.92,
+            "sortino_ratio": 1.54,
+            "kelly_raw_pct": 211.9,
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "retail_credit_default",
+              "middle_class_deflation"
+            ],
+            "ai_shock_grade": "C"
+          },
+          {
+            "uid": "CN_300037_F",
+            "name": "新宙邦",
+            "ticker": "300037.SZ",
             "market": "A",
             "cluster": "cn_cyclical_resource",
-            "weight_pct": 8.9,
-            "amount_rmb": 89000,
+            "weight_pct": 10.0,
+            "amount_rmb": 100000,
             "ic_decision": "core_buy",
-            "expected_return_ann_pct": 15.87,
-            "effective_yield_pct": 4.13,
-            "expected_downside_pct": 14.28,
-            "downside_vol_pct": 17.45,
-            "payoff_ratio": 3.4,
-            "sortino_ratio": 1.67,
-            "kelly_raw_pct": 239.6,
+            "expected_return_ann_pct": 16.49,
+            "effective_yield_pct": 1.92,
+            "expected_downside_pct": 15.84,
+            "downside_vol_pct": 19.48,
+            "payoff_ratio": 3.25,
+            "sortino_ratio": 1.57,
+            "kelly_raw_pct": 201.9,
             "binding_constraint": "1/4凯利比例风险预算",
             "secondary_factors": [
               "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "HK_00700_F",
+            "name": "腾讯控股",
+            "ticker": "00700.HK",
+            "market": "HK",
+            "cluster": "cn_internet_platform",
+            "weight_pct": 9.9,
+            "amount_rmb": 99000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 15.77,
+            "effective_yield_pct": 2.52,
+            "expected_downside_pct": 16.28,
+            "downside_vol_pct": 19.11,
+            "payoff_ratio": 3.09,
+            "sortino_ratio": 1.52,
+            "kelly_raw_pct": 198.2,
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "china_rigid_labor_policy",
+              "middle_class_deflation"
             ],
             "ai_shock_grade": "B"
           },
@@ -9233,8 +11467,8 @@
             "ticker": "01651.HK",
             "market": "HK",
             "cluster": "cn_global_mfg_export",
-            "weight_pct": 7.7,
-            "amount_rmb": 77000,
+            "weight_pct": 8.2,
+            "amount_rmb": 82000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 17.25,
             "effective_yield_pct": 3.96,
@@ -9255,8 +11489,8 @@
             "ticker": "300750.SZ",
             "market": "A",
             "cluster": "cn_global_mfg_export",
-            "weight_pct": 5.6,
-            "amount_rmb": 56000,
+            "weight_pct": 5.9,
+            "amount_rmb": 59000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 17.73,
             "effective_yield_pct": 4.65,
@@ -9276,59 +11510,800 @@
           {
             "name": "中国内需二次探底 + 通缩延续",
             "description": "内需消费、地产链与广告招聘承压，出口与泛亚资产相对抗跌",
-            "portfolio_drawdown_pct": 15.85,
-            "loss_rmb": 158520,
+            "portfolio_drawdown_pct": 17.14,
+            "loss_rmb": 171420,
             "hardest_hit_clusters": [
               "cn_cyclical_resource",
               "cn_consumer_turnaround",
-              "cn_pharma_medtech"
+              "cn_global_mfg_export"
             ]
           },
           {
             "name": "中美科技/关税摩擦全面升级",
             "description": "出口制造、科技硬件与中概平台估值承压",
-            "portfolio_drawdown_pct": 12.8,
-            "loss_rmb": 128000,
+            "portfolio_drawdown_pct": 15.42,
+            "loss_rmb": 154190,
             "hardest_hit_clusters": [
               "cn_global_mfg_export",
               "cn_cyclical_resource",
-              "cn_pharma_medtech"
+              "cn_internet_platform"
             ]
           },
           {
             "name": "港股流动性紧缩 + 全球风险偏好回落",
             "description": "外资流出与港股估值折价扩大",
-            "portfolio_drawdown_pct": 14.1,
-            "loss_rmb": 141040,
+            "portfolio_drawdown_pct": 15.73,
+            "loss_rmb": 157280,
             "hardest_hit_clusters": [
               "cn_cyclical_resource",
               "cn_global_mfg_export",
-              "cn_pharma_medtech"
+              "cn_consumer_turnaround"
             ]
           },
           {
             "name": "AI白领塌方 + 中美分化干预（美QE/UBI · 中限裁员）",
             "description": "阶段1：国内克制发钱且强化国企/平台限裁员与社保合规，中产寿险退保、可选消费与信息撮合承压；出海制造（吃美QE红利）、水务与刚需消费抗跌",
-            "portfolio_drawdown_pct": 6.71,
-            "loss_rmb": 67070,
+            "portfolio_drawdown_pct": 10.31,
+            "loss_rmb": 103140,
             "hardest_hit_clusters": [
               "cn_cyclical_resource",
-              "cn_global_mfg_export",
-              "cn_pharma_medtech"
+              "cn_internet_platform",
+              "cn_global_mfg_export"
             ]
           },
           {
             "name": "AI全面就业崩盘 + 深度通缩/国企稳就业成本挤压",
             "description": "阶段2极端左尾：内需通缩与限裁员冗员成本挤压并发，仅刚性水务、儿科/创伤必需药、基础酱油、机器人母机与高自动化出海冠军守住现金流",
-            "portfolio_drawdown_pct": 13.36,
-            "loss_rmb": 133600,
+            "portfolio_drawdown_pct": 18.11,
+            "loss_rmb": 181120,
             "hardest_hit_clusters": [
               "cn_cyclical_resource",
               "cn_global_mfg_export",
-              "cn_pharma_medtech"
+              "cn_internet_platform"
             ]
           }
         ]
+      },
+      "v420_changes": [
+        {
+          "uid": "HK_00700_F",
+          "ticker": "00700.HK",
+          "name": "腾讯控股",
+          "w_before": 0.0,
+          "w_after": 9.9,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "B",
+          "grade_after": "B",
+          "lens_veto_capped": false,
+          "tag": "🆕 新晋持仓 0%→9.9%",
+          "note": "AI广告与游戏降本增效+大额回购，正式晋级旗舰核心9.9%。"
+        },
+        {
+          "uid": "HK_02378_F",
+          "ticker": "02378.HK",
+          "name": "保诚",
+          "w_before": 0.0,
+          "w_after": 10.5,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "C",
+          "grade_after": "C",
+          "lens_veto_capped": false,
+          "tag": "🆕 新晋持仓 0%→10.5%",
+          "note": "8.2x PE跨境高净值储蓄+强劲回购，顺位晋级旗舰核心10.5%。"
+        },
+        {
+          "uid": "CN_002003_F",
+          "ticker": "002003.SZ",
+          "name": "伟星股份",
+          "w_before": 12.7,
+          "w_after": 11.8,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "权重 12.7%→11.8%",
+          "note": "组合随调仓自动再平衡（12.7% → 11.8%）"
+        },
+        {
+          "uid": "CN_002315_F",
+          "ticker": "002315.SZ",
+          "name": "焦点科技",
+          "w_before": 0.0,
+          "w_after": 0.0,
+          "dec_before": "reject",
+          "dec_after": "reject",
+          "grade_before": "C",
+          "grade_after": "C",
+          "lens_veto_capped": true,
+          "tag": "🔒 v4.2.0硬封顶 5.0",
+          "note": "触发AIMAC_02≤3智能体去中介化硬封顶，确认淘汰。"
+        },
+        {
+          "uid": "CN_600566_F",
+          "ticker": "600566.SH",
+          "name": "济川药业",
+          "w_before": 13.4,
+          "w_after": 0.0,
+          "dec_before": "core_buy",
+          "dec_after": "watch_wait_price",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "📤 移出组合 13.4%→观察",
+          "note": "9M-26营收仍-7.5%叠加人群5医保控费，移出旗舰转观察。"
+        },
+        {
+          "uid": "HK_03339_F",
+          "ticker": "03339.HK",
+          "name": "中国龙工",
+          "w_before": 12.5,
+          "w_after": 15.0,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "B",
+          "grade_after": "B",
+          "lens_veto_capped": false,
+          "tag": "权重 12.5%→15.0%",
+          "note": "组合随调仓自动再平衡（12.5% → 15.0%）"
+        },
+        {
+          "uid": "HK_00855_F",
+          "ticker": "00855.HK",
+          "name": "中国水务",
+          "w_before": 14.0,
+          "w_after": 0.0,
+          "dec_before": "core_buy",
+          "dec_after": "watch_wait_price",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "📤 移出组合 14%→观察",
+          "note": "FY26直饮水溢利-49.7%与人群5财政压力下修增速，移出旗舰转观察。"
+        },
+        {
+          "uid": "CN_002901_F",
+          "ticker": "002901.SZ",
+          "name": "大博医疗",
+          "w_before": 10.2,
+          "w_after": 13.6,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "B",
+          "grade_after": "B",
+          "lens_veto_capped": false,
+          "tag": "权重 10.2%→13.6%",
+          "note": "组合随调仓自动再平衡（10.2% → 13.6%）"
+        },
+        {
+          "uid": "CN_300750_F",
+          "ticker": "300750.SZ",
+          "name": "宁德时代(A)",
+          "w_before": 5.6,
+          "w_after": 5.9,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "权重 5.6%→5.9%",
+          "note": "组合随调仓自动再平衡（5.6% → 5.9%）"
+        },
+        {
+          "uid": "CN_600309_F",
+          "ticker": "600309.SH",
+          "name": "万华化学",
+          "w_before": 8.9,
+          "w_after": 0.0,
+          "dec_before": "core_buy",
+          "dec_after": "watch_wait_price",
+          "grade_before": "B",
+          "grade_after": "B",
+          "lens_veto_capped": false,
+          "tag": "📤 移出组合 8.9%→观察",
+          "note": "国企3.08万用工刚性与63.4%负债率拉低Sortino，让位于AI正向瓶颈新宙邦。"
+        },
+        {
+          "uid": "CN_300037_F",
+          "ticker": "300037.SZ",
+          "name": "新宙邦",
+          "w_before": 0.0,
+          "w_after": 10.0,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "🆕 新晋持仓 0%→10.0%",
+          "note": "AISCI确认AI液冷氟化液正向瓶颈，顺位晋级旗舰组合核心10%。"
+        },
+        {
+          "uid": "HK_01651_F",
+          "ticker": "01651.HK",
+          "name": "津上机床中国",
+          "w_before": 7.7,
+          "w_after": 8.2,
+          "dec_before": "core_buy",
+          "dec_after": "core_buy",
+          "grade_before": "A",
+          "grade_after": "A",
+          "lens_veto_capped": false,
+          "tag": "权重 7.7%→8.2%",
+          "note": "组合随调仓自动再平衡（7.7% → 8.2%）"
+        }
+      ],
+      "v420_signals": {
+        "HK_00700_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.0,
+          "v420_quality": 8.0,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "🆕 新晋持仓 0%→9.9%",
+          "v420_change_note": "AI广告与游戏降本增效+大额回购，正式晋级旗舰核心9.9%。"
+        },
+        "AH_000333_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.55,
+          "v420_quality": 8.55,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_02378_F": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.03,
+          "v420_quality": 8.03,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "🆕 新晋持仓 0%→10.5%",
+          "v420_change_note": "8.2x PE跨境高净值储蓄+强劲回购，顺位晋级旗舰核心10.5%。"
+        },
+        "CN_002003_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [
+            "specialty_materials_deep"
+          ],
+          "core_quality": 7.97,
+          "v420_quality": 7.97,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_300573_F": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.18,
+          "v420_quality": 8.18,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_002315_F": {
+          "aishock": {
+            "AISHOCK_01": 4,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 4,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 3,
+            "AISHOCK_06": 2
+          },
+          "primary_cohort": "cohort_1",
+          "quadrant": "Q5_AI_DISRUPTION_TRAP",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.17,
+          "v420_quality": 5.0,
+          "lens_veto_capped": true,
+          "lens_alerts_count": 1,
+          "v420_change_tag": "🔒 v4.2.0硬封顶 5.0",
+          "v420_change_note": "触发AIMAC_02≤3智能体去中介化硬封顶，确认淘汰。"
+        },
+        "CN_600872_F": {
+          "aishock": {
+            "AISHOCK_01": 10,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.37,
+          "v420_quality": 7.37,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600566_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.77,
+          "v420_quality": 7.77,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "📤 移出组合 13.4%→观察",
+          "v420_change_note": "9M-26营收仍-7.5%叠加人群5医保控费，移出旗舰转观察。"
+        },
+        "HK_03339_F": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 7,
+            "AISHOCK_04": 7,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.58,
+          "v420_quality": 7.58,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00855_F": {
+          "aishock": {
+            "AISHOCK_01": 10,
+            "AISHOCK_02": 9,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 7.05,
+          "v420_quality": 7.05,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "📤 移出组合 14%→观察",
+          "v420_change_note": "FY26直饮水溢利-49.7%与人群5财政压力下修增速，移出旗舰转观察。"
+        },
+        "CN_002372_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.12,
+          "v420_quality": 8.12,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_002415_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.47,
+          "v420_quality": 7.47,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600989_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [
+            "specialty_materials_deep"
+          ],
+          "core_quality": 7.65,
+          "v420_quality": 7.65,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_002901_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep"
+          ],
+          "core_quality": 8.05,
+          "v420_quality": 8.05,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_603871_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.98,
+          "v420_quality": 7.98,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_09987_F": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 4,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.3,
+          "v420_quality": 8.3,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_300750_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "power_grid_ai_infra_deep"
+          ],
+          "core_quality": 8.63,
+          "v420_quality": 8.63,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600309_F": {
+          "aishock": {
+            "AISHOCK_01": 8,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep",
+            "specialty_materials_deep"
+          ],
+          "core_quality": 7.52,
+          "v420_quality": 7.52,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "📤 移出组合 8.9%→观察",
+          "v420_change_note": "国企3.08万用工刚性与63.4%负债率拉低Sortino，让位于AI正向瓶颈新宙邦。"
+        },
+        "HK_03690_F": {
+          "aishock": {
+            "AISHOCK_01": 6,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 4,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 5
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_media_agentic_commerce_deep",
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 6.83,
+          "v420_quality": 6.83,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600519_F": {
+          "aishock": {
+            "AISHOCK_01": 5,
+            "AISHOCK_02": 5,
+            "AISHOCK_03": 6,
+            "AISHOCK_04": 5,
+            "AISHOCK_05": 5,
+            "AISHOCK_06": 4
+          },
+          "primary_cohort": "cohort_2",
+          "quadrant": "Q4_DEMOGRAPHIC_EXPOSED",
+          "triggered_lenses": [
+            "ai_societal_deflation_deep"
+          ],
+          "core_quality": 8.65,
+          "v420_quality": 8.65,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00388_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 8,
+            "AISHOCK_06": 9
+          },
+          "primary_cohort": "k_upper",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "exchange_data_infra_deep"
+          ],
+          "core_quality": 8.45,
+          "v420_quality": 8.45,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_600267_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_4",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 6.85,
+          "v420_quality": 6.85,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_300037_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [
+            "ai_science_eda_simulation_deep",
+            "specialty_materials_deep"
+          ],
+          "core_quality": 7.7,
+          "v420_quality": 7.7,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "🆕 新晋持仓 0%→10.0%",
+          "v420_change_note": "AISCI确认AI液冷氟化液正向瓶颈，顺位晋级旗舰组合核心10%。"
+        },
+        "HK_01651_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 10,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 9,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q1_AI_BOTTLENECK_WINNER",
+          "triggered_lenses": [],
+          "core_quality": 7.92,
+          "v420_quality": 7.92,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_00639_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.45,
+          "v420_quality": 7.45,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "CN_688617_F": {
+          "aishock": {
+            "AISHOCK_01": 7,
+            "AISHOCK_02": 7,
+            "AISHOCK_03": 8,
+            "AISHOCK_04": 6,
+            "AISHOCK_05": 6,
+            "AISHOCK_06": 7
+          },
+          "primary_cohort": "cohort_5",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.23,
+          "v420_quality": 8.23,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_09633_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 8.37,
+          "v420_quality": 8.37,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        },
+        "HK_03606_F": {
+          "aishock": {
+            "AISHOCK_01": 9,
+            "AISHOCK_02": 8,
+            "AISHOCK_03": 9,
+            "AISHOCK_04": 8,
+            "AISHOCK_05": 7,
+            "AISHOCK_06": 8
+          },
+          "primary_cohort": "multi_immune",
+          "quadrant": "Q2_PHYSICAL_IMMUNE_SHIELD",
+          "triggered_lenses": [],
+          "core_quality": 7.95,
+          "v420_quality": 7.95,
+          "lens_veto_capped": false,
+          "lens_alerts_count": 0,
+          "v420_change_tag": "",
+          "v420_change_note": ""
+        }
       },
       "evaluated": [
         {
@@ -9585,172 +12560,6 @@
           "ai_shock_note": "工程机械早周期复苏+电动装载机出海：中国应对失业历来加码逆周期基建且海外新兴市场基建需求对冲内需，仅受重周期波动影响。"
         },
         {
-          "uid": "HK_00855_F",
-          "name": "中国水务",
-          "ticker": "00855.HK",
-          "market": "HK",
-          "sleeve": "flagship_ah",
-          "cluster": "cn_utility_infra",
-          "stage1_tier": "reversal_R17",
-          "current_pe": 7.5,
-          "iqs_quality": 7.05,
-          "after_tax_yield_pct": 5.2,
-          "base_eps_cagr_pct": 9.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 28.4,
-          "expected_downside_pct": 11.72,
-          "downside_vol_pct": 14.41,
-          "severe_tail_pct": 20.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 19.65,
-          "total_upside_2y_pct": 48.05,
-          "expected_return_2y_pct": 36.33,
-          "expected_return_ann_pct": 16.76,
-          "expected_div_cut_pct": 6.36,
-          "effective_yield_pct": 4.87,
-          "payoff_ratio": 4.1,
-          "sortino_ratio": 2.17,
-          "kelly_raw_weight": 3.7668,
-          "tail_cap_pct": 15.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "地方财政紧张拖慢水价上调审批与接驳回款(25%×-20%, 息-12%)",
-          "top_catalyst_summary": "CapEx由51亿骤降至20亿级引爆自由现金流转正与0.4x PB翻倍重估(50%×+26%)",
-          "downside_scenarios": [
-            {
-              "name": "地方财政紧张拖慢水价上调审批与接驳回款",
-              "category": "macro_cycle_demand",
-              "probability": 0.25,
-              "price_impact_pct": 20.0,
-              "dividend_cut_pct": 12.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "高利率环境下债务再融资成本压力",
-              "category": "macro_cycle_demand",
-              "probability": 0.2,
-              "price_impact_pct": 16.0,
-              "dividend_cut_pct": 8.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "港股小市值公用事业流动性折价与人民币汇率贬值侵蚀港币净利",
-              "category": "fx_liquidity",
-              "probability": 0.22,
-              "price_impact_pct": 16.0,
-              "dividend_cut_pct": 8.0,
-              "trigger_sign": "接驳与直饮水资本开支回落慢于预期"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "CapEx由51亿骤降至20亿级引爆自由现金流转正与0.4x PB翻倍重估",
-              "category": "capital_return_stepup",
-              "probability": 0.5,
-              "price_impact_pct": 25.8,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "管道直饮水(+21%)与居民水价上调双驱动",
-              "category": "policy_rerating",
-              "probability": 0.45,
-              "price_impact_pct": 15.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "典型CapEx断崖见顶非周期拐点（0.4x PB），攻守兼备且与科技/制造低相关。",
-          "secondary_factors": [],
-          "ai_shock_grade": "A",
-          "ai_shock_note": "60余座城市居民供水特许经营垄断+管道直饮水：无论AI造成多大就业波动、无论通缩还是通胀，居民每日用水刚需固若金汤，终极物理防空洞！"
-        },
-        {
-          "uid": "CN_600566_F",
-          "name": "济川药业",
-          "ticker": "600566.SH",
-          "market": "A",
-          "sleeve": "flagship_ah",
-          "cluster": "cn_pharma_medtech",
-          "stage1_tier": "reversal_R15",
-          "current_pe": 12.5,
-          "iqs_quality": 7.77,
-          "after_tax_yield_pct": 5.2,
-          "base_eps_cagr_pct": 9.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 28.4,
-          "expected_downside_pct": 10.88,
-          "downside_vol_pct": 13.95,
-          "severe_tail_pct": 20.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 15.62,
-          "total_upside_2y_pct": 44.02,
-          "expected_return_2y_pct": 33.14,
-          "expected_return_ann_pct": 15.39,
-          "expected_div_cut_pct": 6.28,
-          "effective_yield_pct": 4.87,
-          "payoff_ratio": 4.05,
-          "sortino_ratio": 2.01,
-          "kelly_raw_weight": 3.6078,
-          "tail_cap_pct": 15.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "蒲地蓝/儿科品种面临进一步医保控费或渠道反复(22%×-20%, 息-12%)",
-          "top_catalyst_summary": "26Q3营收转正(+10.6%)确立后集采反转+新版基药目录催化(50%×+19%)",
-          "downside_scenarios": [
-            {
-              "name": "蒲地蓝/儿科品种面临进一步医保控费或渠道反复",
-              "category": "geopolitical_regulatory",
-              "probability": 0.22,
-              "price_impact_pct": 20.0,
-              "dividend_cut_pct": 12.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "百亿现金长期闲置或低效BD并购消耗",
-              "category": "legal_governance_ip",
-              "probability": 0.18,
-              "price_impact_pct": 14.0,
-              "dividend_cut_pct": 8.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "出生率长周期下行压制儿科呼吸核心品类自然需求天花板",
-              "category": "demographic_demand",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": "儿科核心产品销量连续承压"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "26Q3营收转正(+10.6%)确立后集采反转+新版基药目录催化",
-              "category": "policy_rerating",
-              "probability": 0.5,
-              "price_impact_pct": 19.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "117.6亿类现金(占市值超40%)零负债支撑高分红回购重估",
-              "category": "capital_return_stepup",
-              "probability": 0.45,
-              "price_impact_pct": 13.6,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "117.6亿现金占市值超40%的极端安全垫，Q3营收率先转正确立右侧反转！",
-          "secondary_factors": [],
-          "ai_shock_grade": "A",
-          "ai_shock_note": "儿科刚需中成药（蒲地蓝/小儿豉翘）+117.6亿类现金零负债：儿童感冒发烧绝不受白领失业或通缩影响，叠加百亿净现金几乎零通缩杠杆风险。"
-        },
-        {
           "uid": "CN_002901_F",
           "name": "大博医疗",
           "ticker": "002901.SZ",
@@ -9921,91 +12730,6 @@
           "ai_shock_note": "精密数控走心机直接切入AI服务器液冷接头与人形机器人行星滚柱丝杠加工——阶段2具身机器人越普及，它的精密机床卖得越爆，是终极AI自动化卖铲子！"
         },
         {
-          "uid": "CN_600309_F",
-          "name": "万华化学",
-          "ticker": "600309.SH",
-          "market": "A",
-          "sleeve": "flagship_ah",
-          "cluster": "cn_cyclical_resource",
-          "stage1_tier": "compounder_R6",
-          "current_pe": 11.2,
-          "iqs_quality": 7.52,
-          "after_tax_yield_pct": 4.5,
-          "base_eps_cagr_pct": 11.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 31.0,
-          "expected_downside_pct": 14.28,
-          "downside_vol_pct": 17.45,
-          "severe_tail_pct": 24.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 17.54,
-          "total_upside_2y_pct": 48.53,
-          "expected_return_2y_pct": 34.25,
-          "expected_return_ann_pct": 15.87,
-          "expected_div_cut_pct": 8.2,
-          "effective_yield_pct": 4.13,
-          "payoff_ratio": 3.4,
-          "sortino_ratio": 1.67,
-          "kelly_raw_weight": 2.3963,
-          "tail_cap_pct": 15.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "全球化工需求二次探底+近600亿短债利息约束(28%×-24%, 息-15%)",
-          "top_catalyst_summary": "CapEx骤降41.7%致FCF强力转正+MDI 40%+全球份额提价(50%×+20%)",
-          "downside_scenarios": [
-            {
-              "name": "全球化工需求二次探底+近600亿短债利息约束",
-              "category": "macro_cycle_demand",
-              "probability": 0.28,
-              "price_impact_pct": 24.0,
-              "dividend_cut_pct": 15.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "欧美贸易反倾销压制MDI出口",
-              "category": "geopolitical_regulatory",
-              "probability": 0.18,
-              "price_impact_pct": 20.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "新材料多元化重资本投入ROIC低于MDI主业拖累估值修复",
-              "category": "capital_allocation",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": "精细化工板块盈利爬坡滞后"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "CapEx骤降41.7%致FCF强力转正+MDI 40%+全球份额提价",
-              "category": "margin_share_gain",
-              "probability": 0.5,
-              "price_impact_pct": 20.4,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "1.85x PB/11x PE底部反转估值修复",
-              "category": "policy_rerating",
-              "probability": 0.45,
-              "price_impact_pct": 16.3,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "CapEx骤降42%与FCF转正+71亿确立化工巨头自由现金流大拐点。",
-          "secondary_factors": [
-            "us_qe_inflation_hedge"
-          ],
-          "ai_shock_grade": "B",
-          "ai_shock_note": "全球40%+份额MDI化工霸主在欧美QE再通胀期享大宗顺价红利且CapEx骤降42%释放FCF，唯国企背景与高短债在深度通缩期需防财务杠杆压制。"
-        },
-        {
           "uid": "CN_300750_F",
           "name": "宁德时代(A)",
           "ticker": "300750.SZ",
@@ -10165,7 +12889,7 @@
             "us_qe_inflation_hedge"
           ],
           "ai_shock_grade": "A",
-          "ai_shock_note": "半导体含氟冷却液（AI数据中心/芯片刚需）+出清后电解液龙头，技术密集极低用工刚性，免疫AI失业与国内通缩。"
+          "ai_shock_note": "半导体含氟冷却液（AI数据中心/芯片刚需）+出清后电解液龙头，技术密集极低用工刚性，免疫AI失业与国内通缩。 [v4.2.0晋级持仓 0%→10.0%] 经AISCI+特种材料双透镜高分验证：AI浸没液冷氟化液(承接3M退出)+半导体含氟特材(AISHOCK_05=9)，正式晋级旗舰核心！"
         },
         {
           "uid": "HK_02378_F",
@@ -10259,7 +12983,7 @@
             "middle_class_deflation"
           ],
           "ai_shock_grade": "C",
-          "ai_shock_note": "泛亚中产储蓄与保障型寿险高度依赖香港及亚洲白领中产持续缴费能力，AI白领失业潮将引发新单减速与退保压力（部分由东南亚/印度人口红利对冲）。"
+          "ai_shock_note": "泛亚中产储蓄与保障型寿险高度依赖香港及亚洲白领中产持续缴费能力，AI白领失业潮将引发新单减速与退保压力（部分由东南亚/印度人口红利对冲）。 [v4.2.0晋级持仓 0%→10.5%] 香港MCV跨境高净值储蓄(人群3 K型上翼)+东盟高增长+8.2x PE注销回购，顺位晋级旗舰核心（同时严盯人群2退保红线）。"
         },
         {
           "uid": "HK_00700_F",
@@ -10345,7 +13069,7 @@
             "middle_class_deflation"
           ],
           "ai_shock_grade": "B",
-          "ai_shock_note": "微信生态与游戏口红效应筑底，11.5x PE已计价悲观预期，仅需防范中国大平台稳就业与广告通缩带来的二阶温和拖累。"
+          "ai_shock_note": "微信生态与游戏口红效应筑底，11.5x PE已计价悲观预期，仅需防范中国大平台稳就业与广告通缩带来的二阶温和拖累。 [v4.2.0晋级持仓 0%→9.9%] AI定向广告提效+顶级游戏IP降本+800亿注销回购(AISHOCK_05=8)，11.5x PE高赔率正式晋级旗舰核心！"
         },
         {
           "uid": "CN_600989_F",
@@ -10781,6 +13505,89 @@
           "ai_shock_note": "民营高自动化出海白电+AIDC液冷，直吃欧美QE消费与自动化降本双红利。"
         },
         {
+          "uid": "HK_00855_F",
+          "name": "中国水务",
+          "ticker": "00855.HK",
+          "market": "HK",
+          "sleeve": "flagship_ah",
+          "cluster": "cn_utility_infra",
+          "stage1_tier": "reversal_R17",
+          "current_pe": 7.5,
+          "iqs_quality": 7.05,
+          "after_tax_yield_pct": 5.2,
+          "base_eps_cagr_pct": 5.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 21.4,
+          "expected_downside_pct": 11.72,
+          "downside_vol_pct": 14.41,
+          "severe_tail_pct": 20.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 17.7,
+          "total_upside_2y_pct": 39.1,
+          "expected_return_2y_pct": 27.38,
+          "expected_return_ann_pct": 12.86,
+          "expected_div_cut_pct": 6.36,
+          "effective_yield_pct": 4.87,
+          "payoff_ratio": 3.34,
+          "sortino_ratio": 1.55,
+          "kelly_raw_weight": 2.6886,
+          "tail_cap_pct": 15.0,
+          "ic_decision": "watch_wait_price",
+          "ic_reasons": [
+            "年化期望回报 12.9% < 门槛 15.0%"
+          ],
+          "top_downside_summary": "地方财政紧张拖慢水价上调审批与接驳回款(25%×-20%, 息-12%)",
+          "top_catalyst_summary": "CapEx由51亿骤降至20亿级引爆自由现金流转正与0.4x PB翻倍重估(50%×+26%)",
+          "downside_scenarios": [
+            {
+              "name": "地方财政紧张拖慢水价上调审批与接驳回款",
+              "category": "macro_cycle_demand",
+              "probability": 0.25,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "高利率环境下债务再融资成本压力",
+              "category": "macro_cycle_demand",
+              "probability": 0.2,
+              "price_impact_pct": 16.0,
+              "dividend_cut_pct": 8.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "港股小市值公用事业流动性折价与人民币汇率贬值侵蚀港币净利",
+              "category": "fx_liquidity",
+              "probability": 0.22,
+              "price_impact_pct": 16.0,
+              "dividend_cut_pct": 8.0,
+              "trigger_sign": "接驳与直饮水资本开支回落慢于预期"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "CapEx由51亿骤降至20亿级引爆自由现金流转正与0.4x PB翻倍重估",
+              "category": "capital_return_stepup",
+              "probability": 0.5,
+              "price_impact_pct": 25.8,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "居民水价调增提速+应收ECL骤降98%释放盈利",
+              "category": "valuation_re_rating",
+              "probability": 0.4,
+              "price_impact_pct": 12.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "典型CapEx断崖见顶非周期拐点（0.4x PB），攻守兼备且与科技/制造低相关。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "60余座城市居民供水特许经营垄断+管道直饮水：无论AI造成多大就业波动、无论通缩还是通胀，居民每日用水刚需固若金汤，终极物理防空洞！ [v4.2.0移出转观察] 物理供水高度免疫AI，但实盘FY26直饮水溢利-49.7%、DPS-7.1%叠加人群5地方财政控费节奏，下修CAGR(9%→5.5%)后赔率不足，移出旗舰组合转观察池。"
+        },
+        {
           "uid": "CN_002415_F",
           "name": "海康威视",
           "ticker": "002415.SZ",
@@ -10942,6 +13749,101 @@
           ],
           "ai_shock_grade": "B",
           "ai_shock_note": "瘦身清零债务后底盘扎实、宠物药具情绪消费韧性，但地方国企身份在深度失业期仍具一定稳就业人员刚性与集采压制。"
+        },
+        {
+          "uid": "CN_600309_F",
+          "name": "万华化学",
+          "ticker": "600309.SH",
+          "market": "A",
+          "sleeve": "flagship_ah",
+          "cluster": "cn_cyclical_resource",
+          "stage1_tier": "compounder_R6",
+          "current_pe": 11.2,
+          "iqs_quality": 7.52,
+          "after_tax_yield_pct": 4.5,
+          "base_eps_cagr_pct": 11.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 31.0,
+          "expected_downside_pct": 18.24,
+          "downside_vol_pct": 19.79,
+          "severe_tail_pct": 24.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 17.54,
+          "total_upside_2y_pct": 48.53,
+          "expected_return_2y_pct": 30.29,
+          "expected_return_ann_pct": 14.15,
+          "expected_div_cut_pct": 10.36,
+          "effective_yield_pct": 4.03,
+          "payoff_ratio": 2.66,
+          "sortino_ratio": 1.27,
+          "kelly_raw_weight": 1.6105,
+          "tail_cap_pct": 15.0,
+          "ic_decision": "watch_wait_price",
+          "ic_reasons": [
+            "年化期望回报 14.1% < 门槛 15.0%",
+            "下行调整边际 Sortino 1.27 < 门槛 1.35"
+          ],
+          "top_downside_summary": "全球化工需求二次探底+近600亿短债利息约束(28%×-24%, 息-15%)",
+          "top_catalyst_summary": "CapEx骤降41.7%致FCF强力转正+MDI 40%+全球份额提价(50%×+20%)",
+          "downside_scenarios": [
+            {
+              "name": "全球化工需求二次探底+近600亿短债利息约束",
+              "category": "macro_cycle_demand",
+              "probability": 0.28,
+              "price_impact_pct": 24.0,
+              "dividend_cut_pct": 15.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "欧美贸易反倾销压制MDI出口",
+              "category": "geopolitical_regulatory",
+              "probability": 0.18,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "新材料多元化重资本投入ROIC低于MDI主业拖累估值修复",
+              "category": "capital_allocation",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "精细化工板块盈利爬坡滞后"
+            },
+            {
+              "name": "深度通缩叠加烟台国企3.08万用工刚性与63.4%高负债率/CapEx粘性压制FCF",
+              "category": "ai_societal_shock",
+              "probability": 0.18,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": "年化CapEx未回落至200亿以下或资产负债率突破66%"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "CapEx骤降41.7%致FCF强力转正+MDI 40%+全球份额提价",
+              "category": "margin_share_gain",
+              "probability": 0.5,
+              "price_impact_pct": 20.4,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "1.85x PB/11x PE底部反转估值修复",
+              "category": "policy_rerating",
+              "probability": 0.45,
+              "price_impact_pct": 16.3,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "CapEx骤降42%与FCF转正+71亿确立化工巨头自由现金流大拐点。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge",
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "全球40%+份额MDI化工霸主在欧美QE再通胀期享大宗顺价红利且CapEx骤降42%释放FCF，唯国企背景与高短债在深度通缩期需防财务杠杆压制。 [v4.2.0移出转观察] 实盘核验3.08万国企用工刚性(人群4)+63.4%负债率+307亿FY25 CapEx，补记刚性用工风险后移出组合让位于新宙邦与腾讯。"
         },
         {
           "uid": "CN_002372_F",
@@ -11109,6 +14011,92 @@
           "ai_shock_note": "国内餐饮消费降级与数十万门店用工社保刚性并存，需借加盟化转嫁人力成本。"
         },
         {
+          "uid": "CN_600566_F",
+          "name": "济川药业",
+          "ticker": "600566.SH",
+          "market": "A",
+          "sleeve": "flagship_ah",
+          "cluster": "cn_pharma_medtech",
+          "stage1_tier": "reversal_R15",
+          "current_pe": 12.5,
+          "iqs_quality": 7.77,
+          "after_tax_yield_pct": 5.2,
+          "base_eps_cagr_pct": 5.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 20.4,
+          "expected_downside_pct": 10.88,
+          "downside_vol_pct": 13.95,
+          "severe_tail_pct": 20.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 11.44,
+          "total_upside_2y_pct": 31.84,
+          "expected_return_2y_pct": 20.96,
+          "expected_return_ann_pct": 9.98,
+          "expected_div_cut_pct": 6.28,
+          "effective_yield_pct": 4.87,
+          "payoff_ratio": 2.93,
+          "sortino_ratio": 1.14,
+          "kelly_raw_weight": 2.0428,
+          "tail_cap_pct": 15.0,
+          "ic_decision": "watch_wait_price",
+          "ic_reasons": [
+            "年化期望回报 10.0% < 门槛 15.0%",
+            "下行调整边际 Sortino 1.14 < 门槛 1.35"
+          ],
+          "top_downside_summary": "蒲地蓝/儿科品种面临进一步医保控费或渠道反复(22%×-20%, 息-12%)",
+          "top_catalyst_summary": "117.6亿类现金(占市值超40%)零负债支撑高分红回购重估(45%×+14%)",
+          "downside_scenarios": [
+            {
+              "name": "蒲地蓝/儿科品种面临进一步医保控费或渠道反复",
+              "category": "geopolitical_regulatory",
+              "probability": 0.22,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "百亿现金长期闲置或低效BD并购消耗",
+              "category": "legal_governance_ip",
+              "probability": 0.18,
+              "price_impact_pct": 14.0,
+              "dividend_cut_pct": 8.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "出生率长周期下行压制儿科呼吸核心品类自然需求天花板",
+              "category": "demographic_demand",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "儿科核心产品销量连续承压"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "117.6亿类现金(占市值超40%)零负债支撑高分红回购重估",
+              "category": "capital_return_stepup",
+              "probability": 0.45,
+              "price_impact_pct": 13.6,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "集采冲击逐步出清+2.2类改良新药与神经科新品放量",
+              "category": "earnings_inflection",
+              "probability": 0.38,
+              "price_impact_pct": 14.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "117.6亿现金占市值超40%的极端安全垫，Q3营收率先转正确立右侧反转！",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "儿科刚需中成药（蒲地蓝/小儿豉翘）+117.6亿类现金零负债：儿童感冒发烧绝不受白领失业或通缩影响，叠加百亿净现金几乎零通缩杠杆风险。 [v4.2.0移出转观察] 实盘9M-26营收仍-7.5%且受人群5医保集采控费约束，下修CAGR(9%→5%)后移出旗舰组合转观察池。"
+        },
+        {
           "uid": "CN_002315_F",
           "name": "焦点科技",
           "ticker": "002315.SZ",
@@ -11201,7 +14189,7 @@
             "ai_disintermediation"
           ],
           "ai_shock_grade": "C",
-          "ai_shock_note": "短期靠“AI麦可”提ARPU表现亮眼，但中长期若海外采购商普遍使用开源AI智能体绕开B2B黄页直接对接中国工厂，信息撮合平台面临去中介化隐患。"
+          "ai_shock_note": "短期靠“AI麦可”提ARPU表现亮眼，但中长期若海外采购商普遍使用开源AI智能体绕开B2B黄页直接对接中国工厂，信息撮合平台面临去中介化隐患。 [v4.2.0硬门禁] 真实v4.2.0引擎中以AIMAC_02=3.0触发5.0质量分硬封顶（海外AI采购代理绕开B2B黄页直连工厂），维持坚决淘汰。"
         },
         {
           "uid": "HK_03690_F",
