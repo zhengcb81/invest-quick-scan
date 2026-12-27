@@ -129,10 +129,12 @@ class RoutingFixture(unittest.TestCase):
 
     @staticmethod
     def selected(decision):
-        # R3/2.7：dupont/porter（default_diagnostic）与 market_expectations/moat_archetypes（common_extension）
+        # R3/2.7：dupont/porter（default_diagnostic）与 common_extension（market_expectations/moat_archetypes/ai_societal_shock_radar）
         # 均由政策恒选，不属于"证据驱动选择"，由专门测试断言。
         return {d["module_id"] for d in decision["module_decisions"]
-                if d["decision"] == "selected"} - {"dupont", "porter", "market_expectations", "moat_archetypes"}
+                if d["decision"] == "selected"} - {
+            "dupont", "porter", "market_expectations", "moat_archetypes", "ai_societal_shock_radar",
+        }
 
     @staticmethod
     def item(decision, mid):
@@ -162,7 +164,7 @@ class RoutingTests(RoutingFixture):
         _, modules, _, _ = registry.load_package(self.package_id, root=self.root)
         self.assertEqual((self.policy["schema_version"], self.policy["router_version"],
                           self.policy["request_protocol"]),
-                         ("1.3.0", "2.16.0", "stockqa-route-confidence-3"))
+                         ("1.3.0", "2.17.0", "stockqa-route-confidence-3"))
         routing.validate_policy(self.policy, modules)
         archived22 = copy.deepcopy(self.policy)
         archived22.update(schema_version="1.2.0", router_version="2.2.0",
@@ -220,7 +222,7 @@ class RoutingTests(RoutingFixture):
 
     def test_automatic_common_extension_is_selected_by_policy_and_included_in_full_mode(self):
         decision = self.route()
-        for mid in ("market_expectations", "moat_archetypes"):
+        for mid in ("market_expectations", "moat_archetypes", "ai_societal_shock_radar"):
             item = self.item(decision, mid)
             self.assertEqual(item["decision"], "selected")
             self.assertEqual(item["basis"], "policy")
@@ -234,7 +236,10 @@ class RoutingTests(RoutingFixture):
         full_chosen, _, _ = selection.select_questions_for_route(
             profile, "full", modules, decision["dispatch_plan"]["eligible_module_ids"],
             decision["dispatch_plan"]["mandatory_question_ids"])
-        self.assertFalse(any(q["module_id"] in {"market_expectations", "moat_archetypes"} for q in quick_chosen))
+        self.assertFalse(any(
+            q["module_id"] in {"market_expectations", "moat_archetypes", "ai_societal_shock_radar"}
+            for q in quick_chosen
+        ))
         self.assertEqual(
             [q["id"] for q in full_chosen if q["module_id"] == "market_expectations"],
             ["EXP_01", "EXP_02", "EXP_03", "EXP_04"],
@@ -242,6 +247,10 @@ class RoutingTests(RoutingFixture):
         self.assertEqual(
             [q["id"] for q in full_chosen if q["module_id"] == "moat_archetypes"],
             ["ARCH_01", "ARCH_02", "ARCH_03", "ARCH_04", "ARCH_05", "ARCH_06", "ARCH_07"],
+        )
+        self.assertEqual(
+            [q["id"] for q in full_chosen if q["module_id"] == "ai_societal_shock_radar"],
+            ["AISHOCK_01", "AISHOCK_02", "AISHOCK_03", "AISHOCK_04"],
         )
         self.assertTrue(
             all(

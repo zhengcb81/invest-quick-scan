@@ -331,8 +331,9 @@ def test_v400_plug_and_play_new_framework_lens_requires_zero_python_edits(tmp_pa
     )
 
     # ONE command, ZERO Python edits!
+    prev_ver = json.loads((tmp_path / "questions" / "catalog.json").read_text(encoding="utf-8-sig"))["version"]
     synced = sync_pub.sync_bank_registries(tmp_path, bump="minor")
-    assert synced["catalog_version"] == "4.1.0"
+    assert synced["catalog_version"] == sync_pub._bump_semver(prev_ver, "minor")
     assert synced["module_count"] >= 81
     published = sync_pub.publish_all(tmp_path)
     assert published["modules"] == synced["module_count"]

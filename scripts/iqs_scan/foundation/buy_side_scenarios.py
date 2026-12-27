@@ -74,6 +74,9 @@ class CandidateScenarioInput:
     downside_scenarios: tuple[DownsideScenario, ...]
     upside_catalysts: tuple[UpsideCatalyst, ...]
     notes: str = ""
+    secondary_factors: tuple[str, ...] = ()
+    ai_shock_grade: str = "B"  # A(免疫/受益) | B(温和可控) | C(显性暴露) | D(高危震中)
+    ai_shock_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -94,6 +97,7 @@ class SleeveConfig:
     min_position_weight: float = 0.05
     max_positions: int = 10
     kelly_fraction: float = 0.25
+    max_secondary_factor_caps: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -134,6 +138,9 @@ class EvaluatedCandidate:
     downside_scenarios: tuple[DownsideScenario, ...] = field(default_factory=tuple)
     upside_catalysts: tuple[UpsideCatalyst, ...] = field(default_factory=tuple)
     notes: str = ""
+    secondary_factors: tuple[str, ...] = ()
+    ai_shock_grade: str = "B"
+    ai_shock_note: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -159,6 +166,8 @@ class PortfolioPosition:
     sortino_ratio: float
     kelly_raw_pct: float
     binding_constraint: str
+    secondary_factors: tuple[str, ...] = ()
+    ai_shock_grade: str = "B"
 
 
 @dataclass(frozen=True)
@@ -351,6 +360,9 @@ def evaluate_candidate(
         downside_scenarios=item.downside_scenarios,
         upside_catalysts=item.upside_catalysts,
         notes=item.notes,
+        secondary_factors=item.secondary_factors,
+        ai_shock_grade=item.ai_shock_grade,
+        ai_shock_note=item.ai_shock_note,
     )
 
 
@@ -358,7 +370,7 @@ def _solve_constrained_weights(
     selected: Sequence[EvaluatedCandidate],
     config: SleeveConfig,
 ) -> tuple[dict[str, float], dict[str, str]]:
-    """Allocate fractional-Kelly weights under single-name, tail-risk, and cluster caps."""
+    """Allocate fractional-Kelly weights under single-name, tail-risk, cluster, and macro-factor caps."""
     if not selected:
         return {}, {}
 
@@ -384,8 +396,15 @@ def _solve_constrained_weights(
     for c in selected:
         by_cluster.setdefault(c.cluster, []).append(c.uid)
 
-    for _ in range(30):
-        # 1. Enforce cluster caps.
+    sec_cap_map: dict[str, float] = dict(config.max_secondary_factor_caps)
+    by_sec_factor: dict[str, list[str]] = {}
+    for c in selected:
+        for sf in c.secondary_factors:
+            if sf in sec_cap_map:
+                by_sec_factor.setdefault(sf, []).append(c.uid)
+
+    for _ in range(40):
+        # 1. Enforce primary industry cluster caps.
         for uids in by_cluster.values():
             csum = sum(weights[u] for u in uids)
             if csum > config.max_cluster_weight + 1e-9:
@@ -393,12 +412,21 @@ def _solve_constrained_weights(
                 for u in uids:
                     weights[u] *= scale
 
-        # 2. Enforce individual caps.
+        # 2. Enforce secondary cross-cluster macro-factor caps (e.g. AI employment / middle-class deflation).
+        for sf, uids in by_sec_factor.items():
+            cap_val = sec_cap_map[sf]
+            fsum = sum(weights[u] for u in uids)
+            if fsum > cap_val + 1e-9:
+                scale = cap_val / fsum
+                for u in uids:
+                    weights[u] *= scale
+
+        # 3. Enforce individual caps.
         for u in list(weights):
             if weights[u] > caps[u]:
                 weights[u] = caps[u]
 
-        # 3. Redistribute remaining target budget to unconstrained stocks up to their caps.
+        # 4. Redistribute remaining target budget to unconstrained stocks up to their caps.
         current_total = sum(weights.values())
         deficit = target_invested - current_total
         if deficit <= 1e-6:
@@ -410,7 +438,12 @@ def _solve_constrained_weights(
             stock_room = max(0.0, min(caps[u], raw[u]) - weights[u])
             cluster_used = sum(weights[x] for x in by_cluster[c.cluster])
             cluster_room = max(0.0, config.max_cluster_weight - cluster_used)
-            room = min(stock_room, cluster_room)
+            sec_room = 1.0
+            for sf in c.secondary_factors:
+                if sf in sec_cap_map:
+                    sf_used = sum(weights[x] for x in by_sec_factor[sf])
+                    sec_room = min(sec_room, max(0.0, sec_cap_map[sf] - sf_used))
+            room = min(stock_room, cluster_room, sec_room)
             if room > 1e-6:
                 eligible_headroom[u] = room
 
@@ -435,10 +468,20 @@ def _solve_constrained_weights(
         u = c.uid
         w = weights[u]
         cluster_sum = sum(weights[x] for x in by_cluster[c.cluster])
+        binding_sf = next(
+            (
+                (sf, sec_cap_map[sf])
+                for sf in c.secondary_factors
+                if sf in sec_cap_map and sum(weights[x] for x in by_sec_factor[sf]) >= sec_cap_map[sf] - 1e-3
+            ),
+            None,
+        )
         if c.kill_switch_risk and w >= config.tail_risk_single_cap - 1e-3:
             reasons[u] = f"尾险单票硬顶({config.tail_risk_single_cap * 100:.0f}%)"
         elif w >= config.max_single_weight - 1e-3:
             reasons[u] = f"单票上限({config.max_single_weight * 100:.0f}%)"
+        elif binding_sf is not None:
+            reasons[u] = f"跨簇AI因子上限({binding_sf[0]}≤{binding_sf[1] * 100:.0f}%)"
         elif cluster_sum >= config.max_cluster_weight - 1e-3:
             reasons[u] = f"同簇相关上限({c.cluster}≤{config.max_cluster_weight * 100:.0f}%)"
         elif w >= raw[u] - 1e-3:
@@ -537,6 +580,8 @@ def construct_model_portfolio(
                 sortino_ratio=c.sortino_ratio,
                 kelly_raw_pct=round(c.kelly_raw_weight * 100.0, 1),
                 binding_constraint=reasons.get(c.uid, ""),
+                secondary_factors=c.secondary_factors,
+                ai_shock_grade=c.ai_shock_grade,
             )
         )
 
@@ -565,12 +610,13 @@ def construct_model_portfolio(
         sum((p.amount_rmb / capital_rmb) * p.expected_downside_pct for p in positions),
         2,
     )
-    # Conservative intra-cluster correlation (0.65) + cross-cluster correlation (0.25) proxy.
+    # Conservative intra-cluster (0.65), shared-secondary-macro-factor (0.55), and cross-cluster (0.25) proxy.
     by_uid_eval = {c.uid: c for c in selected}
     port_var = 0.0
     for p1 in positions:
         w1 = p1.amount_rmb / capital_rmb
         v1 = p1.downside_vol_pct / 100.0
+        sf1 = set(p1.secondary_factors)
         for p2 in positions:
             w2 = p2.amount_rmb / capital_rmb
             v2 = p2.downside_vol_pct / 100.0
@@ -578,6 +624,8 @@ def construct_model_portfolio(
                 rho = 1.0
             elif p1.cluster == p2.cluster:
                 rho = 0.65
+            elif sf1 and sf1.intersection(p2.secondary_factors):
+                rho = 0.55
             else:
                 rho = 0.25
             port_var += w1 * w2 * rho * v1 * v2
@@ -600,7 +648,14 @@ def construct_model_portfolio(
         dd = 0.0
         cluster_hits: dict[str, float] = {}
         for p in positions:
-            hit = shock_map.get(p.cluster, shock_map.get("*", 0.0))
+            if p.uid in shock_map:
+                hit = shock_map[p.uid]
+            else:
+                sf_hits = [shock_map[sf] for sf in p.secondary_factors if sf in shock_map]
+                if sf_hits:
+                    hit = max(sf_hits)
+                else:
+                    hit = shock_map.get(p.cluster, shock_map.get("*", 0.0))
             contrib = (p.amount_rmb / capital_rmb) * hit
             dd += contrib
             if hit > 0.0:

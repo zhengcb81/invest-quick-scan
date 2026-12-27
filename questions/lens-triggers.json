@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "声明式条件透镜触发规则（L3 观测触发 + 行业子类型触发 + 周期/阶段模块触发 + 风险叠加触发）。无关公司零额外题数，命中信号自动按需深挖。",
   "observation_triggers": [
     {
@@ -97,6 +97,38 @@
       "threshold": 8.0,
       "reason": "资本配置与股东回报纪律构念突出（≥8分），自动触发可持续高股息回购深挖",
       "lens_id": "shareholder_yield_asset_deep"
+    },
+    {
+      "id": "aishock_01_white_collar_labor",
+      "question_id": "AISHOCK_01",
+      "op": "<=",
+      "threshold": 5.0,
+      "reason": "白领缩编与雇员基数敞口雷达亮灯（≤5分），自动触发AI社会冲击4题深挖",
+      "lens_id": "ai_societal_deflation_deep"
+    },
+    {
+      "id": "aishock_02_middle_class_deflation",
+      "question_id": "AISHOCK_02",
+      "op": "<=",
+      "threshold": 5.0,
+      "reason": "中产塌方与消费通缩/QE通胀剪刀差雷达亮灯（≤5分），自动触发AI社会冲击4题深挖",
+      "lens_id": "ai_societal_deflation_deep"
+    },
+    {
+      "id": "aishock_03_automation_endgame",
+      "question_id": "AISHOCK_03",
+      "op": "<=",
+      "threshold": 5.0,
+      "reason": "物理壁垒与阶段2具身自动化/供给平权雷达亮灯（≤5分），自动触发AI社会冲击4题深挖",
+      "lens_id": "ai_societal_deflation_deep"
+    },
+    {
+      "id": "aishock_04_policy_rigid_labor",
+      "question_id": "AISHOCK_04",
+      "op": "<=",
+      "threshold": 5.0,
+      "reason": "中美政策干预（限裁员/国企稳就业/AI税）与通缩杠杆雷达亮灯（≤5分），自动触发AI社会冲击4题深挖",
+      "lens_id": "ai_societal_deflation_deep"
     }
   ],
   "subtype_lenses": {

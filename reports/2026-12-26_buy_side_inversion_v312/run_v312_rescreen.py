@@ -20,6 +20,15 @@ if str(REPO_ROOT / "scripts") not in sys.path:
 if str(REPORT_DIR) not in sys.path:
     sys.path.insert(0, str(REPORT_DIR))
 
+from ai_societal_overlay import (  # noqa: E402
+    AI_GRADE_META,
+    FACTOR_LABELS,
+    apply_ai_societal_overlay,
+)
+from bench_briefs import (  # noqa: E402
+    get_bench_brief,
+    get_reject_one_liner,
+)
 from data_scenarios_t1_t2 import (  # noqa: E402
     AIDD_CANDIDATES,
     AIDD_CONFIG,
@@ -36,10 +45,11 @@ from data_scenarios_t3_t4 import (  # noqa: E402
     FLAGSHIP_CONFIG,
     FLAGSHIP_STRESS_SHOCKS,
 )
-from bench_briefs import (  # noqa: E402
-    get_bench_brief,
-    get_reject_one_liner,
+from portfolio_briefs import (  # noqa: E402
+    get_holding_brief,
+    get_notable_omissions,
 )
+
 from iqs_scan.foundation.buy_side_scenarios import (  # noqa: E402
     CandidateScenarioInput,
     EvaluatedCandidate,
@@ -48,10 +58,6 @@ from iqs_scan.foundation.buy_side_scenarios import (  # noqa: E402
     SleeveConfig,
     construct_model_portfolio,
     evaluate_candidate,
-)
-from portfolio_briefs import (  # noqa: E402
-    get_holding_brief,
-    get_notable_omissions,
 )
 
 CAPITAL_RMB = 1_000_000
@@ -138,6 +144,9 @@ def evaluate_track(
     candidates: tuple[CandidateScenarioInput, ...],
     stress_shocks: tuple[tuple[str, str, dict[str, float]], ...],
 ) -> dict[str, Any]:
+    config, candidates, stress_shocks = apply_ai_societal_overlay(
+        track_id, config, candidates, stress_shocks
+    )
     evaluated = [evaluate_candidate(c, config) for c in candidates]
     portfolio = construct_model_portfolio(
         evaluated,
@@ -248,8 +257,9 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
     lines.append("")
     for rank, p in enumerate(port.positions, 1):
         e = ev_by_uid[p.uid]
-        brief = get_holding_brief(p.uid)
+        brief = _get_ic_brief(p.uid)
         assert brief, f"Missing holding brief for {p.uid}"
+        g_lbl, _, g_icon = _ai_grade_label(e.ai_shock_grade)
         top_downs = sorted(
             e.downside_scenarios,
             key=lambda s: s.probability * s.price_impact_pct,
@@ -264,9 +274,10 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
         kill_note = " | **⚡ Kill-Switch 尾险硬限仓 ≤8%**" if e.ic_decision == "tail_capped_buy" else ""
         lines.append(
             f"#### {rank}. {e.name} (`{e.ticker}`) — **{p.weight_pct:.1f}% ({fmt_rmb(p.amount_rmb)})** | "
-            f"`{brief['role_tag']}` | PE `{fmt_pe(e.current_pe)}`{kill_note}"
+            f"`{brief['role_tag']}` | PE `{fmt_pe(e.current_pe)}` | {g_icon} `{g_lbl}`{kill_note}"
         )
         lines.append(f"- **公司画像**：{esc_md_dollar(brief['one_liner'])}")
+        lines.append(f"- **🤖 AI社会冲击与中美政策干预（{g_lbl}）**：{esc_md_dollar(e.ai_shock_note)}")
         lines.append(f"- **核心亮点**：{esc_md_dollar(brief['moat_highlight'])}")
         lines.append(
             f"- **股息/回报与持续性**：税后 `{e.after_tax_yield_pct:.2f}%` → 压力折后 $Y_{{\\text{{eff}}}}={e.effective_yield_pct:.2f}\\%$。"
@@ -305,8 +316,9 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
         )
         lines.append("")
         for b_idx, e in enumerate(bench_list, 1):
-            brief = get_bench_brief(e.uid)
+            brief = _get_ic_brief(e.uid)
             assert brief, f"Missing bench brief for {e.uid}"
+            g_lbl, _, g_icon = _ai_grade_label(e.ai_shock_grade)
             top_downs = sorted(
                 e.downside_scenarios,
                 key=lambda s: s.probability * s.price_impact_pct,
@@ -325,10 +337,12 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
             )
             lines.append(
                 f"#### 备选 {b_idx}. {e.name} (`{e.ticker}`) — **{status_tag}** | "
-                f"`{brief['role_tag']}` | PE `{fmt_pe(e.current_pe)}`"
+                f"`{brief['role_tag']}` | PE `{fmt_pe(e.current_pe)}` | {g_icon} `{g_lbl}`"
             )
             lines.append(f"- **公司画像**：{esc_md_dollar(brief['one_liner'])}")
-            lines.append(f"- **🔄 暂未进组合 & 换入/买点条件**：{esc_md_dollar(brief['entry_trigger'])}")
+            lines.append(f"- **🤖 AI社会冲击与中美政策干预（{g_lbl}）**：{esc_md_dollar(e.ai_shock_note)}")
+            entry_t = brief.get("entry_trigger") or "；".join(e.ic_reasons)
+            lines.append(f"- **🔄 暂未进组合 & 换入/买点条件**：{esc_md_dollar(entry_t)}")
             lines.append(f"- **核心亮点**：{esc_md_dollar(brief['moat_highlight'])}")
             lines.append(
                 f"- **股息/回报与持续性**：税后 `{e.after_tax_yield_pct:.2f}%` → 压力折后 $Y_{{\\text{{eff}}}}={e.effective_yield_pct:.2f}\\%$。"
@@ -424,9 +438,9 @@ def build_markdown_report(tracks: list[dict[str, Any]]) -> str:
     weilong = t1_by_uid.get("HK_09985")
 
     lines: list[str] = [
-        "# IQS v3.12.0 买方二阶段深度复筛与 ¥100万量化模型组合报告",
+        "# IQS v4.1.0 买方深度复筛、AI 社会冲击压力测试与 ¥100万量化模型组合报告",
         "",
-        "> **生成日期**：2026-12-26 | **题库版本**：`IQS v3.12.0 / router v2.15.0`（76模块 / 324题，新增 Stage-2 人工激活透镜 `buy_side_inversion_catalyst_deep` `BSIC_01..05`，一阶段快筛零增量）| **量化引擎**：`scripts/iqs_scan/foundation/buy_side_scenarios.py`",
+        "> **生成日期**：2026-12-27 | **题库版本**：`IQS v4.1.0 / router v2.17.0`（82模块 / 344题，新增全市场雷达 `ai_societal_shock_radar` `AISHOCK_01..04` + 自动深挖透镜 `ai_societal_deflation_deep` `AISOC_01..04`，显式区分美式 QE/UBI 通胀与中式限裁员/国企稳就业/通缩分化）| **量化引擎**：`scripts/iqs_scan/foundation/buy_side_scenarios.py`",
         "",
         "## 一、买方深度复盘：为什么一阶段名单偏大，以及 v3.12.0 的五项结构性升级",
         "",
@@ -556,14 +570,30 @@ def _esc(val: str) -> str:
     return html.escape(val, quote=True)
 
 
+def _get_ic_brief(uid: str) -> dict[str, str]:
+    """Return full IC brief regardless of whether stock rotated between portfolio and bench."""
+    return get_holding_brief(uid) or get_bench_brief(uid)
+
+
 def _get_any_one_liner(uid: str) -> str:
-    hb = get_holding_brief(uid)
-    if hb:
-        return hb["one_liner"]
-    bb = get_bench_brief(uid)
-    if bb:
-        return bb["one_liner"]
+    b = _get_ic_brief(uid)
+    if b:
+        return b["one_liner"]
     return get_reject_one_liner(uid)
+
+
+def _ai_grade_label(grade: str) -> tuple[str, str, str]:
+    return AI_GRADE_META.get(grade, ("B · 温和可控", "ai-b", "⚖️"))
+
+
+def _factor_chips_html(factors: tuple[str, ...]) -> str:
+    if not factors:
+        return "<span class='ai-fchip safe'>无显著AI社会共振因子</span>"
+    chips: list[str] = []
+    for f in factors:
+        cls = "hedge" if f == "us_qe_inflation_hedge" else "warn"
+        chips.append(f"<span class='ai-fchip {cls}'>{_esc(FACTOR_LABELS.get(f, f))}</span>")
+    return "".join(chips)
 
 
 def _render_ic_card_html(
@@ -702,6 +732,17 @@ def _render_ic_card_html(
         if e.ic_decision == "tail_capped_buy"
         else ""
     )
+    ai_lbl, ai_css, ai_icon = _ai_grade_label(e.ai_shock_grade)
+    ai_pill_html = f"<span class='ai-pill {ai_css}'>{ai_icon} {_esc(ai_lbl)}</span>"
+    ai_strip_html = (
+        f"<div class='ai-shock-box {ai_css}'>"
+        f"<div class='ai-shock-top'>"
+        f"<span class='ai-shock-tag'>🤖 AI社会冲击与中美政策干预（{_esc(ai_lbl)}）</span>"
+        f"<span class='ai-fchips'>{_factor_chips_html(e.secondary_factors)}</span>"
+        f"</div>"
+        f"<div class='ai-shock-text'>{_esc(e.ai_shock_note)}</div>"
+        f"</div>"
+    )
 
     if pos is not None:
         right_box_html = (
@@ -733,17 +774,18 @@ def _render_ic_card_html(
             f"<div class='ic-pe-line'>PE <b>{fmt_pe(e.current_pe)}</b> · 1/4凯利 <b>{e.kelly_raw_weight*100:.1f}%</b></div>"
             f"</div>"
         )
+        entry_text = brief.get("entry_trigger") or "；".join(e.ic_reasons)
         trigger_strip_html = (
             f"<div class='entry-trigger-box {'qualified' if bench_group == 'qualified' else 'watch'}'>"
             f"<span class='et-tag'>🔄 暂未进组合 &amp; 换入/买点条件</span>"
-            f"{_esc(brief['entry_trigger'])}"
+            f"{_esc(entry_text)}"
             f"</div>"
         )
         footer_left_html = (
             f"<span>📋 量化体检结论：<b>{_esc('；'.join(e.ic_reasons))}</b></span>"
         )
         search_blob = _esc(
-            f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']}".lower()
+            f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']} {e.ai_shock_grade} {e.ai_shock_note}".lower()
         )
         card_extra_attrs = f" data-bench-card='1' data-bench-group='{bench_group}' data-text='{search_blob}'"
         moat_label = "核心亮点："
@@ -757,6 +799,7 @@ def _render_ic_card_html(
                         <h4 class="ic-name">{_esc(e.name)}</h4>
                         <span class="ic-meta">{_esc(e.ticker)} · {_esc(e.market)} · {_esc(clabel(e.cluster))}</span>
                         <span class="role-pill">{_esc(brief['role_tag'])}</span>
+                        {ai_pill_html}
                         {kill_banner}
                       </div>
                       <div class="ic-oneliner"><span class="ol-tag">公司是谁</span>{_esc(brief['one_liner'])}</div>
@@ -770,6 +813,8 @@ def _render_ic_card_html(
                     {yield_box_html}
                     {payoff_box_html}
                   </div>
+
+                  {ai_strip_html}
 
                   <div class="ic-grid">
                     <div class="ic-col col-moat">
@@ -852,9 +897,10 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
             rank = p_idx + 1
             color = palette[p_idx % len(palette)]
             e = ev_by_uid[pos.uid]
-            brief = get_holding_brief(pos.uid)
+            brief = _get_ic_brief(pos.uid)
             assert brief, f"Missing holding brief for {pos.uid}"
             card_id = f"card-{tid}-{pos.uid}"
+            _, ai_css, ai_icon = _ai_grade_label(e.ai_shock_grade)
 
             bar_segs.append(
                 f'<button type="button" class="alloc-seg" style="width:{pos.weight_pct}%;background:{color}" '
@@ -879,6 +925,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 f"<td><span class='rank-dot' style='background:{color}'>{rank}</span></td>"
                 f"<td><strong>{_esc(pos.name)}</strong>{kill_mini}"
                 f"<div class='sub'>{_esc(pos.ticker)} · {_esc(brief['role_tag'])}</div></td>"
+                f"<td><span class='ai-badge {ai_css}'>{ai_icon} {e.ai_shock_grade}级</span></td>"
                 f"<td class='num'><strong>{pos.weight_pct:.1f}%</strong><div class='sub'>{fmt_rmb(pos.amount_rmb)}</div></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{yield_cell}</td>"
@@ -914,7 +961,8 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
             )
             port_rows.append(
                 f"<tr class='cash-row'>"
-                f"<td>-</td><td><strong>现金储备（货币/短债）</strong><div class='sub'>风险预算与同簇/限仓约束后自然留存，不强行凑满仓</div></td>"
+                f"<td>-</td><td><strong>现金储备（货币/短债）</strong><div class='sub'>风险预算与同簇/跨簇AI因子约束后自然留存，不强行凑满仓</div></td>"
+                f"<td><span class='ai-badge ai-a'>🛡️ 现金</span></td>"
                 f"<td class='num'><strong>{port.cash_pct:.1f}%</strong><div class='sub'>{fmt_rmb(port.cash_reserve_rmb)}</div></td>"
                 f"<td class='num'>-</td>"
                 f"<td class='num'>{cfg.risk_free_ann_pct:.2f}%</td>"
@@ -931,9 +979,10 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
         qual_counter = 0
         watch_counter = 0
         for e in bench_list:
-            brief = get_bench_brief(e.uid)
+            brief = _get_ic_brief(e.uid)
             assert brief, f"Missing bench brief for {e.uid}"
             card_id = f"bcard-{tid}-{e.uid}"
+            _, ai_css, ai_icon = _ai_grade_label(e.ai_shock_grade)
             is_qual = e.ic_decision in ("core_buy", "tail_capped_buy")
             if is_qual:
                 qual_counter += 1
@@ -959,13 +1008,14 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 else f"<span class='muted-val'>{e.after_tax_yield_pct:.1f}%</span><div class='sub'>成长型</div>"
             )
             search_blob = _esc(
-                f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']}".lower()
+                f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']} {e.ai_shock_grade} {e.ai_shock_note}".lower()
             )
             bench_rows.append(
                 f"<tr class='quick-row bench-row' data-bench-group='{group_key}' data-text='{search_blob}' onclick=\"jumpToCard('{card_id}')\">"
                 f"<td><span class='rank-pill' style='background:{accent}'>{rank_lbl}</span></td>"
                 f"<td>{st_badge}</td>"
                 f"<td><strong>{_esc(e.name)}</strong><div class='sub'>{_esc(e.ticker)} · {_esc(brief['role_tag'])}</div></td>"
+                f"<td><span class='ai-badge {ai_css}'>{ai_icon} {e.ai_shock_grade}级</span></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{yield_cell}</td>"
                 f"<td class='num {'pos' if e.expected_return_ann_pct >= cfg.min_er_ann_pct else ''}'><strong>{e.expected_return_ann_pct:.1f}%</strong></td>"
@@ -1069,9 +1119,9 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 for u in e.upside_catalysts
             )
             cand_rows.append(
-                f"<tr class='cand-row' data-decision='{e.ic_decision}' data-text='{_esc((e.name + ' ' + e.ticker + ' ' + clabel(e.cluster) + ' ' + one_liner).lower())}'>"
+                f"<tr class='cand-row' data-decision='{e.ic_decision}' data-text='{_esc((e.name + ' ' + e.ticker + ' ' + clabel(e.cluster) + ' ' + one_liner + ' ' + e.ai_shock_grade + ' ' + e.ai_shock_note).lower())}'>"
                 f"<td><span class='badge {dec_css}'>{star}{dec_cn}</span>{jump_chip}</td>"
-                f"<td><strong>{_esc(e.name)}</strong><div class='sub'>{_esc(e.ticker)} · {_esc(clabel(e.cluster))}</div></td>"
+                f"<td><strong>{_esc(e.name)}</strong> <span class='ai-badge {_ai_grade_label(e.ai_shock_grade)[1]}'>{_ai_grade_label(e.ai_shock_grade)[2]}{e.ai_shock_grade}</span><div class='sub'>{_esc(e.ticker)} · {_esc(clabel(e.cluster))}</div></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{e.after_tax_yield_pct:.2f}%</td>"
                 f"<td class='num'><strong>{e.effective_yield_pct:.2f}%</strong></td>"
@@ -1085,6 +1135,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 f"<td><details><summary>{_esc(e.top_downside_summary)} | {_esc(e.top_catalyst_summary)}</summary>"
                 f"<div class='detail-box'>"
                 f"<div class='reason-line'><b>公司画像：</b>{_esc(one_liner)}</div>"
+                f"<div class='reason-line'><b>🤖 AI社会冲击（{_esc(_ai_grade_label(e.ai_shock_grade)[0])}）：</b>{_esc(e.ai_shock_note)}</div>"
                 f"<div class='reason-line'><b>裁决依据：</b>{_esc('；'.join(e.ic_reasons))}</div>"
                 f"<div class='reason-line'><b>实证备注：</b>{_esc(e.notes)}</div>"
                 f"<div class='detail-grid'>"
@@ -1153,7 +1204,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                     <table class="quick-table">
                       <thead>
                         <tr>
-                          <th>#</th><th>公司 &amp; 组合角色</th><th class="num">仓位 / 金额</th><th class="num">PE</th>
+                          <th>#</th><th>公司 &amp; 组合角色</th><th>AI防弹</th><th class="num">仓位 / 金额</th><th class="num">PE</th>
                           <th class="num">税后回报 → 折后</th><th class="num">年化 E[R]</th>
                           <th class="num">期望下行</th><th class="num">赔率</th><th>直达理由</th>
                         </tr>
@@ -1212,7 +1263,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                     <table class="quick-table" id="bench-table-{tid}">
                       <thead>
                         <tr>
-                          <th>顺位</th><th>备选级别</th><th>公司 &amp; 备选角色</th><th class="num">PE</th>
+                          <th>顺位</th><th>备选级别</th><th>公司 &amp; 备选角色</th><th>AI防弹</th><th class="num">PE</th>
                           <th class="num">税后回报 → 折后</th><th class="num">年化 E[R]</th>
                           <th class="num">期望下行</th><th class="num">赔率</th><th>直达卡片</th>
                         </tr>
@@ -1290,7 +1341,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>IQS v3.12.0 买方投委会持仓 &amp; 备选决策书（¥100万模型组合看板）</title>
+<title>IQS v4.1.0 买方投委会持仓 &amp; 备选决策书（含 AI 社会冲击与中美政策干预压力测试）</title>
 <style>
   :root {{
     --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
@@ -1418,6 +1469,26 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
   .entry-trigger-box.watch {{ background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; }}
   .et-tag {{ display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; margin-right: 7px; background: rgba(15,23,42,0.08); }}
 
+  /* AI Societal Shock Rating & US/China Policy Strip */
+  .ai-pill, .ai-badge {{ display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }}
+  .ai-a {{ background: #dcfce7; color: #166534; border: 1px solid #86efac; }}
+  .ai-b {{ background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }}
+  .ai-c {{ background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }}
+  .ai-d {{ background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }}
+  .ai-shock-box {{ margin-bottom: 12px; padding: 9px 12px; border-radius: 9px; border: 1px solid #cbd5e1; }}
+  .ai-shock-box.ai-a {{ background: #f0fdf4; border-color: #86efac; }}
+  .ai-shock-box.ai-b {{ background: #f0f9ff; border-color: #bae6fd; }}
+  .ai-shock-box.ai-c {{ background: #fffbeb; border-color: #fcd34d; }}
+  .ai-shock-box.ai-d {{ background: #fef2f2; border-color: #fca5a5; }}
+  .ai-shock-top {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }}
+  .ai-shock-tag {{ font-size: 11.5px; font-weight: 700; color: #0f172a; }}
+  .ai-fchips {{ display: flex; flex-wrap: wrap; gap: 5px; }}
+  .ai-fchip {{ font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 5px; }}
+  .ai-fchip.safe {{ background: #dcfce7; color: #166534; }}
+  .ai-fchip.hedge {{ background: #dbeafe; color: #1e40af; }}
+  .ai-fchip.warn {{ background: #ffedd5; color: #9a3412; }}
+  .ai-shock-text {{ font-size: 12.2px; color: #1e293b; line-height: 1.5; }}
+
   /* Visual Metrics Row inside IC Card */
   .ic-metrics-row {{ display: grid; grid-template-columns: 1fr 1.55fr; gap: 12px; margin-bottom: 13px; }}
   .metric-panel {{ border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 13px; background: #fcfcfd; }}
@@ -1517,8 +1588,8 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
 </head>
 <body>
 <header>
-  <h1>IQS v3.12.0 买方投委会持仓 &amp; 备选决策书（¥100万模型组合看板）</h1>
-  <p>全覆盖 {total_holdings} 只实盘持仓 + {total_bench} 只备选/观察股（共 {total_holdings + total_bench} 张一页纸投委会决策卡），直答「公司是谁 · 亮点与回报持续性 · 上升催化 · 下行风险与盯盘红线 · 备选换入买点」；全量 {total_all} 家均配白话公司画像，按实盘 / 备选 / 淘汰三视图清晰隔离。</p>
+  <h1>IQS v4.1.0 买方投委会持仓 &amp; 备选决策书（含 AI 社会冲击 &amp; 中美政策干预测试）</h1>
+  <p>升级至 IQS v4.1.0 / router v2.17.0（82模块/344题）：全量 {total_all} 家股票纳入「AI大规模失业 + 美式QE/UBI通胀 vs 中式限裁员/国企稳就业/偏通缩」量化压力测试与跨簇因子上限，覆盖 {total_holdings} 只实盘持仓 + {total_bench} 只备选/观察股（共 {total_holdings + total_bench} 张一页纸决策卡）。</p>
 </header>
 <div class="container">
   <div class="tabs">{''.join(tabs_html)}</div>
@@ -1645,7 +1716,7 @@ def main() -> None:
 
     # Write JSON
     json_payload = {
-        "schema_version": "iqs_buy_side_v3.12.0",
+        "schema_version": "iqs_buy_side_v4.1.0",
         "capital_rmb": CAPITAL_RMB,
         "total_candidates_evaluated": sum(t["counts"]["total"] for t in tracks),
         "tracks": [

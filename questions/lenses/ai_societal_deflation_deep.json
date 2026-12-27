@@ -1,0 +1,156 @@
+{
+  "version": "1.0.0",
+  "module_id": "ai_societal_deflation_deep",
+  "kind": "lenses",
+  "name": "深挖·AI大规模失业、中美政策干预与通缩剪刀差压力测试",
+  "applies_when": "当公司在全市场雷达 ai_societal_shock_radar 中任一题（AISHOCK_01..04）得分≤5.0亮黄/红灯，或由研究者手动启用时自动触发；按分部营收穿透量化AI直接/二阶受损占比、区分欧美QE/UBI通胀vs中国限裁员通缩两类干预情景下的盈利与分红底线、检验限裁员/用工刚性成本剪刀差，并标定跨组合隐性宏观看跌因子。对免疫公司零额外题数。",
+  "activation": {
+    "mode": "manual",
+    "required_evidence": [
+      "ai_societal_shock_radar 任一题≤5.0自动触发，或研究者显式启用 AI 社会冲击深挖透镜"
+    ],
+    "exclude_when": [],
+    "minimum_confidence": "high"
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "introduced_in": "4.1.0",
+  "questions": [
+    {
+      "id": "AISOC_01",
+      "dimension": "business",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "按营收分部穿透核算：AI直接受损、中产通缩或医保财政挤出受损、免疫或自动化/QE受益各占多少，是否暗藏核心利润敞口？",
+      "evidence": [
+        "各主营分部营收及毛利占比（如白领vs蓝领、IT培训vs物理手艺、中产可选vs刚需）",
+        "核心利润是否高度集中于AI直接受损或中产降级敞口最大的单一分部",
+        "受损分部近4季增速是否已率先显现结构性失速证据"
+      ],
+      "anchors": {
+        "1": "超50%核心利润暴露于AI直接替代或中产/财政严重受损分部，且失速迹象已现",
+        "5": "受损分部占20%–45%，虽有免疫或刚需板块缓冲，但足以显著拖累整体盈利增速与估值",
+        "10": "经穿透核查受损分部<15%且有强免疫/自动化受益或出海QE红利分部充分对冲"
+      },
+      "metric_id": "score.aisoc_01",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOC_02",
+      "dimension": "financial",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "在白领缩编30%叠加欧美QE通胀或中国通缩压力下，盈利、自由现金流及分红回购的实际降幅多大，能否守住估值与分红底线？",
+      "evidence": [
+        "阶段1（白领缩编30%+美式QE/UBI通胀或中式偏通缩）下营收、净利与FCF情景测算",
+        "阶段2（全面就业通缩与自动化扩散）下的削息/减回购幅度与估值中枢下修空间",
+        "账面净现金占市值比、有息负债及可转化为buy_side_scenarios的概率×跌幅×削息参数"
+      ],
+      "anchors": {
+        "1": "阶段1即致盈利/FCF暴跌35%+、分红被迫大幅削减且杀估值超40%，安全垫严重不足",
+        "5": "阶段1盈利温和承压10%–25%尚可维持部分分红，但阶段2存在明显削息与估值下台阶风险",
+        "10": "净现金堡垒或刚性定价权足以在两阶段压力下守住核心FCF与分红底线，回撤可控"
+      },
+      "metric_id": "score.aisoc_02",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOC_03",
+      "dimension": "execution",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "若遇限裁员政策(尤其国企与大平台)或门店园区刚性成本，公司能否把AI效率兑现为利润，还是被迫养冗员遭轻资产对手收割？",
+      "evidence": [
+        "人均创收、员工总数刚性及国企/央企/大型平台受“稳就业/限裁员/强制社保”的现实约束",
+        "直营门店租金、自建产业园折旧与固定薪酬占营收比重",
+        "能否借AI自动化实质压降边际成本，对比轻资产AI原生对手的价格战耐力"
+      ],
+      "anchors": {
+        "1": "高度用工刚性且无法裁员减负，叠加高折旧门店/园区，被迫替社会养冗员被轻资产对手收割",
+        "5": "存在一定用工或固定成本粘性，AI效率部分被社保合规或价格战吃掉，利润率扩张受限",
+        "10": "极低人工密度或高柔性轻资产组织（或海外本土灵活产线），可把AI自动化直接转化为净利与份额"
+      },
+      "metric_id": "score.aisoc_03",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    },
+    {
+      "id": "AISOC_04",
+      "dimension": "resilience",
+      "priority": 2,
+      "aggregation": "diagnostic",
+      "question": "公司在就业招聘、中产可选、零售信贷、医保财政、限裁员冗员或阶段2无人化中属哪类因子，是否与组合内标的形成同源共振？",
+      "evidence": [
+        "归属主风险因子（china_labor_employment / middle_class_deflation / retail_credit_default / healthcare_fiscal_squeeze / rigid_labor_policy / phase2_automation）",
+        "与常见组合持仓的跨行业隐性相关性（如招聘+职教+可选消费+零售金融共振）",
+        "实盘建议动作：单票限仓/组合同因子硬上限或替换为AI免疫物理刚需/欧美QE抗通胀资产"
+      ],
+      "anchors": {
+        "1": "处于高Beta就业/通缩/限裁员核心共振因子且无对冲属性，必须严控单票与组合同因子上限",
+        "5": "存在明确单一社会风险因子暴露，须纳入组合跨簇因子上限管控并设定季度盯盘红线",
+        "10": "具备低相关乃至反向对冲属性（如欧美QE通胀受益、物理刚需或自动化卖铲子），可改善组合分散度"
+      },
+      "metric_id": "score.aisoc_04",
+      "construct_id": null,
+      "comparison_role": "diagnostic",
+      "rubric_version": "1.0.0",
+      "scope": "entity"
+    }
+  ],
+  "metadata": {
+    "ttl_hours": 2160,
+    "alert_label": "AI社会/就业与政策干预风险",
+    "alert_category": "paradigm_disruption",
+    "scoring_gate": {
+      "max_quality_cap": 5.0,
+      "gate_question_ids": [
+        "AISOC_01",
+        "AISOC_02",
+        "AISOC_03"
+      ],
+      "question_threshold": 3.0,
+      "reason": "AI引发就业崩盘、中产通缩或限裁员用工刚性造成核心商业模式与分红严重受损"
+    },
+    "scoring_context": "AI社会负外部性、就业通缩与中美分化政策干预深挖透镜（v4.1.0）：雷达任一题≤5分自动触发，穿透分部受损占比、区分欧美QE/UBI通胀vs中国限裁员/国企稳就业压力下的削利削息底线，并标定跨组合隐性同源风险因子。",
+    "triggers": {
+      "observations": [
+        {
+          "id": "aishock_01_white_collar_labor",
+          "question_id": "AISHOCK_01",
+          "op": "<=",
+          "threshold": 5.0,
+          "reason": "白领缩编与雇员基数敞口雷达亮灯（≤5分），自动触发AI社会冲击4题深挖"
+        },
+        {
+          "id": "aishock_02_middle_class_deflation",
+          "question_id": "AISHOCK_02",
+          "op": "<=",
+          "threshold": 5.0,
+          "reason": "中产塌方与消费通缩/QE通胀剪刀差雷达亮灯（≤5分），自动触发AI社会冲击4题深挖"
+        },
+        {
+          "id": "aishock_03_automation_endgame",
+          "question_id": "AISHOCK_03",
+          "op": "<=",
+          "threshold": 5.0,
+          "reason": "物理壁垒与阶段2具身自动化/供给平权雷达亮灯（≤5分），自动触发AI社会冲击4题深挖"
+        },
+        {
+          "id": "aishock_04_policy_rigid_labor",
+          "question_id": "AISHOCK_04",
+          "op": "<=",
+          "threshold": 5.0,
+          "reason": "中美政策干预（限裁员/国企稳就业/AI税）与通缩杠杆雷达亮灯（≤5分），自动触发AI社会冲击4题深挖"
+        }
+      ]
+    }
+  }
+}

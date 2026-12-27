@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3.0",
-  "router_version": "2.16.0",
+  "router_version": "2.17.0",
   "materiality": {
     "enter_share": 0.15,
     "retain_share": 0.1,
@@ -79,6 +79,28 @@
       "minimum_confidence": "high",
       "evidence_tags": [
         "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "ai_societal_deflation_deep",
+      "axis": "lens",
+      "predicate": "user_lens",
+      "minimum_confidence": "high",
+      "evidence_tags": [
+        "user_request"
+      ],
+      "excluded_tags": [],
+      "mandatory_question_ids": []
+    },
+    {
+      "module_id": "ai_societal_shock_radar",
+      "axis": "common_extension",
+      "predicate": "common_extension",
+      "minimum_confidence": "medium",
+      "evidence_tags": [
+        "ai_societal_shock_radar"
       ],
       "excluded_tags": [],
       "mandatory_question_ids": []

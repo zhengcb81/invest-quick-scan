@@ -275,6 +275,8 @@ _NON_SECTOR_MODULE_IDS = frozenset({
     "common",
     "market_expectations",
     "moat_archetypes",
+    "ai_societal_shock_radar",
+    "ai_societal_deflation_deep",
     "middleman_deep",
     "critical_part_deep",
     "razor_blade_deep",

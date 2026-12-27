@@ -1,5 +1,5 @@
 {
-  "version": "4.0.0",
+  "version": "4.1.0",
   "scope": "scored",
   "modules": [
     {
@@ -9,6 +9,14 @@
       "path": "questions/common.json",
       "question_count": 24,
       "applies_when": "所有上市经营实体；先问24个决策问题，类型模板只替换特定会计与业务口径。"
+    },
+    {
+      "id": "ai_societal_shock_radar",
+      "kind": "common_extensions",
+      "name": "AI社会负外部性、就业通缩与中美政策干预全覆盖雷达",
+      "path": "questions/common_extensions/ai_societal_shock_radar.json",
+      "question_count": 4,
+      "applies_when": "所有上市经营实体自动附加（common_extensions，不进入24核心质量构念分母），用于提前暴露非科技“好公司”在AI引发大规模失业、消费分层通缩、具身自动化演进及中美分化政策干预（美式QE/UBI通胀+AI税 vs 中式限裁员/国企稳就业/强制社保）下的隐藏二阶风险。任一题得分≤5.0自动触发 ai_societal_deflation_deep 4题深挖，免疫公司零额外负担。"
     },
     {
       "id": "market_expectations",
@@ -425,6 +433,14 @@
       "path": "questions/lenses/ai_knowledge_intermediary_deep.json",
       "question_count": 5,
       "applies_when": "当公司属于法律/财税/合规权威数据出版、检测认证（TIC）与信用评级、咨询/IT 外包/BPO/人力服务，或房产/招聘/出行/汽车/保险/金融等中介撮合平台（professional_services.legal_reg_data、professional_services.tic_certification、professional_services.consulting_bpo_staffing、internet.intermediary_marketplace 或 capital_markets.ratings_index_broker 子类型触发，或由研究者手动启用）时追加，深度核验法定签字权与独家真值 vs 人力套利、AI 赋能扩容 vs 佣金/工时通缩、智能体时代反去中介化、强敌防御及未来 5 年高成长估值匹配。"
+    },
+    {
+      "id": "ai_societal_deflation_deep",
+      "kind": "lenses",
+      "name": "深挖·AI大规模失业、中美政策干预与通缩剪刀差压力测试",
+      "path": "questions/lenses/ai_societal_deflation_deep.json",
+      "question_count": 4,
+      "applies_when": "当公司在全市场雷达 ai_societal_shock_radar 中任一题（AISHOCK_01..04）得分≤5.0亮黄/红灯，或由研究者手动启用时自动触发；按分部营收穿透量化AI直接/二阶受损占比、区分欧美QE/UBI通胀vs中国限裁员通缩两类干预情景下的盈利与分红底线、检验限裁员/用工刚性成本剪刀差，并标定跨组合隐性宏观看跌因子。对免疫公司零额外题数。"
     },
     {
       "id": "ai_software_moat_deep",

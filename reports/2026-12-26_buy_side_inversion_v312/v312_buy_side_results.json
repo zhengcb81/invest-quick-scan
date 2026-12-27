@@ -1,5 +1,5 @@
 {
-  "schema_version": "iqs_buy_side_v3.12.0",
+  "schema_version": "iqs_buy_side_v4.1.0",
   "capital_rmb": 1000000,
   "total_candidates_evaluated": 128,
   "tracks": [
@@ -10,96 +10,42 @@
       "prior_core_count": 31,
       "counts": {
         "total": 50,
-        "core_buy": 10,
+        "core_buy": 7,
         "tail_capped_buy": 0,
-        "watch_wait_price": 15,
-        "reject": 25
+        "watch_wait_price": 14,
+        "reject": 29
       },
       "portfolio": {
         "sleeve_name": "高股东回报精锐组合 (¥100万)",
         "capital_rmb": 1000000,
-        "invested_rmb": 1000000,
-        "cash_reserve_rmb": 0,
-        "invested_pct": 100.0,
-        "cash_pct": 0.0,
-        "position_count": 8,
-        "effective_n": 7.89,
-        "top3_weight_pct": 42.3,
-        "portfolio_er_ann_pct": 12.85,
-        "portfolio_effective_yield_pct": 5.95,
-        "portfolio_expected_downside_pct": 12.86,
-        "portfolio_downside_vol_proxy_pct": 9.9,
-        "portfolio_payoff_ratio": 3.13,
+        "invested_rmb": 821000,
+        "cash_reserve_rmb": 179000,
+        "invested_pct": 82.1,
+        "cash_pct": 17.9,
+        "position_count": 7,
+        "effective_n": 6.42,
+        "top3_weight_pct": 45.5,
+        "portfolio_er_ann_pct": 10.18,
+        "portfolio_effective_yield_pct": 5.42,
+        "portfolio_expected_downside_pct": 11.93,
+        "portfolio_downside_vol_proxy_pct": 9.49,
+        "portfolio_payoff_ratio": 2.8,
         "cluster_weights_pct": {
+          "china_consumer_brand": 16.0,
+          "hk_crossborder_financial": 16.0,
           "china_niche_service_edu": 25.0,
-          "china_global_mfg": 25.0,
-          "china_internet_logistics": 13.6,
-          "china_consumer_brand": 25.0,
-          "hk_crossborder_financial": 11.4
+          "china_global_mfg": 25.1,
+          "cash_reserve": 17.9
         },
         "positions": [
-          {
-            "uid": "HK_00667",
-            "name": "中国东方教育",
-            "ticker": "00667.HK",
-            "market": "HK",
-            "cluster": "china_niche_service_edu",
-            "weight_pct": 15.0,
-            "amount_rmb": 150000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 14.77,
-            "effective_yield_pct": 6.04,
-            "expected_downside_pct": 13.78,
-            "downside_vol_pct": 17.2,
-            "payoff_ratio": 3.3,
-            "sortino_ratio": 1.55,
-            "kelly_raw_pct": 225.2,
-            "binding_constraint": "同簇相关上限(china_niche_service_edu≤25%)"
-          },
-          {
-            "uid": "AH_000333",
-            "name": "美的集团(A)",
-            "ticker": "000333.SZ",
-            "market": "A",
-            "cluster": "china_global_mfg",
-            "weight_pct": 13.7,
-            "amount_rmb": 137000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 13.47,
-            "effective_yield_pct": 6.49,
-            "expected_downside_pct": 9.8,
-            "downside_vol_pct": 12.87,
-            "payoff_ratio": 3.93,
-            "sortino_ratio": 1.84,
-            "kelly_raw_pct": 357.6,
-            "binding_constraint": "同簇相关上限(china_global_mfg≤25%)"
-          },
-          {
-            "uid": "HK_02076",
-            "name": "BOSS直聘-W",
-            "ticker": "02076.HK",
-            "market": "HK",
-            "cluster": "china_internet_logistics",
-            "weight_pct": 13.6,
-            "amount_rmb": 136000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 13.84,
-            "effective_yield_pct": 5.71,
-            "expected_downside_pct": 14.84,
-            "downside_vol_pct": 18.04,
-            "payoff_ratio": 2.99,
-            "sortino_ratio": 1.36,
-            "kelly_raw_pct": 188.5,
-            "binding_constraint": "1/4凯利比例风险预算"
-          },
           {
             "uid": "HK_09985",
             "name": "卫龙美味",
             "ticker": "09985.HK",
             "market": "HK",
             "cluster": "china_consumer_brand",
-            "weight_pct": 12.9,
-            "amount_rmb": 129000,
+            "weight_pct": 16.0,
+            "amount_rmb": 160000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 12.87,
             "effective_yield_pct": 5.37,
@@ -108,25 +54,9 @@
             "payoff_ratio": 3.2,
             "sortino_ratio": 1.45,
             "kelly_raw_pct": 235.2,
-            "binding_constraint": "同簇相关上限(china_consumer_brand≤25%)"
-          },
-          {
-            "uid": "HK_03998",
-            "name": "波司登",
-            "ticker": "03998.HK",
-            "market": "HK",
-            "cluster": "china_consumer_brand",
-            "weight_pct": 12.1,
-            "amount_rmb": 121000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 11.77,
-            "effective_yield_pct": 5.44,
-            "expected_downside_pct": 11.9,
-            "downside_vol_pct": 15.0,
-            "payoff_ratio": 3.09,
-            "sortino_ratio": 1.32,
-            "kelly_raw_pct": 220.6,
-            "binding_constraint": "同簇相关上限(china_consumer_brand≤25%)"
+            "binding_constraint": "单票上限(16%)",
+            "secondary_factors": [],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "HK_02888",
@@ -134,35 +64,22 @@
             "ticker": "02888.HK",
             "market": "HK",
             "cluster": "hk_crossborder_financial",
-            "weight_pct": 11.4,
-            "amount_rmb": 114000,
+            "weight_pct": 16.0,
+            "amount_rmb": 160000,
             "ic_decision": "core_buy",
-            "expected_return_ann_pct": 12.21,
-            "effective_yield_pct": 6.32,
-            "expected_downside_pct": 14.4,
-            "downside_vol_pct": 18.17,
-            "payoff_ratio": 2.8,
-            "sortino_ratio": 1.15,
-            "kelly_raw_pct": 157.7,
-            "binding_constraint": "1/4凯利比例风险预算"
-          },
-          {
-            "uid": "AH_600690",
-            "name": "海尔智家(A)",
-            "ticker": "600690.SH",
-            "market": "A",
-            "cluster": "china_global_mfg",
-            "weight_pct": 11.3,
-            "amount_rmb": 113000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 11.68,
-            "effective_yield_pct": 6.1,
-            "expected_downside_pct": 11.7,
-            "downside_vol_pct": 14.57,
-            "payoff_ratio": 3.11,
-            "sortino_ratio": 1.35,
-            "kelly_raw_pct": 231.7,
-            "binding_constraint": "同簇相关上限(china_global_mfg≤25%)"
+            "expected_return_ann_pct": 10.77,
+            "effective_yield_pct": 6.19,
+            "expected_downside_pct": 17.6,
+            "downside_vol_pct": 19.86,
+            "payoff_ratio": 2.29,
+            "sortino_ratio": 0.89,
+            "kelly_raw_pct": 111.8,
+            "binding_constraint": "单票上限(16%)",
+            "secondary_factors": [
+              "retail_credit_default",
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "CN_002322",
@@ -170,8 +87,8 @@
             "ticker": "002322.SZ",
             "market": "A",
             "cluster": "china_niche_service_edu",
-            "weight_pct": 10.0,
-            "amount_rmb": 100000,
+            "weight_pct": 13.5,
+            "amount_rmb": 135000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 11.07,
             "effective_yield_pct": 6.22,
@@ -180,37 +97,128 @@
             "payoff_ratio": 2.65,
             "sortino_ratio": 1.05,
             "kelly_raw_pct": 150.4,
-            "binding_constraint": "同簇相关上限(china_niche_service_edu≤25%)"
+            "binding_constraint": "同簇相关上限(china_niche_service_edu≤25%)",
+            "secondary_factors": [],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "HK_00667",
+            "name": "中国东方教育",
+            "ticker": "00667.HK",
+            "market": "HK",
+            "cluster": "china_niche_service_edu",
+            "weight_pct": 11.5,
+            "amount_rmb": 115000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 12.3,
+            "effective_yield_pct": 5.82,
+            "expected_downside_pct": 19.38,
+            "downside_vol_pct": 21.28,
+            "payoff_ratio": 2.35,
+            "sortino_ratio": 0.99,
+            "kelly_raw_pct": 116.3,
+            "binding_constraint": "同簇相关上限(china_niche_service_edu≤25%)",
+            "secondary_factors": [
+              "china_labor_employment",
+              "phase2_automation"
+            ],
+            "ai_shock_grade": "C"
+          },
+          {
+            "uid": "AH_000333",
+            "name": "美的集团(A)",
+            "ticker": "000333.SZ",
+            "market": "A",
+            "cluster": "china_global_mfg",
+            "weight_pct": 9.9,
+            "amount_rmb": 99000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 13.47,
+            "effective_yield_pct": 6.49,
+            "expected_downside_pct": 9.8,
+            "downside_vol_pct": 12.87,
+            "payoff_ratio": 3.93,
+            "sortino_ratio": 1.84,
+            "kelly_raw_pct": 357.6,
+            "binding_constraint": "同簇相关上限(china_global_mfg≤25%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "AH_600690",
+            "name": "海尔智家(A)",
+            "ticker": "600690.SH",
+            "market": "A",
+            "cluster": "china_global_mfg",
+            "weight_pct": 9.9,
+            "amount_rmb": 99000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 11.68,
+            "effective_yield_pct": 6.1,
+            "expected_downside_pct": 11.7,
+            "downside_vol_pct": 14.57,
+            "payoff_ratio": 3.11,
+            "sortino_ratio": 1.35,
+            "kelly_raw_pct": 231.7,
+            "binding_constraint": "同簇相关上限(china_global_mfg≤25%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "HK_02111",
+            "name": "超盈国际控股",
+            "ticker": "02111.HK",
+            "market": "HK",
+            "cluster": "china_global_mfg",
+            "weight_pct": 5.3,
+            "amount_rmb": 53000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 10.43,
+            "effective_yield_pct": 6.9,
+            "expected_downside_pct": 15.96,
+            "downside_vol_pct": 19.42,
+            "payoff_ratio": 2.38,
+            "sortino_ratio": 0.87,
+            "kelly_raw_pct": 111.9,
+            "binding_constraint": "同簇相关上限(china_global_mfg≤25%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           }
         ],
         "stress_tests": [
           {
             "name": "中国内需通缩二次探底",
             "description": "居民消费与招聘走弱、房价续跌，内需消费与就业链盈利下修15%-22%",
-            "portfolio_drawdown_pct": 16.86,
-            "loss_rmb": 168600,
+            "portfolio_drawdown_pct": 12.63,
+            "loss_rmb": 126340,
             "hardest_hit_clusters": [
-              "china_consumer_brand",
               "china_niche_service_edu",
+              "china_consumer_brand",
               "china_global_mfg"
             ]
           },
           {
             "name": "中美关税壁垒升级与出海摩擦",
             "description": "对华及东南亚转口关税全面加码，出口制造与跨境贸易受损",
-            "portfolio_drawdown_pct": 11.23,
-            "loss_rmb": 112280,
+            "portfolio_drawdown_pct": 9.9,
+            "loss_rmb": 99040,
             "hardest_hit_clusters": [
               "china_global_mfg",
-              "china_consumer_brand",
-              "hk_crossborder_financial"
+              "hk_crossborder_financial",
+              "china_niche_service_edu"
             ]
           },
           {
             "name": "全球大幅降息 + 香港CRE信用冲击",
             "description": "港美利率下行压缩银行NIM，香港商业地产不良拨备上升（利好高息公用事业）",
-            "portfolio_drawdown_pct": 6.19,
-            "loss_rmb": 61880,
+            "portfolio_drawdown_pct": 5.99,
+            "loss_rmb": 59860,
             "hardest_hit_clusters": [
               "hk_crossborder_financial",
               "china_global_mfg",
@@ -220,12 +228,34 @@
           {
             "name": "港股通红利税/集采/监管政策冲击",
             "description": "医药集采扩面、民办教育监管收紧或税负上调冲击政策敏感行业",
-            "portfolio_drawdown_pct": 11.77,
-            "loss_rmb": 117720,
+            "portfolio_drawdown_pct": 10.07,
+            "loss_rmb": 100660,
             "hardest_hit_clusters": [
               "china_niche_service_edu",
-              "china_consumer_brand",
-              "china_global_mfg"
+              "china_global_mfg",
+              "china_consumer_brand"
+            ]
+          },
+          {
+            "name": "AI白领塌方 + 中美分化干预（美QE/UBI · 中限裁员）",
+            "description": "阶段1：白领岗位缩编30%，美国QE发钱托底海外消费，中国克制发钱+强推稳就业/限裁员与全员社保，招聘与中产可选承压，水务/电网/出海制造抗跌",
+            "portfolio_drawdown_pct": 5.74,
+            "loss_rmb": 57360,
+            "hardest_hit_clusters": [
+              "china_niche_service_edu",
+              "china_global_mfg",
+              "hk_crossborder_financial"
+            ]
+          },
+          {
+            "name": "AI全面就业崩盘 + 深度通缩/冗员成本挤压",
+            "description": "阶段2极端左尾：具身自动化扩散叠加深度内需通缩，中国限裁员致重人工与园区固定折旧反噬，仅物理供水/电网/低客单刚需与海外美元资产护盘",
+            "portfolio_drawdown_pct": 14.49,
+            "loss_rmb": 144890,
+            "hardest_hit_clusters": [
+              "china_niche_service_edu",
+              "china_global_mfg",
+              "hk_crossborder_financial"
             ]
           }
         ]
@@ -309,87 +339,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "A股持股满1年0%股息税实得6.5%（4.6%息+1.9%净购），双引擎低尾险压舱石。"
-        },
-        {
-          "uid": "HK_00667",
-          "name": "中国东方教育",
-          "ticker": "00667.HK",
-          "market": "HK",
-          "sleeve": "shareholder_yield",
-          "cluster": "china_niche_service_edu",
-          "stage1_tier": "watch_v311",
-          "current_pe": 8.3,
-          "iqs_quality": 7.38,
-          "after_tax_yield_pct": 6.24,
-          "base_eps_cagr_pct": 8.5,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 29.48,
-          "expected_downside_pct": 13.78,
-          "downside_vol_pct": 17.2,
-          "severe_tail_pct": 24.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 16.02,
-          "total_upside_2y_pct": 45.5,
-          "expected_return_2y_pct": 31.72,
-          "expected_return_ann_pct": 14.77,
-          "expected_div_cut_pct": 7.96,
-          "effective_yield_pct": 6.04,
-          "payoff_ratio": 3.3,
-          "sortino_ratio": 1.55,
-          "kelly_raw_weight": 2.2518,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "A股持股满1年0%股息税实得6.5%（4.6%息+1.9%净购），双引擎低尾险压舱石。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "适龄人口下滑与就业承压拖累中长期班招生(25%×-22%, 息-14%)",
-          "top_catalyst_summary": "产业园CapEx由9.1亿->6亿持续下行引爆FCF与派息跃升(50%×+19%)",
-          "downside_scenarios": [
-            {
-              "name": "适龄人口下滑与就业承压拖累中长期班招生",
-              "category": "macro_cycle_demand",
-              "probability": 0.25,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 14.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "职教产业园后续CapEx纪律松动或民办合规监管",
-              "category": "geopolitical_regulatory",
-              "probability": 0.18,
-              "price_impact_pct": 24.0,
-              "dividend_cut_pct": 15.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "港股教育板块流动性折价叠加新开学校生均学费提价受限",
-              "category": "liquidity_pricing",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 8.0,
-              "trigger_sign": "新生报读人数增速转负"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "产业园CapEx由9.1亿->6亿持续下行引爆FCF与派息跃升",
-              "category": "capital_return_stepup",
-              "probability": 0.5,
-              "price_impact_pct": 19.0,
-              "dividend_boost_pct": 15.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "国家鼓励技能职教政策+8.3x低PE估值修复",
-              "category": "policy_rerating",
-              "probability": 0.4,
-              "price_impact_pct": 16.3,
-              "dividend_boost_pct": 5.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "【次选逆袭晋级核心候选】学费预收+19.5亿净现金+CapEx明确下行+6.24%税后高息+8.3x PE，赔率极突出！"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "民营高自动化制造+超40%海外营收吃欧美QE/UBI名义需求红利，且借具身自动化降本并卡位AIDC液冷，免受国内限裁员冗员拖累。"
         },
         {
           "uid": "HK_09985",
@@ -469,87 +424,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【次选逆袭晋级核心候选】71亿高流动性净现金占市值逾40%+三年≥80%硬派息+10x PE，v3.11仅因单期扩产CapEx被放次选！"
-        },
-        {
-          "uid": "HK_02076",
-          "name": "BOSS直聘-W",
-          "ticker": "02076.HK",
-          "market": "HK",
-          "sleeve": "shareholder_yield",
-          "cluster": "china_internet_logistics",
-          "stage1_tier": "core_v311",
-          "current_pe": 13.5,
-          "iqs_quality": 8.05,
-          "after_tax_yield_pct": 5.8,
-          "base_eps_cagr_pct": 9.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 29.6,
-          "expected_downside_pct": 14.84,
-          "downside_vol_pct": 18.04,
-          "severe_tail_pct": 26.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 14.84,
-          "total_upside_2y_pct": 44.44,
-          "expected_return_2y_pct": 29.6,
-          "expected_return_ann_pct": 13.84,
-          "expected_div_cut_pct": 7.3,
-          "effective_yield_pct": 5.71,
-          "payoff_ratio": 2.99,
-          "sortino_ratio": 1.36,
-          "kelly_raw_weight": 1.8854,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "国内中小企业招工低迷拖累现金收款(28%×-26%, 息-15%)",
-          "top_catalyst_summary": "宏观就业回暖驱动高经营杠杆盈利弹性(40%×+22%)",
-          "downside_scenarios": [
-            {
-              "name": "国内中小企业招工低迷拖累现金收款",
-              "category": "macro_cycle_demand",
-              "probability": 0.28,
-              "price_impact_pct": 26.0,
-              "dividend_cut_pct": 15.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "短视频蓝领招聘分流+SBC/可转债稀释",
-              "category": "competition_disruption",
-              "probability": 0.2,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "港股通/中概互联网流动性折价与AI算法监管合规成本抬升",
-              "category": "macro_valuation",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 5.0,
-              "trigger_sign": "港股通科技估值中枢下移"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "宏观就业回暖驱动高经营杠杆盈利弹性",
-              "category": "policy_rerating",
-              "probability": 0.4,
-              "price_impact_pct": 21.8,
-              "dividend_boost_pct": 12.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "196亿净现金加码免税注销回购+AI匹配提价",
-              "category": "capital_return_stepup",
-              "probability": 0.45,
-              "price_impact_pct": 13.6,
-              "dividend_boost_pct": 15.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "净现金占市值超40%，3.2%息+3.2%真注销回购（扣SBC后实缩股），兼具高息与宏观期权。"
+          "notes": "【次选逆袭晋级核心候选】71亿高流动性净现金占市值逾40%+三年≥80%硬派息+10x PE，v3.11仅因单期扩产CapEx被放次选！",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "十元级“口红效应”休闲刚需完美契合中国偏通缩消费降级；高度自动化食品产线用工密度极低，基本免疫限裁员冗员与AI替代风险。"
         },
         {
           "uid": "AH_600690",
@@ -629,167 +507,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "10.4x PE + A股6.2%免税实得回报，比美的估值更便宜，与美的同属china_global_mfg簇受相关上限约束。"
-        },
-        {
-          "uid": "HK_03998",
-          "name": "波司登",
-          "ticker": "03998.HK",
-          "market": "HK",
-          "sleeve": "shareholder_yield",
-          "cluster": "china_consumer_brand",
-          "stage1_tier": "core_v311",
-          "current_pe": 11.6,
-          "iqs_quality": 8.08,
-          "after_tax_yield_pct": 5.74,
-          "base_eps_cagr_pct": 7.5,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 26.48,
-          "expected_downside_pct": 11.9,
-          "downside_vol_pct": 15.0,
-          "severe_tail_pct": 22.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 10.34,
-          "total_upside_2y_pct": 36.81,
-          "expected_return_2y_pct": 24.91,
-          "expected_return_ann_pct": 11.77,
-          "expected_div_cut_pct": 8.64,
-          "effective_yield_pct": 5.44,
-          "payoff_ratio": 3.09,
-          "sortino_ratio": 1.32,
-          "kelly_raw_weight": 2.2058,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "10.4x PE + A股6.2%免税实得回报，比美的估值更便宜，与美的同属china_global_mfg簇受相关上限约束。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "连续暖冬+消费降级压制旺季动销与毛利(25%×-22%, 息-15%)",
-          "top_catalyst_summary": "冷冬旺季+防晒/冲锋衣全季化拉动营收双击(40%×+16%)",
-          "downside_scenarios": [
-            {
-              "name": "连续暖冬+消费降级压制旺季动销与毛利",
-              "category": "macro_cycle_demand",
-              "probability": 0.25,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 15.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "红筹穿透28%综合红利税落地",
-              "category": "geopolitical_regulatory",
-              "probability": 0.25,
-              "price_impact_pct": 8.0,
-              "dividend_cut_pct": 9.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "高端羽绒服客单价透支与原材料鹅绒/营销费用挤压净利率",
-              "category": "margin_competition",
-              "probability": 0.22,
-              "price_impact_pct": 20.0,
-              "dividend_cut_pct": 12.0,
-              "trigger_sign": "毛利率与库存周转天数恶化"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "冷冬旺季+防晒/冲锋衣全季化拉动营收双击",
-              "category": "margin_share_gain",
-              "probability": 0.4,
-              "price_impact_pct": 16.3,
-              "dividend_boost_pct": 10.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "维持80%+高派息与估值向14x修复",
-              "category": "capital_return_stepup",
-              "probability": 0.35,
-              "price_impact_pct": 10.9,
-              "dividend_boost_pct": 8.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "连续9年利润快于营收，64亿OCF稳覆80%派息，但需折价暖冬与28%红利税情景。"
-        },
-        {
-          "uid": "HK_02888",
-          "name": "渣打集团",
-          "ticker": "02888.HK",
-          "market": "HK",
-          "sleeve": "shareholder_yield",
-          "cluster": "hk_crossborder_financial",
-          "stage1_tier": "buyback_v311",
-          "current_pe": 8.9,
-          "iqs_quality": 6.98,
-          "after_tax_yield_pct": 6.6,
-          "base_eps_cagr_pct": 7.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 27.2,
-          "expected_downside_pct": 14.4,
-          "downside_vol_pct": 18.17,
-          "severe_tail_pct": 25.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 13.1,
-          "total_upside_2y_pct": 40.3,
-          "expected_return_2y_pct": 25.9,
-          "expected_return_ann_pct": 12.21,
-          "expected_div_cut_pct": 9.0,
-          "effective_yield_pct": 6.32,
-          "payoff_ratio": 2.8,
-          "sortino_ratio": 1.15,
-          "kelly_raw_weight": 1.5772,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "全球降息周期压低NIM与RoTE回落至11-12%(30%×-22%, 息-16%)",
-          "top_catalyst_summary": "14% RoTE持续兑现驱动PB由0.9x向1.2x重估(45%×+17%)",
-          "downside_scenarios": [
-            {
-              "name": "全球降息周期压低NIM与RoTE回落至11-12%",
-              "category": "macro_cycle_demand",
-              "probability": 0.3,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 16.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "亚洲/新兴市场信用拨备抬头约束回购节奏",
-              "category": "macro_cycle_demand",
-              "probability": 0.18,
-              "price_impact_pct": 25.0,
-              "dividend_cut_pct": 15.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "地缘贸易摩擦冲击跨境贸易融资业务",
-              "category": "geopolitical_regulatory",
-              "probability": 0.15,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": ""
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "14% RoTE持续兑现驱动PB由0.9x向1.2x重估",
-              "category": "policy_rerating",
-              "probability": 0.45,
-              "price_impact_pct": 17.0,
-              "dividend_boost_pct": 10.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "4%+免税注销回购连续缩股形成每股复利",
-              "category": "capital_return_stepup",
-              "probability": 0.5,
-              "price_impact_pct": 10.9,
-              "dividend_boost_pct": 10.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "【次选逆袭晋级核心候选】4.2%零税注销回购+2.4%税后股息=6.6%内地实得，仅8.9x PE，v3.11仅因质量6.98被挤出核心！"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "海外营收过半且美国GEA/欧洲本土化产线直吃欧美QE/UBI名义消费托底与通胀顺价，高自动化工厂规避国内单一通缩与限裁员成本挤压。"
         },
         {
           "uid": "CN_002322",
@@ -869,7 +592,198 @@
               "horizon_months": 24
             }
           ],
-          "notes": "A股6.5%免税(息+购)且CapEx<1% OCF，极轻资产电网软件印钞机，需盯紧回购专户注销与内控整改。"
+          "notes": "A股6.5%免税(息+购)且CapEx<1% OCF，极轻资产电网软件印钞机，需盯紧回购专户注销与内控整改。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "博微软件垄断国网/南网电网造价标准：中国应对失业的核心抓手历来是逆周期电网/基建投资，叠加极轻资产零大额人工包袱，堪称AI通缩期的反周期印钞机。"
+        },
+        {
+          "uid": "HK_00667",
+          "name": "中国东方教育",
+          "ticker": "00667.HK",
+          "market": "HK",
+          "sleeve": "shareholder_yield",
+          "cluster": "china_niche_service_edu",
+          "stage1_tier": "watch_v311",
+          "current_pe": 8.3,
+          "iqs_quality": 7.38,
+          "after_tax_yield_pct": 6.24,
+          "base_eps_cagr_pct": 8.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 29.48,
+          "expected_downside_pct": 19.38,
+          "downside_vol_pct": 21.28,
+          "severe_tail_pct": 28.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 16.02,
+          "total_upside_2y_pct": 45.5,
+          "expected_return_2y_pct": 26.12,
+          "expected_return_ann_pct": 12.3,
+          "expected_div_cut_pct": 11.56,
+          "effective_yield_pct": 5.82,
+          "payoff_ratio": 2.35,
+          "sortino_ratio": 0.99,
+          "kelly_raw_weight": 1.1627,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "core_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛，具备核心配置资格"
+          ],
+          "top_downside_summary": "AI击穿16.6%IT培训+中国偏通缩餐饮降级与园区固定用工折旧反噬(20%×-28%, 息-18%)",
+          "top_catalyst_summary": "产业园CapEx由9.1亿->6亿持续下行引爆FCF与派息跃升(50%×+19%)",
+          "downside_scenarios": [
+            {
+              "name": "适龄人口下滑与就业承压拖累中长期班招生",
+              "category": "macro_cycle_demand",
+              "probability": 0.25,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 14.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "职教产业园后续CapEx纪律松动或民办合规监管",
+              "category": "geopolitical_regulatory",
+              "probability": 0.18,
+              "price_impact_pct": 24.0,
+              "dividend_cut_pct": 15.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "港股教育板块流动性折价叠加新开学校生均学费提价受限",
+              "category": "liquidity_pricing",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 8.0,
+              "trigger_sign": "新生报读人数增速转负"
+            },
+            {
+              "name": "AI击穿16.6%IT培训+中国偏通缩餐饮降级与园区固定用工折旧反噬",
+              "category": "ai_societal_shock",
+              "probability": 0.2,
+              "price_impact_pct": 28.0,
+              "dividend_cut_pct": 18.0,
+              "trigger_sign": "长学制新生报读或餐饮就业率拐头"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "产业园CapEx由9.1亿->6亿持续下行引爆FCF与派息跃升",
+              "category": "capital_return_stepup",
+              "probability": 0.5,
+              "price_impact_pct": 19.0,
+              "dividend_boost_pct": 15.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "国家鼓励技能职教政策+8.3x低PE估值修复",
+              "category": "policy_rerating",
+              "probability": 0.4,
+              "price_impact_pct": 16.3,
+              "dividend_boost_pct": 5.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "【次选逆袭晋级核心候选】学费预收+19.5亿净现金+CapEx明确下行+6.24%税后高息+8.3x PE，赔率极突出！",
+          "secondary_factors": [
+            "china_labor_employment",
+            "phase2_automation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "阶段1靠81%物理手艺(烹饪/汽修/美业)对冲白领转轨，但16.6%新华电脑已失速；中国偏通缩无UBI叠加阶段2炒菜机与自建园区固定用工/折旧刚性，须严控仓位。"
+        },
+        {
+          "uid": "HK_02888",
+          "name": "渣打集团",
+          "ticker": "02888.HK",
+          "market": "HK",
+          "sleeve": "shareholder_yield",
+          "cluster": "hk_crossborder_financial",
+          "stage1_tier": "buyback_v311",
+          "current_pe": 8.9,
+          "iqs_quality": 6.98,
+          "after_tax_yield_pct": 6.6,
+          "base_eps_cagr_pct": 7.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 27.2,
+          "expected_downside_pct": 17.6,
+          "downside_vol_pct": 19.86,
+          "severe_tail_pct": 25.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 13.1,
+          "total_upside_2y_pct": 40.3,
+          "expected_return_2y_pct": 22.7,
+          "expected_return_ann_pct": 10.77,
+          "expected_div_cut_pct": 10.92,
+          "effective_yield_pct": 6.19,
+          "payoff_ratio": 2.29,
+          "sortino_ratio": 0.89,
+          "kelly_raw_weight": 1.1183,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "core_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛，具备核心配置资格"
+          ],
+          "top_downside_summary": "全球降息周期压低NIM与RoTE回落至11-12%(30%×-22%, 息-16%)",
+          "top_catalyst_summary": "14% RoTE持续兑现驱动PB由0.9x向1.2x重估(45%×+17%)",
+          "downside_scenarios": [
+            {
+              "name": "全球降息周期压低NIM与RoTE回落至11-12%",
+              "category": "macro_cycle_demand",
+              "probability": 0.3,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 16.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "亚洲/新兴市场信用拨备抬头约束回购节奏",
+              "category": "macro_cycle_demand",
+              "probability": 0.18,
+              "price_impact_pct": 25.0,
+              "dividend_cut_pct": 15.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "地缘贸易摩擦冲击跨境贸易融资业务",
+              "category": "geopolitical_regulatory",
+              "probability": 0.15,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "全球白领失业潮推升香港及新兴市场零售信贷/商办不良拨备",
+              "category": "ai_societal_shock",
+              "probability": 0.16,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": "信用成本(Credit Impairment)突破45bp"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "14% RoTE持续兑现驱动PB由0.9x向1.2x重估",
+              "category": "policy_rerating",
+              "probability": 0.45,
+              "price_impact_pct": 17.0,
+              "dividend_boost_pct": 10.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "4%+免税注销回购连续缩股形成每股复利",
+              "category": "capital_return_stepup",
+              "probability": 0.5,
+              "price_impact_pct": 10.9,
+              "dividend_boost_pct": 10.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "【次选逆袭晋级核心候选】4.2%零税注销回购+2.4%税后股息=6.6%内地实得，仅8.9x PE，v3.11仅因质量6.98被挤出核心！",
+          "secondary_factors": [
+            "retail_credit_default",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "非内地跨境定位天然分散中国通缩与限裁员风险，且受益美元/亚太QE流动性扩容；主要二阶暴露为全球白领失业引发的亚洲零售信贷与商办拨备上升。"
         },
         {
           "uid": "HK_02111",
@@ -941,87 +855,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "4.5x PE + 2x FCF覆息的7.6%真高息小盘冠军，主要压制在于关税与小盘流动性。"
-        },
-        {
-          "uid": "HK_09618",
-          "name": "京东集团-SW",
-          "ticker": "09618.HK",
-          "market": "HK",
-          "sleeve": "shareholder_yield",
-          "cluster": "china_internet_logistics",
-          "stage1_tier": "buyback_v311",
-          "current_pe": 15.5,
-          "iqs_quality": 7.47,
-          "after_tax_yield_pct": 6.96,
-          "base_eps_cagr_pct": 6.5,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 26.92,
-          "expected_downside_pct": 18.42,
-          "downside_vol_pct": 21.05,
-          "severe_tail_pct": 28.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 14.67,
-          "total_upside_2y_pct": 41.59,
-          "expected_return_2y_pct": 23.17,
-          "expected_return_ann_pct": 10.98,
-          "expected_div_cut_pct": 14.16,
-          "effective_yield_pct": 6.37,
-          "payoff_ratio": 2.26,
-          "sortino_ratio": 0.86,
-          "kelly_raw_weight": 1.0215,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "4.5x PE + 2x FCF覆息的7.6%真高息小盘冠军，主要压制在于关税与小盘流动性。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "即时零售/外卖补贴战2027年重燃再度吞噬FCF(32%×-28%, 息-28%)",
-          "top_catalyst_summary": "外卖补贴纪律化止血+FCF重回400亿+级别(45%×+20%)",
-          "downside_scenarios": [
-            {
-              "name": "即时零售/外卖补贴战2027年重燃再度吞噬FCF",
-              "category": "competition_disruption",
-              "probability": 0.32,
-              "price_impact_pct": 28.0,
-              "dividend_cut_pct": 28.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "拼多多/抖音挤压3C家电基本盘与宏观消费偏弱",
-              "category": "competition_disruption",
-              "probability": 0.25,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 12.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "中概互联网地缘折价叠加消费电子国补退出拖累带电品类增速",
-              "category": "macro_policy",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": "3C家电单季营收增速回落至低个位数"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "外卖补贴纪律化止血+FCF重回400亿+级别",
-              "category": "margin_share_gain",
-              "probability": 0.45,
-              "price_impact_pct": 20.4,
-              "dividend_boost_pct": 15.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "2,147亿现金储备支撑4%+注销回购与提息",
-              "category": "capital_return_stepup",
-              "probability": 0.45,
-              "price_impact_pct": 12.2,
-              "dividend_boost_pct": 10.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "6.96%高实得回报+2,147亿现金，但9M26 FCF骤降至14.9亿导致补贴战复燃削息概率不低。"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "深度绑定欧美运动品牌且越南/中国自动化双产线布局，欧美QE/UBI发钱托底大众运动服饰消费，免受中国内地单一通缩与国企限裁员掣肘。"
         },
         {
           "uid": "AH_06936",
@@ -1101,7 +940,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "CapEx周期已过拐点极清晰，FCF充沛，5.0%实得回报叠加8.5%盈利复利。"
+          "notes": "CapEx周期已过拐点极清晰，FCF充沛，5.0%实得回报叠加8.5%盈利复利。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "物理包裹履约网络完全受莫拉维克悖论保护，且是阶段2无人物流车/自动化分拣的超级降本买家；唯须盯紧快递员社保合规成本节奏。"
         },
         {
           "uid": "HK_02057",
@@ -1181,7 +1023,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "全行业最低成本快递霸主，3.8%免税真注销回购效率极高，与顺丰同属物流互联网簇竞争席位。"
+          "notes": "全行业最低成本快递霸主，3.8%免税真注销回购效率极高，与顺丰同属物流互联网簇竞争席位。",
+          "secondary_factors": [
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "加盟制轻资产隔离了大部分一线用工刚性，且电商下沉件契合通缩期性价比消费；但行业强制社保与反内卷稳就业政策仍对单票人工有温和上推。"
         },
         {
           "uid": "HK_01789",
@@ -1261,7 +1108,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "已穿越关节集采出清的净现金小龙头，但库存股未注销压低净回购确定性。"
+          "notes": "已穿越关节集采出清的净现金小龙头，但库存股未注销压低净回购确定性。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "人工关节属老龄化刚需医疗，免疫AI直接替代；主要二阶隐患是若失业致医保财政赤字加剧，集采续约控费压力可能偏紧。"
         },
         {
           "uid": "AH_300750",
@@ -1341,7 +1193,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "成长与估值赔率极佳，但9M26 CapEx激增40%与税改使分红削减概率上升，红利视角偏成长而非纯稳息。"
+          "notes": "成长与估值赔率极佳，但9M26 CapEx激增40%与税改使分红削减概率上升，红利视角偏成长而非纯稳息。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球AI数据中心电力/储能刚需与欧美电动化核心卖铲子，海外高毛利增量直接受益欧美QE/基建放水，且极度自动化灯塔工厂不受人工刚性拖累。"
         },
         {
           "uid": "HK_00945",
@@ -1414,7 +1271,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "优质跨国险企，但非港股通+加拿大预提税使有效回报<4.8%红利硬线。"
+          "notes": "优质跨国险企，但非港股通+加拿大预提税使有效回报<4.8%红利硬线。",
+          "secondary_factors": [
+            "retail_credit_default",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "欧美+亚洲多元跨国寿险资管，美欧QE放水推升名义资产管理规模(AUM)但低利率/白领退保带来双向牵制，整体风险温和可控。"
         },
         {
           "uid": "HK_01681",
@@ -1494,87 +1357,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "81%毛利现金牛，但单一重磅药尿毒清集采左尾需要量化折价。"
-        },
-        {
-          "uid": "HK_09987",
-          "name": "百胜中国",
-          "ticker": "09987.HK",
-          "market": "HK",
-          "sleeve": "shareholder_yield",
-          "cluster": "china_consumer_brand",
-          "stage1_tier": "core_v311",
-          "current_pe": 17.4,
-          "iqs_quality": 8.42,
-          "after_tax_yield_pct": 4.8,
-          "base_eps_cagr_pct": 8.5,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 26.6,
-          "expected_downside_pct": 14.82,
-          "downside_vol_pct": 15.64,
-          "severe_tail_pct": 20.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 9.94,
-          "total_upside_2y_pct": 36.54,
-          "expected_return_2y_pct": 21.72,
-          "expected_return_ann_pct": 10.32,
-          "expected_div_cut_pct": 16.86,
-          "effective_yield_pct": 4.09,
-          "payoff_ratio": 2.47,
-          "sortino_ratio": 1.06,
-          "kelly_raw_weight": 1.7026,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "watch_wait_price",
-          "ic_reasons": [
-            "风险调整有效回报率 4.09% < 红利硬门槛 5.20%"
+          "notes": "81%毛利现金牛，但单一重磅药尿毒清集采左尾需要量化折价。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
           ],
-          "top_downside_summary": "2027年回报由$1.5B台阶降至$0.9-1.0B+美股30%+20%双重股息税(45%×-14%, 息-28%)",
-          "top_catalyst_summary": "加盟占比破45%+必胜客IP买断驱动OPM扩张(45%×+14%)",
-          "downside_scenarios": [
-            {
-              "name": "2027年回报由$1.5B台阶降至$0.9-1.0B+美股30%+20%双重股息税",
-              "category": "dividend_policy_cut",
-              "probability": 0.45,
-              "price_impact_pct": 14.0,
-              "dividend_cut_pct": 28.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "国内快餐价格战拖累同店销售SSS续跌",
-              "category": "competition_disruption",
-              "probability": 0.25,
-              "price_impact_pct": 20.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "外资撤离与餐饮通胀/外卖平台抽佣挤压单店回收期",
-              "category": "macro_valuation",
-              "probability": 0.22,
-              "price_impact_pct": 16.0,
-              "dividend_cut_pct": 8.0,
-              "trigger_sign": "餐厅利润率同比下滑>100bps"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "加盟占比破45%+必胜客IP买断驱动OPM扩张",
-              "category": "margin_share_gain",
-              "probability": 0.45,
-              "price_impact_pct": 13.6,
-              "dividend_boost_pct": 5.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "消费回暖带动同店转正与估值重返20x",
-              "category": "policy_rerating",
-              "probability": 0.35,
-              "price_impact_pct": 10.9,
-              "dividend_boost_pct": 5.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "顶级餐饮复利股，但2027年回购台阶下移+美国特拉华双重税使其红利有效收益率跌破门槛，更适合全市场成长组合。"
+          "ai_shock_grade": "B",
+          "ai_shock_note": "慢性肾病尿毒清属高刚性治疗用药，完全不受就业周期影响；仅需盯紧医保财政紧张情景下全国中成药集采降价风险。"
         },
         {
           "uid": "CN_600987",
@@ -1654,7 +1442,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "A股5.7%免税实得+38亿净现金安全垫+10x PE，下行半方差极低！"
+          "notes": "A股5.7%免税实得+38亿净现金安全垫+10x PE，下行半方差极低！",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "萧山环保排污牌照+热电联产物理硬资产垄断，高自动化印染+38亿净现金无债务杠杆，完全免疫白领AI替代与通缩破产风险。"
         },
         {
           "uid": "HK_00270",
@@ -1735,7 +1526,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "剥离地产毒资产后回归纯垄断供水现金牛，极低相关性与极小下行半方差，绝佳红利压舱石！"
+          "notes": "剥离地产毒资产后回归纯垄断供水现金牛，极低相关性与极小下行半方差，绝佳红利压舱石！",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "香港80%淡水供应东江水物理特许垄断——无论AI替代多少白领、无论通缩还是QE，全香港居民与企业每天照样刚性用水，终极AI免疫盾牌！"
         },
         {
           "uid": "HK_00005",
@@ -1815,53 +1609,51 @@
               "horizon_months": 24
             }
           ],
-          "notes": "非内地资产绝佳分散器，5.64%税后回报+43%香港RoTE，但需计入降息与恒生私有化回购暂缓。"
+          "notes": "非内地资产绝佳分散器，5.64%税后回报+43%香港RoTE，但需计入降息与恒生私有化回购暂缓。",
+          "secondary_factors": [
+            "retail_credit_default",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "港英跨国大行天然避开内地通缩与限裁员，欧美QE流动性利好财富管理与手续费，但降息叠加白领失业仍会温和抬升香港/英国按揭及商办拨备。"
         },
         {
-          "uid": "HK_03306",
-          "name": "江南布衣",
-          "ticker": "03306.HK",
+          "uid": "HK_03998",
+          "name": "波司登",
+          "ticker": "03998.HK",
           "market": "HK",
           "sleeve": "shareholder_yield",
           "cluster": "china_consumer_brand",
-          "stage1_tier": "watch_v311",
-          "current_pe": 10.5,
-          "iqs_quality": 8.17,
-          "after_tax_yield_pct": 5.8,
-          "base_eps_cagr_pct": 6.5,
+          "stage1_tier": "core_v311",
+          "current_pe": 11.6,
+          "iqs_quality": 8.08,
+          "after_tax_yield_pct": 5.74,
+          "base_eps_cagr_pct": 7.5,
           "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 24.6,
-          "expected_downside_pct": 15.4,
-          "downside_vol_pct": 17.3,
+          "base_return_2y_pct": 26.48,
+          "expected_downside_pct": 16.74,
+          "downside_vol_pct": 18.21,
           "severe_tail_pct": 22.0,
           "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 10.88,
-          "total_upside_2y_pct": 35.48,
-          "expected_return_2y_pct": 20.08,
+          "expected_upside_catalyst_pct": 10.34,
+          "total_upside_2y_pct": 36.81,
+          "expected_return_2y_pct": 20.07,
           "expected_return_ann_pct": 9.58,
-          "expected_div_cut_pct": 13.45,
-          "effective_yield_pct": 5.23,
-          "payoff_ratio": 2.3,
-          "sortino_ratio": 0.87,
-          "kelly_raw_weight": 1.2548,
+          "expected_div_cut_pct": 11.72,
+          "effective_yield_pct": 5.26,
+          "payoff_ratio": 2.2,
+          "sortino_ratio": 0.82,
+          "kelly_raw_weight": 1.1322,
           "tail_cap_pct": 16.0,
           "ic_decision": "watch_wait_price",
           "ic_reasons": [
             "年化期望回报 9.6% < 门槛 10.0%"
           ],
-          "top_downside_summary": "杭州双浦园区20亿+CapEx连续3-4年吸收大半OCF挤压派息(35%×-18%, 息-22%)",
-          "top_catalyst_summary": "线上+20%与LESS/速写成长驱动稳健双位数盈利(40%×+15%)",
+          "top_downside_summary": "连续暖冬+消费降级压制旺季动销与毛利(25%×-22%, 息-15%)",
+          "top_catalyst_summary": "冷冬旺季+防晒/冲锋衣全季化拉动营收双击(40%×+16%)",
           "downside_scenarios": [
             {
-              "name": "杭州双浦园区20亿+CapEx连续3-4年吸收大半OCF挤压派息",
-              "category": "valuation_capex_trap",
-              "probability": 0.35,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 22.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "高端女装消费疲软拖累老客复购与66%高毛利",
+              "name": "连续暖冬+消费降级压制旺季动销与毛利",
               "category": "macro_cycle_demand",
               "probability": 0.25,
               "price_impact_pct": 22.0,
@@ -1869,33 +1661,54 @@
               "trigger_sign": ""
             },
             {
-              "name": "港股小市值服装估值折价与设计师品牌审美周期切换风险",
-              "category": "brand_fashion",
-              "probability": 0.2,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": "核心JNBY主品牌同店下滑"
+              "name": "红筹穿透28%综合红利税落地",
+              "category": "geopolitical_regulatory",
+              "probability": 0.25,
+              "price_impact_pct": 8.0,
+              "dividend_cut_pct": 9.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "高端羽绒服客单价透支与原材料鹅绒/营销费用挤压净利率",
+              "category": "margin_competition",
+              "probability": 0.22,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": "毛利率与库存周转天数恶化"
+            },
+            {
+              "name": "中国无UBI中产收入缩水致2000元羽绒服消费降级与AI设计平权压利",
+              "category": "ai_societal_shock",
+              "probability": 0.22,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 14.0,
+              "trigger_sign": "中高端主品牌件单价与终端折扣率恶化"
             }
           ],
           "upside_catalysts": [
             {
-              "name": "线上+20%与LESS/速写成长驱动稳健双位数盈利",
+              "name": "冷冬旺季+防晒/冲锋衣全季化拉动营收双击",
               "category": "margin_share_gain",
               "probability": 0.4,
-              "price_impact_pct": 15.0,
-              "dividend_boost_pct": 8.0,
+              "price_impact_pct": 16.3,
+              "dividend_boost_pct": 10.0,
               "horizon_months": 24
             },
             {
-              "name": "守住75%常规派息率打消园区CapEx担忧",
+              "name": "维持80%+高派息与估值向14x修复",
               "category": "capital_return_stepup",
-              "probability": 0.4,
-              "price_impact_pct": 12.2,
-              "dividend_boost_pct": 10.0,
+              "probability": 0.35,
+              "price_impact_pct": 10.9,
+              "dividend_boost_pct": 8.0,
               "horizon_months": 24
             }
           ],
-          "notes": "IQS质量8.17极高，常规税后5.8%，但20亿园区CapEx使其预期削息略偏高。"
+          "notes": "连续9年利润快于营收，64亿OCF稳覆80%派息，但需折价暖冬与28%红利税情景。",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "2,000元级中产羽绒服处中国无UBI偏通缩下的消费降级剪刀差，且AI服装设计降低仿制门槛拉平中端差异化，需对客单价弹性做保守折价。"
         },
         {
           "uid": "HK_00315",
@@ -1976,7 +1789,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "5倍FCF覆息+50%市值净现金，下行极窄，唯需监控50亿港元港股通门槛流动性。"
+          "notes": "5倍FCF覆息+50%市值净现金，下行极窄，唯需监控50亿港元港股通门槛流动性。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "香港基础移动通信与宽带刚需，5倍FCF覆息+50%市值净现金，且AI智能体时代数据流量只增不减，几乎完全免疫就业崩盘。"
         },
         {
           "uid": "HK_06601",
@@ -2049,7 +1865,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "净现金>总市值极有吸引力，但微盘流动性与家族关连交易削息概率拉高风险预算。"
+          "notes": "净现金>总市值极有吸引力，但微盘流动性与家族关连交易削息概率拉高风险预算。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "十几元家居驱蚊杀虫日化必需品+净现金超总市值，契合通缩期低客单刚需，几乎无用工刚性与AI替代风险。"
         },
         {
           "uid": "HK_03978",
@@ -2121,7 +1940,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "8.7%超高税后回报与5.2x PE赔率惊人，但教育政策重度左尾(-55%)触发杀伤开关与削息警告。"
+          "notes": "8.7%超高税后回报与5.2x PE赔率惊人，但教育政策重度左尾(-55%)触发杀伤开关与削息警告。",
+          "secondary_factors": [
+            "china_labor_employment",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "大湾区中小学素质培训与复读班高度依赖中产家庭教育支付意愿，中国无UBI偏通缩下家长缩减课外班预算叠加教育监管高压。"
         },
         {
           "uid": "CN_603558",
@@ -2194,7 +2019,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "7.5%免税总回报高，但70%越南单点关税尾险+借贷回购使预期削息率超标。"
+          "notes": "7.5%免税总回报高，但70%越南单点关税尾险+借贷回购使预期削息率超标。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "海外大众棉袜/无缝服饰刚需代工受益欧美QE/UBI底层消费托底，但需关注70%越南产能集中度与现金流纪律。"
         },
         {
           "uid": "HK_02378",
@@ -2266,7 +2096,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "极佳的反转成长股（Track 4主力），但纯红利有效收益率仅~3.7%，不适合高息红利池。"
+          "notes": "极佳的反转成长股（Track 4主力），但纯红利有效收益率仅~3.7%，不适合高息红利池。",
+          "secondary_factors": [
+            "retail_credit_default",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "泛亚中产储蓄/保障寿险在白领失业期面临新单减速与退保压力（部分由东南亚/印度分散对冲），且纯红利息率已不达标。"
         },
         {
           "uid": "HK_01299",
@@ -2338,7 +2174,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "优秀泛亚复利资产，但有效息仅3.8%，应归位全市场复合增长组合而非高息红利核心。"
+          "notes": "优秀泛亚复利资产，但有效息仅3.8%，应归位全市场复合增长组合而非高息红利核心。",
+          "secondary_factors": [
+            "retail_credit_default",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "大中华及泛亚高端中产寿险龙头，深度绑定中产白领长期缴费能力，AI白领冲击下新业务价值与退保敏感度高于公用/刚需股。"
         },
         {
           "uid": "HK_01523",
@@ -2410,7 +2252,109 @@
               "horizon_months": 24
             }
           ],
-          "notes": "优质成长小巨头，但20x PE+仅3.64%税后息+分拆派息不确定性，不属高息红利核心。"
+          "notes": "优质成长小巨头，但20x PE+仅3.64%税后息+分拆派息不确定性，不属高息红利核心。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "海外企业级多链路SD-WAN硬件+订阅，欧美政府/应急/海事物理联网刚需抗AI冲击且吃海外美元通胀定价。"
+        },
+        {
+          "uid": "HK_09987",
+          "name": "百胜中国",
+          "ticker": "09987.HK",
+          "market": "HK",
+          "sleeve": "shareholder_yield",
+          "cluster": "china_consumer_brand",
+          "stage1_tier": "core_v311",
+          "current_pe": 17.4,
+          "iqs_quality": 8.42,
+          "after_tax_yield_pct": 4.8,
+          "base_eps_cagr_pct": 8.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 26.6,
+          "expected_downside_pct": 18.42,
+          "downside_vol_pct": 17.59,
+          "severe_tail_pct": 20.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 9.94,
+          "total_upside_2y_pct": 36.54,
+          "expected_return_2y_pct": 18.12,
+          "expected_return_ann_pct": 8.68,
+          "expected_div_cut_pct": 18.86,
+          "effective_yield_pct": 3.99,
+          "payoff_ratio": 1.98,
+          "sortino_ratio": 0.74,
+          "kelly_raw_weight": 1.0549,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "reject",
+          "ic_reasons": [
+            "年化期望回报 8.7% < 门槛 10.0%",
+            "下行调整边际 Sortino 0.74 < 门槛 0.80",
+            "风险调整有效回报率 3.99% < 红利硬门槛 5.20%",
+            "预期股息/回购削减 18.9% > 上限 18.0%"
+          ],
+          "top_downside_summary": "2027年回报由$1.5B台阶降至$0.9-1.0B+美股30%+20%双重股息税(45%×-14%, 息-28%)",
+          "top_catalyst_summary": "加盟占比破45%+必胜客IP买断驱动OPM扩张(45%×+14%)",
+          "downside_scenarios": [
+            {
+              "name": "2027年回报由$1.5B台阶降至$0.9-1.0B+美股30%+20%双重股息税",
+              "category": "dividend_policy_cut",
+              "probability": 0.45,
+              "price_impact_pct": 14.0,
+              "dividend_cut_pct": 28.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "国内快餐价格战拖累同店销售SSS续跌",
+              "category": "competition_disruption",
+              "probability": 0.25,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "外资撤离与餐饮通胀/外卖平台抽佣挤压单店回收期",
+              "category": "macro_valuation",
+              "probability": 0.22,
+              "price_impact_pct": 16.0,
+              "dividend_cut_pct": 8.0,
+              "trigger_sign": "餐厅利润率同比下滑>100bps"
+            },
+            {
+              "name": "中国餐饮消费降级+大规模门店用工社保刚性压低单店OPM",
+              "category": "ai_societal_shock",
+              "probability": 0.2,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "直营餐厅人工成本占收比持续走高"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "加盟占比破45%+必胜客IP买断驱动OPM扩张",
+              "category": "margin_share_gain",
+              "probability": 0.45,
+              "price_impact_pct": 13.6,
+              "dividend_boost_pct": 5.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "消费回暖带动同店转正与估值重返20x",
+              "category": "policy_rerating",
+              "probability": 0.35,
+              "price_impact_pct": 10.9,
+              "dividend_boost_pct": 5.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "顶级餐饮复利股，但2027年回购台阶下移+美国特拉华双重税使其红利有效收益率跌破门槛，更适合全市场成长组合。",
+          "secondary_factors": [
+            "middle_class_deflation",
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "数十万餐厅一线员工受中国稳就业与最低工资/社保刚性制约，叠加无UBI环境下餐饮消费降级客单价承压，正靠加盟化转嫁人工刚性。"
         },
         {
           "uid": "HK_01209",
@@ -2484,7 +2428,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "28%双重红利税吞噬后实得仅3.46%，明显不达高息红利核心门槛。"
+          "notes": "28%双重红利税吞噬后实得仅3.46%，明显不达高息红利核心门槛。",
+          "secondary_factors": [
+            "middle_class_deflation",
+            "china_labor_employment"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "重奢购物中心+高端写字楼物业同时暴露于中产奢侈品降级与白领缩编引发的写字楼空置率上升。"
         },
         {
           "uid": "AH_600036",
@@ -2566,7 +2516,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "零售之王+389%拨备极厚，但4.8%起点扣除温和削息风险后有效息约4.6%，处红利核心边缘/观察区。"
+          "notes": "零售之王+389%拨备极厚，但4.8%起点扣除温和削息风险后有效息约4.6%，处红利核心边缘/观察区。",
+          "secondary_factors": [
+            "retail_credit_default",
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "中国零售银行之王虽拨备极厚，但信用卡/按揭/中产财富管理直面国内白领失业信用周期，且大型国有控股金融机构受稳就业与让利实体约束。"
         },
         {
           "uid": "CN_603508",
@@ -2640,7 +2596,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "稳健但4.2%有效收益率低于红利4.8%硬线。"
+          "notes": "稳健但4.2%有效收益率低于红利4.8%硬线。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "铁路机车列控安全监测法定双寡头，直接受益中国应对失业时的逆周期铁路基建投资，高度免疫AI就业冲击。"
         },
         {
           "uid": "AH_603345",
@@ -2714,7 +2673,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "4.1%有效收益率未达红利硬线。"
+          "notes": "4.1%有效收益率未达红利硬线。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "低客单速冻火锅料与米面主食刚需，在家做饭比例在通缩期反升且产线高度自动化，极强抗AI通缩能力。"
         },
         {
           "uid": "HK_00135",
@@ -2788,7 +2750,301 @@
               "horizon_months": 24
             }
           ],
-          "notes": "28%红筹红利税拉低港股通实得至3.98%，除非大幅转注销回购否则不达核心红利门槛。"
+          "notes": "28%红筹红利税拉低港股通实得至3.98%，除非大幅转注销回购否则不达核心红利门槛。",
+          "secondary_factors": [
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "城市燃气与LNG物理管网刚需抗通缩，但央企背景受民生限价与稳就业/国企社会责任温和掣肘。"
+        },
+        {
+          "uid": "HK_02076",
+          "name": "BOSS直聘-W",
+          "ticker": "02076.HK",
+          "market": "HK",
+          "sleeve": "shareholder_yield",
+          "cluster": "china_internet_logistics",
+          "stage1_tier": "core_v311",
+          "current_pe": 13.5,
+          "iqs_quality": 8.05,
+          "after_tax_yield_pct": 5.8,
+          "base_eps_cagr_pct": 9.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 29.6,
+          "expected_downside_pct": 24.84,
+          "downside_vol_pct": 26.93,
+          "severe_tail_pct": 40.0,
+          "kill_switch_risk": true,
+          "expected_upside_catalyst_pct": 14.84,
+          "total_upside_2y_pct": 44.44,
+          "expected_return_2y_pct": 19.6,
+          "expected_return_ann_pct": 9.36,
+          "expected_div_cut_pct": 14.8,
+          "effective_yield_pct": 5.28,
+          "payoff_ratio": 1.79,
+          "sortino_ratio": 0.54,
+          "kelly_raw_weight": 0.501,
+          "tail_cap_pct": 8.0,
+          "ic_decision": "reject",
+          "ic_reasons": [
+            "年化期望回报 9.4% < 门槛 10.0%",
+            "赔率比 1.79x < 门槛 1.80x",
+            "下行调整边际 Sortino 0.54 < 门槛 0.80"
+          ],
+          "top_downside_summary": "AI替代白领岗位+中国限裁员冻招致中小微付费塌方与AI简历垃圾冲击(25%×-40%, 息-30%)",
+          "top_catalyst_summary": "宏观就业回暖驱动高经营杠杆盈利弹性(40%×+22%)",
+          "downside_scenarios": [
+            {
+              "name": "国内中小企业招工低迷拖累现金收款",
+              "category": "macro_cycle_demand",
+              "probability": 0.28,
+              "price_impact_pct": 26.0,
+              "dividend_cut_pct": 15.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "短视频蓝领招聘分流+SBC/可转债稀释",
+              "category": "competition_disruption",
+              "probability": 0.2,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "港股通/中概互联网流动性折价与AI算法监管合规成本抬升",
+              "category": "macro_valuation",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 5.0,
+              "trigger_sign": "港股通科技估值中枢下移"
+            },
+            {
+              "name": "AI替代白领岗位+中国限裁员冻招致中小微付费塌方与AI简历垃圾冲击",
+              "category": "ai_societal_shock",
+              "probability": 0.25,
+              "price_impact_pct": 40.0,
+              "dividend_cut_pct": 30.0,
+              "trigger_sign": "付费企业数或单季Cash Billings同比转负"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "宏观就业回暖驱动高经营杠杆盈利弹性",
+              "category": "policy_rerating",
+              "probability": 0.4,
+              "price_impact_pct": 21.8,
+              "dividend_boost_pct": 12.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "196亿净现金加码免税注销回购+AI匹配提价",
+              "category": "capital_return_stepup",
+              "probability": 0.45,
+              "price_impact_pct": 13.6,
+              "dividend_boost_pct": 15.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "净现金占市值超40%，3.2%息+3.2%真注销回购（扣SBC后实缩股），兼具高息与宏观期权。",
+          "secondary_factors": [
+            "china_labor_employment",
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "D",
+          "ai_shock_note": "直接命中AI就业震中：约58%白领基本盘遭雇员缩编+买方市场杀ARPU，且中国“稳就业/限裁员”下企业冻招(不招不裁)冻结招聘周转，大平台亦受监管约束。"
+        },
+        {
+          "uid": "HK_09618",
+          "name": "京东集团-SW",
+          "ticker": "09618.HK",
+          "market": "HK",
+          "sleeve": "shareholder_yield",
+          "cluster": "china_internet_logistics",
+          "stage1_tier": "buyback_v311",
+          "current_pe": 15.5,
+          "iqs_quality": 7.47,
+          "after_tax_yield_pct": 6.96,
+          "base_eps_cagr_pct": 6.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 26.92,
+          "expected_downside_pct": 23.7,
+          "downside_vol_pct": 23.87,
+          "severe_tail_pct": 28.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 14.67,
+          "total_upside_2y_pct": 41.59,
+          "expected_return_2y_pct": 17.89,
+          "expected_return_ann_pct": 8.58,
+          "expected_div_cut_pct": 18.12,
+          "effective_yield_pct": 6.09,
+          "payoff_ratio": 1.75,
+          "sortino_ratio": 0.54,
+          "kelly_raw_weight": 0.5627,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "reject",
+          "ic_reasons": [
+            "年化期望回报 8.6% < 门槛 10.0%",
+            "赔率比 1.75x < 门槛 1.80x",
+            "下行调整边际 Sortino 0.54 < 门槛 0.80",
+            "预期股息/回购削减 18.1% > 上限 18.0%"
+          ],
+          "top_downside_summary": "即时零售/外卖补贴战2027年重燃再度吞噬FCF(32%×-28%, 息-28%)",
+          "top_catalyst_summary": "外卖补贴纪律化止血+FCF重回400亿+级别(45%×+20%)",
+          "downside_scenarios": [
+            {
+              "name": "即时零售/外卖补贴战2027年重燃再度吞噬FCF",
+              "category": "competition_disruption",
+              "probability": 0.32,
+              "price_impact_pct": 28.0,
+              "dividend_cut_pct": 28.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "拼多多/抖音挤压3C家电基本盘与宏观消费偏弱",
+              "category": "competition_disruption",
+              "probability": 0.25,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "中概互联网地缘折价叠加消费电子国补退出拖累带电品类增速",
+              "category": "macro_policy",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "3C家电单季营收增速回落至低个位数"
+            },
+            {
+              "name": "中国大平台限裁员+全员社保刚性吞噬AI降本红利叠加带电品通缩",
+              "category": "ai_societal_shock",
+              "probability": 0.22,
+              "price_impact_pct": 24.0,
+              "dividend_cut_pct": 18.0,
+              "trigger_sign": "履约人工社保占比持续上升"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "外卖补贴纪律化止血+FCF重回400亿+级别",
+              "category": "margin_share_gain",
+              "probability": 0.45,
+              "price_impact_pct": 20.4,
+              "dividend_boost_pct": 15.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "2,147亿现金储备支撑4%+注销回购与提息",
+              "category": "capital_return_stepup",
+              "probability": 0.45,
+              "price_impact_pct": 12.2,
+              "dividend_boost_pct": 10.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "6.96%高实得回报+2,147亿现金，但9M26 FCF骤降至14.9亿导致补贴战复燃削息概率不低。",
+          "secondary_factors": [
+            "china_rigid_labor_policy",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "超大规模自营物流与员工基数最直接暴露于中国“稳就业/限裁员/强制全员社保”政策约束，AI提效难以直接裁员兑现利润，叠加国内带电可选品通缩压力。"
+        },
+        {
+          "uid": "HK_03306",
+          "name": "江南布衣",
+          "ticker": "03306.HK",
+          "market": "HK",
+          "sleeve": "shareholder_yield",
+          "cluster": "china_consumer_brand",
+          "stage1_tier": "watch_v311",
+          "current_pe": 10.5,
+          "iqs_quality": 8.17,
+          "after_tax_yield_pct": 5.8,
+          "base_eps_cagr_pct": 6.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 24.6,
+          "expected_downside_pct": 20.24,
+          "downside_vol_pct": 20.14,
+          "severe_tail_pct": 22.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 10.88,
+          "total_upside_2y_pct": 35.48,
+          "expected_return_2y_pct": 15.24,
+          "expected_return_ann_pct": 7.35,
+          "expected_div_cut_pct": 16.97,
+          "effective_yield_pct": 5.02,
+          "payoff_ratio": 1.75,
+          "sortino_ratio": 0.51,
+          "kelly_raw_weight": 0.6272,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "reject",
+          "ic_reasons": [
+            "年化期望回报 7.3% < 门槛 10.0%",
+            "赔率比 1.75x < 门槛 1.80x",
+            "下行调整边际 Sortino 0.51 < 门槛 0.80",
+            "风险调整有效回报率 5.02% < 红利硬门槛 5.20%"
+          ],
+          "top_downside_summary": "杭州双浦园区20亿+CapEx连续3-4年吸收大半OCF挤压派息(35%×-18%, 息-22%)",
+          "top_catalyst_summary": "线上+20%与LESS/速写成长驱动稳健双位数盈利(40%×+15%)",
+          "downside_scenarios": [
+            {
+              "name": "杭州双浦园区20亿+CapEx连续3-4年吸收大半OCF挤压派息",
+              "category": "valuation_capex_trap",
+              "probability": 0.35,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 22.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "高端女装消费疲软拖累老客复购与66%高毛利",
+              "category": "macro_cycle_demand",
+              "probability": 0.25,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 15.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "港股小市值服装估值折价与设计师品牌审美周期切换风险",
+              "category": "brand_fashion",
+              "probability": 0.2,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "核心JNBY主品牌同店下滑"
+            },
+            {
+              "name": "中产女性可选消费降级+AI设计平权侵蚀66%设计师品牌溢价",
+              "category": "ai_societal_shock",
+              "probability": 0.22,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 16.0,
+              "trigger_sign": "老客复购客单价与毛利率双降"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "线上+20%与LESS/速写成长驱动稳健双位数盈利",
+              "category": "margin_share_gain",
+              "probability": 0.4,
+              "price_impact_pct": 15.0,
+              "dividend_boost_pct": 8.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "守住75%常规派息率打消园区CapEx担忧",
+              "category": "capital_return_stepup",
+              "probability": 0.4,
+              "price_impact_pct": 12.2,
+              "dividend_boost_pct": 10.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "IQS质量8.17极高，常规税后5.8%，但20亿园区CapEx使其预期削息略偏高。",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "中高端设计师女装直击中国中产女性可支配收入缩水痛点，且AI图像/版型设计加速平价潮牌平替，叠加杭州20亿园区固定折旧风险。"
         },
         {
           "uid": "HK_02388",
@@ -2862,7 +3118,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "资本极其厚实但港股通20%税后实得仅4.0%，在汇丰(5.64%)与渣打(6.6%实得)面前缺乏收益率优势。"
+          "notes": "资本极其厚实但港股通20%税后实得仅4.0%，在汇丰(5.64%)与渣打(6.6%实得)面前缺乏收益率优势。",
+          "secondary_factors": [
+            "retail_credit_default"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "香港本地按揭与中资对公信贷核心大行，若白领失业叠加香港写字楼空置恶化将推升不良拨备，且港股通税后息率逊于渣打/汇丰。"
         },
         {
           "uid": "CN_603444",
@@ -2936,7 +3197,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "轻资产极高FCF转化游戏现金牛，但产品周期波动导致削息概率偏高。"
+          "notes": "轻资产极高FCF转化游戏现金牛，但产品周期波动导致削息概率偏高。",
+          "secondary_factors": [
+            "ai_disintermediation",
+            "phase2_automation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "AI生成代码与美术素材引发中小游戏供给大爆炸，大幅压缩传统中型游戏研发商的内容壁垒与买量ROI。"
         },
         {
           "uid": "HK_06823",
@@ -3011,7 +3278,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "纯正类债收息，但高杠杆+CMHK整合竞争使其风险调整边际弱于粤海投资与数码通。"
+          "notes": "纯正类债收息，但高杠杆+CMHK整合竞争使其风险调整边际弱于粤海投资与数码通。",
+          "secondary_factors": [],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "香港固网宽带与通信刚需免疫AI替代，但高财务杠杆在欧美QE滞胀推升长端利率情景下存在再融资成本压制。"
         },
         {
           "uid": "HK_01698",
@@ -3086,7 +3356,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "4.18%有效回报低于红利硬门槛且汽水音乐分流压力显性化（Q3增速已放缓至5.6%）。"
+          "notes": "4.18%有效回报低于红利硬门槛且汽水音乐分流压力显性化（Q3增速已放缓至5.6%）。",
+          "secondary_factors": [
+            "ai_disintermediation",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "AI生成音乐降低版权稀缺性叠加字节汽水音乐免费分流，中产订阅提价空间受阻。"
         },
         {
           "uid": "CN_600285",
@@ -3161,7 +3437,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "好公司但18x PE仅4.3%股息率+3%营收低速，不满足高息核心门槛。"
+          "notes": "好公司但18x PE仅4.3%股息率+3%营收低速，不满足高息核心门槛。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "老龄化骨科外用OTC贴膏刚需，单盒几十元几乎免疫消费降级与医保控费，轻人工自动化生产稳健。"
         },
         {
           "uid": "HK_01378",
@@ -3244,7 +3523,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "极低成本铝业印钞机，但周期高位下预期铝价回落令预期削息达16%+、下行方差偏大。"
+          "notes": "极低成本铝业印钞机，但周期高位下预期铝价回落令预期削息达16%+、下行方差偏大。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "全球低成本电解铝霸主在欧美QE放水大宗通胀情景下具实物对冲属性，但受国内制造业周期波动与重资产折旧牵制。"
         },
         {
           "uid": "CN_600351",
@@ -3319,7 +3603,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "14%低负债与注销回购不错，但主业营收连降导致预期削息超18%红线。"
+          "notes": "14%低负债与注销回购不错，但主业营收连降导致预期削息超18%红线。",
+          "secondary_factors": [],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "儿科外用贴膏与基础普药需求刚性、不惧AI替代，核心短板是自身老品衰退而非AI冲击。"
         },
         {
           "uid": "HK_02688",
@@ -3394,7 +3681,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "28%双重红利税与私有化终止后4.2%有效息不具比较优势。"
+          "notes": "28%双重红利税与私有化终止后4.2%有效息不具比较优势。",
+          "secondary_factors": [],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "民企城市燃气物理管网抗AI，但工商业用气量在深度通缩制造业减速情景下略有拖累。"
         },
         {
           "uid": "AH_03288",
@@ -3469,7 +3759,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "又一典型“高质低息”白马（税后3.6%），红利视角坚决淘汰。"
+          "notes": "又一典型“高质低息”白马（税后3.6%），红利视角坚决淘汰。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "基础调味品刚需+极高自动化无人工厂，免疫AI就业与限裁员冲击，淘汰纯因高估低息。"
         },
         {
           "uid": "AH_00728",
@@ -3544,7 +3837,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "税改已实质打断派息增长(-11.4%)且AIDC CapEx占比高达48%，有效收益率跌至~4.3%，移出红利核心。"
+          "notes": "税改已实质打断派息增长(-11.4%)且AIDC CapEx占比高达48%，有效收益率跌至~4.3%，移出红利核心。",
+          "secondary_factors": [
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "虽拥基础通信刚需与算力云，但作为超大型央企背负沉重稳就业/限裁员刚性人力成本与国家AIDC政策性重CapEx任务，分红易受政策让利挤压。"
         },
         {
           "uid": "CN_600900",
@@ -3619,7 +3917,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "与茅台类似：永续垄断资产但3.3%低息+23x PE毫无买方赔率，坚决移出红利核心。"
+          "notes": "与茅台类似：永续垄断资产但3.3%低息+23x PE毫无买方赔率，坚决移出红利核心。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "长江水电物理永续垄断+极低用工密度，是终极AI通缩防空洞（唯一硬伤是23x PE高估导致3.3%低息无赔率）。"
         },
         {
           "uid": "CN_600519",
@@ -3702,7 +4003,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【用户点名经典错配案例】质量9.18顶级，但3.7%低息+23x PE+弱催化+批价左尾，红利视角坚决移出核心！"
+          "notes": "【用户点名经典错配案例】质量9.18顶级，但3.7%低息+23x PE+弱催化+批价左尾，红利视角坚决移出核心！",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "商务宴请与中产政商消费高度绑定宏观就业与企业利润预期，在中国无UBI偏通缩情景下批价与社库承压。"
         },
         {
           "uid": "CN_600887",
@@ -3777,7 +4083,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "21.7x PE仅4.4%回报且2026中期息已微降，高估低息死钱特征明显，坚决剔除。"
+          "notes": "21.7x PE仅4.4%回报且2026中期息已微降，高估低息死钱特征明显，坚决剔除。",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "基础白奶属民生刚需但高端常温奶/奶粉受中产缩水与出生率拖累，渠道价格战压制毛利。"
         },
         {
           "uid": "CN_000651",
@@ -3852,7 +4163,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【6%+次选真伪鉴别】表观7.7%极诱人，但Q3单季净利暴跌43%证实护城河承压，预期削息与下行损失过高，不盲目贪息！"
+          "notes": "【6%+次选真伪鉴别】表观7.7%极诱人，但Q3单季净利暴跌43%证实护城河承压，预期削息与下行损失过高，不盲目贪息！",
+          "secondary_factors": [
+            "middle_class_deflation",
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "高度依赖国内单一空调市场且地方国资背景/庞大本土工厂用工包袱重，缺乏美的/海尔的海外QE缓冲与灵活出海产能。"
         },
         {
           "uid": "AH_01513",
@@ -3928,7 +4245,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "与健康元同理，表观高息透支存量现金，有效回报在削息折价后跌破门槛。"
+          "notes": "与健康元同理，表观高息透支存量现金，有效回报在削息折价后跌破门槛。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "处方药与原料药免疫AI直接替代，但受医保财政赤字控费与自身老品专利下滑压制。"
         },
         {
           "uid": "CN_000848",
@@ -4003,7 +4325,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "单品融冰迹象（Q3净利-39%），即便7.1%高息也属预期削息超限的伪高息观察标的。"
+          "notes": "单品融冰迹象（Q3净利-39%），即便7.1%高息也属预期削息超限的伪高息观察标的。",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "低客单饮品免疫AI，但传统礼品场景在中国消费通缩与品类老化双重挤压下持续融冰。"
         },
         {
           "uid": "CN_600380",
@@ -4078,7 +4405,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【典型6%+假高息排雷】23亿分红大幅透支当期8.9亿净利且扣非-20%，预期削息高达32%！"
+          "notes": "【典型6%+假高息排雷】23亿分红大幅透支当期8.9亿净利且扣非-20%，预期削息高达32%！",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "呼吸吸入药免疫AI就业替代，淘汰主因是透支存量现金的不可持续高派息与医保集采压力。"
         }
       ]
     },
@@ -4107,7 +4439,7 @@
         "portfolio_er_ann_pct": 15.19,
         "portfolio_effective_yield_pct": 1.38,
         "portfolio_expected_downside_pct": 13.0,
-        "portfolio_downside_vol_proxy_pct": 10.19,
+        "portfolio_downside_vol_proxy_pct": 12.62,
         "portfolio_payoff_ratio": 3.55,
         "cluster_weights_pct": {
           "non_cn_cdmo": 16.0,
@@ -4133,7 +4465,11 @@
             "payoff_ratio": 3.78,
             "sortino_ratio": 1.97,
             "kelly_raw_pct": 261.6,
-            "binding_constraint": "单票上限(16%)"
+            "binding_constraint": "单票上限(16%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "US_ALNY",
@@ -4151,7 +4487,12 @@
             "payoff_ratio": 2.71,
             "sortino_ratio": 1.11,
             "kelly_raw_pct": 125.5,
-            "binding_constraint": "单票上限(16%)"
+            "binding_constraint": "单票上限(16%)",
+            "secondary_factors": [
+              "healthcare_fiscal_squeeze",
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "DE_EUZ",
@@ -4169,7 +4510,11 @@
             "payoff_ratio": 4.51,
             "sortino_ratio": 2.31,
             "kelly_raw_pct": 388.9,
-            "binding_constraint": "同簇相关上限(radiopharma_isotopes≤28%)"
+            "binding_constraint": "同簇相关上限(radiopharma_isotopes≤28%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "AU_TLX",
@@ -4187,7 +4532,12 @@
             "payoff_ratio": 3.59,
             "sortino_ratio": 1.94,
             "kelly_raw_pct": 225.5,
-            "binding_constraint": "同簇相关上限(radiopharma_isotopes≤28%)"
+            "binding_constraint": "同簇相关上限(radiopharma_isotopes≤28%)",
+            "secondary_factors": [
+              "healthcare_fiscal_squeeze",
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "CN_603259",
@@ -4205,7 +4555,11 @@
             "payoff_ratio": 3.33,
             "sortino_ratio": 1.41,
             "kelly_raw_pct": 142.2,
-            "binding_constraint": "尾险单票硬顶(8%)"
+            "binding_constraint": "尾险单票硬顶(8%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "HK_02268",
@@ -4223,7 +4577,11 @@
             "payoff_ratio": 2.88,
             "sortino_ratio": 1.24,
             "kelly_raw_pct": 114.1,
-            "binding_constraint": "尾险单票硬顶(8%)"
+            "binding_constraint": "尾险单票硬顶(8%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           }
         ],
         "stress_tests": [
@@ -4257,6 +4615,28 @@
             "hardest_hit_clusters": [
               "radiopharma_isotopes",
               "non_cn_cdmo",
+              "cn_cxo_biosecure"
+            ]
+          },
+          {
+            "name": "AI失业引发医保财政挤出 + 欧美QE滞胀利率波动",
+            "description": "各国财政向失业救济/UBI倾斜，压低非救命医保支付预算并推高长端通胀预期，高PE创新药承压而硬刚需核素/小核酸与特许权抗跌",
+            "portfolio_drawdown_pct": 10.54,
+            "loss_rmb": 105400,
+            "hardest_hit_clusters": [
+              "radiopharma_isotopes",
+              "bio_royalty_platform",
+              "cn_cxo_biosecure"
+            ]
+          },
+          {
+            "name": "AI全面就业冲击 + 欧美加征AI/资本利得暴利税",
+            "description": "极端左尾：美欧为UBI筹资对科技与高盈利医药平台加税，同时医疗研发融资分化，物理产能咽喉与净现金龙头相对韧性最强",
+            "portfolio_drawdown_pct": 14.64,
+            "loss_rmb": 146400,
+            "hardest_hit_clusters": [
+              "radiopharma_isotopes",
+              "bio_royalty_platform",
               "cn_cxo_biosecure"
             ]
           }
@@ -4341,7 +4721,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【无中美地缘左尾的真物理卡脖子核心！】Ac-225稀缺GMP牌照+Lu-177放量+€100M净现金+19.8x PE，赔率与稳定性双冠！"
+          "notes": "【无中美地缘左尾的真物理卡脖子核心！】Ac-225稀缺GMP牌照+Lu-177放量+€100M净现金+19.8x PE，赔率与稳定性双冠！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "德国医用核素反应堆/GMP物理咽喉，治癌刚需+全球稀缺垄断拥欧美QE硬通胀定价权，且AI加速核药管线研发是纯粹需求乘数。"
         },
         {
           "uid": "KR_237690",
@@ -4421,7 +4806,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "韩国安全港+80%商业化寡核苷酸订单，天然对冲中资CXO地缘风险（相关性极低/负相关）！"
+          "notes": "韩国安全港+80%商业化寡核苷酸订单，天然对冲中资CXO地缘风险（相关性极低/负相关）！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "韩国小核酸CDMO物理化学合成瓶颈，美元结算直吃欧美医药研发与QE流动性，完全独立于中国限裁员与就业通缩。"
         },
         {
           "uid": "AU_TLX",
@@ -4501,7 +4891,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "并购ITM后pro-forma仅3.2x 27E EV/Sales，上行弹性巨大，唯需与EUZ共享radiopharma簇上限。"
+          "notes": "并购ITM后pro-forma仅3.2x 27E EV/Sales，上行弹性巨大，唯需与EUZ共享radiopharma簇上限。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "前列腺癌等肿瘤诊疗刚需抗经济衰退且美元营收享欧美通胀顺价，仅需留意美欧财政紧张时医保对创新核药的报销谈判节奏。"
         },
         {
           "uid": "US_ALNY",
@@ -4581,7 +4977,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "25.9亿净现金+77%毛利+已稳定盈利FCF的siRNA绝对霸主，腰斩后17x Forward PE极具不对称赔率！"
+          "notes": "25.9亿净现金+77%毛利+已稳定盈利FCF的siRNA绝对霸主，腰斩后17x Forward PE极具不对称赔率！",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "心脏病siRNA救命重磅药完全免疫就业波动，但美欧为UBI筹资可能扩大IRA药价谈判或对高盈利药企加税。"
         },
         {
           "uid": "CN_603259",
@@ -4661,7 +5063,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "基本面与造血全场顶级（767亿订单/150亿FCF/16x PE），但BIOSECURE Act左尾(-45%)触发杀伤开关->严格限仓≤8%！"
+          "notes": "基本面与造血全场顶级（767亿订单/150亿FCF/16x PE），但BIOSECURE Act左尾(-45%)触发杀伤开关->严格限仓≤8%！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "约八成美元海外收入天然对冲中国内需通缩，且民营极高人效管理；核心风险仍是中美地缘法案(BIOSECURE)而非国内就业。"
         },
         {
           "uid": "HK_02268",
@@ -4741,7 +5148,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "ADC CDMO全球绝对效率王者，但2026E 31x PE+药明系BIOSECURE尾险(-45%)触发杀伤开关限仓≤8%。"
+          "notes": "ADC CDMO全球绝对效率王者，但2026E 31x PE+药明系BIOSECURE尾险(-45%)触发杀伤开关限仓≤8%。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "全球ADC偶联药物理制造咽喉，客户高度国际化且吃全球抗癌新药爆发红利，仅受药明系地缘左尾限制仓位。"
         },
         {
           "uid": "US_RPRX",
@@ -4821,7 +5233,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【跨模态零技术路线赌博的医药收税底座】11.4x PE + 90% Adj EBITDA率 + $3B回购，下行半方差极低！"
+          "notes": "【跨模态零技术路线赌博的医药收税底座】11.4x PE + 90% Adj EBITDA率 + $3B回购，下行半方差极低！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "近百人极轻团队坐收35+重磅药终身销售抽成（90% EBITDA率）：零用工刚性、随欧美医药名义通胀自然提价，是终极QE抗滞胀+AI受益收税底座！"
         },
         {
           "uid": "CH_SFZN",
@@ -4901,7 +5318,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "欧洲安全港合规CDMO低估中军（15.5x PE），下行风险极小。"
+          "notes": "欧洲安全港合规CDMO低估中军（15.5x PE），下行风险极小。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "瑞士/欧美高合规医药原料药与无菌制剂物理底座，受益欧美供应链回流与财政投资，几乎完全免疫AI失业冲击。"
         },
         {
           "uid": "US_IQV",
@@ -4981,7 +5403,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "19.8x PE低于10年中枢+全球不可复制真实世界医疗数据底座，优质低波AIDD数据收费站。"
+          "notes": "19.8x PE低于10年中枢+全球不可复制真实世界医疗数据底座，优质低波AIDD数据收费站。",
+          "secondary_factors": [
+            "white_collar_seat_risk"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "独家医疗真实世界数据壁垒极强，但传统按人头工时计费的临床CRO分部仍需警惕AI自动化压缩工时的过渡摩擦。"
         },
         {
           "uid": "HK_01763",
@@ -5053,7 +5480,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "8.7x PE + 0.4x EV/Sales 中国反应堆核素与核药房垄断底座，极厚安全垫卫星标的！"
+          "notes": "8.7x PE + 0.4x EV/Sales 中国反应堆核素与核药房垄断底座，极厚安全垫卫星标的！",
+          "secondary_factors": [
+            "china_rigid_labor_policy",
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "中国反应堆核素物理垄断免疫AI替代，但中核央企身份在稳就业/限裁员与国企资本效率上存在天然刚性。"
         },
         {
           "uid": "US_GOOGL",
@@ -5134,7 +5567,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "比英伟达尾险更低但AIDD纯度极低（Isomorphic仅占市值~1%），且$200B CapEx使FCF承压。"
+          "notes": "比英伟达尾险更低但AIDD纯度极低（Isomorphic仅占市值~1%），且$200B CapEx使FCF承压。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "AI核心赢家且受益欧美QE/UBI名义广告流水托底，但作为超级科技巨头面临美国为UBI筹资加征AI暴利税与反垄断拆分的政治靶心。"
         },
         {
           "uid": "KR_207940",
@@ -5215,7 +5653,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "质地与安全港地位极佳，但32x PE+并购整合稀释导致当前期望回报不足，维持回调观察。"
+          "notes": "质地与安全港地位极佳，但32x PE+并购整合稀释导致当前期望回报不足，维持回调观察。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "韩国超大分子生物药制造物理霸主，高自动化生物反应器几乎免疫AI替代并直接吃全球大药企美元长单。"
         },
         {
           "uid": "CH_BANB",
@@ -5288,7 +5731,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "欧洲稀缺纯多肽CDMO，但口服小分子替代+重CapEx使赔率略低于ST Pharm与EUZ。"
+          "notes": "欧洲稀缺纯多肽CDMO，但口服小分子替代+重CapEx使赔率略低于ST Pharm与EUZ。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "瑞士纯多肽物理制造底座免疫AI就业崩盘，核心矛盾在口服小分子技术路线竞争与高CapEx。"
         },
         {
           "uid": "US_NVDA",
@@ -5386,7 +5834,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【用户点名核心案例】9x PE赔率虽诱人，但政治管制+SEC内控+人才IP/ASIC+CapEx周期四重左尾使ED高达-34.7%、下行半标准差38.1%且触发杀伤开关->即便入选也强制硬限仓≤8%（且非纯AIDD核心）！"
+          "notes": "【用户点名核心案例】9x PE赔率虽诱人，但政治管制+SEC内控+人才IP/ASIC+CapEx周期四重左尾使ED高达-34.7%、下行半标准差38.1%且触发杀伤开关->即便入选也强制硬限仓≤8%（且非纯AIDD核心）！",
+          "secondary_factors": [
+            "ai_disintermediation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "AI算力总龙头虽直吃AI资本开支，但在大规模失业引发的社会政治反噬中处于欧美AI暴利税、反垄断与地缘出口管制的第一政治靶心。"
         },
         {
           "uid": "HK_02269",
@@ -5460,7 +5913,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "同属药明系BIOSECURE尾险，但估值比药明康德贵（含SBC PE 27-30x），性价比被药明康德碾压。"
+          "notes": "同属药明系BIOSECURE尾险，但估值比药明康德贵（含SBC PE 27-30x），性价比被药明康德碾压。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "全球大分子生物药外包免疫AI替代，核心压制在于BIOSECURE地缘左尾与偏贵估值。"
         },
         {
           "uid": "HK_01548",
@@ -5534,7 +5992,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "核心业务暴涨后隐含10x EV/Sales叠加地缘风险，性价比不足。"
+          "notes": "核心业务暴涨后隐含10x EV/Sales叠加地缘风险，性价比不足。",
+          "secondary_factors": [],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "基因合成与CAR-T细胞疗法属前沿生命科学刚需，免疫就业通缩，主要矛盾在估值与地缘。"
         },
         {
           "uid": "US_VEEV",
@@ -5608,7 +6069,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "顶级零债印钞机，但28x PE配12%增速赔率不足，等回撤至20-22x再买。"
+          "notes": "顶级零债印钞机，但28x PE配12%增速赔率不足，等回撤至20-22x再买。",
+          "secondary_factors": [
+            "white_collar_seat_risk"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "药企合规临床/CRM系统锁定极深，但若药企借AI裁减医药代表，CRM按席位模块将面临温和增速天花板。"
         },
         {
           "uid": "CN_688690",
@@ -5682,7 +6148,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "好耗材但56x PE+定增摊薄，安全边际为零。"
+          "notes": "好耗材但56x PE+定增摊薄，安全边际为零。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "生物药色谱微球物理耗材卡脖子咽喉，完全免疫AI就业冲击，淘汰纯因56x高估。"
         },
         {
           "uid": "CH_LONN",
@@ -5756,7 +6225,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "生物药台积电但34x PE已透支完美预期，等回调观察。"
+          "notes": "生物药台积电但34x PE已透支完美预期，等回调观察。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "瑞士生物药台积电物理护城河极深、免疫AI替代且享欧美美元/瑞郎硬定价权，淘汰纯因34x估值偏贵。"
         },
         {
           "uid": "CN_301080",
@@ -5830,7 +6304,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "90%毛利顶级A股资产，但62x PE泡沫透支2-3年增长，等估值回撤至30-35x。"
+          "notes": "90%毛利顶级A股资产，但62x PE泡沫透支2-3年增长，等估值回撤至30-35x。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "90%毛利重组蛋白科研耗材直接受益AI加速生物实验验证，免疫就业崩盘，淘汰纯因62x估值泡沫。"
         },
         {
           "uid": "US_DHR",
@@ -5904,7 +6381,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "好公司但26.5x PE配7%增速属于低赔率慢牛。"
+          "notes": "好公司但26.5x PE配7%增速属于低赔率慢牛。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球生命科学仪器与生物工艺耗材霸主，高度免疫AI失业且具通胀顺价权，淘汰纯因26.5x PE配低增速。"
         },
         {
           "uid": "IN_DIVISLAB",
@@ -5978,7 +6460,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "印度非中供应链极佳，但80-100x PE严重泡沫化，期望回报为负，坚决剔除。"
+          "notes": "印度非中供应链极佳，但80-100x PE严重泡沫化，期望回报为负，坚决剔除。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "印度非中原料药安全港免疫AI就业替代，淘汰纯因80x严重估值泡沫。"
         },
         {
           "uid": "US_RGEN",
@@ -6052,7 +6539,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "70x+ PE严重高估，期望回报显著为负。"
+          "notes": "70x+ PE严重高估，期望回报显著为负。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "生物制药过滤耗材物理咽喉免疫AI失业，淘汰纯因70x+估值泡沫。"
         },
         {
           "uid": "US_WST",
@@ -6126,7 +6618,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "质量9.32全场最高但39x PE卖8.5%增速，赔率严重倒挂，坚决不追。"
+          "notes": "质量9.32全场最高但39x PE卖8.5%增速，赔率严重倒挂，坚决不追。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "注射剂高端胶塞物理垄断霸主免疫AI失业与通缩，淘汰纯因39x高估。"
         }
       ]
     },
@@ -6145,53 +6642,36 @@
       "portfolio": {
         "sleeve_name": "AI铁轨与抗颠覆收费站组合 (¥100万)",
         "capital_rmb": 1000000,
-        "invested_rmb": 1000000,
-        "cash_reserve_rmb": 0,
-        "invested_pct": 100.0,
-        "cash_pct": 0.0,
+        "invested_rmb": 999000,
+        "cash_reserve_rmb": 1000,
+        "invested_pct": 99.9,
+        "cash_pct": 0.1,
         "position_count": 8,
-        "effective_n": 7.75,
-        "top3_weight_pct": 44.2,
-        "portfolio_er_ann_pct": 15.36,
-        "portfolio_effective_yield_pct": 1.52,
-        "portfolio_expected_downside_pct": 12.29,
-        "portfolio_downside_vol_proxy_pct": 9.19,
-        "portfolio_payoff_ratio": 3.69,
+        "effective_n": 7.69,
+        "top3_weight_pct": 46.0,
+        "portfolio_er_ann_pct": 15.2,
+        "portfolio_effective_yield_pct": 1.44,
+        "portfolio_expected_downside_pct": 13.0,
+        "portfolio_downside_vol_proxy_pct": 11.53,
+        "portfolio_payoff_ratio": 3.52,
         "cluster_weights_pct": {
+          "cn_tech_tic_industrial": 16.0,
           "global_fin_exchange_data": 28.0,
-          "cn_tech_tic_industrial": 15.5,
-          "vertical_sor_software": 24.6,
-          "us_hyperscaler_capex": 13.1,
-          "global_payments_marketplace": 10.2,
-          "eda_silicon_geopolitics": 8.6
+          "vertical_sor_software": 15.0,
+          "global_payments_marketplace": 20.3,
+          "us_hyperscaler_capex": 10.8,
+          "eda_silicon_geopolitics": 9.8,
+          "cash_reserve": 0.1
         },
         "positions": [
-          {
-            "uid": "UK_LSEG",
-            "name": "伦交所集团(LSEG)",
-            "ticker": "LSEG.L",
-            "market": "UK",
-            "cluster": "global_fin_exchange_data",
-            "weight_pct": 15.6,
-            "amount_rmb": 156000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 16.04,
-            "effective_yield_pct": 3.46,
-            "expected_downside_pct": 10.54,
-            "downside_vol_pct": 13.14,
-            "payoff_ratio": 4.29,
-            "sortino_ratio": 2.1,
-            "kelly_raw_pct": 398.9,
-            "binding_constraint": "同簇相关上限(global_fin_exchange_data≤28%)"
-          },
           {
             "uid": "CN_601965",
             "name": "中国汽研",
             "ticker": "601965.SH",
             "market": "A",
             "cluster": "cn_tech_tic_industrial",
-            "weight_pct": 15.5,
-            "amount_rmb": 155000,
+            "weight_pct": 16.0,
+            "amount_rmb": 160000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 14.49,
             "effective_yield_pct": 2.71,
@@ -6200,7 +6680,31 @@
             "payoff_ratio": 3.87,
             "sortino_ratio": 1.8,
             "kelly_raw_pct": 339.2,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "单票上限(16%)",
+            "secondary_factors": [],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "UK_LSEG",
+            "name": "伦交所集团(LSEG)",
+            "ticker": "LSEG.L",
+            "market": "UK",
+            "cluster": "global_fin_exchange_data",
+            "weight_pct": 15.0,
+            "amount_rmb": 150000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 16.04,
+            "effective_yield_pct": 3.46,
+            "expected_downside_pct": 10.54,
+            "downside_vol_pct": 13.14,
+            "payoff_ratio": 4.29,
+            "sortino_ratio": 2.1,
+            "kelly_raw_pct": 398.9,
+            "binding_constraint": "同簇相关上限(global_fin_exchange_data≤28%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "CA_CSU",
@@ -6208,8 +6712,8 @@
             "ticker": "CSU.TO",
             "market": "CA",
             "cluster": "vertical_sor_software",
-            "weight_pct": 13.1,
-            "amount_rmb": 131000,
+            "weight_pct": 15.0,
+            "amount_rmb": 150000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 16.54,
             "effective_yield_pct": 0.4,
@@ -6218,25 +6722,11 @@
             "payoff_ratio": 3.81,
             "sortino_ratio": 1.81,
             "kelly_raw_pct": 286.0,
-            "binding_constraint": "1/4凯利比例风险预算"
-          },
-          {
-            "uid": "US_MSFT",
-            "name": "微软(MSFT)",
-            "ticker": "MSFT",
-            "market": "US",
-            "cluster": "us_hyperscaler_capex",
-            "weight_pct": 13.1,
-            "amount_rmb": 131000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 16.34,
-            "effective_yield_pct": 1.4,
-            "expected_downside_pct": 12.66,
-            "downside_vol_pct": 15.68,
-            "payoff_ratio": 3.79,
-            "sortino_ratio": 1.8,
-            "kelly_raw_pct": 286.9,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "US_ICE",
@@ -6244,8 +6734,8 @@
             "ticker": "ICE",
             "market": "US",
             "cluster": "global_fin_exchange_data",
-            "weight_pct": 12.4,
-            "amount_rmb": 124000,
+            "weight_pct": 13.0,
+            "amount_rmb": 130000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 12.97,
             "effective_yield_pct": 1.8,
@@ -6254,25 +6744,11 @@
             "payoff_ratio": 3.58,
             "sortino_ratio": 1.54,
             "kelly_raw_pct": 289.3,
-            "binding_constraint": "同簇相关上限(global_fin_exchange_data≤28%)"
-          },
-          {
-            "uid": "DE_NEM",
-            "name": "Nemetschek",
-            "ticker": "NEM.DE",
-            "market": "EU",
-            "cluster": "vertical_sor_software",
-            "weight_pct": 11.5,
-            "amount_rmb": 115000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 14.89,
-            "effective_yield_pct": 0.9,
-            "expected_downside_pct": 12.98,
-            "downside_vol_pct": 15.77,
-            "payoff_ratio": 3.47,
-            "sortino_ratio": 1.58,
-            "kelly_raw_pct": 250.2,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "同簇相关上限(global_fin_exchange_data≤28%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "NL_ADYEN",
@@ -6280,8 +6756,8 @@
             "ticker": "ADYEN.AS",
             "market": "EU",
             "cluster": "global_payments_marketplace",
-            "weight_pct": 10.2,
-            "amount_rmb": 102000,
+            "weight_pct": 11.7,
+            "amount_rmb": 117000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 17.02,
             "effective_yield_pct": 0.0,
@@ -6290,7 +6766,34 @@
             "payoff_ratio": 3.48,
             "sortino_ratio": 1.63,
             "kelly_raw_pct": 223.5,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "US_MSFT",
+            "name": "微软(MSFT)",
+            "ticker": "MSFT",
+            "market": "US",
+            "cluster": "us_hyperscaler_capex",
+            "weight_pct": 10.8,
+            "amount_rmb": 108000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 14.93,
+            "effective_yield_pct": 1.4,
+            "expected_downside_pct": 15.9,
+            "downside_vol_pct": 17.44,
+            "payoff_ratio": 3.02,
+            "sortino_ratio": 1.43,
+            "kelly_raw_pct": 205.3,
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "white_collar_seat_risk",
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "US_SNPS",
@@ -6298,8 +6801,8 @@
             "ticker": "SNPS",
             "market": "US",
             "cluster": "eda_silicon_geopolitics",
-            "weight_pct": 8.6,
-            "amount_rmb": 86000,
+            "weight_pct": 9.8,
+            "amount_rmb": 98000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 14.52,
             "effective_yield_pct": 0.0,
@@ -6308,40 +6811,88 @@
             "payoff_ratio": 3.06,
             "sortino_ratio": 1.34,
             "kelly_raw_pct": 187.3,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "UK_WISE",
+            "name": "Wise",
+            "ticker": "WISE.L",
+            "market": "UK",
+            "cluster": "global_payments_marketplace",
+            "weight_pct": 8.6,
+            "amount_rmb": 86000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 14.9,
+            "effective_yield_pct": 0.5,
+            "expected_downside_pct": 16.8,
+            "downside_vol_pct": 19.52,
+            "payoff_ratio": 2.91,
+            "sortino_ratio": 1.27,
+            "kelly_raw_pct": 163.2,
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           }
         ],
         "stress_tests": [
           {
             "name": "SaaSpocalypse 2.0 + AI席位通缩升级",
             "description": "自主AI智能体大面积替代初级白领与传统桌面席位，软件估值全面压缩",
-            "portfolio_drawdown_pct": 14.4,
-            "loss_rmb": 143980,
+            "portfolio_drawdown_pct": 13.68,
+            "loss_rmb": 136820,
             "hardest_hit_clusters": [
               "vertical_sor_software",
-              "global_fin_exchange_data",
-              "us_hyperscaler_capex"
+              "global_payments_marketplace",
+              "global_fin_exchange_data"
             ]
           },
           {
             "name": "AI CapEx回报证伪 + 科技泡沫破裂",
             "description": "云厂削减算力开支，高估值AI软件与超大规模云巨头同步回调",
-            "portfolio_drawdown_pct": 15.59,
-            "loss_rmb": 155920,
+            "portfolio_drawdown_pct": 15.66,
+            "loss_rmb": 156550,
             "hardest_hit_clusters": [
               "us_hyperscaler_capex",
-              "vertical_sor_software",
+              "global_payments_marketplace",
               "cn_tech_tic_industrial"
             ]
           },
           {
             "name": "中美科技脱钩与出口管制法案冲击",
             "description": "美国S.6088类法案限制EDA/云/AI软件对华出口并引发反制",
-            "portfolio_drawdown_pct": 11.6,
-            "loss_rmb": 115980,
+            "portfolio_drawdown_pct": 12.13,
+            "loss_rmb": 121300,
             "hardest_hit_clusters": [
               "cn_tech_tic_industrial",
               "eda_silicon_geopolitics",
+              "global_fin_exchange_data"
+            ]
+          },
+          {
+            "name": "AI白领大裁员 + 欧美QE/UBI通胀与AI暴利税",
+            "description": "阶段1：欧美企业缩编30%白领压缩席位软件并加征AI税，但QE放水推升金融交易清算名义量与UBI基础消费支付额，交易所与物理强检反而抗跌",
+            "portfolio_drawdown_pct": 10.76,
+            "loss_rmb": 107610,
+            "hardest_hit_clusters": [
+              "us_hyperscaler_capex",
+              "global_payments_marketplace",
+              "vertical_sor_software"
+            ]
+          },
+          {
+            "name": "AI全面就业崩盘 + 全球滞胀杀估值",
+            "description": "阶段2极端左尾：QE滞胀推升美债长端利率压制成长股估值，同时欧美消费承压与中国限裁员抑制企业IT开支，法定垄断收费站最具韧性",
+            "portfolio_drawdown_pct": 17.17,
+            "loss_rmb": 171740,
+            "hardest_hit_clusters": [
+              "global_payments_marketplace",
+              "us_hyperscaler_capex",
               "global_fin_exchange_data"
             ]
           }
@@ -6426,7 +6977,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "95%大客户采用LSEG AI彻底证伪颠覆论，20x PE+£2.4B FCF+低尾险，核心稳健基石！"
+          "notes": "95%大客户采用LSEG AI彻底证伪颠覆论，20x PE+£2.4B FCF+低尾险，核心稳健基石！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球金融清算+33PB权威数据库：欧美QE放水直接扩大全球金融交易与名义资产规模，且借MCP协议向AI智能体按量收费，完美受益QE通胀与AI双顺风！"
         },
         {
           "uid": "CA_CSU",
@@ -6506,87 +7062,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【逆向反脆弱神作】AI软件恐慌反而帮CSU以更低倍数扫货千余家利基SoR小软件！零SBC真FCF仅17x！"
-        },
-        {
-          "uid": "US_MSFT",
-          "name": "微软(MSFT)",
-          "ticker": "MSFT",
-          "market": "US",
-          "sleeve": "ai_knowledge",
-          "cluster": "us_hyperscaler_capex",
-          "stage1_tier": "watch_v310",
-          "current_pe": 22.0,
-          "iqs_quality": 8.73,
-          "after_tax_yield_pct": 1.4,
-          "base_eps_cagr_pct": 14.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 30.8,
-          "expected_downside_pct": 12.66,
-          "downside_vol_pct": 15.68,
-          "severe_tail_pct": 22.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 17.2,
-          "total_upside_2y_pct": 48.0,
-          "expected_return_2y_pct": 35.34,
-          "expected_return_ann_pct": 16.34,
-          "expected_div_cut_pct": 0.0,
-          "effective_yield_pct": 1.4,
-          "payoff_ratio": 3.79,
-          "sortino_ratio": 1.8,
-          "kelly_raw_weight": 2.869,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "【逆向反脆弱神作】AI软件恐慌反而帮CSU以更低倍数扫货千余家利基SoR小软件！零SBC真FCF仅17x！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "$1,800亿+年化AI CapEx导致折旧潮吞噬OPM与FCF(30%×-22%)",
-          "top_catalyst_summary": "Azure +48%与$6,770亿RPO加速兑现+AI推理ROI证明(55%×+19%)",
-          "downside_scenarios": [
-            {
-              "name": "$1,800亿+年化AI CapEx导致折旧潮吞噬OPM与FCF",
-              "category": "valuation_capex_trap",
-              "probability": 0.3,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "AI智能体压缩M365初级白领席位抵消Copilot提价",
-              "category": "competition_disruption",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "欧美反垄断云捆绑监管罚款",
-              "category": "geopolitical_regulatory",
-              "probability": 0.15,
-              "price_impact_pct": 14.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "Azure +48%与$6,770亿RPO加速兑现+AI推理ROI证明",
-              "category": "ai_tech_acceleration",
-              "probability": 0.55,
-              "price_impact_pct": 19.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "22x PE历史低位叠加企业Agent平台定标重估至28x",
-              "category": "policy_rerating",
-              "probability": 0.45,
-              "price_impact_pct": 15.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "v3.10仅因14%<15%被卡死！22x PE + $677B RPO + 3.4%极低SBC，赔率与确定性俱佳！"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "上千家市政/公用/交通/医疗刚需底层小软件按机构刚性收费且具年度通胀自动提价条款，AI恐慌反而帮它低价扫货并购，极度反脆弱。"
         },
         {
           "uid": "CN_601965",
@@ -6666,7 +7147,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "国家队法定智驾强检牌照+15x PE，物理实验室零AI颠覆风险且直接受益AI上车！"
+          "notes": "国家队法定智驾强检牌照+15x PE，物理实验室零AI颠覆风险且直接受益AI上车！",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "国家级汽车物理碰撞/智驾法定强检垄断：AI越普及检测越频密，且直吃中国逆周期汽车产业法规与公共安全支出；仅需微察央企用工效率。"
         },
         {
           "uid": "NL_ADYEN",
@@ -6746,87 +7230,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "全球单代码栈+自有金融牌照，19x Forward PE配17%+成长，高赔率非美AI商业铁轨！"
-        },
-        {
-          "uid": "DE_NEM",
-          "name": "Nemetschek",
-          "ticker": "NEM.DE",
-          "market": "EU",
-          "sleeve": "ai_knowledge",
-          "cluster": "vertical_sor_software",
-          "stage1_tier": "steady_v310",
-          "current_pe": 21.0,
-          "iqs_quality": 8.43,
-          "after_tax_yield_pct": 0.9,
-          "base_eps_cagr_pct": 14.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 29.8,
-          "expected_downside_pct": 12.98,
-          "downside_vol_pct": 15.77,
-          "severe_tail_pct": 22.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 15.18,
-          "total_upside_2y_pct": 44.98,
-          "expected_return_2y_pct": 32.0,
-          "expected_return_ann_pct": 14.89,
-          "expected_div_cut_pct": 0.0,
-          "effective_yield_pct": 0.9,
-          "payoff_ratio": 3.47,
-          "sortino_ratio": 1.58,
-          "kelly_raw_weight": 2.5018,
-          "tail_cap_pct": 16.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "全球单代码栈+自有金融牌照，19x Forward PE配17%+成长，高赔率非美AI商业铁轨！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "AI建筑绘图长期压缩初级设计席位+欧洲建筑景气低迷(25%×-22%)",
-          "top_catalyst_summary": "96%经常性收入+18% ARR增速证伪SaaSpocalypse，21x PE重估至30x(45%×+20%)",
-          "downside_scenarios": [
-            {
-              "name": "AI建筑绘图长期压缩初级设计席位+欧洲建筑景气低迷",
-              "category": "competition_disruption",
-              "probability": 0.25,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "高价收购HCSS带来净债与PPA摊销拖累FY26-27利润",
-              "category": "valuation_capex_trap",
-              "probability": 0.22,
-              "price_impact_pct": 16.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "Autodesk全栈捆绑低价竞争冲击欧洲AEC设计软件份额",
-              "category": "competition",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": "ARR增速跌破13%"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "96%经常性收入+18% ARR增速证伪SaaSpocalypse，21x PE重估至30x",
-              "category": "policy_rerating",
-              "probability": 0.45,
-              "price_impact_pct": 20.4,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "Bluebeam Max智能体与全球基建/AIDC建设周期共振",
-              "category": "ai_tech_acceleration",
-              "probability": 0.4,
-              "price_impact_pct": 15.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "极低SBC(<1%)+100% FCF转化+从50x杀至21x PE的欧洲建筑BIM/基建SoR龙头！"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球企业级跨境支付按名义交易额(TPV)抽佣：欧美QE放水与UBI直接发钱将推高大众基础消费的名义支付流水，天然具备抗法币贬值通胀收税属性！"
         },
         {
           "uid": "US_ICE",
@@ -6906,7 +7315,106 @@
               "horizon_months": 24
             }
           ],
-          "notes": "20x PE+能源/固收/按揭三大法定数字清算收费站，完美抗AI颠覆底仓。"
+          "notes": "20x PE+能源/固收/按揭三大法定数字清算收费站，完美抗AI颠覆底仓。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "纽交所+全球能源期货清算+全美按揭底层软件：欧美QE放水、通胀滞胀与利率剧烈波动反而引爆能源期货与债市交易清算天量，是绝佳QE对冲铁轨！"
+        },
+        {
+          "uid": "US_MSFT",
+          "name": "微软(MSFT)",
+          "ticker": "MSFT",
+          "market": "US",
+          "sleeve": "ai_knowledge",
+          "cluster": "us_hyperscaler_capex",
+          "stage1_tier": "watch_v310",
+          "current_pe": 22.0,
+          "iqs_quality": 8.73,
+          "after_tax_yield_pct": 1.4,
+          "base_eps_cagr_pct": 14.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 30.8,
+          "expected_downside_pct": 15.9,
+          "downside_vol_pct": 17.44,
+          "severe_tail_pct": 22.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 17.2,
+          "total_upside_2y_pct": 48.0,
+          "expected_return_2y_pct": 32.1,
+          "expected_return_ann_pct": 14.93,
+          "expected_div_cut_pct": 0.0,
+          "effective_yield_pct": 1.4,
+          "payoff_ratio": 3.02,
+          "sortino_ratio": 1.43,
+          "kelly_raw_weight": 2.0527,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "core_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛，具备核心配置资格"
+          ],
+          "top_downside_summary": "$1,800亿+年化AI CapEx导致折旧潮吞噬OPM与FCF(30%×-22%)",
+          "top_catalyst_summary": "Azure +48%与$6,770亿RPO加速兑现+AI推理ROI证明(55%×+19%)",
+          "downside_scenarios": [
+            {
+              "name": "$1,800亿+年化AI CapEx导致折旧潮吞噬OPM与FCF",
+              "category": "valuation_capex_trap",
+              "probability": 0.3,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "AI智能体压缩M365初级白领席位抵消Copilot提价",
+              "category": "competition_disruption",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "欧美反垄断云捆绑监管罚款",
+              "category": "geopolitical_regulatory",
+              "probability": 0.15,
+              "price_impact_pct": 14.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "全球企业AI裁员30%致M365办公席位净萎缩+欧美加征AI暴利税",
+              "category": "ai_societal_shock",
+              "probability": 0.18,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": "M365商业席位增速转负"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "Azure +48%与$6,770亿RPO加速兑现+AI推理ROI证明",
+              "category": "ai_tech_acceleration",
+              "probability": 0.55,
+              "price_impact_pct": 19.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "22x PE历史低位叠加企业Agent平台定标重估至28x",
+              "category": "policy_rerating",
+              "probability": 0.45,
+              "price_impact_pct": 15.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "v3.10仅因14%<15%被卡死！22x PE + $677B RPO + 3.4%极低SBC，赔率与确定性俱佳！",
+          "secondary_factors": [
+            "white_collar_seat_risk",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "Azure云与AI底座直接受益AI浪潮并享全球美元通胀提价权；唯一二阶风险是企业大裁员压缩M365白领席位及欧美AI暴利税。"
         },
         {
           "uid": "US_SNPS",
@@ -6986,7 +7494,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "EDA+Ansys硅到系统不可绕开绝对物理签核核武器，25x PE较Cadence(31x)更具赔率！"
+          "notes": "EDA+Ansys硅到系统不可绕开绝对物理签核核武器，25x PE较Cadence(31x)更具赔率！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "芯片流片物理级EDA签核霸主，完全免疫白领就业崩盘与消费通缩，核心变量仅在中美半导体管制与并购去杠杆。"
         },
         {
           "uid": "UK_WISE",
@@ -7066,7 +7579,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "84%毛利央行直连基建，19.5x PE配16%+增速，但需警惕稳定币与降息双风险。"
+          "notes": "84%毛利央行直连基建，19.5x PE配16%+增速，但需警惕稳定币与降息双风险。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "央行直连跨境名义资金流水按额收费，欧美QE与全球资金跨币种避险流动反增汇兑量，极低人工密度无刚性包袱。"
         },
         {
           "uid": "HK_00700",
@@ -7146,7 +7664,107 @@
               "horizon_months": 24
             }
           ],
-          "notes": "340-360港元(11.5x PE)已过度计价单季CapEx冲击，微信国民级智能体铁轨不可绕开！"
+          "notes": "340-360港元(11.5x PE)已过度计价单季CapEx冲击，微信国民级智能体铁轨不可绕开！",
+          "secondary_factors": [
+            "china_rigid_labor_policy",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "微信国民级生态+游戏口红效应极强，但作为中国最大互联网平台面临国内偏通缩广告预算承压与“稳就业/反算法监管”双重政策温和牵制。"
+        },
+        {
+          "uid": "DE_NEM",
+          "name": "Nemetschek",
+          "ticker": "NEM.DE",
+          "market": "EU",
+          "sleeve": "ai_knowledge",
+          "cluster": "vertical_sor_software",
+          "stage1_tier": "steady_v310",
+          "current_pe": 21.0,
+          "iqs_quality": 8.43,
+          "after_tax_yield_pct": 0.9,
+          "base_eps_cagr_pct": 14.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 29.8,
+          "expected_downside_pct": 16.22,
+          "downside_vol_pct": 17.52,
+          "severe_tail_pct": 22.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 15.18,
+          "total_upside_2y_pct": 44.98,
+          "expected_return_2y_pct": 28.76,
+          "expected_return_ann_pct": 13.47,
+          "expected_div_cut_pct": 0.0,
+          "effective_yield_pct": 0.9,
+          "payoff_ratio": 2.77,
+          "sortino_ratio": 1.24,
+          "kelly_raw_weight": 1.7625,
+          "tail_cap_pct": 16.0,
+          "ic_decision": "core_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛，具备核心配置资格"
+          ],
+          "top_downside_summary": "AI建筑绘图长期压缩初级设计席位+欧洲建筑景气低迷(25%×-22%)",
+          "top_catalyst_summary": "96%经常性收入+18% ARR增速证伪SaaSpocalypse，21x PE重估至30x(45%×+20%)",
+          "downside_scenarios": [
+            {
+              "name": "AI建筑绘图长期压缩初级设计席位+欧洲建筑景气低迷",
+              "category": "competition_disruption",
+              "probability": 0.25,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "高价收购HCSS带来净债与PPA摊销拖累FY26-27利润",
+              "category": "valuation_capex_trap",
+              "probability": 0.22,
+              "price_impact_pct": 16.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "Autodesk全栈捆绑低价竞争冲击欧洲AEC设计软件份额",
+              "category": "competition",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": "ARR增速跌破13%"
+            },
+            {
+              "name": "设计院借AI大幅裁减初级建筑绘图员导致欧美BIM桌面席位增速放缓",
+              "category": "ai_societal_shock",
+              "probability": 0.18,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": "ARR增速跌破13%"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "96%经常性收入+18% ARR增速证伪SaaSpocalypse，21x PE重估至30x",
+              "category": "policy_rerating",
+              "probability": 0.45,
+              "price_impact_pct": 20.4,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "Bluebeam Max智能体与全球基建/AIDC建设周期共振",
+              "category": "ai_tech_acceleration",
+              "probability": 0.4,
+              "price_impact_pct": 15.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "极低SBC(<1%)+100% FCF转化+从50x杀至21x PE的欧洲建筑BIM/基建SoR龙头！",
+          "secondary_factors": [
+            "white_collar_seat_risk",
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "建筑BIM法规签字记录系统受物理工程与欧美基建QE托底，但设计院用AI提效缩编初级建筑绘图员仍存在中长期席位温和压制。"
         },
         {
           "uid": "US_TOST",
@@ -7218,7 +7836,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "物理POS+支付清结算完全免疫AI替代，20x PE配16.5%成长，但受支付竞争与利润率节奏制约。"
+          "notes": "物理POS+支付清结算完全免疫AI替代，20x PE配16.5%成长，但受支付竞争与利润率节奏制约。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "美国餐饮物理POS按名义餐费抽佣：美国UBI发钱与通胀反而托底平价快餐名义GTV流水，且帮助餐厅自动化降人工成本。"
         },
         {
           "uid": "US_INTU",
@@ -7298,7 +7921,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "【典型AI恐慌深度错杀博弈】PE被杀至12x、P/FCF仅8.5x，但个人报税去中介化风险确实真实存在。"
+          "notes": "【典型AI恐慌深度错杀博弈】PE被杀至12x、P/FCF仅8.5x，但个人报税去中介化风险确实真实存在。",
+          "secondary_factors": [
+            "ai_disintermediation",
+            "white_collar_seat_risk"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "虽然QuickBooks中小企业财税记录壁垒深，但个人报税TurboTax直面通用AI代理与政府免费报税去中介化冲击，叠加中小白领创业周期波动。"
         },
         {
           "uid": "US_UBER",
@@ -7378,7 +8007,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "12x FCF的Robotaxi恐慌错杀标的，但Waymo/Tesla独立网络存在38%级别结构尾险。"
+          "notes": "12x FCF的Robotaxi恐慌错杀标的，但Waymo/Tesla独立网络存在38%级别结构尾险。",
+          "secondary_factors": [
+            "phase2_automation",
+            "ai_disintermediation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "欧美UBI托底出行与外卖频次，但阶段2面临Waymo/Tesla独立Robotaxi网络绕开聚合平台的终极自动化替代左尾。"
         },
         {
           "uid": "US_RDDT",
@@ -7458,7 +8093,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "腰斩后仅14x扣现PE赔率诱人，但零点击旁路风险概率高达38%拉高下行方差。"
+          "notes": "腰斩后仅14x扣现PE赔率诱人，但零点击旁路风险概率高达38%拉高下行方差。",
+          "secondary_factors": [
+            "ai_disintermediation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "手握稀缺人类真实语料，但在大规模AI内容泛滥时代高度暴露于Google零点击旁路与AI垃圾帖污染社区信任危机。"
         },
         {
           "uid": "US_SPGI",
@@ -7531,7 +8171,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "质量9.50天花板，但23.8x PE配9%增速期望回报略低于12.5%高门槛，属优质观察底仓。"
+          "notes": "质量9.50天花板，但23.8x PE配9%增速期望回报略低于12.5%高门槛，属优质观察底仓。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "信用评级+标普指数+普氏能源定价基准：欧美QE放水直接扩大发债再融资规模与指数AUM，近乎完美抗滞胀与抗AI冲击（仅等回调买点）。"
         },
         {
           "uid": "CA_WSP",
@@ -7604,7 +8249,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "16.2x PE + 持证工程师法定签字壁垒 + AIDC电力基建超级顺风，极稳的非软件AI受益股！"
+          "notes": "16.2x PE + 持证工程师法定签字壁垒 + AIDC电力基建超级顺风，极稳的非软件AI受益股！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "持证工程师法定签字+北美电网与AIDC电力基建工程：欧美大规模失业时政府财政基建兜底反而引爆其工程订单，极度抗AI冲击！"
         },
         {
           "uid": "US_META",
@@ -7685,7 +8335,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "封闭App护城河极强，但FCF转负+$28B SBC使赔率明显弱于微软。"
+          "notes": "封闭App护城河极强，但FCF转负+$28B SBC使赔率明显弱于微软。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "欧美QE/UBI托底社交电商广告名义投放，但高额CapEx+SBC叠加欧美AI暴利税与未成年人监管压制风险调整赔率。"
         },
         {
           "uid": "CN_688188",
@@ -7758,7 +8413,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "极优质工业运动控制软件，但28x PE叠加毛利率下行，当前赔率不如中国汽研与腾讯。"
+          "notes": "极优质工业运动控制软件，但28x PE叠加毛利率下行，当前赔率不如中国汽研与腾讯。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "激光切割运动控制+AI免示教智能焊接正是阶段2制造业自动化的卖铲子赢家，几乎免疫白领就业崩盘（仅估值28x偏贵）。"
         },
         {
           "uid": "US_NOW",
@@ -7831,7 +8489,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "从泡沫杀至4.3x Sales但15.3%高SBC与编排层旁路风险拉低胜率。"
+          "notes": "从泡沫杀至4.3x Sales但15.3%高SBC与编排层旁路风险拉低胜率。",
+          "secondary_factors": [
+            "white_collar_seat_risk",
+            "ai_disintermediation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "传统企业ITSM工单席位直面企业大裁员缩席位与模型原生Agent抢夺编排层的双重夹击。"
         },
         {
           "uid": "US_CDNS",
@@ -7905,7 +8569,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "质量9.38无懈可击，但31x PE赔率不如25x的新思科技。"
+          "notes": "质量9.38无懈可击，但31x PE赔率不如25x的新思科技。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "芯片物理签核EDA双寡头，免疫AI就业与通缩，淘汰纯因31x PE较新思贵。"
         },
         {
           "uid": "US_SHOP",
@@ -7979,7 +8648,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "基本面优秀且SBC克制，但76x PE下期望回报偏低，等回撤至<45x PE。"
+          "notes": "基本面优秀且SBC克制，但76x PE下期望回报偏低，等回撤至<45x PE。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "欧美UBI发钱托底中小电商名义GMV，但76x高估值在QE滞胀推升长端利率时杀估值风险极大。"
         },
         {
           "uid": "CN_301269",
@@ -8053,7 +8727,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "极硬国产EDA铁轨，但36x PS价格极度昂贵，期望回报平庸。"
+          "notes": "极硬国产EDA铁轨，但36x PS价格极度昂贵，期望回报平庸。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "国产芯片EDA硬铁轨受国家自主可控财政强兜底，免疫AI失业，淘汰纯因36x PS泡沫。"
         },
         {
           "uid": "US_NET",
@@ -8127,7 +8804,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "顶级AI边缘铁轨但38x Sales零安全边际，期望回报为负。"
+          "notes": "顶级AI边缘铁轨但38x Sales零安全边际，期望回报为负。",
+          "secondary_factors": [],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "业务卡位AI边缘推理，但210x PE在欧美QE滞胀引发长端利率波动与AI暴利税情景下估值泡沫极度脆弱。"
         },
         {
           "uid": "US_PLTR",
@@ -8201,7 +8881,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "基本面封神但50-65x Sales属极致泡沫，情景期望回报严重为负，坚决一票否决！"
+          "notes": "基本面封神但50-65x Sales属极致泡沫，情景期望回报严重为负，坚决一票否决！",
+          "secondary_factors": [],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "AI政企操作系统赢家，但105x PE长久期泡沫在滞胀高利率+政治审查反噬下下行方差极高。"
         },
         {
           "uid": "US_CRWD",
@@ -8275,7 +8958,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "好赛道但估值泡沫+天价并购整合风险，期望回报为负。"
+          "notes": "好赛道但估值泡沫+天价并购整合风险，期望回报为负。",
+          "secondary_factors": [
+            "white_collar_seat_risk"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "AI安全刚需但部分按终端设备/员工数计费，叠加175x PE极致泡沫在滞胀利率周期中极度脆弱。"
         },
         {
           "uid": "US_PANW",
@@ -8349,7 +9037,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "年内暴涨170%透支多年增长，坚决拒绝接盘。"
+          "notes": "年内暴涨170%透支多年增长，坚决拒绝接盘。",
+          "secondary_factors": [],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "网络安全刚需但108x PE透支多年增长，欧美QE滞胀期高久期泡沫股杀估值最狠。"
         }
       ]
     },
@@ -8360,35 +9051,32 @@
       "prior_core_count": 40,
       "counts": {
         "total": 28,
-        "core_buy": 16,
+        "core_buy": 15,
         "tail_capped_buy": 0,
         "watch_wait_price": 6,
-        "reject": 6
+        "reject": 7
       },
       "portfolio": {
         "sleeve_name": "A+H全市场白马+反转旗舰组合 (¥100万)",
         "capital_rmb": 1000000,
-        "invested_rmb": 999000,
-        "cash_reserve_rmb": 1000,
-        "invested_pct": 99.9,
-        "cash_pct": 0.1,
+        "invested_rmb": 1000000,
+        "cash_reserve_rmb": 0,
+        "invested_pct": 100.0,
+        "cash_pct": 0.0,
         "position_count": 9,
-        "effective_n": 8.61,
-        "top3_weight_pct": 41.4,
-        "portfolio_er_ann_pct": 17.76,
-        "portfolio_effective_yield_pct": 4.19,
-        "portfolio_expected_downside_pct": 12.32,
-        "portfolio_downside_vol_proxy_pct": 9.02,
-        "portfolio_payoff_ratio": 4.14,
+        "effective_n": 8.39,
+        "top3_weight_pct": 42.4,
+        "portfolio_er_ann_pct": 17.67,
+        "portfolio_effective_yield_pct": 4.35,
+        "portfolio_expected_downside_pct": 12.65,
+        "portfolio_downside_vol_proxy_pct": 10.05,
+        "portfolio_payoff_ratio": 4.04,
         "cluster_weights_pct": {
           "cn_consumer_turnaround": 15.0,
-          "cn_global_mfg_export": 23.0,
-          "pan_asia_financial": 11.9,
-          "cn_utility_infra": 11.7,
-          "cn_pharma_medtech": 19.7,
-          "cn_cyclical_resource": 10.4,
-          "cn_internet_platform": 8.2,
-          "cash_reserve": 0.1
+          "cn_utility_infra": 14.0,
+          "cn_pharma_medtech": 23.6,
+          "cn_global_mfg_export": 26.0,
+          "cn_cyclical_resource": 21.4
         },
         "positions": [
           {
@@ -8407,43 +9095,9 @@
             "payoff_ratio": 4.95,
             "sortino_ratio": 2.82,
             "kelly_raw_pct": 483.8,
-            "binding_constraint": "单票上限(15%)"
-          },
-          {
-            "uid": "CN_002003_F",
-            "name": "伟星股份",
-            "ticker": "002003.SZ",
-            "market": "A",
-            "cluster": "cn_global_mfg_export",
-            "weight_pct": 14.5,
-            "amount_rmb": 145000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 17.97,
-            "effective_yield_pct": 4.28,
-            "expected_downside_pct": 10.72,
-            "downside_vol_pct": 13.55,
-            "payoff_ratio": 4.65,
-            "sortino_ratio": 2.52,
-            "kelly_raw_pct": 464.6,
-            "binding_constraint": "1/4凯利比例风险预算"
-          },
-          {
-            "uid": "HK_02378_F",
-            "name": "保诚",
-            "ticker": "02378.HK",
-            "market": "HK",
-            "cluster": "pan_asia_financial",
-            "weight_pct": 11.9,
-            "amount_rmb": 119000,
-            "ic_decision": "core_buy",
-            "expected_return_ann_pct": 17.33,
-            "effective_yield_pct": 3.59,
-            "expected_downside_pct": 12.3,
-            "downside_vol_pct": 14.59,
-            "payoff_ratio": 4.06,
-            "sortino_ratio": 2.24,
-            "kelly_raw_pct": 383.1,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "单票上限(15%)",
+            "secondary_factors": [],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "HK_00855_F",
@@ -8451,8 +9105,8 @@
             "ticker": "00855.HK",
             "market": "HK",
             "cluster": "cn_utility_infra",
-            "weight_pct": 11.7,
-            "amount_rmb": 117000,
+            "weight_pct": 14.0,
+            "amount_rmb": 140000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 16.76,
             "effective_yield_pct": 4.87,
@@ -8461,7 +9115,9 @@
             "payoff_ratio": 4.1,
             "sortino_ratio": 2.17,
             "kelly_raw_pct": 376.7,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "CN_600566_F",
@@ -8469,8 +9125,8 @@
             "ticker": "600566.SH",
             "market": "A",
             "cluster": "cn_pharma_medtech",
-            "weight_pct": 11.2,
-            "amount_rmb": 112000,
+            "weight_pct": 13.4,
+            "amount_rmb": 134000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 15.39,
             "effective_yield_pct": 4.87,
@@ -8479,7 +9135,31 @@
             "payoff_ratio": 4.05,
             "sortino_ratio": 2.01,
             "kelly_raw_pct": 360.8,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [],
+            "ai_shock_grade": "A"
+          },
+          {
+            "uid": "CN_002003_F",
+            "name": "伟星股份",
+            "ticker": "002003.SZ",
+            "market": "A",
+            "cluster": "cn_global_mfg_export",
+            "weight_pct": 12.7,
+            "amount_rmb": 127000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 17.97,
+            "effective_yield_pct": 4.28,
+            "expected_downside_pct": 10.72,
+            "downside_vol_pct": 13.55,
+            "payoff_ratio": 4.65,
+            "sortino_ratio": 2.52,
+            "kelly_raw_pct": 464.6,
+            "binding_constraint": "同簇相关上限(cn_global_mfg_export≤26%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
             "uid": "HK_03339_F",
@@ -8487,8 +9167,8 @@
             "ticker": "03339.HK",
             "market": "HK",
             "cluster": "cn_cyclical_resource",
-            "weight_pct": 10.4,
-            "amount_rmb": 104000,
+            "weight_pct": 12.5,
+            "amount_rmb": 125000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 18.61,
             "effective_yield_pct": 5.61,
@@ -8497,7 +9177,11 @@
             "payoff_ratio": 4.04,
             "sortino_ratio": 2.19,
             "kelly_raw_pct": 335.9,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "CN_002901_F",
@@ -8505,8 +9189,8 @@
             "ticker": "002901.SZ",
             "market": "A",
             "cluster": "cn_pharma_medtech",
-            "weight_pct": 8.5,
-            "amount_rmb": 85000,
+            "weight_pct": 10.2,
+            "amount_rmb": 102000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 17.56,
             "effective_yield_pct": 2.85,
@@ -8515,7 +9199,33 @@
             "payoff_ratio": 3.66,
             "sortino_ratio": 1.9,
             "kelly_raw_pct": 273.2,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "healthcare_fiscal_squeeze"
+            ],
+            "ai_shock_grade": "B"
+          },
+          {
+            "uid": "CN_600309_F",
+            "name": "万华化学",
+            "ticker": "600309.SH",
+            "market": "A",
+            "cluster": "cn_cyclical_resource",
+            "weight_pct": 8.9,
+            "amount_rmb": 89000,
+            "ic_decision": "core_buy",
+            "expected_return_ann_pct": 15.87,
+            "effective_yield_pct": 4.13,
+            "expected_downside_pct": 14.28,
+            "downside_vol_pct": 17.45,
+            "payoff_ratio": 3.4,
+            "sortino_ratio": 1.67,
+            "kelly_raw_pct": 239.6,
+            "binding_constraint": "1/4凯利比例风险预算",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "B"
           },
           {
             "uid": "HK_01651_F",
@@ -8523,8 +9233,8 @@
             "ticker": "01651.HK",
             "market": "HK",
             "cluster": "cn_global_mfg_export",
-            "weight_pct": 8.5,
-            "amount_rmb": 85000,
+            "weight_pct": 7.7,
+            "amount_rmb": 77000,
             "ic_decision": "core_buy",
             "expected_return_ann_pct": 17.25,
             "effective_yield_pct": 3.96,
@@ -8533,59 +9243,89 @@
             "payoff_ratio": 3.68,
             "sortino_ratio": 1.89,
             "kelly_raw_pct": 274.4,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "binding_constraint": "同簇相关上限(cn_global_mfg_export≤26%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           },
           {
-            "uid": "CN_002315_F",
-            "name": "焦点科技",
-            "ticker": "002315.SZ",
+            "uid": "CN_300750_F",
+            "name": "宁德时代(A)",
+            "ticker": "300750.SZ",
             "market": "A",
-            "cluster": "cn_internet_platform",
-            "weight_pct": 8.2,
-            "amount_rmb": 82000,
+            "cluster": "cn_global_mfg_export",
+            "weight_pct": 5.6,
+            "amount_rmb": 56000,
             "ic_decision": "core_buy",
-            "expected_return_ann_pct": 16.85,
-            "effective_yield_pct": 3.91,
-            "expected_downside_pct": 14.17,
-            "downside_vol_pct": 17.29,
-            "payoff_ratio": 3.58,
-            "sortino_ratio": 1.82,
-            "kelly_raw_pct": 263.4,
-            "binding_constraint": "1/4凯利比例风险预算"
+            "expected_return_ann_pct": 17.73,
+            "effective_yield_pct": 4.65,
+            "expected_downside_pct": 17.16,
+            "downside_vol_pct": 20.53,
+            "payoff_ratio": 3.25,
+            "sortino_ratio": 1.63,
+            "kelly_raw_pct": 199.0,
+            "binding_constraint": "同簇相关上限(cn_global_mfg_export≤26%)",
+            "secondary_factors": [
+              "us_qe_inflation_hedge"
+            ],
+            "ai_shock_grade": "A"
           }
         ],
         "stress_tests": [
           {
             "name": "中国内需二次探底 + 通缩延续",
             "description": "内需消费、地产链与广告招聘承压，出口与泛亚资产相对抗跌",
-            "portfolio_drawdown_pct": 15.17,
-            "loss_rmb": 151720,
+            "portfolio_drawdown_pct": 15.85,
+            "loss_rmb": 158520,
             "hardest_hit_clusters": [
+              "cn_cyclical_resource",
               "cn_consumer_turnaround",
-              "cn_global_mfg_export",
               "cn_pharma_medtech"
             ]
           },
           {
             "name": "中美科技/关税摩擦全面升级",
             "description": "出口制造、科技硬件与中概平台估值承压",
-            "portfolio_drawdown_pct": 12.96,
-            "loss_rmb": 129580,
+            "portfolio_drawdown_pct": 12.8,
+            "loss_rmb": 128000,
             "hardest_hit_clusters": [
               "cn_global_mfg_export",
-              "cn_internet_platform",
-              "cn_cyclical_resource"
+              "cn_cyclical_resource",
+              "cn_pharma_medtech"
             ]
           },
           {
             "name": "港股流动性紧缩 + 全球风险偏好回落",
             "description": "外资流出与港股估值折价扩大",
-            "portfolio_drawdown_pct": 14.74,
-            "loss_rmb": 147420,
+            "portfolio_drawdown_pct": 14.1,
+            "loss_rmb": 141040,
             "hardest_hit_clusters": [
+              "cn_cyclical_resource",
               "cn_global_mfg_export",
-              "cn_pharma_medtech",
-              "pan_asia_financial"
+              "cn_pharma_medtech"
+            ]
+          },
+          {
+            "name": "AI白领塌方 + 中美分化干预（美QE/UBI · 中限裁员）",
+            "description": "阶段1：国内克制发钱且强化国企/平台限裁员与社保合规，中产寿险退保、可选消费与信息撮合承压；出海制造（吃美QE红利）、水务与刚需消费抗跌",
+            "portfolio_drawdown_pct": 6.71,
+            "loss_rmb": 67070,
+            "hardest_hit_clusters": [
+              "cn_cyclical_resource",
+              "cn_global_mfg_export",
+              "cn_pharma_medtech"
+            ]
+          },
+          {
+            "name": "AI全面就业崩盘 + 深度通缩/国企稳就业成本挤压",
+            "description": "阶段2极端左尾：内需通缩与限裁员冗员成本挤压并发，仅刚性水务、儿科/创伤必需药、基础酱油、机器人母机与高自动化出海冠军守住现金流",
+            "portfolio_drawdown_pct": 13.36,
+            "loss_rmb": 133600,
+            "hardest_hit_clusters": [
+              "cn_cyclical_resource",
+              "cn_global_mfg_export",
+              "cn_pharma_medtech"
             ]
           }
         ]
@@ -8669,7 +9409,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "非周期治理困境反转教科书典范（R#11），刮骨去库完成、扣非与OCF共振爆发！"
+          "notes": "非周期治理困境反转教科书典范（R#11），刮骨去库完成、扣非与OCF共振爆发！",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "十元级厨邦基础酱油调味品刚需，中国偏通缩环境下“在家做饭”反增家庭消费量，且酿造产线高度自动化，极度抗AI就业与通缩冲击。"
         },
         {
           "uid": "CN_002003_F",
@@ -8749,87 +9492,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "中证1000最纯正低占比关键部件隐形冠军（服辅料），高ROE+高派息+海外双基地。"
-        },
-        {
-          "uid": "HK_02378_F",
-          "name": "保诚",
-          "ticker": "02378.HK",
-          "market": "HK",
-          "sleeve": "flagship_ah",
-          "cluster": "pan_asia_financial",
-          "stage1_tier": "reversal_R1",
-          "current_pe": 8.2,
-          "iqs_quality": 8.03,
-          "after_tax_yield_pct": 4.0,
-          "base_eps_cagr_pct": 11.5,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 31.0,
-          "expected_downside_pct": 12.3,
-          "downside_vol_pct": 14.59,
-          "severe_tail_pct": 22.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 18.97,
-          "total_upside_2y_pct": 49.97,
-          "expected_return_2y_pct": 37.67,
-          "expected_return_ann_pct": 17.33,
-          "expected_div_cut_pct": 10.3,
-          "effective_yield_pct": 3.59,
-          "payoff_ratio": 4.06,
-          "sortino_ratio": 2.24,
-          "kelly_raw_weight": 3.8309,
-          "tail_cap_pct": 15.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "中证1000最纯正低占比关键部件隐形冠军（服辅料），高ROE+高派息+海外双基地。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "亚洲汇率/利率波动与香港MCV跨境监管收紧(22%×-22%, 息-10%)",
-          "top_catalyst_summary": "非内地亚洲NBV+13%高增+0.74x P/TEV深度价值重估至1.1x(55%×+24%)",
-          "downside_scenarios": [
-            {
-              "name": "亚洲汇率/利率波动与香港MCV跨境监管收紧",
-              "category": "geopolitical_regulatory",
-              "probability": 0.22,
-              "price_impact_pct": 22.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "2027年回购斜率回归常态",
-              "category": "dividend_policy_cut",
-              "probability": 0.35,
-              "price_impact_pct": 10.0,
-              "dividend_cut_pct": 20.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "欧美降息与新兴市场信用波动压制寿险内含价值与估值修复",
-              "category": "macro_rate",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 5.0,
-              "trigger_sign": "亚洲市场资本回报不及预期"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "非内地亚洲NBV+13%高增+0.74x P/TEV深度价值重估至1.1x",
-              "category": "policy_rerating",
-              "probability": 0.55,
-              "price_impact_pct": 24.5,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "持续注销式回购大幅增厚每股EV与DPS",
-              "category": "capital_return_stepup",
-              "probability": 0.45,
-              "price_impact_pct": 12.2,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "v3.7反转总榜R#1！0.74x P/TEV+非内地泛亚高增，天然分散中国单一宏观风险。"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球服装拉链纽扣隐形冠军（越南/孟加拉双基地+欧美大牌订单）：直接受益欧美QE/UBI大众服饰需求托底，且借自动化制造降本持续抢占YKK份额。"
         },
         {
           "uid": "HK_03339_F",
@@ -8909,7 +9577,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "v3.7周期早复苏R#2！净现金+0.9x PB+高息+出海与电动装载机放量，安全垫极厚。"
+          "notes": "v3.7周期早复苏R#2！净现金+0.9x PB+高息+出海与电动装载机放量，安全垫极厚。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "工程机械早周期复苏+电动装载机出海：中国应对失业历来加码逆周期基建且海外新兴市场基建需求对冲内需，仅受重周期波动影响。"
         },
         {
           "uid": "HK_00855_F",
@@ -8989,7 +9662,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "典型CapEx断崖见顶非周期拐点（0.4x PB），攻守兼备且与科技/制造低相关。"
+          "notes": "典型CapEx断崖见顶非周期拐点（0.4x PB），攻守兼备且与科技/制造低相关。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "60余座城市居民供水特许经营垄断+管道直饮水：无论AI造成多大就业波动、无论通缩还是通胀，居民每日用水刚需固若金汤，终极物理防空洞！"
         },
         {
           "uid": "CN_600566_F",
@@ -9069,7 +9745,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "117.6亿现金占市值超40%的极端安全垫，Q3营收率先转正确立右侧反转！"
+          "notes": "117.6亿现金占市值超40%的极端安全垫，Q3营收率先转正确立右侧反转！",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "儿科刚需中成药（蒲地蓝/小儿豉翘）+117.6亿类现金零负债：儿童感冒发烧绝不受白领失业或通缩影响，叠加百亿净现金几乎零通缩杠杆风险。"
         },
         {
           "uid": "CN_002901_F",
@@ -9149,7 +9828,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "骨科集采洗牌后净现金赢家，出海+齿科接力。"
+          "notes": "骨科集采洗牌后净现金赢家，出海+齿科接力。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "骨科创伤与脊柱手术属强医疗刚需且集采已彻底出清，欧美出口带来美元增量；仅需留意国内医保财政吃紧时的二阶控费节奏。"
         },
         {
           "uid": "HK_01651_F",
@@ -9229,167 +9913,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "10.7x PE零负债精密走心机隐形冠军，AI液冷+机器人+入通三重硬催化！"
-        },
-        {
-          "uid": "CN_002315_F",
-          "name": "焦点科技",
-          "ticker": "002315.SZ",
-          "market": "A",
-          "sleeve": "flagship_ah",
-          "cluster": "cn_internet_platform",
-          "stage1_tier": "compounder_R8",
-          "current_pe": 18.0,
-          "iqs_quality": 8.17,
-          "after_tax_yield_pct": 4.2,
-          "base_eps_cagr_pct": 13.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 34.4,
-          "expected_downside_pct": 14.17,
-          "downside_vol_pct": 17.29,
-          "severe_tail_pct": 25.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 16.32,
-          "total_upside_2y_pct": 50.72,
-          "expected_return_2y_pct": 36.55,
-          "expected_return_ann_pct": 16.85,
-          "expected_div_cut_pct": 6.96,
-          "effective_yield_pct": 3.91,
-          "payoff_ratio": 3.58,
-          "sortino_ratio": 1.82,
-          "kelly_raw_weight": 2.6344,
-          "tail_cap_pct": 15.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
+          "notes": "10.7x PE零负债精密走心机隐形冠军，AI液冷+机器人+入通三重硬催化！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
           ],
-          "top_downside_summary": "中美跨境贸易脱钩压制外贸中小工厂付费意愿(25%×-25%, 息-12%)",
-          "top_catalyst_summary": "AI麦可Work商业化加速提ARPU+非美新兴市场外贸扩容(50%×+20%)",
-          "downside_scenarios": [
-            {
-              "name": "中美跨境贸易脱钩压制外贸中小工厂付费意愿",
-              "category": "geopolitical_regulatory",
-              "probability": 0.25,
-              "price_impact_pct": 25.0,
-              "dividend_cut_pct": 12.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "AI外贸SaaS工具同质化竞争压缩AI麦可提价空间",
-              "category": "competition_disruption",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 8.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "中小外贸会员续费率随全球贸易景气下滑而回落",
-              "category": "macro_demand",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": "中国制造网付费会员数环比减少"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "AI麦可Work商业化加速提ARPU+非美新兴市场外贸扩容",
-              "category": "ai_tech_acceleration",
-              "probability": 0.5,
-              "price_impact_pct": 20.4,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "16.3亿净现金+实控人质押清零+121%净现比触发估值重估",
-              "category": "capital_return_stepup",
-              "probability": 0.45,
-              "price_impact_pct": 13.6,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "12.3亿预收款+16.3亿净现金+AI外贸真变现，极干净B2B网络复利标的。"
-        },
-        {
-          "uid": "CN_300573_F",
-          "name": "兴齐眼药",
-          "ticker": "300573.SZ",
-          "market": "A",
-          "sleeve": "flagship_ah",
-          "cluster": "cn_pharma_medtech",
-          "stage1_tier": "compounder_R8",
-          "current_pe": 22.0,
-          "iqs_quality": 8.18,
-          "after_tax_yield_pct": 2.2,
-          "base_eps_cagr_pct": 18.0,
-          "base_multiple_drift_pct": 0.0,
-          "base_return_2y_pct": 40.4,
-          "expected_downside_pct": 16.36,
-          "downside_vol_pct": 20.38,
-          "severe_tail_pct": 32.0,
-          "kill_switch_risk": false,
-          "expected_upside_catalyst_pct": 17.96,
-          "total_upside_2y_pct": 58.36,
-          "expected_return_2y_pct": 42.0,
-          "expected_return_ann_pct": 19.16,
-          "expected_div_cut_pct": 3.6,
-          "effective_yield_pct": 2.12,
-          "payoff_ratio": 3.57,
-          "sortino_ratio": 1.81,
-          "kelly_raw_weight": 2.2233,
-          "tail_cap_pct": 15.0,
-          "ic_decision": "core_buy",
-          "ic_reasons": [
-            "通过全部买方量化门槛，具备核心配置资格"
-          ],
-          "top_downside_summary": "低浓度阿托品后续竞品获批打破独占期或集采纳入(25%×-32%, 息-10%)",
-          "top_catalyst_summary": "主力竞品兆科审评受挫延长独占期+三浓度矩阵快速放量(55%×+23%)",
-          "downside_scenarios": [
-            {
-              "name": "低浓度阿托品后续竞品获批打破独占期或集采纳入",
-              "category": "geopolitical_regulatory",
-              "probability": 0.25,
-              "price_impact_pct": 32.0,
-              "dividend_cut_pct": 10.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "院外消费医疗疲软压制青少年近视渗透斜率",
-              "category": "macro_cycle_demand",
-              "probability": 0.22,
-              "price_impact_pct": 18.0,
-              "dividend_cut_pct": 0.0,
-              "trigger_sign": ""
-            },
-            {
-              "name": "高基数下营销推广费率居高不下与估值均值回归压力",
-              "category": "valuation_margin",
-              "probability": 0.22,
-              "price_impact_pct": 20.0,
-              "dividend_cut_pct": 5.0,
-              "trigger_sign": "销售费用率反弹而净利增速放缓"
-            }
-          ],
-          "upside_catalysts": [
-            {
-              "name": "主力竞品兆科审评受挫延长独占期+三浓度矩阵快速放量",
-              "category": "science_product_inflection",
-              "probability": 0.55,
-              "price_impact_pct": 23.1,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            },
-            {
-              "name": "干眼症等眼科新管线接力打开第二曲线",
-              "category": "science_product_inflection",
-              "probability": 0.35,
-              "price_impact_pct": 15.0,
-              "dividend_boost_pct": 0.0,
-              "horizon_months": 24
-            }
-          ],
-          "notes": "2026年12月竞品受挫带来黄金独占窗口，20%扣非高增+100% OCF转换。"
+          "ai_shock_grade": "A",
+          "ai_shock_note": "精密数控走心机直接切入AI服务器液冷接头与人形机器人行星滚柱丝杠加工——阶段2具身机器人越普及，它的精密机床卖得越爆，是终极AI自动化卖铲子！"
         },
         {
           "uid": "CN_600309_F",
@@ -9469,7 +9998,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "CapEx骤降42%与FCF转正+71亿确立化工巨头自由现金流大拐点。"
+          "notes": "CapEx骤降42%与FCF转正+71亿确立化工巨头自由现金流大拐点。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "全球40%+份额MDI化工霸主在欧美QE再通胀期享大宗顺价红利且CapEx骤降42%释放FCF，唯国企背景与高短债在深度通缩期需防财务杠杆压制。"
         },
         {
           "uid": "CN_300750_F",
@@ -9549,7 +10083,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "10.9x PE买全球绝对电池+储能霸主，在全市场旗舰组合中比纯红利池更如鱼得水！"
+          "notes": "10.9x PE买全球绝对电池+储能霸主，在全市场旗舰组合中比纯红利池更如鱼得水！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球AI算力储能+电动车电池绝对霸主，直吃欧美QE基建与AIDC电力刚需，极高自动化产线几乎免疫限裁员与就业通缩。"
         },
         {
           "uid": "CN_300037_F",
@@ -9621,7 +10160,106 @@
               "horizon_months": 24
             }
           ],
-          "notes": "9M营收+82%/净利+106%电解液出清+氟化工双引擎硬拐点！"
+          "notes": "9M营收+82%/净利+106%电解液出清+氟化工双引擎硬拐点！",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "半导体含氟冷却液（AI数据中心/芯片刚需）+出清后电解液龙头，技术密集极低用工刚性，免疫AI失业与国内通缩。"
+        },
+        {
+          "uid": "HK_02378_F",
+          "name": "保诚",
+          "ticker": "02378.HK",
+          "market": "HK",
+          "sleeve": "flagship_ah",
+          "cluster": "pan_asia_financial",
+          "stage1_tier": "reversal_R1",
+          "current_pe": 8.2,
+          "iqs_quality": 8.03,
+          "after_tax_yield_pct": 4.0,
+          "base_eps_cagr_pct": 11.5,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 31.0,
+          "expected_downside_pct": 17.1,
+          "downside_vol_pct": 18.11,
+          "severe_tail_pct": 24.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 18.97,
+          "total_upside_2y_pct": 49.97,
+          "expected_return_2y_pct": 32.87,
+          "expected_return_ann_pct": 15.27,
+          "expected_div_cut_pct": 13.1,
+          "effective_yield_pct": 3.48,
+          "payoff_ratio": 2.92,
+          "sortino_ratio": 1.54,
+          "kelly_raw_weight": 2.1194,
+          "tail_cap_pct": 15.0,
+          "ic_decision": "core_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛，具备核心配置资格"
+          ],
+          "top_downside_summary": "亚洲汇率/利率波动与香港MCV跨境监管收紧(22%×-22%, 息-10%)",
+          "top_catalyst_summary": "非内地亚洲NBV+13%高增+0.74x P/TEV深度价值重估至1.1x(55%×+24%)",
+          "downside_scenarios": [
+            {
+              "name": "亚洲汇率/利率波动与香港MCV跨境监管收紧",
+              "category": "geopolitical_regulatory",
+              "probability": 0.22,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "2027年回购斜率回归常态",
+              "category": "dividend_policy_cut",
+              "probability": 0.35,
+              "price_impact_pct": 10.0,
+              "dividend_cut_pct": 20.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "欧美降息与新兴市场信用波动压制寿险内含价值与估值修复",
+              "category": "macro_rate",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 5.0,
+              "trigger_sign": "亚洲市场资本回报不及预期"
+            },
+            {
+              "name": "亚洲白领失业潮导致中产寿险新单放缓与退保率上升",
+              "category": "ai_societal_shock",
+              "probability": 0.2,
+              "price_impact_pct": 24.0,
+              "dividend_cut_pct": 14.0,
+              "trigger_sign": "亚洲NBV增速跌破个位数或退保率跳升"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "非内地亚洲NBV+13%高增+0.74x P/TEV深度价值重估至1.1x",
+              "category": "policy_rerating",
+              "probability": 0.55,
+              "price_impact_pct": 24.5,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "持续注销式回购大幅增厚每股EV与DPS",
+              "category": "capital_return_stepup",
+              "probability": 0.45,
+              "price_impact_pct": 12.2,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "v3.7反转总榜R#1！0.74x P/TEV+非内地泛亚高增，天然分散中国单一宏观风险。",
+          "secondary_factors": [
+            "retail_credit_default",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "泛亚中产储蓄与保障型寿险高度依赖香港及亚洲白领中产持续缴费能力，AI白领失业潮将引发新单减速与退保压力（部分由东南亚/印度人口红利对冲）。"
         },
         {
           "uid": "HK_00700_F",
@@ -9701,7 +10339,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "全市场最高确定性错杀巨无霸，11.5x PE配微信超级生态铁轨。"
+          "notes": "全市场最高确定性错杀巨无霸，11.5x PE配微信超级生态铁轨。",
+          "secondary_factors": [
+            "china_rigid_labor_policy",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "微信生态与游戏口红效应筑底，11.5x PE已计价悲观预期，仅需防范中国大平台稳就业与广告通缩带来的二阶温和拖累。"
         },
         {
           "uid": "CN_600989_F",
@@ -9781,7 +10425,105 @@
               "horizon_months": 24
             }
           ],
-          "notes": "煤制烯烃成本最左端王者，9x PE+30%净利率+188亿OCF，极强周期弹性。"
+          "notes": "煤制烯烃成本最左端王者，9x PE+30%净利率+188亿OCF，极强周期弹性。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "民营煤化工成本最左端霸主：欧美QE推升国际油价时油煤价差反而暴扩，且极高自动化园区几乎不受限裁员人工包袱拖累。"
+        },
+        {
+          "uid": "CN_300573_F",
+          "name": "兴齐眼药",
+          "ticker": "300573.SZ",
+          "market": "A",
+          "sleeve": "flagship_ah",
+          "cluster": "cn_pharma_medtech",
+          "stage1_tier": "compounder_R8",
+          "current_pe": 22.0,
+          "iqs_quality": 8.18,
+          "after_tax_yield_pct": 2.2,
+          "base_eps_cagr_pct": 18.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 40.4,
+          "expected_downside_pct": 20.76,
+          "downside_vol_pct": 22.63,
+          "severe_tail_pct": 32.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 17.96,
+          "total_upside_2y_pct": 58.36,
+          "expected_return_2y_pct": 37.59,
+          "expected_return_ann_pct": 17.3,
+          "expected_div_cut_pct": 5.6,
+          "effective_yield_pct": 2.08,
+          "payoff_ratio": 2.81,
+          "sortino_ratio": 1.44,
+          "kelly_raw_weight": 1.5883,
+          "tail_cap_pct": 15.0,
+          "ic_decision": "core_buy",
+          "ic_reasons": [
+            "通过全部买方量化门槛，具备核心配置资格"
+          ],
+          "top_downside_summary": "低浓度阿托品后续竞品获批打破独占期或集采纳入(25%×-32%, 息-10%)",
+          "top_catalyst_summary": "主力竞品兆科审评受挫延长独占期+三浓度矩阵快速放量(55%×+23%)",
+          "downside_scenarios": [
+            {
+              "name": "低浓度阿托品后续竞品获批打破独占期或集采纳入",
+              "category": "geopolitical_regulatory",
+              "probability": 0.25,
+              "price_impact_pct": 32.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "院外消费医疗疲软压制青少年近视渗透斜率",
+              "category": "macro_cycle_demand",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 0.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "高基数下营销推广费率居高不下与估值均值回归压力",
+              "category": "valuation_margin",
+              "probability": 0.22,
+              "price_impact_pct": 20.0,
+              "dividend_cut_pct": 5.0,
+              "trigger_sign": "销售费用率反弹而净利增速放缓"
+            },
+            {
+              "name": "中国无UBI中产收入缩水压制院外自费近视滴眼液渗透与续购斜率",
+              "category": "ai_societal_shock",
+              "probability": 0.2,
+              "price_impact_pct": 22.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "院外互联网医院处方增速明显滑坡"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "主力竞品兆科审评受挫延长独占期+三浓度矩阵快速放量",
+              "category": "science_product_inflection",
+              "probability": 0.55,
+              "price_impact_pct": 23.1,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "干眼症等眼科新管线接力打开第二曲线",
+              "category": "science_product_inflection",
+              "probability": 0.35,
+              "price_impact_pct": 15.0,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "2026年12月竞品受挫带来黄金独占窗口，20%扣非高增+100% OCF转换。",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "院外自费低浓度阿托品滴眼液属典型中产子女消费医疗：在中国无UBI偏通缩情景下，中产家庭对非救命自费长期用药的续购意愿会明显承压。"
         },
         {
           "uid": "CN_603871_F",
@@ -9861,7 +10603,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "极稀缺跨境陆路口岸收费站隐形冠军，12.5x PE配20%+ ROIC，唯需监控非洲/蒙古地缘尾险。"
+          "notes": "极稀缺跨境陆路口岸收费站隐形冠军，12.5x PE配20%+ ROIC，唯需监控非洲/蒙古地缘尾险。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "非洲刚果(金)铜钴矿跨境BOT公路与中蒙口岸物理收费站：美元计价大宗资源过路费天然对冲QE通胀与中国内需通缩。"
         },
         {
           "uid": "HK_03606_F",
@@ -9941,7 +10688,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "低BOM关键部件全球霸主（38.6%毛利），14.8x PE稳健高赔率。"
+          "notes": "低BOM关键部件全球霸主（38.6%毛利），14.8x PE稳健高赔率。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "全球汽玻绝对霸主（美国俄亥俄本土产线+38.6%高毛利）：吃欧美QE/UBI汽车消费托底且是智能工厂自动化降本赢家，高度免疫AI就业冲击。"
         },
         {
           "uid": "AH_000333_F",
@@ -10021,7 +10773,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "全球制造复利压舱石，极低波动与极高现金回报。"
+          "notes": "全球制造复利压舱石，极低波动与极高现金回报。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "民营高自动化出海白电+AIDC液冷，直吃欧美QE消费与自动化降本双红利。"
         },
         {
           "uid": "CN_002415_F",
@@ -10101,7 +10858,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "v3.7早复苏R#4！9M扣非+41.5%硬拐点+创新业务破30%，唯须盯紧333亿高存货。"
+          "notes": "v3.7早复苏R#4！9M扣非+41.5%硬拐点+创新业务破30%，唯须盯紧333亿高存货。",
+          "secondary_factors": [
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "观澜AI工业大模型与机器视觉顺应自动化浪潮，但央企控股背景叠加庞大研发/政企团队在中国稳就业周期中人力刚性略高于纯民企。"
         },
         {
           "uid": "CN_600267_F",
@@ -10173,7 +10935,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "真断臂重生反转（R#44）：长债/商誉清零、9M扣非9.8亿且12亿OCF实证。"
+          "notes": "真断臂重生反转（R#44）：长债/商誉清零、9M扣非9.8亿且12亿OCF实证。",
+          "secondary_factors": [
+            "china_rigid_labor_policy",
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "瘦身清零债务后底盘扎实、宠物药具情绪消费韧性，但地方国企身份在深度失业期仍具一定稳就业人员刚性与集采压制。"
         },
         {
           "uid": "CN_002372_F",
@@ -10254,7 +11022,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "用户最早提到的“友好中介(水电工)+低占比关键部件(PPR管)”教科书标杆！零负债穿越地产寒冬。"
+          "notes": "用户最早提到的“友好中介(水电工)+低占比关键部件(PPR管)”教科书标杆！零负债穿越地产寒冬。",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "PPR家装水管“友好中介+低占比关键部件”+零负债22亿现金极其稳健；唯二手房翻新节奏在中国无UBI偏通缩下可能拉长复苏周期。"
         },
         {
           "uid": "HK_09987_F",
@@ -10327,7 +11100,108 @@
               "horizon_months": 24
             }
           ],
-          "notes": "全市场消费质量标杆，在成长组合中具备稳定底仓价值。"
+          "notes": "全市场消费质量标杆，在成长组合中具备稳定底仓价值。",
+          "secondary_factors": [
+            "middle_class_deflation",
+            "china_rigid_labor_policy"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "国内餐饮消费降级与数十万门店用工社保刚性并存，需借加盟化转嫁人力成本。"
+        },
+        {
+          "uid": "CN_002315_F",
+          "name": "焦点科技",
+          "ticker": "002315.SZ",
+          "market": "A",
+          "sleeve": "flagship_ah",
+          "cluster": "cn_internet_platform",
+          "stage1_tier": "compounder_R8",
+          "current_pe": 18.0,
+          "iqs_quality": 8.17,
+          "after_tax_yield_pct": 4.2,
+          "base_eps_cagr_pct": 13.0,
+          "base_multiple_drift_pct": 0.0,
+          "base_return_2y_pct": 34.4,
+          "expected_downside_pct": 20.33,
+          "downside_vol_pct": 21.71,
+          "severe_tail_pct": 28.0,
+          "kill_switch_risk": false,
+          "expected_upside_catalyst_pct": 16.32,
+          "total_upside_2y_pct": 50.72,
+          "expected_return_2y_pct": 30.39,
+          "expected_return_ann_pct": 14.19,
+          "expected_div_cut_pct": 10.48,
+          "effective_yield_pct": 3.76,
+          "payoff_ratio": 2.49,
+          "sortino_ratio": 1.17,
+          "kelly_raw_weight": 1.3435,
+          "tail_cap_pct": 15.0,
+          "ic_decision": "reject",
+          "ic_reasons": [
+            "年化期望回报 14.2% < 门槛 15.0%",
+            "赔率比 2.49x < 门槛 2.50x",
+            "下行调整边际 Sortino 1.17 < 门槛 1.35"
+          ],
+          "top_downside_summary": "中美跨境贸易脱钩压制外贸中小工厂付费意愿(25%×-25%, 息-12%)",
+          "top_catalyst_summary": "AI麦可Work商业化加速提ARPU+非美新兴市场外贸扩容(50%×+20%)",
+          "downside_scenarios": [
+            {
+              "name": "中美跨境贸易脱钩压制外贸中小工厂付费意愿",
+              "category": "geopolitical_regulatory",
+              "probability": 0.25,
+              "price_impact_pct": 25.0,
+              "dividend_cut_pct": 12.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "AI外贸SaaS工具同质化竞争压缩AI麦可提价空间",
+              "category": "competition_disruption",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 8.0,
+              "trigger_sign": ""
+            },
+            {
+              "name": "中小外贸会员续费率随全球贸易景气下滑而回落",
+              "category": "macro_demand",
+              "probability": 0.22,
+              "price_impact_pct": 18.0,
+              "dividend_cut_pct": 10.0,
+              "trigger_sign": "中国制造网付费会员数环比减少"
+            },
+            {
+              "name": "海外采购商AI智能体绕开B2B平台直连中国工厂引发去中介化",
+              "category": "ai_societal_shock",
+              "probability": 0.22,
+              "price_impact_pct": 28.0,
+              "dividend_cut_pct": 16.0,
+              "trigger_sign": "中国制造网付费会员数连续两季环比净流失"
+            }
+          ],
+          "upside_catalysts": [
+            {
+              "name": "AI麦可Work商业化加速提ARPU+非美新兴市场外贸扩容",
+              "category": "ai_tech_acceleration",
+              "probability": 0.5,
+              "price_impact_pct": 20.4,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            },
+            {
+              "name": "16.3亿净现金+实控人质押清零+121%净现比触发估值重估",
+              "category": "capital_return_stepup",
+              "probability": 0.45,
+              "price_impact_pct": 13.6,
+              "dividend_boost_pct": 0.0,
+              "horizon_months": 24
+            }
+          ],
+          "notes": "12.3亿预收款+16.3亿净现金+AI外贸真变现，极干净B2B网络复利标的。",
+          "secondary_factors": [
+            "ai_disintermediation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "短期靠“AI麦可”提ARPU表现亮眼，但中长期若海外采购商普遍使用开源AI智能体绕开B2B黄页直接对接中国工厂，信息撮合平台面临去中介化隐患。"
         },
         {
           "uid": "HK_03690_F",
@@ -10409,7 +11283,13 @@
               "horizon_months": 24
             }
           ],
-          "notes": "弹性巨大但补贴战复燃与骑手社保使下行方差偏高，更适合轻仓观察或等待竞争出清。"
+          "notes": "弹性巨大但补贴战复燃与骑手社保使下行方差偏高，更适合轻仓观察或等待竞争出清。",
+          "secondary_factors": [
+            "china_rigid_labor_policy",
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "D",
+          "ai_shock_note": "数百万骑手用工生态最直接处于中国“稳就业/强制全员社保/反算法剥削”政策监管核心，叠加餐饮通缩与补贴战，AI提效极难留存为股东利润。"
         },
         {
           "uid": "HK_00639_F",
@@ -10483,7 +11363,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "零借贷净现金焦煤堡垒（R#3），但产能封顶且受钢煤周期牵制。"
+          "notes": "零借贷净现金焦煤堡垒（R#3），但产能封顶且受钢煤周期牵制。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "净现金焦煤资源堡垒享全球QE实物通胀对冲，但受国内钢铁需求通缩牵制。"
         },
         {
           "uid": "CN_688617_F",
@@ -10557,7 +11442,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "A股医疗器械极品，但41.5x PE透支2年高增，等待回撤至28-30x。"
+          "notes": "A股医疗器械极品，但41.5x PE透支2年高增，等待回撤至28-30x。",
+          "secondary_factors": [
+            "healthcare_fiscal_squeeze"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "电生理心脏介入属强生命刚需免疫AI就业替代，淘汰纯因41.5x高估与医保控费敏感度。"
         },
         {
           "uid": "HK_09633_F",
@@ -10631,7 +11521,10 @@
               "horizon_months": 24
             }
           ],
-          "notes": "超级消费现金牛，但28x PE/12.7x PB缺乏足够赔率空间。"
+          "notes": "超级消费现金牛，但28x PE/12.7x PB缺乏足够赔率空间。",
+          "secondary_factors": [],
+          "ai_shock_grade": "A",
+          "ai_shock_note": "两元包装水与无糖茶饮属极致低客单刚需+高度自动化无人灌装产线，免疫AI就业与限裁员，淘汰纯因28x PE与水价战。"
         },
         {
           "uid": "HK_00388_F",
@@ -10705,7 +11598,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "顶级垄断但处于周期盈利高点（ADT 2,830亿），23x高基数PE下买方赔率不足。"
+          "notes": "顶级垄断但处于周期盈利高点（ADT 2,830亿），23x高基数PE下买方赔率不足。",
+          "secondary_factors": [
+            "us_qe_inflation_hedge"
+          ],
+          "ai_shock_grade": "B",
+          "ai_shock_note": "香港唯一证券清算所受益全球QE放水带来的跨境资金回流与成交活跃，但23x高基数PE下买方赔率不足。"
         },
         {
           "uid": "CN_600519_F",
@@ -10779,7 +11677,12 @@
               "horizon_months": 24
             }
           ],
-          "notes": "即便在全市场旗舰组合中，23x PE配2.5%增速+3.7%息也因缺乏上行催化而被量化模型自动淘汰！"
+          "notes": "即便在全市场旗舰组合中，23x PE配2.5%增速+3.7%息也因缺乏上行催化而被量化模型自动淘汰！",
+          "secondary_factors": [
+            "middle_class_deflation"
+          ],
+          "ai_shock_grade": "C",
+          "ai_shock_note": "商务宴请与中产高端酒在中国偏通缩无UBI环境下批价承压，23.3x PE缺乏赔率。"
         }
       ]
     }
