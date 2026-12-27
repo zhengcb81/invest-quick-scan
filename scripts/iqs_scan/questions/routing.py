@@ -38,7 +38,7 @@ from .routing_contract import (
 )
 
 ROOT = REPO_ROOT
-ROUTER_VERSION = "2.17.0"
+ROUTER_VERSION = "2.18.0"
 """2.15.0 adds the Stage-2 buy-side challenge lens
 buy_side_inversion_catalyst_deep (BSIC_01..05) for Munger-style inversion of
 geopolitical/legal/talent/IP/dividend-cut left-tail scenarios, upside catalyst

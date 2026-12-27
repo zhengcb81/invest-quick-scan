@@ -63,17 +63,17 @@
    - `LISTING_STRUCTURE_03`：补充 A+H 折溢价与选股通道视角；`facts.json` 升版 `1.2.0` 将 `FACT_04..09` 正式限定到非金融/非控股类型（`1.1.0` 已在 Wave A 补齐 `FACT_AEROSPACE_DEFENSE`）。
    - 剩余行业子类型深化：半导体（设备/材料/代工/封测）、医疗（创新药/医院与 CXO）、高端白酒与奢侈品、交易所与金融数据 6 套子类型透镜已在 Wave A（`3.6.0`）上线；Wave B 补齐剩余 `materials`（大宗周期原料 vs 专用配方/友好中介零售型建材）与 `bank` 核心股价驱动 KPI，并在生产 `dashboard.local.json` 中为重点公司标注 `routing_profiles[*].business_subtype` 以自动激活上述子类型透镜。
 
-## 回到主力机（`StockWiki` + 外部 LLM 环境）按顺序执行清单
+## 回到主力机（`StockWiki` + 外部 LLM 环境）按顺序执行清单（2026-12-27 已于本地 `StockWiki` 检出后顺序完成）
 
-1. **Step 1 — 零破坏拉取、前端重建与跨仓联调验证**：
-   - 拉取四仓最新代码（`company-wiki`、`invest-quick-scan`、`StockQAbyLLM`、`investment-dashboard`）；因离线开发机未装 `node_modules`，拉取后在 `investment-dashboard/apps/web` 执行一次前端重建（`npm run build` 或重启 Vite dev）并补跑 `vitest` / FastAPI 路由测试，即可启用排行榜与单公司详情页的双分数、7 原型、`lens_alerts` 红/黄预警及点击下钻；先确认生产 `dashboard.local.json` 中 `prepare.module_package_id` 仍锁定为旧 `3.2.1` 包（`pkg_275761474d11d99f115bec6824ad722452f564b20cc88e2761532097dad03129`），无痛启用上述视图升级、分层 TTL 与金融跳过 `FACT_04..09`。
-   - 补跑本机因缺少 `StockWiki` 跳过的集成测试：IQS 17 项 `StockWiki` 夹具测试、`StockQAbyLLM` `tests/composition/`，以及 `company-wiki` 与 `StockWiki` / `rfa` 的跨仓联调；确认 `StockWiki` 无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` 的残留调用。
-2. **Step 2 — 外部 LLM 138 家永久红绿对抗实盘（60 家复利/陷阱 + 24 家周期底部/困境反转飞刀 + 18 家 AIDD + 18 家 AI 软件与知识服务 + 18 家可持续高股东回报对照）+ `StockWiki` 实证诊断**：
-   - 按 `docs/RED_GREEN_BENCHMARK.md` 对永久统一主对照池 `benchmarks/red_green/cohort.v1.json`（138 家零重复：A/H/US 各 23v23，另保留 24 家 `cyclical_turnaround.v1.json`、18 家 `aidd.v1.json`、18 家 `ai_knowledge.v1.json` 与 18 家 `shareholder_yield.v1.json` 专项快测切片）执行 `scripts/red_green_benchmark.py prepare-live`（Pass 1 → Pass 2 自动触发含 `shareholder_yield_asset_deep 1.1.0` / `cycle_clearing_deep` / `turnaround_viability_deep` / `aidd_*` / `ai_*` 在内的条件透镜）→ `evaluate-live` → `compare`，重点实证对比主力机各外部 LLM 在双轨 `v360_composite`、可持续股东回报/AIDD/AI 知识服务透镜与 `reversal_score` 三闸门下的高息陷阱/飞刀/伪概念/AI 颠覆拦截率、AUC、5–7 分压缩检测与时间截止日防泄漏表现。
-   - 同步分析 `StockWiki` 现有 `scan_observations.sqlite` 的真实分数分布、缺证率与估值准确度。
-3. **Step 3 — `StockWiki` 侧校准与纵向趋势升级**：
-   - 若实证确认 LLM 存在 5–7 分压缩导致 `≤ 3.0` 硬否决线失灵，在 `StockWiki` 侧引入横截面分位校准/去压缩；
-   - 基于 `StockWiki` 历史多期 `scan_observations.sqlite` 引入跨期恶化趋势追踪（`T-2 -> T-1 -> T0`），补强对无造假慢失血陷阱（如 Intel / WBA / IBM / 东阿阿胶）的预警；
-   - 在生产 `dashboard.local.json` 的 `prepare.routing_profiles[*]` 为半导体/医疗/高端白酒/交易所公司补充顶层 `business_subtype` 字段，激活 `v3.6.0` 已上线的 6 套子类型透镜。
-4. **Step 4 — Wave B 既有题干修订与一次性生产切包（已拍板：方案 1）**：
-   - 结合 Step 2 的单题区分力与实盘红绿对抗报告，一次性实施上述 Wave B 既有题干去重、估值/周期重锚、`facts.json 1.2.0` 与剩余子类型深化，发布最终不可变新包后**一次性**切换生产 `dashboard.local.json` 中的 `prepare.module_package_id`（同步激活 `renderer 1.1.0` 暂定分规则与 R7 schema），避免两次重扫。
+1. **Step 1 — 跨仓联调验证、回归修复与 `investment-dashboard` 同步（✅ 已完成，2026-12-27）**：
+   - 补跑并修复所有曾因缺少 `StockWiki` 跳过的跨仓测试：发现并修复 Wave 1 遗留跨仓回归（恢复 `scripts/subject_dispatch_cli.py`、`scripts/route_store_handoff.py` 及 3 份 Wire Schema：`route-store-validation` / `route-store-cli` / `module-refresh`），更新 3 份 `StockWiki` 夹具测试适配 schema-7+ 成员请求与只读遥测日志；`test_vendor_subject_dispatch`（19/19）、`test_dashboard_owner` + `test_dashboard_company_result`（107/107）、`test_dashboard_prepare` 真实三仓准备链、`StockQAbyLLM` `tests/composition/test_ready_checkpoint_freshness.py`（2/2）、`StockWiki` 核心套件（318/318 非 `docx` + `test_data_contract`）及 `company-wiki` CWP 契约套件均已验证通过，确认 `StockWiki` 无对已退役 `shared_company` / `iqs_temporal_vendor` / `workbench_snapshot` / `anti_trick_gate_spec` 的残留调用。
+   - 同步 `investment-dashboard` OpenAPI 契约、生成校验器、`synthetic.py` 与前端 React 组件至 `IQS v4.0/v4.1`（新增 `core_quality_score`、`lens_veto_flags`、`lens_veto_capped`、`paradigm_disruption`、`unit` 与「透镜封顶」展示）；注：当前离线环境未装 `node_modules` 与 `fastapi`，有网/主力机环境下执行 `npm ci && npm run build` 与 `vitest` / FastAPI 路由测试即可完成前端构建验证。
+2. **Step 2 — 138 家永久红绿对抗评测 + `StockWiki` 真实数据实证审计（✅ 离线代码与数据审计完成；外部 LLM 实盘待配置 API Key）**：
+   - 完成 `StockWiki` 全部 15 家真实追踪公司审计（8,709 条证据、3,317 条审稿决策）；确认 `/data/quick_scan/*.sqlite*` 属 `.gitignore` 运行期数据，新克隆仓无现成 `scan_observations.sqlite`（校准 CLI 诚实返回 `observation_store_missing`）。
+   - 完成 138 家永久对照池（`cohort.v1.json 5.0.0`）`IQS v4.1.0` 五场景压测：`normal` / `optical_trap_illusion` / `wave_b_stockwiki_normal` 全指标 `AUC = 1.0`，`llm_5_7_compressed` 下 `Q_AUC = 0.9999` / `V360_AUC = 1.0` / `REV_AUC = 1.0`（`5-7 占比 77.44%` 触发 `compression_warning`）；实证定位最低单题区分力 `IQS_22`（`AUC = 0.7886`），直接验证 Wave B 估值重锚必要性。注：待配置外部 LLM API Key 后可随时一键补跑 `prepare-live -> evaluate-live -> compare`。
+3. **Step 3 — `StockWiki` 侧去压缩校准、纵向慢失血追踪与子类型路由配置（✅ 已完成，2026-12-27）**：
+   - 在 `StockWiki` 新增只读 SQLite 校准模块 `stockwiki/quick_scan_calibration.py` + `stockwiki/quick_scan_calibration_cli.py` + `tests/test_quick_scan_calibration.py`（4/4 PASS + `ruff`/`mypy`/`validate-framework` 全绿），支持横截面 5–7 分压缩检测、分位/Z-score 去压缩与底部分位 `compressed_veto_flags` 恢复（保留原始 `reported_score`）及 `T-2 -> T-1 -> T0` 跨期恶化趋势追踪（`stable` / `watch` / `slow_bleed_warning` / `severe_deterioration`）。
+   - 通过 `scripts/stockwiki_bridge.py` 为 `StockWiki` 全部 15 家公司生成并校验通过的 `business_subtype` 路由档案（自动激活半导体设备/代工、周期出清、创新药/AIDD/CXO、AI 知识中介/交易所/软件护城河透镜）。
+4. **Step 4 — Wave B 核心构念边界收口、`IQS v4.1.1` 发布、一次性切包模板与入库桥（✅ 已完成，2026-12-27）**：
+   - `v4.0.0` 已落地 `types`/`overlays`/`stages`/`facts.json 2.0.0` 与全部子类型透镜；本次在 `questions/scoring-contexts.json` 追加 `global` 规则 #6 明确 `IQS_04` vs 波特、`IQS_20` vs `IQS_21`、`IQS_22` 硬估值倍数/报价日/稀释股本，并发布不可变 **`IQS v4.1.1 / router v2.18.0`** 三套正式包（生产目标 fact-bank：`pkg_abeabcb0897112dc9e99af9eb4a5ba232b1df022c634abc75a20f8f4b6cb1de7`），不破坏既有 `IQS_01..24` ID 与历史跨期序列。
+   - 生成一次性锁定 `v4.1.1` fact-bank 的生产配置模板 `config/dashboard.local.template.json` 与可复现入库交付物 `reports/2026-12-26_buy_side_inversion_v312/stockwiki_onboarding_handoff_v411.json`（30 只 ¥100 万模型组合唯一标的：1 家已跟踪 `603259.SH` + 29 家待入库 `stockwiki.dashboard_onboarding/1` 载荷；后续复制模板为本机 `config/dashboard.local.json` 并执行 `scripts/stockwiki_bridge.py submit-handoff` 即可零手工投入生产）。

@@ -229,7 +229,17 @@ def test_explicit_subset_preserves_full_bank_and_registers_only_selected_native_
 
 
 def tree(root):
-    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob("*") if p.is_file()}
+    def _is_runtime_telemetry(rel: str) -> bool:
+        return (
+            "runs/state/logs/runtime-" in rel
+            or "runs/state/observations/native/feedback-" in rel
+        )
+
+    return {
+        str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in root.rglob("*")
+        if p.is_file() and not _is_runtime_telemetry(p.relative_to(root).as_posix())
+    }
 
 
 @pytest.fixture()

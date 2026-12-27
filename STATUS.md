@@ -1,6 +1,6 @@
 # invest-quick-scan 当前状态（PWF）
 
-> 最后更新：2026-12-26
+> 最后更新：2026-12-27
 > 归档基线 Tag：`archive/pre-simplification-2026-12-23`（commit `7fcc9b16`）
 > 本文件与 `AGENTS.md`、`docs/ACTIVE_PLAN.md` 共同构成最小三文件 PWF。
 
@@ -27,7 +27,7 @@
 - **`investment-dashboard`**：全部 17 个 `/api/product/*` HTTP 路由 + `scripts/owner_job_cli.py`（`iqs-job/1`）+ `dashboard_return_bridge.py` 100% 保持兼容（Dashboard 侧 219 项离线 IQS/QuickScan/Universe/M8-Job 测试全绿）。
 - **`StockQAbyLLM`**：`scripts/answer_validation.py`（`iqs.answer-validation-api/1.1.0`）与 `main_with_llm.py` / 6 个 `quick_scan_*_cli` 协作边界保持兼容（详见 `C:\Projects\StockQAbyLLM\STATUS.md`）。
 - **62 道结构化事实题**：`questions/facts.json`（`1.1.0`，62 题，含 `FACT_AEROSPACE_DEFENSE`）、`background_worker` `facts` stage 与 `query_facts_contract.py` 完整保留。
-- **主力机 `StockWiki`（本次未改）**：完整保留 `stockwiki.quick_scan_*_cli` 协议、`query_contract_cli` / `refresh_contract_cli` 及 `observations.sqlite` / `scan.sqlite` / `work.sqlite` 兼容；回到主力机后仅需在 `StockWiki` 侧对照验证一次联调即可。
+- **`StockWiki`（已于 2026-12-27 拉至本地 `C:\Projects\StockWiki` 并完成跨仓实测）**：恢复 Wave 1 误删的 `scripts/subject_dispatch_cli.py`、`scripts/route_store_handoff.py` 及 3 份 Wire Schema（`route-store-validation` / `route-store-cli` / `module-refresh`），完整打通 `IQS ↔ StockWiki ↔ StockQAbyLLM ↔ investment-dashboard` 四仓协议链；`test_vendor_subject_dispatch`（19/19）、`test_dashboard_owner` + `test_dashboard_company_result`（107/107）与 `test_dashboard_prepare` 真实三仓准备链均已转绿。
 
 ### 买方视角题库与排行榜第一阶段升级（2026-12-23 ~ 2026-12-24，Wave A 已完成）
 
@@ -59,6 +59,11 @@
   - `benchmarks/red_green/cyclical_turnaround.v1.json`（24 家反转专项子集切片：A/H/US 各 `4v4`，离线压测 **`REV_AUC = 1.00`，12/12 飞刀 100% 拦截、12/12 真反转 100% 放行**）；
   - `benchmarks/red_green/aidd.v1.json`（18 家 AIDD 全产业链专项子集切片：A/H/US 各 `3v3`，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）；
   - `benchmarks/red_green/ai_knowledge.v1.json`（18 家 AI 软件与知识服务专项子集切片：A/H/US 各 `3v3`，9 家 AI 时代铁轨/零幻觉专有数据/法定 TIC/物理核验中介赢家含 CrowdStrike/RELX/FICO/携程/贝壳/BOSS直聘/柏楚电子/同花顺/华测检测 vs 9 家 AI 问答穿透/BPO席位通缩/静态目录/薄壳与定制假SaaS/传统招聘/脉冲TIC陷阱含 Chegg/Concentrix/ZoomInfo/微盟/明源云/同道猎聘/用友网络/广联达/谱尼测试，常规及 LLM 5–7 分压缩场景压测 **`AUC = 1.00`，0% 误放行**）。
+- **`IQS v4.1.0 / v4.1.1`（`router v2.18.0` / `82 模块 · 344 题 · 30 透镜 · 64 事实题`）与 `StockWiki` 跨仓集成闭环（2026-12-27）**：
+  - **AI 社会通缩与政策冲击体系（`v4.1.0`）**：新增自动扩展雷达 `ai_societal_shock_radar`（4 题）与条件深挖透镜 `ai_societal_deflation_deep`（4 题），同步更新 `dashboard_iqs_insights.py` 与 `investment-dashboard` OpenAPI/生成契约/合成适配器/React 前端（新增 `core_quality_score`、`lens_veto_flags`、`lens_veto_capped`、`paradigm_disruption` 类别、`unit` 指标字段及「透镜封顶」徽章）。
+  - **Wave B 核心构念边界锚定与 `v4.1.1` / `router v2.18.0` 正式发版**：在 `questions/scoring-contexts.json` 追加非破坏 `global` 规则 #6（界定 `IQS_04` vs 波特、`IQS_20` vs `IQS_21`、`IQS_22` 硬估值倍数/报价日/完全稀释股本），完整保留 `IQS_01..24` ID 与 `StockWiki` 跨期序列连续性；三套不可变包：library（已激活于 `current.json`）：`pkg_ef1fe5946fc3db4d5c5a2769115df8388980402128c3cb93d8aa63bc8d18742e`；routing（`2.18.0`）：`pkg_fbae433448f1a80015f191ce74695ac9e6d6952e9f0d3ad8bdc298d1e6e36751`；**生产目标 fact-bank（`2.18.0`）**：`pkg_abeabcb0897112dc9e99af9eb4a5ba232b1df022c634abc75a20f8f4b6cb1de7`。
+  - **138 家红绿对抗实证基准 + `StockWiki` 侧去压缩/纵向追踪**：138 家三地均衡对照池（`cohort.v1.json 5.0.0`）`v4.1.0` 压测全场景 `V360_AUC = 1.0` / `REV_AUC = 1.0` / 压缩场景 `Q_AUC = 0.9999`，实证定位单题最低区分力 `IQS_22`（`AUC = 0.7886`）直接印证 Wave B 估值重锚；并在 `StockWiki` 侧新增只读 SQLite 校准引擎 `stockwiki/quick_scan_calibration.py` + CLI（横截面 5–7 分压缩审计、分位去压缩/底部分位否决恢复、`T-2 -> T-1 -> T0` 慢失血跨期恶化追踪）。
+  - **可复现 `StockWiki` 桥接与生产切包模板**：新增 `scripts/stockwiki_bridge.py`（+ `scripts/iqs_scan/workbench/stockwiki_bridge.py` + `tests/test_stockwiki_bridge.py`），生成已一次性锁定 `v4.1.1` fact-bank 包的 `config/dashboard.local.template.json`（含 `StockWiki` 全部 15 家已跟踪公司校验通过的 `business_subtype` 路由档案），并导出 `reports/2026-12-26_buy_side_inversion_v312/stockwiki_onboarding_handoff_v411.json`（30 只 ¥100 万组合唯一持仓：1 家已跟踪 `603259.SH` + 29 家无本机路径 `stockwiki.dashboard_onboarding/1` 待入库载荷，实测对真实 `StockWiki/dashboard_onboarding_cli.py submit` 幂等提交通过）。
 - **IQS `v4.0.0` / `router v2.16.0` 即插即用 SSOT 架构重构、题库原子化去重与双轨透镜门禁升级（`80 模块 · 336 题 · 29 透镜 · 64 事实题 · 44 标准指标`，2026-12-26）**：
   - **单文件即插即用 SSOT 架构（未来新增任意投资框架 = 1 个 JSON + 1 条命令，0 行 Python 修改）**：
     - `schemas/quick_scan/question-module.schema.json` 新增向后兼容 `metadata` 声明块（`ttl_hours`、`alert_label`、`alert_category`、`scoring_gate`、`supersedes_lenses`、`replaced_by_modules`、`scoring_context`、`subtype_contexts`、`triggers`）；

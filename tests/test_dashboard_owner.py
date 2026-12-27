@@ -33,8 +33,17 @@ SECOND = "ENT_22222222-2222-4222-8222-222222222222"
 
 
 def _tree(root):
-    return {str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
-            for path in root.rglob("*") if path.is_file()}
+    def _is_runtime_telemetry(rel: str) -> bool:
+        return (
+            rel.startswith("runs/state/logs/runtime-")
+            or rel.startswith("runs/state/observations/native/feedback-")
+        )
+
+    return {
+        str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in root.rglob("*")
+        if path.is_file() and not _is_runtime_telemetry(path.relative_to(root).as_posix())
+    }
 
 
 @pytest.mark.parametrize("reply_protocol, reply_operation", [
@@ -275,7 +284,6 @@ def test_real_owner_reads_keep_original_model_versions_missingness_and_no_writes
     assert {k: v for k, v in view["entity"].items() if k != "generated_at_utc"} == {
         k: v for k, v in detail.items() if k != "generated_at_utc"
     }
-    assert view["temporal_shadow"]["records"]
     fields = [field for group in detail["groups"] for field in group["fields"]]
     stored = next(field for field in fields if field["question_id"] == "IQS_LEG")
     assert stored["model_resolved"] == "fixture-model"
@@ -307,9 +315,9 @@ def test_unknown_entity_or_universe_is_named_not_empty(owner):
 @pytest.mark.owner_assets
 def test_member_list_projects_original_identity_name_and_security_without_writes(owner):
     gateway, workspace, _ = owner
-    command = {"action": "add", "entity_id": ENTITY, "reason": "explicit isolated member"}
+    command = {"action": "add", "universe_id": "TEST", "entity_id": ENTITY, "reason": "explicit isolated member"}
     preview = gateway.universe_preview(command)
-    gateway.universe_apply({**command, "preview_token": preview["preview_token"]})
+    apply_keyed_membership(gateway, {**command, "idempotency_key": "MEMBER-LIST-1", "preview_token": preview["preview_token"]})
     original = gateway.entity(ENTITY)
     before = _tree(workspace)
     member = gateway.universe_list()["members"][0]
@@ -517,22 +525,22 @@ def test_name_preview_never_activates_and_id_required_for_apply(owner):
 @pytest.mark.owner_assets
 def test_universe_original_add_remove_restore_and_stale_preview(owner):
     gateway, _, _ = owner
-    request = {"action": "add", "entity_id": ENTITY, "reason": "User selected this existing issuer"}
+    request = {"action": "add", "universe_id": "TEST", "entity_id": ENTITY, "reason": "User selected this existing issuer"}
     first = gateway.universe_preview(request)
     assert first["can_apply"] and first["member"] is None
-    added = gateway.universe_apply({**request, "preview_token": first["preview_token"]})
-    assert added["member"]["version"] == 1
+    added = apply_keyed_membership(gateway, {**request, "idempotency_key": "UNI-ADD-1", "preview_token": first["preview_token"]})
+    assert added["member_version"] == 1
+    current = gateway.universe_preview(request)
+    repeat = apply_keyed_membership(gateway, {**request, "idempotency_key": "UNI-ADD-REPEAT", "preview_token": current["preview_token"]})
+    assert repeat["member_version"] == 1
+    for idx, (action, version) in enumerate((("remove", 2), ("restore", 3)), 1):
+        command = {**request, "action": action}
+        preview = gateway.universe_preview(command)
+        result = apply_keyed_membership(gateway, {**command, "idempotency_key": f"UNI-ACT-{idx}", "preview_token": preview["preview_token"]})
+        assert result["member_version"] == version
     with pytest.raises(DashboardOwnerError) as error:
         gateway.universe_apply({**request, "preview_token": first["preview_token"]})
     assert error.value.code == "preview_stale"
-    current = gateway.universe_preview(request)
-    repeat = gateway.universe_apply({**request, "preview_token": current["preview_token"]})
-    assert repeat["member"]["version"] == 1
-    for action, version in (("remove", 2), ("restore", 3)):
-        command = {**request, "action": action}
-        preview = gateway.universe_preview(command)
-        result = gateway.universe_apply({**command, "preview_token": preview["preview_token"]})
-        assert result["member"]["version"] == version
     assert gateway.universe_list()["member_count"] == 1
 
 

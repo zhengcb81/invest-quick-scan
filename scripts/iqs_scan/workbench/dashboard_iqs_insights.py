@@ -87,8 +87,9 @@ LENS_ALERT_LABELS: dict[str, tuple[str, str]] = {
     "turnaround_viability_deep": ("困境真伪/反颠覆", "reversal"),
     "aidd_discovery_platform_deep": ("AI制药干湿闭环", "subtype"),
     "aidd_enablers_manufacturing_deep": ("AIDD卖水人/咽喉", "subtype"),
-    "ai_software_moat_deep": ("AI软件铁轨/去席位", "subtype"),
-    "ai_knowledge_intermediary_deep": ("AI知识服务/反去中介", "subtype"),
+    "ai_software_moat_deep": ("AI软件铁轨/去席位", "paradigm_disruption"),
+    "ai_knowledge_intermediary_deep": ("AI知识服务/反去中介", "paradigm_disruption"),
+    "ai_societal_deflation_deep": ("AI社会/就业与政策干预风险", "paradigm_disruption"),
     "buy_side_inversion_catalyst_deep": ("买方逆向/催化剂量化", "alpha"),
     "chain_retail_fnb_deep": ("连锁零售/餐饮", "subtype"),
     "power_grid_ai_infra_deep": ("电力电网/AI基建", "subtype"),
@@ -153,6 +154,12 @@ _DEFAULT_LENS_SCORING_GATES: dict[str, dict[str, Any]] = {
         "gate_question_ids": ["BSIC_01", "BSIC_02", "BSIC_01_V4", "BSIC_02_V4"],
         "question_threshold": 3.0,
         "reason_label": "买方左尾重创/资本减值风险",
+    },
+    "ai_societal_deflation_deep": {
+        "max_quality_cap": 5.0,
+        "gate_question_ids": ["AISOC_01", "AISOC_02", "AISOC_03", "AISOC_04"],
+        "question_threshold": 3.0,
+        "reason_label": "AI社会通缩/政策限裁与就业结构崩塌风险",
     },
 }
 _REVERSAL_STATUS_FILTER_VALUES = frozenset({"any", "eligible", "premature", "blocked"})
@@ -2144,7 +2151,7 @@ def _extract_lens_alerts(
         is_severe = (
             avg_sc <= _LENS_SEVERE_AVG_MAX
             or min_sc <= _LENS_SEVERE_MIN_MAX
-            or (category in {"red_flag", "reversal"} and avg_sc <= _LENS_ALERT_AVG_MAX)
+            or (category in {"red_flag", "reversal", "paradigm_disruption"} and avg_sc <= _LENS_ALERT_AVG_MAX)
         )
         alerts.append({
             "module_id": mod_id,

@@ -822,7 +822,12 @@ def test_company_reads_through_the_real_public_owner_command(tmp_path):
     root.mkdir(parents=True, exist_ok=True)
     result_id = _seed_workspace(root)
     def owner_files():
-        return {path.relative_to(root): path.read_bytes() for path in root.rglob('*') if path.is_file()}
+        return {
+            path.relative_to(root): path.read_bytes()
+            for path in root.rglob('*')
+            if path.is_file()
+            and not path.relative_to(root).as_posix().startswith('runs/state/logs/runtime-events.jsonl')
+        }
     before = owner_files()
     config = {
         'stockwiki_root': str(B03_STOCKWIKI_ROOT),

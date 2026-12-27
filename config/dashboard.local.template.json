@@ -1,0 +1,901 @@
+{
+  "schema_version": "1.0.0",
+  "universe_id": "default",
+  "prepare": {
+    "module_package_id": "pkg_abeabcb0897112dc9e99af9eb4a5ba232b1df022c634abc75a20f8f4b6cb1de7",
+    "routing_profiles": {
+      "SW_688012_SH": {
+        "entity_id": "SW_688012_SH",
+        "ticker": "688012.SH",
+        "company_name": "中微公司",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (688012.SH / semiconductor_equipment) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688012.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688012_SH/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688012_SH",
+                "claim": "688012.SH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (688012.SH / semiconductor_equipment) -> semiconductors",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688012.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688012_SH/semiconductors",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688012_SH",
+                "claim": "688012.SH semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (688012.SH / semiconductor_equipment) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688012.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688012_SH/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688012_SH",
+                "claim": "688012.SH scaling"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "equipment"
+      },
+      "SW_601318_SH": {
+        "entity_id": "SW_601318_SH",
+        "ticker": "601318.SH",
+        "company_name": "中国平安",
+        "verified_facts": [
+          {
+            "module_id": "insurer",
+            "confidence": "high",
+            "evidence_type": "insurer_economics",
+            "rationale": "StockWiki companies.yaml (601318.SH / insurance_finance) -> insurer",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601318.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601318_SH/insurer",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601318_SH",
+                "claim": "601318.SH insurer"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (601318.SH / insurance_finance) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601318.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601318_SH/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601318_SH",
+                "claim": "601318.SH mature"
+              }
+            ]
+          }
+        ]
+      },
+      "SW_688981_SH": {
+        "entity_id": "SW_688981_SH",
+        "ticker": "688981.SH",
+        "company_name": "中芯国际",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (688981.SH / semiconductor_foundry) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688981.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688981_SH/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688981_SH",
+                "claim": "688981.SH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (688981.SH / semiconductor_foundry) -> semiconductors",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688981.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688981_SH/semiconductors",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688981_SH",
+                "claim": "688981.SH semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (688981.SH / semiconductor_foundry) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688981.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688981_SH/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688981_SH",
+                "claim": "688981.SH scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "StockWiki companies.yaml (688981.SH / semiconductor_foundry) -> cyclical",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688981.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688981_SH/cyclical",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688981_SH",
+                "claim": "688981.SH cyclical"
+              }
+            ],
+            "cycle_position": "mid_cycle"
+          }
+        ],
+        "business_subtype": "foundry"
+      },
+      "SW_002371_SZ": {
+        "entity_id": "SW_002371_SZ",
+        "ticker": "002371.SZ",
+        "company_name": "北方华创",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (002371.SZ / semiconductor_equipment) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (002371.SZ)",
+                "url": "https://example.invalid/stockwiki/SW_002371_SZ/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_002371_SZ",
+                "claim": "002371.SZ operating"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (002371.SZ / semiconductor_equipment) -> semiconductors",
+            "sources": [
+              {
+                "title": "StockWiki company registry (002371.SZ)",
+                "url": "https://example.invalid/stockwiki/SW_002371_SZ/semiconductors",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_002371_SZ",
+                "claim": "002371.SZ semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (002371.SZ / semiconductor_equipment) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (002371.SZ)",
+                "url": "https://example.invalid/stockwiki/SW_002371_SZ/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_002371_SZ",
+                "claim": "002371.SZ scaling"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "equipment"
+      },
+      "SW_688347_SH": {
+        "entity_id": "SW_688347_SH",
+        "ticker": "688347.SH",
+        "company_name": "华虹半导体",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (688347.SH / semiconductor_foundry) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688347.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688347_SH/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688347_SH",
+                "claim": "688347.SH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (688347.SH / semiconductor_foundry) -> semiconductors",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688347.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688347_SH/semiconductors",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688347_SH",
+                "claim": "688347.SH semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (688347.SH / semiconductor_foundry) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688347.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688347_SH/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688347_SH",
+                "claim": "688347.SH mature"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "StockWiki companies.yaml (688347.SH / semiconductor_foundry) -> cyclical",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688347.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688347_SH/cyclical",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688347_SH",
+                "claim": "688347.SH cyclical"
+              }
+            ],
+            "cycle_position": "mid_cycle"
+          }
+        ],
+        "business_subtype": "foundry"
+      },
+      "SW_601336_SH": {
+        "entity_id": "SW_601336_SH",
+        "ticker": "601336.SH",
+        "company_name": "新华保险",
+        "verified_facts": [
+          {
+            "module_id": "insurer",
+            "confidence": "high",
+            "evidence_type": "insurer_economics",
+            "rationale": "StockWiki companies.yaml (601336.SH / insurance_finance) -> insurer",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601336.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601336_SH/insurer",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601336_SH",
+                "claim": "601336.SH insurer"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (601336.SH / insurance_finance) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601336.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601336_SH/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601336_SH",
+                "claim": "601336.SH mature"
+              }
+            ]
+          }
+        ]
+      },
+      "SW_688072_SH": {
+        "entity_id": "SW_688072_SH",
+        "ticker": "688072.SH",
+        "company_name": "拓荆科技",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (688072.SH / semiconductor_equipment) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688072.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688072_SH/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688072_SH",
+                "claim": "688072.SH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (688072.SH / semiconductor_equipment) -> semiconductors",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688072.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688072_SH/semiconductors",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688072_SH",
+                "claim": "688072.SH semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (688072.SH / semiconductor_equipment) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688072.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688072_SH/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688072_SH",
+                "claim": "688072.SH scaling"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "equipment"
+      },
+      "SW_TSM_N": {
+        "entity_id": "SW_TSM_N",
+        "ticker": "TSM.N",
+        "company_name": "台积电",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (TSM.N / semiconductor_foundry) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (TSM.N)",
+                "url": "https://example.invalid/stockwiki/SW_TSM_N/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_TSM_N",
+                "claim": "TSM.N operating"
+              }
+            ]
+          },
+          {
+            "module_id": "semiconductors",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (TSM.N / semiconductor_foundry) -> semiconductors",
+            "sources": [
+              {
+                "title": "StockWiki company registry (TSM.N)",
+                "url": "https://example.invalid/stockwiki/SW_TSM_N/semiconductors",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_TSM_N",
+                "claim": "TSM.N semiconductors"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (TSM.N / semiconductor_foundry) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (TSM.N)",
+                "url": "https://example.invalid/stockwiki/SW_TSM_N/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_TSM_N",
+                "claim": "TSM.N scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "StockWiki companies.yaml (TSM.N / semiconductor_foundry) -> cross_border",
+            "sources": [
+              {
+                "title": "StockWiki company registry (TSM.N)",
+                "url": "https://example.invalid/stockwiki/SW_TSM_N/cross_border",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_TSM_N",
+                "claim": "TSM.N cross_border"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "foundry"
+      },
+      "SW_601988_SH": {
+        "entity_id": "SW_601988_SH",
+        "ticker": "601988.SH",
+        "company_name": "中信建投",
+        "verified_facts": [
+          {
+            "module_id": "capital_markets",
+            "confidence": "high",
+            "evidence_type": "capital_markets_economics",
+            "rationale": "StockWiki companies.yaml (601988.SH / insurance_finance) -> capital_markets",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601988.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601988_SH/capital_markets",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601988_SH",
+                "claim": "601988.SH capital_markets"
+              }
+            ]
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (601988.SH / insurance_finance) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601988.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601988_SH/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601988_SH",
+                "claim": "601988.SH mature"
+              }
+            ]
+          },
+          {
+            "module_id": "cyclical",
+            "confidence": "high",
+            "evidence_type": "business_cycle",
+            "rationale": "StockWiki companies.yaml (601988.SH / insurance_finance) -> cyclical",
+            "sources": [
+              {
+                "title": "StockWiki company registry (601988.SH)",
+                "url": "https://example.invalid/stockwiki/SW_601988_SH/cyclical",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_601988_SH",
+                "claim": "601988.SH cyclical"
+              }
+            ],
+            "cycle_position": "mid_cycle"
+          }
+        ],
+        "business_subtype": "ratings_index_broker"
+      },
+      "SW_688235_SH": {
+        "entity_id": "SW_688235_SH",
+        "ticker": "688235.SH",
+        "company_name": "百济神州",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (688235.SH / biopharma) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688235.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688235_SH/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688235_SH",
+                "claim": "688235.SH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (688235.SH / biopharma) -> healthcare",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688235.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688235_SH/healthcare",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688235_SH",
+                "claim": "688235.SH healthcare"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (688235.SH / biopharma) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688235.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688235_SH/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688235_SH",
+                "claim": "688235.SH scaling"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "StockWiki companies.yaml (688235.SH / biopharma) -> cross_border",
+            "sources": [
+              {
+                "title": "StockWiki company registry (688235.SH)",
+                "url": "https://example.invalid/stockwiki/SW_688235_SH/cross_border",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_688235_SH",
+                "claim": "688235.SH cross_border"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "drug_developer"
+      },
+      "SW_01801_HK": {
+        "entity_id": "SW_01801_HK",
+        "ticker": "01801.HK",
+        "company_name": "信达生物",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (01801.HK / biopharma) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (01801.HK)",
+                "url": "https://example.invalid/stockwiki/SW_01801_HK/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_01801_HK",
+                "claim": "01801.HK operating"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (01801.HK / biopharma) -> healthcare",
+            "sources": [
+              {
+                "title": "StockWiki company registry (01801.HK)",
+                "url": "https://example.invalid/stockwiki/SW_01801_HK/healthcare",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_01801_HK",
+                "claim": "01801.HK healthcare"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (01801.HK / biopharma) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (01801.HK)",
+                "url": "https://example.invalid/stockwiki/SW_01801_HK/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_01801_HK",
+                "claim": "01801.HK scaling"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "drug_developer"
+      },
+      "SW_01177_HK": {
+        "entity_id": "SW_01177_HK",
+        "ticker": "01177.HK",
+        "company_name": "中国生物制药",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (01177.HK / biopharma) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (01177.HK)",
+                "url": "https://example.invalid/stockwiki/SW_01177_HK/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_01177_HK",
+                "claim": "01177.HK operating"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (01177.HK / biopharma) -> healthcare",
+            "sources": [
+              {
+                "title": "StockWiki company registry (01177.HK)",
+                "url": "https://example.invalid/stockwiki/SW_01177_HK/healthcare",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_01177_HK",
+                "claim": "01177.HK healthcare"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (01177.HK / biopharma) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (01177.HK)",
+                "url": "https://example.invalid/stockwiki/SW_01177_HK/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_01177_HK",
+                "claim": "01177.HK mature"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "drug_developer"
+      },
+      "SW_603259_SH": {
+        "entity_id": "SW_603259_SH",
+        "ticker": "603259.SH",
+        "company_name": "药明康德",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (603259.SH / biopharma) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (603259.SH)",
+                "url": "https://example.invalid/stockwiki/SW_603259_SH/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_603259_SH",
+                "claim": "603259.SH operating"
+              }
+            ]
+          },
+          {
+            "module_id": "healthcare",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (603259.SH / biopharma) -> healthcare",
+            "sources": [
+              {
+                "title": "StockWiki company registry (603259.SH)",
+                "url": "https://example.invalid/stockwiki/SW_603259_SH/healthcare",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_603259_SH",
+                "claim": "603259.SH healthcare"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (603259.SH / biopharma) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (603259.SH)",
+                "url": "https://example.invalid/stockwiki/SW_603259_SH/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_603259_SH",
+                "claim": "603259.SH mature"
+              }
+            ]
+          },
+          {
+            "module_id": "cross_border",
+            "confidence": "high",
+            "evidence_type": "exposure_cross_border",
+            "rationale": "StockWiki companies.yaml (603259.SH / biopharma) -> cross_border",
+            "sources": [
+              {
+                "title": "StockWiki company registry (603259.SH)",
+                "url": "https://example.invalid/stockwiki/SW_603259_SH/cross_border",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_603259_SH",
+                "claim": "603259.SH cross_border"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "aidd_cdmo_cro"
+      },
+      "SW_09988_HK": {
+        "entity_id": "SW_09988_HK",
+        "ticker": "09988.HK",
+        "company_name": "阿里巴巴",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (09988.HK / internet) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (09988.HK)",
+                "url": "https://example.invalid/stockwiki/SW_09988_HK/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_09988_HK",
+                "claim": "09988.HK operating"
+              }
+            ]
+          },
+          {
+            "module_id": "internet",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (09988.HK / internet) -> internet",
+            "sources": [
+              {
+                "title": "StockWiki company registry (09988.HK)",
+                "url": "https://example.invalid/stockwiki/SW_09988_HK/internet",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_09988_HK",
+                "claim": "09988.HK internet"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "mature",
+            "confidence": "high",
+            "evidence_type": "lifecycle_mature",
+            "rationale": "StockWiki companies.yaml (09988.HK / internet) -> mature",
+            "sources": [
+              {
+                "title": "StockWiki company registry (09988.HK)",
+                "url": "https://example.invalid/stockwiki/SW_09988_HK/mature",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_09988_HK",
+                "claim": "09988.HK mature"
+              }
+            ]
+          },
+          {
+            "module_id": "listing_structure",
+            "confidence": "high",
+            "evidence_type": "exposure_listing_structure",
+            "rationale": "StockWiki companies.yaml (09988.HK / internet) -> listing_structure",
+            "sources": [
+              {
+                "title": "StockWiki company registry (09988.HK)",
+                "url": "https://example.invalid/stockwiki/SW_09988_HK/listing_structure",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_09988_HK",
+                "claim": "09988.HK listing_structure"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "intermediary_marketplace"
+      },
+      "SW_MDB": {
+        "entity_id": "SW_MDB",
+        "ticker": "MDB",
+        "company_name": "MongoDB",
+        "verified_facts": [
+          {
+            "module_id": "operating",
+            "confidence": "high",
+            "evidence_type": "operating_economics",
+            "rationale": "StockWiki companies.yaml (MDB / internet) -> operating",
+            "sources": [
+              {
+                "title": "StockWiki company registry (MDB)",
+                "url": "https://example.invalid/stockwiki/SW_MDB/operating",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_MDB",
+                "claim": "MDB operating"
+              }
+            ]
+          },
+          {
+            "module_id": "software",
+            "confidence": "high",
+            "evidence_type": "business_activity",
+            "rationale": "StockWiki companies.yaml (MDB / internet) -> software",
+            "sources": [
+              {
+                "title": "StockWiki company registry (MDB)",
+                "url": "https://example.invalid/stockwiki/SW_MDB/software",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_MDB",
+                "claim": "MDB software"
+              }
+            ],
+            "materiality": {
+              "revenue_share": 0.85
+            }
+          },
+          {
+            "module_id": "scaling",
+            "confidence": "high",
+            "evidence_type": "lifecycle_scaling",
+            "rationale": "StockWiki companies.yaml (MDB / internet) -> scaling",
+            "sources": [
+              {
+                "title": "StockWiki company registry (MDB)",
+                "url": "https://example.invalid/stockwiki/SW_MDB/scaling",
+                "published_at": "2026-12-27",
+                "entity_id": "SW_MDB",
+                "claim": "MDB scaling"
+              }
+            ]
+          }
+        ],
+        "business_subtype": "cyber_data_rails"
+      }
+    }
+  }
+}
