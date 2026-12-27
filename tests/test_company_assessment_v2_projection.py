@@ -225,7 +225,8 @@ def test_active_published_v11_release_composes_and_exports_context_only(tmp_path
     assert qs.API_PROTOCOL == "iqs.question-composition-api/1.1.0"
     assert question_manifest.API_PROTOCOL == "iqs.question-manifest-api/1.1.0"
     assert questions_api.API_PROTOCOL == "iqs.questions-api/1.1.0"
-    assert len(contexts) == 21
+    # v4.0.0: OPERATING_03_V4 promoted to core (replaces IQS_10), reducing context count from 21 to 20.
+    assert len(contexts) == 20
     assert {question["metric_contract"]["aggregation_role"] for question in contexts} == {
         "context_only"
     }
