@@ -36,13 +36,22 @@ from data_scenarios_t3_t4 import (  # noqa: E402
     FLAGSHIP_CONFIG,
     FLAGSHIP_STRESS_SHOCKS,
 )
+from bench_briefs import (  # noqa: E402
+    get_bench_brief,
+    get_reject_one_liner,
+)
 from iqs_scan.foundation.buy_side_scenarios import (  # noqa: E402
     CandidateScenarioInput,
     EvaluatedCandidate,
     ModelPortfolio,
+    PortfolioPosition,
     SleeveConfig,
     construct_model_portfolio,
     evaluate_candidate,
+)
+from portfolio_briefs import (  # noqa: E402
+    get_holding_brief,
+    get_notable_omissions,
 )
 
 CAPITAL_RMB = 1_000_000
@@ -234,6 +243,134 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
     lines.append(f"**风险簇暴露分布**：{cluster_str}")
     lines.append("")
 
+    # Selected holdings IC decision briefs (placed right after allocation table for high-signal reading)
+    lines.append(f"### 持仓个股「一页纸」买方决策卡（实盘入选 {port.position_count} 只）")
+    lines.append("")
+    for rank, p in enumerate(port.positions, 1):
+        e = ev_by_uid[p.uid]
+        brief = get_holding_brief(p.uid)
+        assert brief, f"Missing holding brief for {p.uid}"
+        top_downs = sorted(
+            e.downside_scenarios,
+            key=lambda s: s.probability * s.price_impact_pct,
+            reverse=True,
+        )[:2]
+        top_ups = sorted(
+            e.upside_catalysts,
+            key=lambda u: u.probability * u.price_impact_pct,
+            reverse=True,
+        )[:2]
+        up_total_2y = max(0.0, e.base_return_2y_pct) + e.expected_upside_catalyst_pct
+        kill_note = " | **⚡ Kill-Switch 尾险硬限仓 ≤8%**" if e.ic_decision == "tail_capped_buy" else ""
+        lines.append(
+            f"#### {rank}. {e.name} (`{e.ticker}`) — **{p.weight_pct:.1f}% ({fmt_rmb(p.amount_rmb)})** | "
+            f"`{brief['role_tag']}` | PE `{fmt_pe(e.current_pe)}`{kill_note}"
+        )
+        lines.append(f"- **公司画像**：{esc_md_dollar(brief['one_liner'])}")
+        lines.append(f"- **核心亮点**：{esc_md_dollar(brief['moat_highlight'])}")
+        lines.append(
+            f"- **股息/回报与持续性**：税后 `{e.after_tax_yield_pct:.2f}%` → 压力折后 $Y_{{\\text{{eff}}}}={e.effective_yield_pct:.2f}\\%$。"
+            f"{esc_md_dollar(brief['yield_sustainability'])}"
+        )
+        ups_str = "；".join(
+            f"**{esc_md_dollar(u.name)}**（概率 {u.probability*100:.0f}% × 股价 +{u.price_impact_pct:.0f}%"
+            + (f"，息 +{u.dividend_boost_pct:.0f}%" if u.dividend_boost_pct > 0 else "")
+            + f"，{u.horizon_months}M）"
+            for u in top_ups
+        )
+        lines.append(
+            f"- **上升空间与触发点**（2Y 预期总上行 `+{up_total_2y:.1f}%` = 基准 `{e.base_return_2y_pct:+.1f}%` + 催化 `+{e.expected_upside_catalyst_pct:.1f}%`，"
+            f"年化 $E[R]={e.expected_return_ann_pct:.1f}\\%$，赔率 `{e.payoff_ratio:.2f}x`）：{ups_str}"
+        )
+        downs_str = "；".join(
+            f"**{esc_md_dollar(s.name)}**（概率 {s.probability*100:.0f}% × 股价 -{s.price_impact_pct:.0f}%"
+            + (f"，息 -{s.dividend_cut_pct:.0f}%" if s.dividend_cut_pct > 0 else "")
+            + "）"
+            for s in top_downs
+        )
+        lines.append(
+            f"- **核心下行风险**（期望下行 `-{e.expected_downside_pct:.1f}%`，下行 $\\sigma={e.downside_vol_pct:.1f}\\%$，最坏单点 `-{e.severe_tail_pct:.0f}%`）：{downs_str}"
+        )
+        lines.append(f"- **🚨 盯盘证伪红线**：{esc_md_dollar(brief['watch_redline'])}")
+        lines.append("")
+
+    # Bench & watchlist IC decision briefs (all non-portfolio core_buy / tail_capped_buy / watch_wait_price)
+    in_port_uids = {p.uid for p in port.positions}
+    bench_list = [e for e in ev_list if e.uid not in in_port_uids and e.ic_decision != "reject"]
+    if bench_list:
+        qual_n = sum(1 for e in bench_list if e.ic_decision in ("core_buy", "tail_capped_buy"))
+        watch_n = len(bench_list) - qual_n
+        lines.append(
+            f"### 备选替补与回调观察池「一页纸」买方决策卡（共 {len(bench_list)} 只：{qual_n} 只达标候补 · {watch_n} 只观察待价）"
+        )
+        lines.append("")
+        for b_idx, e in enumerate(bench_list, 1):
+            brief = get_bench_brief(e.uid)
+            assert brief, f"Missing bench brief for {e.uid}"
+            top_downs = sorted(
+                e.downside_scenarios,
+                key=lambda s: s.probability * s.price_impact_pct,
+                reverse=True,
+            )[:2]
+            top_ups = sorted(
+                e.upside_catalysts,
+                key=lambda u: u.probability * u.price_impact_pct,
+                reverse=True,
+            )[:2]
+            up_total_2y = max(0.0, e.base_return_2y_pct) + e.expected_upside_catalyst_pct
+            status_tag = (
+                "⚡ 限仓候补(≤8%)"
+                if e.ic_decision == "tail_capped_buy"
+                else ("✅ 达标候补" if e.ic_decision == "core_buy" else "👀 观察待价")
+            )
+            lines.append(
+                f"#### 备选 {b_idx}. {e.name} (`{e.ticker}`) — **{status_tag}** | "
+                f"`{brief['role_tag']}` | PE `{fmt_pe(e.current_pe)}`"
+            )
+            lines.append(f"- **公司画像**：{esc_md_dollar(brief['one_liner'])}")
+            lines.append(f"- **🔄 暂未进组合 & 换入/买点条件**：{esc_md_dollar(brief['entry_trigger'])}")
+            lines.append(f"- **核心亮点**：{esc_md_dollar(brief['moat_highlight'])}")
+            lines.append(
+                f"- **股息/回报与持续性**：税后 `{e.after_tax_yield_pct:.2f}%` → 压力折后 $Y_{{\\text{{eff}}}}={e.effective_yield_pct:.2f}\\%$。"
+                f"{esc_md_dollar(brief['yield_sustainability'])}"
+            )
+            ups_str = "；".join(
+                f"**{esc_md_dollar(u.name)}**（概率 {u.probability*100:.0f}% × 股价 +{u.price_impact_pct:.0f}%"
+                + (f"，息 +{u.dividend_boost_pct:.0f}%" if u.dividend_boost_pct > 0 else "")
+                + f"，{u.horizon_months}M）"
+                for u in top_ups
+            )
+            lines.append(
+                f"- **上升空间与触发点**（2Y 预期总上行 `+{up_total_2y:.1f}%` = 基准 `{e.base_return_2y_pct:+.1f}%` + 催化 `+{e.expected_upside_catalyst_pct:.1f}%`，"
+                f"年化 $E[R]={e.expected_return_ann_pct:.1f}\\%$，赔率 `{e.payoff_ratio:.2f}x`）：{ups_str}"
+            )
+            downs_str = "；".join(
+                f"**{esc_md_dollar(s.name)}**（概率 {s.probability*100:.0f}% × 股价 -{s.price_impact_pct:.0f}%"
+                + (f"，息 -{s.dividend_cut_pct:.0f}%" if s.dividend_cut_pct > 0 else "")
+                + "）"
+                for s in top_downs
+            )
+            lines.append(
+                f"- **核心下行风险**（期望下行 `-{e.expected_downside_pct:.1f}%`，下行 $\\sigma={e.downside_vol_pct:.1f}\\%$，最坏单点 `-{e.severe_tail_pct:.0f}%`）：{downs_str}"
+            )
+            lines.append(f"- **🚨 盯盘证伪红线**：{esc_md_dollar(brief['watch_redline'])}")
+            lines.append("")
+
+    # Notable omissions spotlight
+    omissions = get_notable_omissions(track["track_id"])
+    if omissions:
+        lines.append("#### 为什么没买这些熟面孔？（买方纪律对照）")
+        lines.append("")
+        for item in omissions:
+            oe = ev_by_uid[item["uid"]]
+            dec_cn = DECISION_LABELS[oe.ic_decision][0]
+            lines.append(
+                f"- **{oe.name} (`{oe.ticker}`)** [{dec_cn} | PE `{fmt_pe(oe.current_pe)}` | "
+                f"$Y_{{\\text{{eff}}}}={oe.effective_yield_pct:.2f}\\%$ | 年化 $E[R]={oe.expected_return_ann_pct:.1f}\\%$ | "
+                f"下行 $\\sigma={oe.downside_vol_pct:.1f}\\%$]：{esc_md_dollar(item['why'])}"
+            )
+        lines.append("")
+
     # Stress test table
     lines.append("#### 极端相关性压力测试（假设尾部冲击同步爆发）")
     lines.append("")
@@ -247,7 +384,7 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
         )
     lines.append("")
 
-    # Full evaluated candidates table
+    # Full evaluated candidates table (audit appendix)
     lines.append(f"### 全量候选股买方二阶段裁决明细（共 {len(ev_list)} 家）")
     lines.append("")
     lines.append(
@@ -272,33 +409,6 @@ def _md_portfolio_section(track: dict[str, Any]) -> list[str]:
             f"{e.payoff_ratio:.2f}x | {e.sortino_ratio:.2f} | {esc_md_dollar(e.top_downside_summary)} | "
             f"{esc_md_dollar(e.top_catalyst_summary)} | {esc_md_dollar(reason)} |"
         )
-    lines.append("")
-
-    # Selected holdings full scenario audit
-    lines.append("#### 入选组合标的的逐条芒格反向情景与催化拆解")
-    lines.append("")
-    for p in port.positions:
-        e = ev_by_uid[p.uid]
-        lines.append(
-            f"- **{e.name} (`{e.ticker}`)** — 权重 **{p.weight_pct:.1f}% ({fmt_rmb(p.amount_rmb)})** | "
-            f"年化 $E[R]={e.expected_return_ann_pct:.1f}\\%$ | $Y_{{\\text{{eff}}}}={e.effective_yield_pct:.2f}\\%$ | "
-            f"$\\text{{ED}}=-{e.expected_downside_pct:.1f}\\%$ | $\\sigma_{{\\text{{down}}}}={e.downside_vol_pct:.1f}\\%$ | "
-            f"备注：{esc_md_dollar(e.notes)}"
-        )
-        downs = "；".join(
-            f"{esc_md_dollar(s.name)}（概率 {s.probability*100:.0f}%，股价 -{s.price_impact_pct:.0f}%"
-            + (f"，股息/回购 -{s.dividend_cut_pct:.0f}%" if s.dividend_cut_pct > 0 else "")
-            + "）"
-            for s in e.downside_scenarios
-        )
-        ups = "；".join(
-            f"{esc_md_dollar(u.name)}（概率 {u.probability*100:.0f}%，股价 +{u.price_impact_pct:.0f}%"
-            + (f"，股息/回购 +{u.dividend_boost_pct:.0f}%" if u.dividend_boost_pct > 0 else "")
-            + "）"
-            for u in e.upside_catalysts
-        )
-        lines.append(f"  - **反向情景（杀估值/杀盈利/杀股息）**：{downs}")
-        lines.append(f"  - **正向催化（重估/超预期/提回报）**：{ups}")
     lines.append("")
     return lines
 
@@ -446,6 +556,256 @@ def _esc(val: str) -> str:
     return html.escape(val, quote=True)
 
 
+def _get_any_one_liner(uid: str) -> str:
+    hb = get_holding_brief(uid)
+    if hb:
+        return hb["one_liner"]
+    bb = get_bench_brief(uid)
+    if bb:
+        return bb["one_liner"]
+    return get_reject_one_liner(uid)
+
+
+def _render_ic_card_html(
+    *,
+    tid: str,
+    card_id: str,
+    rank_label: str,
+    accent_color: str,
+    e: EvaluatedCandidate,
+    brief: dict[str, str],
+    pos: PortfolioPosition | None,
+    back_anchor: str,
+    back_label: str,
+    bench_group: str = "",
+) -> str:
+    """Render a unified Buy-Side IC one-pager decision card for either a portfolio holding or bench stock."""
+    dec_cn, dec_css = DECISION_LABELS[e.ic_decision]
+    top_ups = sorted(
+        e.upside_catalysts,
+        key=lambda u: u.probability * u.price_impact_pct,
+        reverse=True,
+    )[:2]
+    top_downs = sorted(
+        e.downside_scenarios,
+        key=lambda s: s.probability * s.price_impact_pct,
+        reverse=True,
+    )[:2]
+
+    base_pos = max(0.0, e.base_return_2y_pct)
+    eu_val = e.expected_upside_catalyst_pct
+    up_total = base_pos + eu_val
+    ed_val = e.expected_downside_pct
+    bar_scale = max(up_total, ed_val, 45.0)
+    left_w = min(100.0, ed_val / bar_scale * 100.0)
+    base_w = min(100.0, base_pos / bar_scale * 100.0)
+    cat_w = min(max(0.0, 100.0 - base_w), eu_val / bar_scale * 100.0)
+
+    if e.after_tax_yield_pct >= 2.0:
+        cut_pct = (
+            (1.0 - e.effective_yield_pct / e.after_tax_yield_pct) * 100.0
+            if e.after_tax_yield_pct > 0
+            else 0.0
+        )
+        cut_note = (
+            "压力下近乎零削息风险"
+            if cut_pct < 2.0
+            else f"情景压力已预扣 {cut_pct:.1f}% 潜在削息"
+        )
+        yield_box_html = (
+            f"<div class='metric-panel yield-panel'>"
+            f"<div class='mp-label'>💰 实得股东回报（股息+注销回购）</div>"
+            f"<div class='mp-yield-line'>"
+            f"<span class='y-big'>{e.after_tax_yield_pct:.2f}%</span>"
+            f"<span class='y-arrow'>→ 折后 Y_eff</span>"
+            f"<span class='y-eff'>{e.effective_yield_pct:.2f}%</span>"
+            f"</div>"
+            f"<div class='mp-sub'>{_esc(cut_note)} · 2年基准总回报 {e.base_return_2y_pct:+.1f}%</div>"
+            f"</div>"
+        )
+    else:
+        yield_box_html = (
+            f"<div class='metric-panel growth-panel'>"
+            f"<div class='mp-label'>📈 资本配置模式（成长再投资 / 回购）</div>"
+            f"<div class='mp-yield-line'>"
+            f"<span class='y-big growth-big'>2Y 基准 {e.base_return_2y_pct:+.1f}%</span>"
+            f"<span class='y-arrow'>·</span>"
+            f"<span class='y-muted'>税后回报 {e.after_tax_yield_pct:.1f}%</span>"
+            f"</div>"
+            f"<div class='mp-sub'>盈利主要滚存高 ROIC 扩张或研发壁垒 · 当前 PE {fmt_pe(e.current_pe)}</div>"
+            f"</div>"
+        )
+
+    er_prefix = "+" if e.expected_return_ann_pct >= 0 else ""
+    payoff_box_html = (
+        f"<div class='metric-panel payoff-panel'>"
+        f"<div class='mp-head-row'>"
+        f"<span class='mp-label'>⚖️ 24个月上下行赔率（同比例尺直观对比）</span>"
+        f"<span class='mp-badges'>"
+        f"<span class='pill-er'>年化 E[R] <b>{er_prefix}{e.expected_return_ann_pct:.1f}%</b></span>"
+        f"<span class='pill-pay'>赔率 <b>{e.payoff_ratio:.2f}x</b></span>"
+        f"<span class='pill-sort'>Sortino <b>{e.sortino_ratio:.2f}</b></span>"
+        f"</span>"
+        f"</div>"
+        f"<div class='asym-track'>"
+        f"<div class='asym-left'>"
+        f"<span class='asym-num neg'>-{ed_val:.1f}%</span>"
+        f"<div class='asym-bar-wrap left'><div class='asym-bar down' style='width:{left_w:.1f}%'></div></div>"
+        f"</div>"
+        f"<div class='asym-axis'></div>"
+        f"<div class='asym-right'>"
+        f"<div class='asym-bar-wrap right'>"
+        f"<div class='asym-bar up-base' style='width:{base_w:.1f}%' title='2Y 基准回报 +{base_pos:.1f}%'></div>"
+        f"<div class='asym-bar up-cat' style='width:{cat_w:.1f}%' title='正向催化期望 +{eu_val:.1f}%'></div>"
+        f"</div>"
+        f"<span class='asym-num pos'>+{up_total:.1f}%</span>"
+        f"</div>"
+        f"</div>"
+        f"<div class='asym-legend'>"
+        f"<span class='neg'>左：期望下行 -{ed_val:.1f}%（下行σ {e.downside_vol_pct:.1f}%）</span>"
+        f"<span class='pos'>右：2Y基准 +{base_pos:.1f}% + 催化 +{eu_val:.1f}%</span>"
+        f"</div>"
+        f"</div>"
+    )
+
+    cat_lis = "".join(
+        f"<li>"
+        f"<div class='ev-title'>{_esc(u.name)}</div>"
+        f"<div class='ev-tags'>"
+        f"<span class='ev-pill up'>概率 {u.probability*100:.0f}% × 股价 +{u.price_impact_pct:.0f}%</span>"
+        + (
+            f"<span class='ev-pill up-sub'>回报 +{u.dividend_boost_pct:.0f}%</span>"
+            if u.dividend_boost_pct > 0
+            else ""
+        )
+        + f"<span class='ev-win'>{u.horizon_months}M 窗口</span>"
+        f"</div></li>"
+        for u in top_ups
+    )
+
+    risk_lis = "".join(
+        f"<li>"
+        f"<div class='ev-title'>{_esc(s.name)}</div>"
+        f"<div class='ev-tags'>"
+        f"<span class='ev-pill down'>概率 {s.probability*100:.0f}% × 股价 -{s.price_impact_pct:.0f}%</span>"
+        + (
+            f"<span class='ev-pill down-sub'>削息 -{s.dividend_cut_pct:.0f}%</span>"
+            if s.dividend_cut_pct > 0
+            else ""
+        )
+        + "</div></li>"
+        for s in top_downs
+    )
+
+    kill_banner = (
+        "<span class='kill-banner'>⚡ 触发 Kill-Switch 地缘/合规尾险熔断 · 单票硬限仓 ≤8%</span>"
+        if e.ic_decision == "tail_capped_buy"
+        else ""
+    )
+
+    if pos is not None:
+        right_box_html = (
+            f"<div class='ic-alloc-box'>"
+            f"<div class='ic-weight'>{pos.weight_pct:.1f}% <span class='ic-amt'>{fmt_rmb(pos.amount_rmb)}</span></div>"
+            f"<div class='ic-pe-line'>PE <b>{fmt_pe(e.current_pe)}</b> · <span class='badge {dec_css}'>{dec_cn}</span></div>"
+            f"</div>"
+        )
+        trigger_strip_html = ""
+        footer_left_html = (
+            f"<span>📐 仓位量化依据：1/4 凯利原值 <b>{pos.kelly_raw_pct:.1f}%</b> → "
+            f"最终约束 <b>{_esc(pos.binding_constraint)}</b></span>"
+        )
+        card_extra_attrs = ""
+        moat_label = "为什么选它："
+    else:
+        status_pill = (
+            "<span class='badge capped'>⚡ 限仓候补 ≤8%</span>"
+            if e.ic_decision == "tail_capped_buy"
+            else (
+                "<span class='badge buy'>✅ 达标候补 · 可替换</span>"
+                if e.ic_decision == "core_buy"
+                else "<span class='badge watch'>👀 观察待价 · 等买点</span>"
+            )
+        )
+        right_box_html = (
+            f"<div class='ic-alloc-box bench-box'>"
+            f"<div class='bench-status-line'>{status_pill}</div>"
+            f"<div class='ic-pe-line'>PE <b>{fmt_pe(e.current_pe)}</b> · 1/4凯利 <b>{e.kelly_raw_weight*100:.1f}%</b></div>"
+            f"</div>"
+        )
+        trigger_strip_html = (
+            f"<div class='entry-trigger-box {'qualified' if bench_group == 'qualified' else 'watch'}'>"
+            f"<span class='et-tag'>🔄 暂未进组合 &amp; 换入/买点条件</span>"
+            f"{_esc(brief['entry_trigger'])}"
+            f"</div>"
+        )
+        footer_left_html = (
+            f"<span>📋 量化体检结论：<b>{_esc('；'.join(e.ic_reasons))}</b></span>"
+        )
+        search_blob = _esc(
+            f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']}".lower()
+        )
+        card_extra_attrs = f" data-bench-card='1' data-bench-group='{bench_group}' data-text='{search_blob}'"
+        moat_label = "核心亮点："
+
+    return f"""
+                <article id="{card_id}" class="ic-card{' bench-card' if pos is None else ''}" style="border-left-color:{accent_color}"{card_extra_attrs}>
+                  <div class="ic-head">
+                    <div class="ic-title-block">
+                      <div class="ic-title-line">
+                        <span class="ic-rank" style="background:{accent_color}">{_esc(rank_label)}</span>
+                        <h4 class="ic-name">{_esc(e.name)}</h4>
+                        <span class="ic-meta">{_esc(e.ticker)} · {_esc(e.market)} · {_esc(clabel(e.cluster))}</span>
+                        <span class="role-pill">{_esc(brief['role_tag'])}</span>
+                        {kill_banner}
+                      </div>
+                      <div class="ic-oneliner"><span class="ol-tag">公司是谁</span>{_esc(brief['one_liner'])}</div>
+                    </div>
+                    {right_box_html}
+                  </div>
+
+                  {trigger_strip_html}
+
+                  <div class="ic-metrics-row">
+                    {yield_box_html}
+                    {payoff_box_html}
+                  </div>
+
+                  <div class="ic-grid">
+                    <div class="ic-col col-moat">
+                      <div class="ic-col-head"><span>🌟 核心亮点 &amp; 持续性证明</span></div>
+                      <p class="thesis-p"><span class="lbl">{moat_label}</span>{_esc(brief['moat_highlight'])}</p>
+                      <p class="thesis-p"><span class="lbl">回报/造血持续性：</span>{_esc(brief['yield_sustainability'])}</p>
+                    </div>
+
+                    <div class="ic-col col-up">
+                      <div class="ic-col-head">
+                        <span>🚀 上升空间与核心触发点</span>
+                        <span class="col-stat pos">催化均值 +{eu_val:.1f}%</span>
+                      </div>
+                      <ul class="ev-list">{cat_lis}</ul>
+                    </div>
+
+                    <div class="ic-col col-down">
+                      <div class="ic-col-head">
+                        <span>⚠️ 核心下行风险（芒格反向）</span>
+                        <span class="col-stat neg">极端单点 -{e.severe_tail_pct:.0f}%</span>
+                      </div>
+                      <ul class="ev-list">{risk_lis}</ul>
+                      <div class="redline-box">
+                        <span class="rl-title">🚨 盯盘证伪红线：</span>{_esc(brief['watch_redline'])}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="ic-foot">
+                    {footer_left_html}
+                    <a href="#{back_anchor}" class="back-top">↑ {_esc(back_label)}</a>
+                  </div>
+                </article>
+                """
+
+
 def build_html_report(tracks: list[dict[str, Any]]) -> str:
     tabs_html: list[str] = []
     panels_html: list[str] = []
@@ -469,29 +829,80 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
         cfg: SleeveConfig = t["config"]
         counts = t["counts"]
         ev_list: list[EvaluatedCandidate] = t["evaluated"]
+        ev_by_uid = {e.uid: e for e in ev_list}
         in_port = {p.uid for p in port.positions}
+        bench_list = [e for e in ev_list if e.uid not in in_port and e.ic_decision != "reject"]
+        bench_qual = [e for e in bench_list if e.ic_decision in ("core_buy", "tail_capped_buy")]
+        bench_watch = [e for e in bench_list if e.ic_decision == "watch_wait_price"]
         active_cls = " active" if idx == 0 else ""
 
         tabs_html.append(
             f'<button class="tab-btn{active_cls}" onclick="showTab(\'{tid}\', this)">'
-            f'{_esc(cfg.name)} <span class="tab-pill">{port.position_count}只 · E[R] {port.portfolio_er_ann_pct:.1f}%</span>'
+            f'{_esc(cfg.name)} <span class="tab-pill">{port.position_count}持仓 · {len(bench_list)}备选</span>'
             f"</button>"
         )
 
-        # Allocation bar segments
+        # ---- Sub-tab 1: Active ¥1,000,000 Portfolio ----
         bar_segs: list[str] = []
         legend_items: list[str] = []
+        port_rows: list[str] = []
+        ic_cards: list[str] = []
+
         for p_idx, pos in enumerate(port.positions):
+            rank = p_idx + 1
             color = palette[p_idx % len(palette)]
+            e = ev_by_uid[pos.uid]
+            brief = get_holding_brief(pos.uid)
+            assert brief, f"Missing holding brief for {pos.uid}"
+            card_id = f"card-{tid}-{pos.uid}"
+
             bar_segs.append(
-                f'<div class="alloc-seg" style="width:{pos.weight_pct}%;background:{color}" '
-                f'title="{_esc(pos.name)} {pos.weight_pct:.1f}% ({fmt_rmb(pos.amount_rmb)})">'
-                f"{pos.weight_pct:.0f}%</div>"
+                f'<button type="button" class="alloc-seg" style="width:{pos.weight_pct}%;background:{color}" '
+                f'onclick="jumpToCard(\'{card_id}\')" '
+                f'title="点击跳转至 {_esc(pos.name)} 持仓决策卡：{pos.weight_pct:.1f}% ({fmt_rmb(pos.amount_rmb)})">'
+                f"{pos.weight_pct:.0f}%</button>"
             )
             legend_items.append(
-                f'<span class="legend-item"><i style="background:{color}"></i>'
-                f"{_esc(pos.name)} {pos.weight_pct:.1f}%</span>"
+                f'<button type="button" class="legend-item" onclick="jumpToCard(\'{card_id}\')">'
+                f'<i style="background:{color}"></i>{_esc(pos.name)} <b>{pos.weight_pct:.1f}%</b></button>'
             )
+
+            yield_cell = (
+                f"<strong>{e.after_tax_yield_pct:.2f}%</strong>"
+                f"<div class='sub'>折后 {e.effective_yield_pct:.2f}%</div>"
+                if e.after_tax_yield_pct >= 1.5
+                else f"<span class='muted-val'>{e.after_tax_yield_pct:.1f}%</span><div class='sub'>成长再投资</div>"
+            )
+            kill_mini = " <span class='mini-kill'>⚡限仓8%</span>" if pos.ic_decision == "tail_capped_buy" else ""
+            port_rows.append(
+                f"<tr class='quick-row' onclick=\"jumpToCard('{card_id}')\">"
+                f"<td><span class='rank-dot' style='background:{color}'>{rank}</span></td>"
+                f"<td><strong>{_esc(pos.name)}</strong>{kill_mini}"
+                f"<div class='sub'>{_esc(pos.ticker)} · {_esc(brief['role_tag'])}</div></td>"
+                f"<td class='num'><strong>{pos.weight_pct:.1f}%</strong><div class='sub'>{fmt_rmb(pos.amount_rmb)}</div></td>"
+                f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
+                f"<td class='num'>{yield_cell}</td>"
+                f"<td class='num pos'><strong>{pos.expected_return_ann_pct:.1f}%</strong></td>"
+                f"<td class='num neg'>-{pos.expected_downside_pct:.1f}%<div class='sub'>σ {pos.downside_vol_pct:.1f}%</div></td>"
+                f"<td class='num'><strong>{pos.payoff_ratio:.2f}x</strong></td>"
+                f"<td><button type='button' class='jump-btn' onclick=\"event.stopPropagation();jumpToCard('{card_id}')\">看理由 ↓</button></td>"
+                f"</tr>"
+            )
+
+            ic_cards.append(
+                _render_ic_card_html(
+                    tid=tid,
+                    card_id=card_id,
+                    rank_label=f"#{rank}",
+                    accent_color=color,
+                    e=e,
+                    brief=brief,
+                    pos=pos,
+                    back_anchor=f"top-{tid}",
+                    back_label="返回组合总览",
+                )
+            )
+
         if port.cash_pct > 0:
             bar_segs.append(
                 f'<div class="alloc-seg cash" style="width:{port.cash_pct}%" '
@@ -499,44 +910,108 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 f"现金 {port.cash_pct:.0f}%</div>"
             )
             legend_items.append(
-                f'<span class="legend-item"><i style="background:#94a3b8"></i>现金储备 {port.cash_pct:.1f}%</span>'
+                f'<span class="legend-item static"><i style="background:#94a3b8"></i>现金储备 <b>{port.cash_pct:.1f}%</b></span>'
             )
-
-        # Portfolio rows
-        port_rows: list[str] = []
-        for rank, pos in enumerate(port.positions, 1):
-            dec_cn, dec_css = DECISION_LABELS[pos.ic_decision]
-            port_rows.append(
-                f"<tr>"
-                f"<td>{rank}</td>"
-                f"<td><strong>{_esc(pos.name)}</strong><div class='sub'>{_esc(pos.ticker)} · {_esc(pos.market)}</div></td>"
-                f"<td><span class='cluster-tag'>{_esc(clabel(pos.cluster))}</span></td>"
-                f"<td class='num'><strong>{pos.weight_pct:.1f}%</strong></td>"
-                f"<td class='num'><strong>{fmt_rmb(pos.amount_rmb)}</strong></td>"
-                f"<td><span class='badge {dec_css}'>{dec_cn}</span></td>"
-                f"<td class='num pos'>{pos.expected_return_ann_pct:.1f}%</td>"
-                f"<td class='num'>{pos.effective_yield_pct:.2f}%</td>"
-                f"<td class='num neg'>-{pos.expected_downside_pct:.1f}%</td>"
-                f"<td class='num'>{pos.downside_vol_pct:.1f}%</td>"
-                f"<td class='num'>{pos.payoff_ratio:.2f}x</td>"
-                f"<td class='num'>{pos.sortino_ratio:.2f}</td>"
-                f"<td class='num'>{pos.kelly_raw_pct:.1f}%</td>"
-                f"<td>{_esc(pos.binding_constraint)}</td>"
-                f"</tr>"
-            )
-        if port.cash_reserve_rmb > 0:
             port_rows.append(
                 f"<tr class='cash-row'>"
-                f"<td>-</td><td><strong>现金储备（货币/短债）</strong><div class='sub'>CASH</div></td>"
-                f"<td><span class='cluster-tag'>现金储备</span></td>"
-                f"<td class='num'><strong>{port.cash_pct:.1f}%</strong></td>"
-                f"<td class='num'><strong>{fmt_rmb(port.cash_reserve_rmb)}</strong></td>"
-                f"<td><span class='badge cash'>风险缓冲</span></td>"
-                f"<td class='num'>{cfg.risk_free_ann_pct:.1f}%</td>"
+                f"<td>-</td><td><strong>现金储备（货币/短债）</strong><div class='sub'>风险预算与同簇/限仓约束后自然留存，不强行凑满仓</div></td>"
+                f"<td class='num'><strong>{port.cash_pct:.1f}%</strong><div class='sub'>{fmt_rmb(port.cash_reserve_rmb)}</div></td>"
+                f"<td class='num'>-</td>"
                 f"<td class='num'>{cfg.risk_free_ann_pct:.2f}%</td>"
-                f"<td class='num'>0.0%</td><td class='num'>0.0%</td>"
-                f"<td class='num'>-</td><td class='num'>-</td><td class='num'>-</td>"
-                f"<td>1/4凯利与单票/同簇约束自然留存</td></tr>"
+                f"<td class='num'>{cfg.risk_free_ann_pct:.1f}%</td>"
+                f"<td class='num'>0.0%</td>"
+                f"<td class='num'>-</td>"
+                f"<td><span class='badge cash'>风险缓冲</span></td>"
+                f"</tr>"
+            )
+
+        # ---- Sub-tab 2: Bench & Watchlist Full IC Decision Cards ----
+        bench_rows: list[str] = []
+        bench_cards: list[str] = []
+        qual_counter = 0
+        watch_counter = 0
+        for e in bench_list:
+            brief = get_bench_brief(e.uid)
+            assert brief, f"Missing bench brief for {e.uid}"
+            card_id = f"bcard-{tid}-{e.uid}"
+            is_qual = e.ic_decision in ("core_buy", "tail_capped_buy")
+            if is_qual:
+                qual_counter += 1
+                rank_lbl = f"候补#{qual_counter}"
+                accent = "#0d9488" if e.ic_decision == "core_buy" else "#d97706"
+                group_key = "qualified"
+                st_badge = (
+                    "<span class='badge capped'>⚡限仓候补</span>"
+                    if e.ic_decision == "tail_capped_buy"
+                    else "<span class='badge buy'>✅达标候补</span>"
+                )
+            else:
+                watch_counter += 1
+                rank_lbl = f"观察#{watch_counter}"
+                accent = "#0284c7"
+                group_key = "watch"
+                st_badge = "<span class='badge watch'>👀观察待价</span>"
+
+            yield_cell = (
+                f"<strong>{e.after_tax_yield_pct:.2f}%</strong>"
+                f"<div class='sub'>折后 {e.effective_yield_pct:.2f}%</div>"
+                if e.after_tax_yield_pct >= 1.5
+                else f"<span class='muted-val'>{e.after_tax_yield_pct:.1f}%</span><div class='sub'>成长型</div>"
+            )
+            search_blob = _esc(
+                f"{e.name} {e.ticker} {clabel(e.cluster)} {brief['role_tag']} {brief['one_liner']}".lower()
+            )
+            bench_rows.append(
+                f"<tr class='quick-row bench-row' data-bench-group='{group_key}' data-text='{search_blob}' onclick=\"jumpToCard('{card_id}')\">"
+                f"<td><span class='rank-pill' style='background:{accent}'>{rank_lbl}</span></td>"
+                f"<td>{st_badge}</td>"
+                f"<td><strong>{_esc(e.name)}</strong><div class='sub'>{_esc(e.ticker)} · {_esc(brief['role_tag'])}</div></td>"
+                f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
+                f"<td class='num'>{yield_cell}</td>"
+                f"<td class='num {'pos' if e.expected_return_ann_pct >= cfg.min_er_ann_pct else ''}'><strong>{e.expected_return_ann_pct:.1f}%</strong></td>"
+                f"<td class='num neg'>-{e.expected_downside_pct:.1f}%<div class='sub'>σ {e.downside_vol_pct:.1f}%</div></td>"
+                f"<td class='num'><strong>{e.payoff_ratio:.2f}x</strong></td>"
+                f"<td><button type='button' class='jump-btn' onclick=\"event.stopPropagation();jumpToCard('{card_id}')\">看理由 ↓</button></td>"
+                f"</tr>"
+            )
+
+            bench_cards.append(
+                _render_ic_card_html(
+                    tid=tid,
+                    card_id=card_id,
+                    rank_label=rank_lbl,
+                    accent_color=accent,
+                    e=e,
+                    brief=brief,
+                    pos=None,
+                    back_anchor=f"bench-top-{tid}",
+                    back_label="返回备选速览",
+                    bench_group=group_key,
+                )
+            )
+
+        # Notable omissions spotlight (4 famous companies per track)
+        omission_cards: list[str] = []
+        for item in get_notable_omissions(tid):
+            oe = ev_by_uid[item["uid"]]
+            dec_cn, dec_css = DECISION_LABELS[oe.ic_decision]
+            er_cls = "pos" if oe.expected_return_ann_pct >= cfg.min_er_ann_pct else "neg"
+            omission_cards.append(
+                f"""
+                <div class="omit-card">
+                  <div class="omit-head">
+                    <div><strong>{_esc(oe.name)}</strong> <span class="sub">{_esc(oe.ticker)}</span></div>
+                    <span class="badge {dec_css}">{dec_cn}</span>
+                  </div>
+                  <div class="omit-nums">
+                    <span>PE <b>{fmt_pe(oe.current_pe)}</b></span>
+                    <span>Y_eff <b>{oe.effective_yield_pct:.2f}%</b></span>
+                    <span class="{er_cls}">年化E[R] <b>{oe.expected_return_ann_pct:.1f}%</b></span>
+                    <span class="neg">下行σ <b>{oe.downside_vol_pct:.1f}%</b></span>
+                  </div>
+                  <div class="omit-why">{_esc(item['why'])}</div>
+                </div>
+                """
             )
 
         # Stress test rows
@@ -549,15 +1024,35 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
             for st in port.stress_tests
         )
 
-        # Candidate evaluation rows with expandable scenario detail
+        # ---- Sub-tab 3: Full Stage-2 Audit Table (with 128/128 company one-liners & jump links) ----
         cand_rows: list[str] = []
         for e in ev_list:
             dec_cn, dec_css = DECISION_LABELS[e.ic_decision]
             star = "★ " if e.uid in in_port else ""
+            one_liner = _get_any_one_liner(e.uid)
+            assert one_liner, f"Missing one_liner for {e.uid}"
+
+            if e.uid in in_port:
+                jump_chip = (
+                    f"<button type='button' class='mini-jump' "
+                    f"onclick=\"jumpAcrossSubtab('{tid}','portfolio','card-{tid}-{e.uid}')\">看持仓卡 ↗</button>"
+                )
+            elif e.ic_decision != "reject":
+                jump_chip = (
+                    f"<button type='button' class='mini-jump bench' "
+                    f"onclick=\"jumpAcrossSubtab('{tid}','bench','bcard-{tid}-{e.uid}')\">看备选卡 ↗</button>"
+                )
+            else:
+                jump_chip = ""
+
             down_items = "".join(
                 f"<li><strong>{_esc(s.name)}</strong> [{_esc(s.category)}]：概率 <b>{s.probability*100:.0f}%</b>，"
                 f"股价冲击 <span class='neg'>-{s.price_impact_pct:.0f}%</span>"
-                + (f"，股息/回购削减 <span class='neg'>-{s.dividend_cut_pct:.0f}%</span>" if s.dividend_cut_pct > 0 else "")
+                + (
+                    f"，股息/回购削减 <span class='neg'>-{s.dividend_cut_pct:.0f}%</span>"
+                    if s.dividend_cut_pct > 0
+                    else ""
+                )
                 + (f"（前瞻指标：{_esc(s.trigger_sign)}）" if s.trigger_sign else "")
                 + "</li>"
                 for s in e.downside_scenarios
@@ -565,13 +1060,17 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
             up_items = "".join(
                 f"<li><strong>{_esc(u.name)}</strong> [{_esc(u.category)}]：概率 <b>{u.probability*100:.0f}%</b>，"
                 f"股价弹性 <span class='pos'>+{u.price_impact_pct:.0f}%</span>"
-                + (f"，回报提升 <span class='pos'>+{u.dividend_boost_pct:.0f}%</span>" if u.dividend_boost_pct > 0 else "")
+                + (
+                    f"，回报提升 <span class='pos'>+{u.dividend_boost_pct:.0f}%</span>"
+                    if u.dividend_boost_pct > 0
+                    else ""
+                )
                 + f"（窗口 {u.horizon_months} 个月）</li>"
                 for u in e.upside_catalysts
             )
             cand_rows.append(
-                f"<tr class='cand-row' data-decision='{e.ic_decision}' data-text='{_esc((e.name + ' ' + e.ticker + ' ' + clabel(e.cluster)).lower())}'>"
-                f"<td><span class='badge {dec_css}'>{star}{dec_cn}</span></td>"
+                f"<tr class='cand-row' data-decision='{e.ic_decision}' data-text='{_esc((e.name + ' ' + e.ticker + ' ' + clabel(e.cluster) + ' ' + one_liner).lower())}'>"
+                f"<td><span class='badge {dec_css}'>{star}{dec_cn}</span>{jump_chip}</td>"
                 f"<td><strong>{_esc(e.name)}</strong><div class='sub'>{_esc(e.ticker)} · {_esc(clabel(e.cluster))}</div></td>"
                 f"<td class='num'>{fmt_pe(e.current_pe)}</td>"
                 f"<td class='num'>{e.after_tax_yield_pct:.2f}%</td>"
@@ -585,6 +1084,7 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
                 f"<td class='num'>{e.sortino_ratio:.2f}</td>"
                 f"<td><details><summary>{_esc(e.top_downside_summary)} | {_esc(e.top_catalyst_summary)}</summary>"
                 f"<div class='detail-box'>"
+                f"<div class='reason-line'><b>公司画像：</b>{_esc(one_liner)}</div>"
                 f"<div class='reason-line'><b>裁决依据：</b>{_esc('；'.join(e.ic_reasons))}</div>"
                 f"<div class='reason-line'><b>实证备注：</b>{_esc(e.notes)}</div>"
                 f"<div class='detail-grid'>"
@@ -599,160 +1099,493 @@ def build_html_report(tracks: list[dict[str, Any]]) -> str:
             for k, v in sorted(port.cluster_weights_pct.items(), key=lambda kv: kv[1], reverse=True)
         )
 
+        # Bench filter bar pills (hide "达标候补" pill if 0 qualified overflow, e.g. AIDD)
+        bench_filter_pills = [
+            f"<button type='button' class='bf-pill active' data-group='all' onclick=\"setBenchGroup('{tid}','all',this)\">全部备选 ({len(bench_list)})</button>"
+        ]
+        if len(bench_qual) > 0:
+            bench_filter_pills.append(
+                f"<button type='button' class='bf-pill' data-group='qualified' onclick=\"setBenchGroup('{tid}','qualified',this)\">✅ 达标候补·可替换 ({len(bench_qual)})</button>"
+            )
+        bench_filter_pills.append(
+            f"<button type='button' class='bf-pill' data-group='watch' onclick=\"setBenchGroup('{tid}','watch',this)\">👀 观察待价·等买点 ({len(bench_watch)})</button>"
+        )
+
+        bench_sub_summary = (
+            f"{len(bench_qual)} 达标候补 · {len(bench_watch)} 观察待价"
+            if len(bench_qual) > 0
+            else f"{len(bench_watch)} 观察待价"
+        )
+
         panels_html.append(
             f"""
             <section id="panel-{tid}" class="tab-panel{active_cls}">
-              <div class="kpi-grid">
-                <div class="kpi"><div class="kpi-label">漏斗收紧（原核心 → 实盘）</div><div class="kpi-val">{t['prior_core_count']} → {port.position_count} 只</div><div class="kpi-sub">复筛 {counts['total']} 家 · 通过 {counts['core_buy']+counts['tail_capped_buy']} 家 · 淘汰 {counts['reject']} 家</div></div>
+              <div id="top-{tid}" class="kpi-grid">
+                <div class="kpi"><div class="kpi-label">漏斗收紧（原核心 → 实盘 / 备选）</div><div class="kpi-val">{t['prior_core_count']} → {port.position_count} 持仓 / {len(bench_list)} 备选</div><div class="kpi-sub">复筛 {counts['total']} 家 · 淘汰 {counts['reject']} 家</div></div>
                 <div class="kpi"><div class="kpi-label">股票配置 / 现金储备</div><div class="kpi-val">{port.invested_pct:.1f}% / {port.cash_pct:.1f}%</div><div class="kpi-sub">{fmt_rmb(port.invested_rmb)} + {fmt_rmb(port.cash_reserve_rmb)} 现金</div></div>
                 <div class="kpi"><div class="kpi-label">组合年化期望回报 E[R]</div><div class="kpi-val pos">{port.portfolio_er_ann_pct:.2f}%</div><div class="kpi-sub">风险调整有效回报 Y_eff = {port.portfolio_effective_yield_pct:.2f}%</div></div>
                 <div class="kpi"><div class="kpi-label">组合赔率 / 下行波动 σ</div><div class="kpi-val">{port.portfolio_payoff_ratio:.2f}x / {port.portfolio_downside_vol_proxy_pct:.1f}%</div><div class="kpi-sub">有效分散度 N_eff = {port.effective_n:.2f} · Top3 = {port.top3_weight_pct:.1f}%</div></div>
               </div>
 
-              <div class="card">
-                <h3>{_esc(cfg.name)} — 权重分配条与风险簇约束</h3>
-                <div class="alloc-bar">{''.join(bar_segs)}</div>
-                <div class="legend">{''.join(legend_items)}</div>
-                <div class="cluster-pills">{cluster_pills}</div>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>#</th><th>公司</th><th>风险簇</th><th class="num">权重</th><th class="num">金额(¥)</th>
-                        <th>结论</th><th class="num">年化E[R]</th><th class="num">Y_eff</th>
-                        <th class="num">期望下行</th><th class="num">下行σ</th><th class="num">赔率</th>
-                        <th class="num">Sortino</th><th class="num">1/4凯利</th><th>量化约束原因</th>
-                      </tr>
-                    </thead>
-                    <tbody>{''.join(port_rows)}</tbody>
-                  </table>
-                </div>
+              <div class="subtabs" id="subtabs-{tid}">
+                <button type="button" class="subtab-btn active" data-sub="portfolio" onclick="showSubtab('{tid}','portfolio',this)">
+                  🎯 ¥100万实盘组合 <span class="st-count">{port.position_count} 只决策卡</span>
+                </button>
+                <button type="button" class="subtab-btn" data-sub="bench" onclick="showSubtab('{tid}','bench',this)">
+                  📋 备选池决策卡 <span class="st-count">{len(bench_list)} 只（{bench_sub_summary}）</span>
+                </button>
+                <button type="button" class="subtab-btn" data-sub="audit" onclick="showSubtab('{tid}','audit',this)">
+                  🚫 淘汰池 &amp; 全量底稿 <span class="st-count">{counts['reject']} 淘汰 / 共 {counts['total']} 家</span>
+                </button>
               </div>
 
-              <div class="card">
-                <h3>相关性尾部压力测试（¥100万组合最坏情景回撤）</h3>
-                <div class="table-wrap">
-                  <table>
-                    <thead><tr><th>压力情景</th><th>冲击传导机制</th><th class="num">组合回撤</th><th class="num">预计损益</th><th>最大受损簇</th></tr></thead>
-                    <tbody>{stress_rows}</tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div class="card">
-                <div class="card-head">
-                  <h3>全量二阶段审查明细（共 {counts['total']} 家 · 点击右侧箭头展开逐条反向情景与正向催化）</h3>
-                  <div class="filters">
-                    <input type="text" placeholder="搜索公司/代码/风险簇..." oninput="filterTable('{tid}')" id="search-{tid}" />
-                    <select onchange="filterTable('{tid}')" id="dec-{tid}">
-                      <option value="all">全部状态 ({counts['total']})</option>
-                      <option value="core_buy">核心买入 ({counts['core_buy']})</option>
-                      <option value="tail_capped_buy">尾险限仓买入 ({counts['tail_capped_buy']})</option>
-                      <option value="watch_wait_price">观察待价 ({counts['watch_wait_price']})</option>
-                      <option value="reject">淘汰/证伪 ({counts['reject']})</option>
-                    </select>
+              <!-- SUBTAB 1: PORTFOLIO -->
+              <div id="sub-{tid}-portfolio" class="subtab-panel active">
+                <div class="card">
+                  <div class="card-head">
+                    <h3>{_esc(cfg.name)} — 仓位速览（点击色条或行直达个股投委会决策卡）</h3>
+                    <span class="hint-chip">同风险簇上限 ≤ {cfg.max_cluster_weight*100:.0f}% · 尾险限仓 ≤ {cfg.tail_risk_single_cap*100:.0f}%</span>
+                  </div>
+                  <div class="alloc-bar">{''.join(bar_segs)}</div>
+                  <div class="legend">{''.join(legend_items)}</div>
+                  <div class="cluster-pills">{cluster_pills}</div>
+                  <div class="table-wrap">
+                    <table class="quick-table">
+                      <thead>
+                        <tr>
+                          <th>#</th><th>公司 &amp; 组合角色</th><th class="num">仓位 / 金额</th><th class="num">PE</th>
+                          <th class="num">税后回报 → 折后</th><th class="num">年化 E[R]</th>
+                          <th class="num">期望下行</th><th class="num">赔率</th><th>直达理由</th>
+                        </tr>
+                      </thead>
+                      <tbody>{''.join(port_rows)}</tbody>
+                    </table>
                   </div>
                 </div>
-                <div class="table-wrap">
-                  <table id="table-{tid}">
-                    <thead>
-                      <tr>
-                        <th>裁决</th><th>公司</th><th class="num">PE</th><th class="num">税后回报</th><th class="num">Y_eff</th>
-                        <th class="num">2Y基准</th><th class="num">期望下行</th><th class="num">下行σ</th><th class="num">期望催化</th>
-                        <th class="num">年化E[R]</th><th class="num">赔率</th><th class="num">Sortino</th><th>最大左尾 &amp; 最大催化（点击展开）</th>
-                      </tr>
-                    </thead>
-                    <tbody>{''.join(cand_rows)}</tbody>
-                  </table>
+
+                <div class="section-header">
+                  <div>
+                    <h3>🎯 实盘持仓「一页纸」买方投委会决策卡（共 {port.position_count} 只）</h3>
+                    <p class="sec-sub">拒绝摊大饼：每张卡直答五个核心问题——①公司是谁 ②核心亮点与回报持续性 ③税后实得股息/回购 ④上升空间与 Top2 强催化 ⑤Top2 致命下行风险与唯一盯盘红线。</p>
+                  </div>
+                  <button type="button" class="cta-switch-btn" onclick="switchSubtabByName('{tid}','bench')">
+                    📋 查看本赛道 {len(bench_list)} 只备选池决策卡 →
+                  </button>
+                </div>
+                <div class="ic-cards-stack">
+                  {''.join(ic_cards)}
+                </div>
+
+                <div class="card omit-section">
+                  <div class="card-head">
+                    <h3>🚫 为什么没买这些熟面孔？（买方纪律对照）</h3>
+                    <span class="hint-chip">好公司 ≠ 好赔率 · 坚决不向估值泡沫、低息或伪高息妥协</span>
+                  </div>
+                  <div class="omit-grid">{''.join(omission_cards)}</div>
+                </div>
+
+                <div class="card">
+                  <h3>🛡️ 相关性尾部压力测试（¥100万组合最坏情景回撤）</h3>
+                  <div class="table-wrap">
+                    <table>
+                      <thead><tr><th>压力情景</th><th>冲击传导机制</th><th class="num">组合回撤</th><th class="num">预计损益</th><th>最大受损簇</th></tr></thead>
+                      <tbody>{stress_rows}</tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              <!-- SUBTAB 2: BENCH & WATCHLIST FULL IC CARDS -->
+              <div id="sub-{tid}-bench" class="subtab-panel">
+                <div id="bench-top-{tid}" class="card">
+                  <div class="card-head">
+                    <div>
+                      <h3>📋 备选替补 &amp; 回调观察池速览（共 {len(bench_list)} 只 · 与实盘持仓同等深度决策卡）</h3>
+                      <p class="sec-sub">「✅ 达标候补」已全部通过量化硬线，可随时替换组合标的；「👀 观察待价」质地过关但差一步价格/息率买点，每张卡已标明精确换入条件。</p>
+                    </div>
+                  </div>
+                  <div class="bench-toolbar">
+                    <div class="bf-pills" id="bf-pills-{tid}">{''.join(bench_filter_pills)}</div>
+                    <input type="text" class="bench-search" id="bench-search-{tid}" placeholder="搜索备选公司/代码/赛道关键词..." oninput="filterBench('{tid}')" />
+                  </div>
+                  <div class="table-wrap">
+                    <table class="quick-table" id="bench-table-{tid}">
+                      <thead>
+                        <tr>
+                          <th>顺位</th><th>备选级别</th><th>公司 &amp; 备选角色</th><th class="num">PE</th>
+                          <th class="num">税后回报 → 折后</th><th class="num">年化 E[R]</th>
+                          <th class="num">期望下行</th><th class="num">赔率</th><th>直达卡片</th>
+                        </tr>
+                      </thead>
+                      <tbody>{''.join(bench_rows)}</tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="section-header">
+                  <div>
+                    <h3>🃏 备选个股「一页纸」投委会决策卡（含换入/买点触发条件）</h3>
+                    <p class="sec-sub">按顶部筛选按钮或搜索框可实时过滤下方卡片。</p>
+                  </div>
+                  <button type="button" class="cta-switch-btn secondary" onclick="switchSubtabByName('{tid}','portfolio')">
+                    ← 返回 ¥100万实盘组合
+                  </button>
+                </div>
+                <div class="ic-cards-stack" id="bench-cards-{tid}">
+                  {''.join(bench_cards)}
+                </div>
+              </div>
+
+              <!-- SUBTAB 3: REJECTS & FULL STAGE-2 AUDIT TABLE -->
+              <div id="sub-{tid}-audit" class="subtab-panel">
+                <div class="card">
+                  <div class="card-head">
+                    <div>
+                      <h3>🚫 淘汰池 &amp; 全量二阶段审查明细（共 {counts['total']} 家 · 淘汰 {counts['reject']} 家）</h3>
+                      <p class="sec-sub">保留 100% 审计可追溯性：每家公司展开后均含「公司画像」+ 完整芒格反向情景与正向催化；持仓/备选股可直接一键跳转决策卡。</p>
+                    </div>
+                    <div class="filters">
+                      <input type="text" placeholder="搜索公司/代码/业务关键词..." oninput="filterTable('{tid}')" id="search-{tid}" />
+                      <select onchange="filterTable('{tid}')" id="dec-{tid}">
+                        <option value="all">全部状态 ({counts['total']})</option>
+                        <option value="reject">仅看淘汰/证伪 ({counts['reject']})</option>
+                        <option value="watch_wait_price">观察待价 ({counts['watch_wait_price']})</option>
+                        <option value="core_buy">核心买入 ({counts['core_buy']})</option>
+                        <option value="tail_capped_buy">尾险限仓买入 ({counts['tail_capped_buy']})</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="table-wrap">
+                    <table id="table-{tid}">
+                      <thead>
+                        <tr>
+                          <th>裁决</th><th>公司</th><th class="num">PE</th><th class="num">税后回报</th><th class="num">Y_eff</th>
+                          <th class="num">2Y基准</th><th class="num">期望下行</th><th class="num">下行σ</th><th class="num">期望催化</th>
+                          <th class="num">年化E[R]</th><th class="num">赔率</th><th class="num">Sortino</th><th>最大左尾 &amp; 最大催化（点击展开画像与明细）</th>
+                        </tr>
+                      </thead>
+                      <tbody>{''.join(cand_rows)}</tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             </section>
             """
         )
 
+    total_holdings = sum(t["portfolio"].position_count for t in tracks)
+    total_bench = sum(
+        sum(
+            1
+            for e in t["evaluated"]
+            if e.uid not in {p.uid for p in t["portfolio"].positions}
+            and e.ic_decision != "reject"
+        )
+        for t in tracks
+    )
+    total_all = sum(t["counts"]["total"] for t in tracks)
+
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>IQS v3.12.0 买方反向情景、催化量化与 ¥100万模型组合看板</title>
+<title>IQS v3.12.0 买方投委会持仓 &amp; 备选决策书（¥100万模型组合看板）</title>
 <style>
   :root {{
-    --bg: #f8fafc; --card: #ffffff; --text: #0f172a; --muted: #475569;
+    --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #475569;
     --border: #e2e8f0; --accent: #1d4ed8; --pos: #047857; --neg: #b91c1c;
   }}
   * {{ box-sizing: border-box; }}
-  body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }}
-  header {{ background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; padding: 26px 28px; }}
-  header h1 {{ margin: 0 0 8px 0; font-size: 22px; }}
-  header p {{ margin: 0; color: #cbd5e1; font-size: 13px; max-width: 1120px; }}
-  .container {{ max-width: 1480px; margin: 0 auto; padding: 20px; }}
-  .tabs {{ display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }}
-  .tab-btn {{ border: 1px solid var(--border); background: #fff; color: var(--text); padding: 10px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 13px; transition: all .15s; }}
-  .tab-btn:hover {{ border-color: var(--accent); }}
+  html {{ scroll-behavior: smooth; }}
+  body {{ margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.55; }}
+  header {{ background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; padding: 24px 28px; }}
+  header h1 {{ margin: 0 0 6px 0; font-size: 22px; letter-spacing: -0.2px; }}
+  header p {{ margin: 0; color: #cbd5e1; font-size: 13px; max-width: 1220px; }}
+  .container {{ max-width: 1380px; margin: 0 auto; padding: 20px; }}
+
+  /* Primary Track Tabs */
+  .tabs {{ display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; position: sticky; top: 0; z-index: 30; background: rgba(241,245,249,0.95); backdrop-filter: blur(8px); padding: 8px 0; border-bottom: 1px solid rgba(203,213,225,0.6); }}
+  .tab-btn {{ border: 1px solid #cbd5e1; background: #fff; color: var(--text); padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 13px; transition: all .15s; box-shadow: 0 1px 2px rgba(15,23,42,0.04); }}
+  .tab-btn:hover {{ border-color: var(--accent); transform: translateY(-1px); }}
   .tab-btn.active {{ background: #1e3a8a; color: #fff; border-color: #1e3a8a; }}
   .tab-pill {{ font-weight: 500; font-size: 11px; background: rgba(148,163,184,0.2); padding: 2px 7px; border-radius: 99px; margin-left: 6px; }}
   .tab-btn.active .tab-pill {{ background: rgba(255,255,255,0.22); color: #fff; }}
   .tab-panel {{ display: none; }}
   .tab-panel.active {{ display: block; }}
-  .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-bottom: 16px; }}
-  .kpi {{ background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 18px; }}
+
+  /* 3-Mode Subtabs inside each track */
+  .subtabs {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; background: #e2e8f0; padding: 5px; border-radius: 12px; }}
+  .subtab-btn {{ flex: 1 1 220px; border: none; background: transparent; color: #334155; padding: 10px 14px; border-radius: 9px; cursor: pointer; font-weight: 700; font-size: 13.5px; transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }}
+  .subtab-btn:hover {{ background: rgba(255,255,255,0.65); color: #0f172a; }}
+  .subtab-btn.active {{ background: #ffffff; color: #1e3a8a; box-shadow: 0 2px 5px rgba(15,23,42,0.08); }}
+  .st-count {{ font-size: 11.5px; font-weight: 600; background: #f1f5f9; color: #475569; padding: 2px 8px; border-radius: 999px; }}
+  .subtab-btn.active .st-count {{ background: #eff6ff; color: #1d4ed8; }}
+  .subtab-panel {{ display: none; }}
+  .subtab-panel.active {{ display: block; }}
+
+  /* KPI strip */
+  .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 14px; }}
+  .kpi {{ background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }}
   .kpi-label {{ font-size: 12px; color: var(--muted); }}
-  .kpi-val {{ font-size: 22px; font-weight: 700; margin: 4px 0; }}
+  .kpi-val {{ font-size: 20px; font-weight: 700; margin: 3px 0; }}
   .kpi-sub {{ font-size: 12px; color: var(--muted); }}
-  .card {{ background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; }}
-  .card h3 {{ margin: 0 0 12px 0; font-size: 16px; }}
+
+  /* Standard card */
+  .card {{ background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }}
+  .card h3 {{ margin: 0 0 10px 0; font-size: 16px; }}
   .card-head {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }}
   .card-head h3 {{ margin: 0; }}
-  .filters {{ display: flex; gap: 8px; flex-wrap: wrap; }}
-  .filters input, .filters select {{ padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }}
-  .alloc-bar {{ display: flex; height: 28px; border-radius: 8px; overflow: hidden; margin-bottom: 10px; background: #e2e8f0; }}
-  .alloc-seg {{ color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }}
-  .alloc-seg.cash {{ background: #94a3b8; }}
-  .legend {{ display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 10px; }}
-  .legend-item i {{ display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }}
-  .cluster-pills {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }}
-  .cluster-pill {{ font-size: 12px; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 999px; padding: 3px 10px; }}
+  .hint-chip {{ font-size: 12px; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px; padding: 3px 10px; }}
+
+  /* Interactive allocation bar */
+  .alloc-bar {{ display: flex; height: 30px; border-radius: 8px; overflow: hidden; margin-bottom: 10px; background: #e2e8f0; }}
+  .alloc-seg {{ border: none; padding: 0; margin: 0; color: #fff; font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; cursor: pointer; transition: filter .15s; }}
+  .alloc-seg:hover {{ filter: brightness(1.12); }}
+  .alloc-seg.cash {{ background: #94a3b8; cursor: default; }}
+  .legend {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }}
+  .legend-item {{ display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 3px 10px; cursor: pointer; transition: all .15s; }}
+  .legend-item:hover {{ border-color: #2563eb; background: #eff6ff; }}
+  .legend-item.static {{ cursor: default; }}
+  .legend-item.static:hover {{ border-color: #e2e8f0; background: #f8fafc; }}
+  .legend-item i {{ display: inline-block; width: 9px; height: 9px; border-radius: 2px; }}
+  .cluster-pills {{ display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }}
+  .cluster-pill {{ font-size: 11.5px; background: #f8fafc; border: 1px dashed #cbd5e1; color: #475569; border-radius: 6px; padding: 2px 8px; }}
+
+  /* Bench toolbar */
+  .bench-toolbar {{ display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }}
+  .bf-pills {{ display: flex; flex-wrap: wrap; gap: 7px; }}
+  .bf-pill {{ border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .15s; }}
+  .bf-pill:hover {{ border-color: #2563eb; color: #1d4ed8; }}
+  .bf-pill.active {{ background: #1e3a8a; color: #fff; border-color: #1e3a8a; }}
+  .bench-search {{ padding: 6px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; min-width: 240px; }}
+
+  /* Tables */
   .table-wrap {{ overflow-x: auto; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
-  th, td {{ padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }}
+  th, td {{ padding: 8px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }}
   th {{ background: #f8fafc; color: #334155; font-weight: 600; white-space: nowrap; }}
   .num {{ text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }}
-  .sub {{ font-size: 11px; color: var(--muted); }}
+  .sub {{ font-size: 11px; color: var(--muted); font-weight: 400; }}
+  .muted-val {{ color: #64748b; }}
   .pos {{ color: var(--pos); }}
   .neg {{ color: var(--neg); }}
   .cash-row {{ background: #f8fafc; }}
-  .cluster-tag {{ display: inline-block; background: #eff6ff; color: #1e40af; padding: 2px 7px; border-radius: 6px; font-size: 11px; white-space: nowrap; }}
+  .quick-row {{ cursor: pointer; transition: background .12s; }}
+  .quick-row:hover {{ background: #eff6ff; }}
+  .rank-dot {{ display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 700; }}
+  .rank-pill {{ display: inline-block; color: #fff; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; white-space: nowrap; }}
+  .mini-kill {{ display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 4px; padding: 0 5px; font-size: 10.5px; font-weight: 600; margin-left: 5px; vertical-align: middle; }}
+  .jump-btn {{ border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; padding: 3px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }}
+  .jump-btn:hover {{ background: #1d4ed8; color: #fff; }}
+  .mini-jump {{ display: inline-block; margin-top: 4px; border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; padding: 1px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 600; cursor: pointer; }}
+  .mini-jump.bench {{ border-color: #99f6e4; background: #f0fdfa; color: #0f766e; }}
+  .mini-jump:hover {{ filter: brightness(0.92); }}
+
+  /* Section header */
+  .section-header {{ margin: 20px 0 12px 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }}
+  .section-header h3 {{ margin: 0 0 3px 0; font-size: 17px; color: #0f172a; }}
+  .sec-sub {{ margin: 0; font-size: 12.5px; color: var(--muted); }}
+  .cta-switch-btn {{ border: 1px solid #1d4ed8; background: #eff6ff; color: #1d4ed8; padding: 7px 14px; border-radius: 9px; font-size: 12.5px; font-weight: 700; cursor: pointer; transition: all .15s; white-space: nowrap; }}
+  .cta-switch-btn:hover {{ background: #1d4ed8; color: #fff; }}
+  .cta-switch-btn.secondary {{ border-color: #cbd5e1; background: #fff; color: #334155; }}
+  .cta-switch-btn.secondary:hover {{ background: #f1f5f9; color: #0f172a; }}
+
+  /* IC Decision Cards */
+  .ic-cards-stack {{ display: flex; flex-direction: column; gap: 16px; margin-bottom: 22px; }}
+  .ic-card {{ background: #fff; border: 1px solid #cbd5e1; border-left: 5px solid #2563eb; border-radius: 12px; padding: 16px 18px 12px 18px; box-shadow: 0 2px 6px rgba(15,23,42,0.05); scroll-margin-top: 72px; transition: box-shadow .3s, transform .2s; }}
+  .ic-card.flash {{ box-shadow: 0 0 0 3px #3b82f6, 0 8px 20px rgba(37,99,235,0.18); }}
+  .ic-head {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 11px; }}
+  .ic-title-block {{ flex: 1 1 520px; min-width: 0; }}
+  .ic-title-line {{ display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 7px; }}
+  .ic-rank {{ color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }}
+  .ic-name {{ margin: 0; font-size: 17px; font-weight: 700; color: #0f172a; }}
+  .ic-meta {{ font-size: 12px; color: #64748b; }}
+  .role-pill {{ font-size: 11.5px; font-weight: 600; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 2px 9px; border-radius: 999px; }}
+  .kill-banner {{ font-size: 11.5px; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; padding: 2px 9px; border-radius: 999px; }}
+  .ic-oneliner {{ font-size: 13px; color: #1e293b; background: #f8fafc; border-left: 3px solid #94a3b8; padding: 6px 10px; border-radius: 0 6px 6px 0; }}
+  .ol-tag {{ display: inline-block; font-size: 11px; font-weight: 700; color: #475569; background: #e2e8f0; padding: 1px 6px; border-radius: 4px; margin-right: 7px; }}
+  .ic-alloc-box {{ text-align: right; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 8px 14px; min-width: 175px; }}
+  .bench-box {{ background: #f8fafc; border-style: dashed; border-color: #94a3b8; }}
+  .bench-status-line {{ margin-bottom: 3px; }}
+  .ic-weight {{ font-size: 19px; font-weight: 800; color: #0f172a; font-variant-numeric: tabular-nums; }}
+  .ic-amt {{ font-size: 13px; font-weight: 600; color: #1d4ed8; margin-left: 4px; }}
+  .ic-pe-line {{ font-size: 12px; color: #475569; margin-top: 2px; }}
+
+  /* Entry trigger strip for bench cards */
+  .entry-trigger-box {{ margin-bottom: 12px; padding: 8px 12px; border-radius: 9px; font-size: 12.5px; line-height: 1.5; }}
+  .entry-trigger-box.qualified {{ background: #f0fdfa; border: 1px solid #5eead4; color: #115e59; }}
+  .entry-trigger-box.watch {{ background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; }}
+  .et-tag {{ display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; margin-right: 7px; background: rgba(15,23,42,0.08); }}
+
+  /* Visual Metrics Row inside IC Card */
+  .ic-metrics-row {{ display: grid; grid-template-columns: 1fr 1.55fr; gap: 12px; margin-bottom: 13px; }}
+  .metric-panel {{ border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 13px; background: #fcfcfd; }}
+  .yield-panel {{ background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%); border-color: #bbf7d0; }}
+  .growth-panel {{ background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%); border-color: #bfdbfe; }}
+  .mp-label {{ font-size: 11.5px; font-weight: 700; color: #475569; margin-bottom: 4px; }}
+  .mp-yield-line {{ display: flex; align-items: baseline; flex-wrap: wrap; gap: 7px; }}
+  .y-big {{ font-size: 20px; font-weight: 800; color: #047857; font-variant-numeric: tabular-nums; }}
+  .y-big.growth-big {{ color: #1d4ed8; font-size: 17px; }}
+  .y-arrow {{ font-size: 12px; color: #64748b; }}
+  .y-eff {{ font-size: 18px; font-weight: 800; color: #065f46; background: #dcfce7; padding: 0 7px; border-radius: 6px; font-variant-numeric: tabular-nums; }}
+  .y-muted {{ font-size: 13px; color: #475569; font-weight: 600; }}
+  .mp-sub {{ font-size: 11.5px; color: #64748b; margin-top: 3px; }}
+
+  .mp-head-row {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }}
+  .mp-head-row .mp-label {{ margin-bottom: 0; }}
+  .mp-badges {{ display: flex; gap: 6px; flex-wrap: wrap; font-size: 11.5px; }}
+  .pill-er {{ background: #dcfce7; color: #166534; padding: 1px 7px; border-radius: 6px; }}
+  .pill-pay {{ background: #eff6ff; color: #1e40af; padding: 1px 7px; border-radius: 6px; }}
+  .pill-sort {{ background: #f1f5f9; color: #334155; padding: 1px 7px; border-radius: 6px; }}
+
+  .asym-track {{ display: grid; grid-template-columns: 1fr 2px 1fr; align-items: center; gap: 6px; margin: 4px 0; }}
+  .asym-left {{ display: flex; align-items: center; gap: 6px; }}
+  .asym-right {{ display: flex; align-items: center; gap: 6px; }}
+  .asym-num {{ font-size: 12px; font-weight: 700; min-width: 48px; font-variant-numeric: tabular-nums; }}
+  .asym-left .asym-num {{ text-align: right; }}
+  .asym-bar-wrap {{ flex: 1; height: 12px; background: #f1f5f9; border-radius: 4px; display: flex; overflow: hidden; }}
+  .asym-bar-wrap.left {{ justify-content: flex-end; }}
+  .asym-bar-wrap.right {{ justify-content: flex-start; }}
+  .asym-bar {{ height: 100%; }}
+  .asym-bar.down {{ background: #ef4444; border-radius: 4px 0 0 4px; }}
+  .asym-bar.up-base {{ background: #059669; }}
+  .asym-bar.up-cat {{ background: #34d399; border-radius: 0 4px 4px 0; }}
+  .asym-axis {{ width: 2px; height: 18px; background: #64748b; border-radius: 1px; }}
+  .asym-legend {{ display: flex; justify-content: space-between; font-size: 11px; flex-wrap: wrap; gap: 6px; margin-top: 2px; }}
+
+  /* Focused 3-column thesis grid */
+  .ic-grid {{ display: grid; grid-template-columns: 1.15fr 1fr 1.1fr; gap: 12px; }}
+  .ic-col {{ border: 1px solid #e2e8f0; border-radius: 10px; padding: 11px 13px; background: #fff; display: flex; flex-direction: column; }}
+  .col-moat {{ background: #f8fafc; }}
+  .col-up {{ background: #f0fdf4; border-color: #dcfce7; }}
+  .col-down {{ background: #fef2f2; border-color: #fee2e2; }}
+  .ic-col-head {{ display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: #0f172a; margin-bottom: 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(15,23,42,0.08); }}
+  .col-stat {{ font-size: 11.5px; font-weight: 700; }}
+  .thesis-p {{ margin: 0 0 8px 0; font-size: 12.5px; color: #1e293b; line-height: 1.55; }}
+  .thesis-p:last-child {{ margin-bottom: 0; }}
+  .thesis-p .lbl {{ font-weight: 700; color: #0f172a; }}
+
+  .ev-list {{ list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }}
+  .ev-list li {{ background: rgba(255,255,255,0.82); border: 1px solid rgba(15,23,42,0.07); border-radius: 8px; padding: 7px 9px; }}
+  .ev-title {{ font-size: 12.5px; font-weight: 600; color: #0f172a; margin-bottom: 4px; line-height: 1.4; }}
+  .ev-tags {{ display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }}
+  .ev-pill {{ font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 5px; font-variant-numeric: tabular-nums; }}
+  .ev-pill.up {{ background: #dcfce7; color: #166534; }}
+  .ev-pill.up-sub {{ background: #d1fae5; color: #065f46; }}
+  .ev-pill.down {{ background: #fee2e2; color: #991b1b; }}
+  .ev-pill.down-sub {{ background: #ffedd5; color: #9a3412; }}
+  .ev-win {{ font-size: 11px; color: #64748b; }}
+
+  .col-down .ev-list {{ margin-bottom: 9px; }}
+  .redline-box {{ margin-top: auto; padding: 8px 10px; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 8px; font-size: 12px; color: #78350f; line-height: 1.45; }}
+  .rl-title {{ font-weight: 700; color: #92400e; }}
+
+  .ic-foot {{ display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0; font-size: 11.5px; color: #64748b; }}
+  .back-top {{ color: #2563eb; text-decoration: none; font-weight: 600; }}
+  .back-top:hover {{ text-decoration: underline; }}
+
+  /* Notable omissions grid */
+  .omit-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }}
+  .omit-card {{ border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 10px; padding: 11px 13px; }}
+  .omit-head {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }}
+  .omit-nums {{ display: flex; flex-wrap: wrap; gap: 10px; font-size: 11.5px; color: #475569; margin-bottom: 6px; font-variant-numeric: tabular-nums; }}
+  .omit-why {{ font-size: 12.5px; color: #334155; line-height: 1.5; }}
+
+  /* Badges & audit detail */
+  .filters {{ display: flex; gap: 8px; flex-wrap: wrap; }}
+  .filters input, .filters select {{ padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }}
   .badge {{ display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }}
   .badge.buy {{ background: #dcfce7; color: #166534; }}
   .badge.capped {{ background: #fef3c7; color: #92400e; }}
   .badge.watch {{ background: #e0f2fe; color: #075985; }}
   .badge.reject {{ background: #fee2e2; color: #991b1b; }}
   .badge.cash {{ background: #e2e8f0; color: #334155; }}
-  details summary {{ cursor: pointer; color: #1e293b; font-size: 12px; }}
+  td details summary {{ cursor: pointer; color: #1e293b; font-size: 12px; }}
   .detail-box {{ margin-top: 8px; padding: 10px 12px; background: #f8fafc; border-radius: 8px; border: 1px solid var(--border); }}
   .reason-line {{ font-size: 12px; margin-bottom: 5px; }}
   .detail-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 8px; }}
   .detail-grid h5 {{ margin: 0 0 6px 0; font-size: 12px; color: #334155; }}
   .detail-grid ul {{ margin: 0; padding-left: 16px; font-size: 12px; }}
   .detail-grid li {{ margin-bottom: 4px; }}
+
+  @media (max-width: 980px) {{
+    .ic-metrics-row, .ic-grid, .omit-grid {{ grid-template-columns: 1fr; }}
+    .ic-alloc-box {{ text-align: left; width: 100%; }}
+  }}
 </style>
 </head>
 <body>
 <header>
-  <h1>IQS v3.12.0 买方二阶段反向情景、催化量化与 ¥100万模型组合看板</h1>
-  <p>基于芒格反向思维（概率 × 股价/股息冲击）、二次方左尾半标准差 σ_down、Kill-Switch 地缘/合规单票硬限仓（≤8%）、风险调整有效回报率 Y_eff 与 1/4 凯利+同簇相关性上限（≤28%）的确定性组合构建引擎。覆盖全部 4 大既有专题候选池（共 {sum(t['counts']['total'] for t in tracks)} 家）。</p>
+  <h1>IQS v3.12.0 买方投委会持仓 &amp; 备选决策书（¥100万模型组合看板）</h1>
+  <p>全覆盖 {total_holdings} 只实盘持仓 + {total_bench} 只备选/观察股（共 {total_holdings + total_bench} 张一页纸投委会决策卡），直答「公司是谁 · 亮点与回报持续性 · 上升催化 · 下行风险与盯盘红线 · 备选换入买点」；全量 {total_all} 家均配白话公司画像，按实盘 / 备选 / 淘汰三视图清晰隔离。</p>
 </header>
 <div class="container">
   <div class="tabs">{''.join(tabs_html)}</div>
   {''.join(panels_html)}
 </div>
 <script>
+const benchGroupState = {{}};
+
 function showTab(tid, btn) {{
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.getElementById('panel-' + tid).classList.add('active');
   btn.classList.add('active');
+  window.scrollTo({{ top: 0, behavior: 'smooth' }});
+}}
+function showSubtab(tid, subName, btn) {{
+  const panel = document.getElementById('panel-' + tid);
+  panel.querySelectorAll('.subtab-panel').forEach(p => p.classList.remove('active'));
+  panel.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sub-' + tid + '-' + subName).classList.add('active');
+  btn.classList.add('active');
+}}
+function switchSubtabByName(tid, subName) {{
+  const btn = document.querySelector('#subtabs-' + tid + ' .subtab-btn[data-sub="' + subName + '"]');
+  if (btn) showSubtab(tid, subName, btn);
+  const topEl = document.getElementById('subtabs-' + tid);
+  if (topEl) topEl.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+}}
+function jumpAcrossSubtab(tid, subName, cardId) {{
+  const btn = document.querySelector('#subtabs-' + tid + ' .subtab-btn[data-sub="' + subName + '"]');
+  if (btn) showSubtab(tid, subName, btn);
+  if (subName === 'bench') {{
+    const allBtn = document.querySelector('#bf-pills-' + tid + ' .bf-pill[data-group="all"]');
+    if (allBtn) setBenchGroup(tid, 'all', allBtn);
+    const s = document.getElementById('bench-search-' + tid);
+    if (s) {{ s.value = ''; filterBench(tid); }}
+  }}
+  setTimeout(() => jumpToCard(cardId), 40);
+}}
+function jumpToCard(cardId) {{
+  const el = document.getElementById(cardId);
+  if (!el) return;
+  el.scrollIntoView({{ behavior: 'smooth', block: 'start' }});
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1400);
+}}
+function setBenchGroup(tid, group, btn) {{
+  benchGroupState[tid] = group;
+  document.querySelectorAll('#bf-pills-' + tid + ' .bf-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  filterBench(tid);
+}}
+function filterBench(tid) {{
+  const group = benchGroupState[tid] || 'all';
+  const q = (document.getElementById('bench-search-' + tid).value || '').trim().toLowerCase();
+  document.querySelectorAll('#bench-table-' + tid + ' tbody tr.bench-row').forEach(r => {{
+    const okG = group === 'all' || r.getAttribute('data-bench-group') === group;
+    const okQ = !q || r.getAttribute('data-text').includes(q);
+    r.style.display = (okG && okQ) ? '' : 'none';
+  }});
+  document.querySelectorAll('#bench-cards-' + tid + ' article[data-bench-card="1"]').forEach(c => {{
+    const okG = group === 'all' || c.getAttribute('data-bench-group') === group;
+    const okQ = !q || c.getAttribute('data-text').includes(q);
+    c.style.display = (okG && okQ) ? '' : 'none';
+  }});
 }}
 function filterTable(tid) {{
   const q = document.getElementById('search-' + tid).value.trim().toLowerCase();
