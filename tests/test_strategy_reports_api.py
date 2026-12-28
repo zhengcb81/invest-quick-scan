@@ -104,11 +104,29 @@ def test_reads_markdown_detail_and_raw_html_and_rejects_traversal(tmp_path: Path
     assert exc_info.value.status == 400
 
 
+def test_indexes_markdown_only_report_cleanly(tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    d = reports / "2026-12-28_v420_adjudication"
+    d.mkdir(parents=True)
+    (d / "p3_veto_primary_adjudication.md").write_text(
+        "# IQS v4.2.0 P3 排雷裁决书\n\n基于官方一手年报核验 P3 否决标的。\n",
+        encoding="utf-8",
+    )
+    catalog = list_strategy_reports(reports)
+    assert catalog["total"] == 1
+    item = catalog["items"][0]
+    assert item["has_markdown"] is True
+    assert item["has_html"] is False
+    detail = get_strategy_report(reports, item["report_id"])
+    assert "官方一手年报核验" in (detail["markdown"] or "")
+
+
 def test_indexes_real_repo_reports_cleanly() -> None:
     real_reports = REPO_ROOT / "reports"
     if not real_reports.is_dir():
         pytest.skip("real reports directory not present")
     catalog = list_strategy_reports(real_reports)
     assert catalog["total"] >= 10
-    assert all(item["has_html"] and item["has_markdown"] for item in catalog["items"])
+    assert all(item["has_html"] or item["has_markdown"] for item in catalog["items"])
+    assert sum(1 for item in catalog["items"] if item["has_html"] and item["has_markdown"]) >= 10
     assert all(":" not in item["report_id"] and "\\" not in item["report_id"] for item in catalog["items"])
