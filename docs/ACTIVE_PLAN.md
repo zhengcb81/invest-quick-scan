@@ -93,9 +93,16 @@
 - **174 家永久红绿对抗基准（`cohort.v1.json 6.0.0`）**：新增 36 家 `ai_frontier_ecosystem.v1.json`（CN/HK/US 各 6v6，零重复代码），常规/5–7 压缩/表观陷阱三场景全部 **`AUC = 1.0000` / 陷阱召回 `100%` / 误杀 `0%`**，174 家全集压缩场景 `V360_AUC = 1.0000`、`Q_AUC = 0.9999`。
 - **范围 B 全量零抄近道重扫（`reports/2026-12-27_v420_ai_frontier_rescan/`）**：完成 1,194 家 A+H 双向雷达与五类人群重扫（🚀瓶颈赢家 147｜🛡️免疫 570｜⚖️中性 101｜⚠️人群暴露 366｜🚨高危震中 10，5 家原高分标的硬封顶 5.0）、既有 128 家买方池双向升级，以及全新 **轨道 5（全球 AI 跨行业生态 ¥100 万组合：10 只标的、年化 E[R] 19.25%、赔率 4.73x、现金 3.0%）** 与 `stockwiki_onboarding_handoff_v420_track5.json`。
 
-### 第二步：将压测精选核心持仓分批入库 `StockWiki` 启动长期证据库与跨期追踪（⏳ 待执行）
+### 第二步：将压测精选核心持仓与 85 家外部 LLM 实测队列衔接 `StockWiki` 与 `revenue-forecast`（🟡 进行中 — 2026-12-28 已完成生产切包、85 家实测补漏、Dashboard `/reports` 集成与 Batch 1+2 共 37 家入池）
 
-> 目标：不盲目重扫上万家大池，而是将经 `IQS v4.1.1` / `v4.2.0` 烤火过检的 **Tracks 1–4 29 家待入库持仓**（外加已在库 `603259.SH` 药明康德）与 **Track 5 新增 8 家净增全球 AI 生态持仓**（`V` / `UMG.AS` / `01698.HK` / `DSY.PA` / `SLB` / `002028.SZ` / `AMZN` / `VST` / `00522.HK`，`300037.SZ` 与 Track 4 重叠）分批正式入库 `StockWiki`，接入 `company-wiki` 原始财报/公告/电话会并建立长期跨季度观测账本。
+- **2026-12-28 已落地闭环**：
+  1. **生产切包完成**：本机 `config/dashboard.local.json` 已切换至 `IQS v4.2.0` fact-bank 不可变包 `pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe`；
+  2. **Dashboard 策略报告库上线（`m11 · /reports`）**：新增只读索引 API（`invest-quick-scan@a25a275`）与沙箱 HTML/Markdown 渲染页（`investment-dashboard@8d31c25`），自动收录 `reports/` 下全部 11 份策略报告；
+  3. **85 家最优（48）+ 次优（37）真实外部 LLM 补测与定向深搜补漏完成（`9b4c3c1`）**：累计产出 `3,329 / 3,432` 条已评分观察（覆盖率 **97.0%**、2,729 条真实核验 URL、总实测费用 `~$0.457`），`StockWiki/quick_scan_calibration` 审计 `stdev=1.377 / mid_band=67.4% / compression_warning=false`；识别 11 家次优逆袭黑马（`SPGI`、`ISRG`、`03606.HK` 福耀玻璃包揽全池前三）及 9 家核心否决/透镜封顶排雷标的，报告已自动置顶于 Dashboard `/reports`；
+  4. **StockWiki Batch 1（13 家）+ Batch 2（24 家高确信强确认与次优逆袭黑马，交接包 `cf5faea`）共 37 家已幂等提交入池**（`StockWiki/data/dashboard_onboarding/requests.sqlite` 总计 41 条）；
+  5. **全部 85 家（最优 48 + 次优 37）`revenue-forecast` 逐家精研主线队列已正式登记至 `revenue-forecast/PLANNING_STATUS.md`**（按 `P0 31家 -> P1 33家 -> P2 12家 -> P3 9家先排雷` 排序，逐家勾选推进）。
+
+> 目标：不盲目重扫上万家大池，而是沿 `revenue-forecast/PLANNING_STATUS.md` 主线 85 家队列，由 `filing-fetch` / `company-wiki` 下载官方一手财报原件，完成 `StockWiki` 发行人绑定并逐家运行 `revenue-forecast` 精研建模。
 
 1. **Batch 1 — 首批高确信基石（13 家，覆盖四条轨道，优先落地）**：
    - 轨道 1（高股东回报）：`09985.HK` 卫龙美味（16%）、`02888.HK` 渣打集团（16%）、`000333.SZ` 美的集团（9.9%）；
