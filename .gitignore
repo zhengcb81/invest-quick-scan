@@ -3,19 +3,15 @@ __pycache__/
 config/dashboard.local.json
 config/dashboard.local.json.lock
 config/dashboard.local.json.*.tmp
+config/dashboard.local.json.bak*
 *.pyc
 runs/
 logs/
 .codegraph/
-# Preserve only these immutable handoff evidence trees; runtime logs stay ignored.
-!docs/implementation/intake/QA-NET-01/2026-10-07/owner-delivery/logs/
-!docs/implementation/intake/QA-NET-01/2026-10-07/owner-delivery/logs/**
-!docs/implementation/intake/SW-READY-01/2026-10-07/owner-delivery/logs/
-!docs/implementation/intake/SW-READY-01/2026-10-07/owner-delivery/logs/**
-!docs/implementation/experiments/artifacts/mimo-pro-pilot-2026-10-07-01/**
-!docs/implementation/experiments/artifacts/mimo-pro-pilot-2026-10-07-thinking-all/**
-!docs/implementation/experiments/artifacts/mimo-pro-pilot-2026-10-07-jsonoff/**
-!docs/implementation/reviews/B01/mimo-*.log
+.mimosa/
+.workbuddy-ai/
+.zcode/
+opencode.json
 # local recovery / audit scratch
 .tmp_*
 .audit_scratch_*

@@ -13,7 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-from iqs_scan.benchmarks import prepare_live_run, simulate_cohort, validate_cohort  # noqa: E402
+from iqs_scan.benchmarks import (  # noqa: E402
+    prepare_live_run,
+    simulate_cohort,
+    validate_cohort,
+)
 from iqs_scan.benchmarks.red_green import _OBS_SCHEMA_SQL  # noqa: E402
 from iqs_scan.workbench import dashboard_iqs_insights as ins  # noqa: E402
 from iqs_scan.workbench import worker_catalog as wc  # noqa: E402

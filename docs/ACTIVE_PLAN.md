@@ -1,7 +1,7 @@
 # invest-quick-scan & StockQAbyLLM 架构瘦身计划（路线 1）
 
 > 归档基线：`archive/pre-simplification-2026-12-23`（IQS `7fcc9b16` / StockQAbyLLM `04c9bf8`）
-> 状态：**Wave 0–5 全部完成并离线验收通过（2026-12-23）**
+> 状态：**Wave 0–5 瘦身、IQS v4.2.0 升级、85 家外部 LLM 补测、Dashboard `/reports` 集成、Step 2.1（11 家 P0 建档）与 P3 6 家裁决均已完成（2026-12-28）；主线进入 85 家逐家 RF 精研**
 
 ## 已完成分波记录
 
@@ -93,29 +93,17 @@
 - **174 家永久红绿对抗基准（`cohort.v1.json 6.0.0`）**：新增 36 家 `ai_frontier_ecosystem.v1.json`（CN/HK/US 各 6v6，零重复代码），常规/5–7 压缩/表观陷阱三场景全部 **`AUC = 1.0000` / 陷阱召回 `100%` / 误杀 `0%`**，174 家全集压缩场景 `V360_AUC = 1.0000`、`Q_AUC = 0.9999`。
 - **范围 B 全量零抄近道重扫（`reports/2026-12-27_v420_ai_frontier_rescan/`）**：完成 1,194 家 A+H 双向雷达与五类人群重扫（🚀瓶颈赢家 147｜🛡️免疫 570｜⚖️中性 101｜⚠️人群暴露 366｜🚨高危震中 10，5 家原高分标的硬封顶 5.0）、既有 128 家买方池双向升级，以及全新 **轨道 5（全球 AI 跨行业生态 ¥100 万组合：10 只标的、年化 E[R] 19.25%、赔率 4.73x、现金 3.0%）** 与 `stockwiki_onboarding_handoff_v420_track5.json`。
 
-### 第二步：将压测精选核心持仓与 85 家外部 LLM 实测队列衔接 `StockWiki` 与 `revenue-forecast`（🟡 进行中 — 2026-12-28 已完成生产切包、85 家实测补漏、Dashboard `/reports` 集成与 Batch 1+2 共 37 家入池）
+### 第二步：将压测精选核心持仓与 85 家外部 LLM 实测队列衔接 `StockWiki` 与 `revenue-forecast`（🟡 进行中 — 2026-12-28 已完成生产切包、85 家实测补漏、Dashboard `/reports` 12 份报告集成、Batch 1+2 共 37 家入池、Step 2.1 11 家 P0 建档与 P3 6 家裁决）
 
 - **2026-12-28 已落地闭环**：
-  1. **生产切包完成**：本机 `config/dashboard.local.json` 已切换至 `IQS v4.2.0` fact-bank 不可变包 `pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe`；
-  2. **Dashboard 策略报告库上线（`m11 · /reports`）**：新增只读索引 API（`invest-quick-scan@a25a275`）与沙箱 HTML/Markdown 渲染页（`investment-dashboard@8d31c25`），自动收录 `reports/` 下全部 11 份策略报告；
+  1. **生产切包完成**：本机 `config/dashboard.local.json` 已切换至 `IQS v4.2.0` fact-bank 不可变包 `pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe`（4 档旗舰路由 `MiniMax-M4 -> glm-5.4 -> mimo-v2.6-pro -> deepseek-flash` + DeepSeek Search `$2/day` 硬顶，运行库全面启用 WAL 模式）；
+  2. **Dashboard 策略报告库上线（`m11 · /reports`）**：新增只读索引 API（`invest-quick-scan@a25a275` / `84557a3`）与沙箱 HTML/Markdown 渲染页（`investment-dashboard@8d31c25`），自动收录 `reports/` 下全部 **12 份**策略报告（含 P3 6 家一手财报裁决书）；
   3. **85 家最优（48）+ 次优（37）真实外部 LLM 补测与定向深搜补漏完成（`9b4c3c1`）**：累计产出 `3,329 / 3,432` 条已评分观察（覆盖率 **97.0%**、2,729 条真实核验 URL、总实测费用 `~$0.457`），`StockWiki/quick_scan_calibration` 审计 `stdev=1.377 / mid_band=67.4% / compression_warning=false`；识别 11 家次优逆袭黑马（`SPGI`、`ISRG`、`03606.HK` 福耀玻璃包揽全池前三）及 9 家核心否决/透镜封顶排雷标的，报告已自动置顶于 Dashboard `/reports`；
-  4. **StockWiki Batch 1（13 家）+ Batch 2（24 家高确信强确认与次优逆袭黑马，交接包 `cf5faea`）共 37 家已幂等提交入池**（`StockWiki/data/dashboard_onboarding/requests.sqlite` 总计 41 条）；
-  5. **全部 85 家（最优 48 + 次优 37）`revenue-forecast` 逐家精研主线队列已正式登记至 `revenue-forecast/PLANNING_STATUS.md`**（按 `P0 31家 -> P1 33家 -> P2 12家 -> P3 9家先排雷` 排序，逐家勾选推进）。
+  4. **StockWiki Batch 1（13 家）+ Batch 2（24 家，交接包 `cf5faea`）入池与 Step 2.1（首批 11 家 P0 官方年报建档）完成**：`StockWiki/data/dashboard_onboarding/requests.sqlite` 已完成去重与市场码纠偏（共 **41 条唯一记录：`15 completed` + `26 needs_input`**，与 `revenue-forecast/PLANNING_STATUS.md` 100% 对齐）；
+  5. **P3 原“最优”6 家一手财报裁决完成（`ec0777d`）**：输出 `reports/2026-12-28_v420_top85_live_retest/p3_veto_primary_adjudication.md`（`TLX.AX` 剔除、`01698.HK`/`237690.KQ` 降权、`00700.HK`/`RDDT`/`NEM.DE` 重分类限仓观察）；
+  6. **全部 85 家（最优 48 + 次优 37）`revenue-forecast` 逐家精研主线队列已正式登记至 `../revenue-forecast/PLANNING_STATUS.md`**（按 `P0 31家[首批11家已建档] -> P1 33家 -> P2 12家 -> P3 9家[6家已裁决]` 排序，逐家勾选推进）。
 
-> 目标：不盲目重扫上万家大池，而是沿 `revenue-forecast/PLANNING_STATUS.md` 主线 85 家队列，由 `filing-fetch` / `company-wiki` 下载官方一手财报原件，完成 `StockWiki` 发行人绑定并逐家运行 `revenue-forecast` 精研建模。
-
-1. **Batch 1 — 首批高确信基石（13 家，覆盖四条轨道，优先落地）**：
-   - 轨道 1（高股东回报）：`09985.HK` 卫龙美味（16%）、`02888.HK` 渣打集团（16%）、`000333.SZ` 美的集团（9.9%）；
-   - 轨道 2（全球 AIDD）：`237690.KQ` ST Pharm（16%）、`ALNY` Alnylam（16%）、`EUZ.DE` Eckert & Ziegler（16%）（+ 已在库 `603259.SH` 药明康德 8%）；
-   - 轨道 3（AI 铁轨与知识收费站）：`601965.SH` 中国汽研（16%）、`LSEG.L` 伦交所集团（15%）、`MSFT` 微软（10.8%）；
-   - 轨道 4（A+H 旗舰）：`002003.SZ` 伟星股份（11.8%）、`00700.HK` 腾讯控股（9.9%）、`01651.HK` 津上机床中国（8.2%）、`300750.SZ` 宁德时代（5.9%）。
-2. **Batch 2 — 第二批核心跟进（12 家现持仓 + 2 家转观察标的）**：
-   - `002322.SZ` 理工能科、`600690.SH` 海尔智家、`TLX.AX` Telix Pharma、`02268.HK` 药明合联、`CSU.TO` Constellation Software、`ICE`、`ADYEN.AS`、`SNPS`、`600872.SH` 中炬高新、`002901.SZ` 大博医疗、`300037.SZ` 新宙邦、`02378.HK` 保诚（及移出转观察：`00855.HK` 中国水务、`600309.SH` 万华化学）。
-3. **Batch 3 — 第三批卫星/周期观察仓（4 家现持仓 + 1 家转观察标的）**：
-   - `00667.HK` 中国东方教育、`02111.HK` 超盈国际控股、`WISE.L`、`03339.HK` 中国龙工（及移出转观察：`600566.SH` 济川药业）。
-4. **标准落地执行链路**：
-   - **生产切包（一次性）**：复制 `config/dashboard.local.template.json` 为本机 `config/dashboard.local.json`，锁定 `v4.2.0` fact-bank 包 `pkg_8e0da4b1337144c0fbbfed25383ff4b4c555c0d5a6d3e1323b2e57d6fd30ecbe`；
-   - **公开 CLI 幂等提交入库**：基于 `reports/2026-12-27_v411_ai_societal_stress_test/stockwiki_onboarding_handoff_v411_post_stress.json` 与 `reports/2026-12-27_v420_ai_frontier_rescan/stockwiki_onboarding_handoff_v420_track5.json` 执行 `python scripts/stockwiki_bridge.py submit-handoff` 按 Batch 1 → Batch 2 → Batch 3 → Track 5 提交至 `StockWiki/dashboard_onboarding_cli.py`；
-   - **原件采集与深研闭环**：在 `company-wiki` 下载对应公司财报/公告/电话会，在 `StockWiki` 侧完成审核建档与 `run-company` / `weekly-cycle` 建立证据库与问题时间线；
-   - **跨期观测与校准**：配置外部 LLM API Key 后按季度沉淀 `IQS v4.1.1` 观测至 `StockWiki/data/quick_scan/scan_observations.sqlite`，运行 `StockWiki/stockwiki/quick_scan_calibration_cli.py` 自动审计 5–7 分压缩与 `T-2 -> T-1 -> T0` 慢失血；
-   - **大池重扫触发条件**：仅在半年报/年报披露季结束后，或新开独立赛道专题（如全球电网/AI 能源基建、银行业分化）时才触发全市场大池重扫。
+- **后续常态演进动作**：
+  1. **沿 85 家主线队列推进 Step 2.2**：按 `../revenue-forecast/PLANNING_STATUS.md` 顺序，对剩余 `P0/P1/P2` 标的通过 `filing-fetch` / `company-wiki` 补齐官方年报原件、完成 `StockWiki` 发行人绑定（`stage-import -> bind-proof`）并逐家运行 `revenue-forecast` 建模；
+  2. **季度跨期观测与校准**：后台定时扫描器按 `IQS v4.2.0` 维度 TTL 持续沉淀观测至 `StockWiki` 观察库，按季度运行 `StockWiki/stockwiki/quick_scan_calibration_cli.py` 审计 5–7 分压缩与 `T-2 -> T-1 -> T0` 慢失血；
+  3. **大池重扫触发条件**：仅在半年报/年报披露季结束后，或新开独立赛道专题（如全球电网/AI 能源基建、银行业分化）时才触发全市场大池重扫。

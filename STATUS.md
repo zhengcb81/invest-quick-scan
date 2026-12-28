@@ -1,19 +1,19 @@
 # invest-quick-scan 当前状态（PWF）
 
-> 最后更新：2026-12-27
+> 最后更新：2026-12-28
 > 归档基线 Tag：`archive/pre-simplification-2026-12-23`（commit `7fcc9b16`）
 > 本文件与 `AGENTS.md`、`docs/ACTIVE_PLAN.md` 共同构成最小三文件 PWF。
 
 ## 回归初心瘦身与去过度门禁（路线 1）— 已完成
 
-| 指标 | 基线（`7fcc9b16`） | 收口后（Wave 0–2） | 变化 |
+| 指标 | 基线（`7fcc9b16`） | 收口后（Wave 0–2） | 当前（2026-12-28, `v4.2.0` + 12 策略报告） |
 |---|---:|---:|---:|
-| 全仓追踪文件 | `17,154` | `495` | `-97.1%` |
-| 全仓追踪体积 | `315.47 MB` | `7.12 MB` | `-97.7%` |
+| 全仓追踪文件 | `17,154` | `495` | `787`（含 `v3.6–v4.2` 题库包、174 家红绿基准与 12 份策略报告） |
+| 全仓追踪体积 | `315.47 MB` | `7.12 MB` | 轻资产无财报全文 |
 | 生产代码（`scripts/`） | `300` 文件 / `54,879` LOC | `139` 文件 / `37,680` LOC | `-53.7%` 文件 / `-31.3%` LOC |
-| 外部治理工具（`tools/anti_trick_gate_spec/`） | `11` 文件 / `5,241` LOC | `0`（已移除） | `-100%` |
-| JSON Schema | `48` | `38` | `-10` |
-| Tarjan 循环依赖 | `1` 组（5 文件环） | **`0`** | 清零 |
+| 外部治理工具（`tools/anti_trick_gate_spec/`） | `11` 文件 / `5,241` LOC | `0`（已移除） | `0` |
+| JSON Schema | `48` | `38` | 稳定 |
+| Tarjan 循环依赖 | `1` 组（5 文件环） | **`0`** | **`0`** |
 | 离线测试收集 | — | `1,954` collected, `0` errors | 全部可收集 |
 
 ### 提交记录（已同步推送至 `origin/master`）
@@ -25,9 +25,17 @@
 ### 保留与兼容边界（路线 1）
 
 - **`investment-dashboard`**：全部 17 个 `/api/product/*` HTTP 路由 + `scripts/owner_job_cli.py`（`iqs-job/1`）+ `dashboard_return_bridge.py` 100% 保持兼容（Dashboard 侧 219 项离线 IQS/QuickScan/Universe/M8-Job 测试全绿）。
-- **`StockQAbyLLM`**：`scripts/answer_validation.py`（`iqs.answer-validation-api/1.1.0`）与 `main_with_llm.py` / 6 个 `quick_scan_*_cli` 协作边界保持兼容（详见 `C:\Projects\StockQAbyLLM\STATUS.md`）。
-- **62 道结构化事实题**：`questions/facts.json`（`1.1.0`，62 题，含 `FACT_AEROSPACE_DEFENSE`）、`background_worker` `facts` stage 与 `query_facts_contract.py` 完整保留。
-- **`StockWiki`（已于 2026-12-27 拉至本地 `C:\Projects\StockWiki` 并完成跨仓实测）**：恢复 Wave 1 误删的 `scripts/subject_dispatch_cli.py`、`scripts/route_store_handoff.py` 及 3 份 Wire Schema（`route-store-validation` / `route-store-cli` / `module-refresh`），完整打通 `IQS ↔ StockWiki ↔ StockQAbyLLM ↔ investment-dashboard` 四仓协议链；`test_vendor_subject_dispatch`（19/19）、`test_dashboard_owner` + `test_dashboard_company_result`（107/107）与 `test_dashboard_prepare` 真实三仓准备链均已转绿。
+- **`StockQAbyLLM`**：`scripts/answer_validation.py`（`iqs.answer-validation-api/1.1.0`）与 `main_with_llm.py` / 6 个 `quick_scan_*_cli` 协作边界保持兼容（详见 `../StockQAbyLLM/STATUS.md`）。
+- **64 道结构化事实题**：`questions/facts.json`（`2.0.0`，64 题，含 `FACT_AEROSPACE_DEFENSE`、`FACT_25`、`FACT_26` 及金融/控股 `exclude_types`）、`background_worker` `facts` stage 与 `query_facts_contract.py` 完整保留。
+- **`StockWiki`（已接入本地 `../StockWiki` 并完成跨仓实测）**：恢复 Wave 1 误删的 `scripts/subject_dispatch_cli.py`、`scripts/route_store_handoff.py` 及 3 份 Wire Schema（`route-store-validation` / `route-store-cli` / `module-refresh`），完整打通 `IQS ↔ StockWiki ↔ StockQAbyLLM ↔ investment-dashboard` 四仓协议链；`test_vendor_subject_dispatch`（19/19）、`test_dashboard_owner` + `test_dashboard_company_result`（107/107）与 `test_dashboard_prepare` 真实三仓准备链均已转绿。
+- **`iqs-company-agent-lab`（冻结只读归档）**：在线执行已退役，仅 `scripts/iqs_scan/answers/answer_validation.py` 保留惰性可选导入以兼容历史保存出版物回读。
+
+### 2026-12-28 实盘运行、策略报告与 P0/P3 闭环（`a25a275..84557a3`）
+
+- **`a25a275` / `84557a3`**：上线只读策略报告索引/Markdown 详情/HTML 原件 API（对接 `investment-dashboard` `/reports`），收录 `reports/` 下全部 **12 份**策略报告，并在真实仓库目录测试中允许纯 Markdown 专项报告。
+- **`9b4c3c1` / `cf5faea` / `50ba932`**：完成 85 家最优（48）+ 次优（37）`IQS v4.2.0` 外部 LLM 真实补测与定向深搜补漏（`3,329 / 3,432` 覆盖率 97.0%、2,729 条核验 URL、总费用 `~$0.457`、`StockWiki` 压缩告警 `false`）；交付 Batch 2 24 家 `StockWiki` 交接包并连同 Batch 1 13 家共 37 家幂等入池；登记全部 85 家 `revenue-forecast` 精研队列至 `../revenue-forecast/PLANNING_STATUS.md`，同步完成 Step 2.1 首批 11 家 P0 核心龙头官方年报建档（`StockWiki` `requests.sqlite` 去重后 41 条唯一记录：`15 completed` + `26 needs_input`）。
+- **`ec0777d`**：完成 P3 6 家原“最优”排雷/封顶标的（`TLX.AX`、`01698.HK`、`00700.HK`、`RDDT`、`NEM.DE`、`237690.KQ`）一手官方财报核验与投委会裁决书（`reports/2026-12-28_v420_top85_live_retest/p3_veto_primary_adjudication.md`）。
+- **2026-12-28 后台扫描器 SQLite 并发根治**：将生产运行期 7 个 SQLite 数据库（`runs/u25-flash-v1/{work,quick_scan_health}.sqlite` 及 `runs/r25-live/owner-workspace/data/quick_scan/*.sqlite`）统一切换为 `WAL` 日志模式，配合 `StockQAbyLLM` 30s 只读 `busy_timeout` 与 `StockWiki` `quick_scan_route_ledger.py` `busy_timeout=30000`，彻底消除 `SQLITE_BUSY` 锁队列与超时回退；生产 4 档旗舰路由链为 `MiniMax-M4 -> glm-5.4 -> mimo-v2.6-pro -> deepseek-flash` + DeepSeek Search（`$2/day` PAYG 硬顶）。
 
 ### 买方视角题库与排行榜第一阶段升级（2026-12-23 ~ 2026-12-24，Wave A 已完成）
 
@@ -132,8 +140,8 @@
   - **全球 123 家 AIDD 卡脖子五维硬门精锐榜（`reports/2026-12-25_aidd_v390_sniper/`）** 与 **全球 17 市场 1,009 家无上限 AIDD 全产业链全景重扫榜（`reports/2026-12-25_aidd_uncapped_v310/`）**：取消 123 家数量上限，在全球 17 个市场去重实盘拉通并逐家零抄近道评分 **1,009 家** 活跃 AIDD/生命科学上市公司（美股 481 + 全 A 非 ST 含小微盘 316 + 港股非 A+H 含 18A 新股 133 + 欧/瑞/英/北欧/日/韩/澳/印 79），对冒头 **56 家** 高优候选加跑二轮强制联网法证打假核查（自动隔离 7 家 2026 年现金并购/退市标的：三星生物要约收购 PolyPeptide、CVC 收购 Recordati、赛诺菲收购 Insmed、阿斯利康收购 Rhythm、Curium 收购 Lantheus、Silence/Lifecore）；严格五道非妥协硬门分层结果：**2 家 🎯 5/5 全过关核心卡脖子精锐（药明康德、英伟达）｜1 家 ⏳ 顶级卡脖子·等待估值击球区（三星生物，法证核查发现 2026-08 配股收购 PolyPeptide 致估值偏贵至 30–35x Fwd PE）｜19 家 ⚡ 高成长卡脖子单维观察池（含新挖出的澳洲核药 Telix、韩国寡核苷酸 CDMO ST Pharm、国产高端色谱填料赛分科技、百奥赛图、印度 Divi's Labs，及药明合联、药明生物、百普赛斯、纳微、蓝晓、皓元、金斯瑞、Repligen、Natera、Twist 等）｜30 家 🛡️ 优质抗颠覆稳态龙头（含新挖出的德国核药同位素 Eckert & Ziegler、肖特医药、滨松光子、Royalty Pharma、中国同辐、Siegfried、Sotera、STERIS 及丹纳赫、赛多利斯、龙沙、西氏医药、Veeva 等）｜957 家 🚫 易绕开/弱防线/伪概念/排雷池**，交付交互式 `v310_aidd_uncapped_shortlist.html` 与 `v310_aidd_uncapped_shortlist.md`。
 - **全七大核心池 1,194 家终极双轨快筛与反转总榜（`reports/2026-12-24_four_index_v360/`）**：八轮零抄近道 100% 闭环（沪深 300 + 中证 500 + 中证 1000 [中证 1800 全覆盖] + 科创 50 + 创业板指 + 官方深交所实时核验全量沪/深港通 709/709：`1,194` 家全量 `v3.7.0` 深评 + `1,121` 家 `v3.7.0` 双轨留痕 + `171` 只 A+H 双代码合并 + `41` 只 ETF = `2,527 / 2,527` 唯一代码，遗漏 `0`）；R7 反转重捞净增 46 家 + R8 中证 1000 全量 975 家净增双轨审计并深评 216 家，累计产出 **258 家过三闸门真反转候选池（180 家零红旗干净池，61 家 Tier 1 `REV≥7.0` + 119 家 Tier 2）** 及中证 1000 顶级隐形冠军复利池，并隔离 166 家周期高点、185 家磨底观察与 164 家禁接飞刀，提供专属 `v370_reversal_shortlist.html` 与全量 `v360_full_universe_shortlist.html`。
 
-### 离线验收摘要
+### 验收摘要（2026-12-28）
 
-- `compileall -q scripts`：PASS；Tarjan 循环依赖：`0`。
+- `python scripts/ci_preflight.py`（Workflow 路径、内部导入、Ruff、Mypy `--platform linux`、Pytest 离线收集）：**全部 PASS**；Tarjan 循环依赖：**`0`**。
 - 8 项 CLI 冒烟（`open_dashboard --plan`、`owner_job_cli`、`question_sets validate`、`iqs_background_worker`、`thin_scan`、`query_contract_cli`、`refresh_contract_cli`、`standard_answers`）：**8/8 PASS**。
-- 核心离线测试（背景 worker、insights、overgating、owner、job facade、job CLI、delivery、prepare、execution、facts contract、redaction、rollover、question sets、standard answers、clean-wheel 安装冷恢复）：**609 passed, 17 skipped (缺本地 StockWiki), 0 failed**。
+- 跨仓四仓实测（含本地 `StockWiki`）：`test_vendor_subject_dispatch`（19/19）、`test_dashboard_owner` + `test_dashboard_company_result`（107/107）、`test_dashboard_prepare` 及 `test_strategy_reports_api` 全部 PASS，0 failed。

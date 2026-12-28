@@ -31,7 +31,10 @@ from iqs_scan.workbench import dashboard_iqs_insights as ins  # noqa: E402
 from iqs_scan.workbench import dashboard_return_bridge as rb  # noqa: E402
 from iqs_scan.workbench import iqs_queries  # noqa: E402
 from iqs_scan.workbench.dashboard_service import DashboardService  # noqa: E402
-from iqs_scan.workbench.workbench_store import WorkbenchStore, migrate_workbench_state  # noqa: E402
+from iqs_scan.workbench.workbench_store import (  # noqa: E402
+    WorkbenchStore,
+    migrate_workbench_state,
+)
 
 
 # ---------------------------------------------------------------------------

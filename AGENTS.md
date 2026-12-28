@@ -6,10 +6,10 @@
 
 `invest-quick-scan`（IQS）是轻量级上市公司快速扫描与事实画像模块：
 
-- **核心职责**：维护评分题库（48 模块 / 222 题，基础必做 36 题 = 24 核心 + 7 杜邦 + 5 五力）与 61 道结构化事实题（`questions/facts.json`）、公司路由拼装、标准答案结构校验（`answer_validation.py` / `standard_answers.py`）、面向 `investment-dashboard` 的 `--api-only` HTTP 产品服务（`/api/product/*` + `owner_job_cli.py`）以及有限单 tick 后台补扫器（`background_worker.py`）。
+- **核心职责**：维护评分题库（`IQS v4.2.0 / router v2.19.0`：85 模块 / 357 题 / 33 透镜，基础必做 36 题 = 24 核心 + 7 杜邦 + 5 五力）与 64 道结构化事实题（`questions/facts.json` `2.0.0`）、公司路由拼装、标准答案结构校验（`answer_validation.py` / `standard_answers.py`）、面向 `investment-dashboard` 的 `--api-only` HTTP 产品服务（`/api/product/*` + `owner_job_cli.py`）以及有限单 tick 后台补扫器（`background_worker.py`）。
 - **保持轻资产**：只存结构化问答、分数、置信度、简短依据、来源 URL 与必要运行状态，不下载或保存公司财报、公告、网页全文。
 - **跨仓边界**：
-  - `investment-dashboard` 是唯一保留的前端消费面，仅通过 `/api/product/*` HTTP 路由与 `scripts/owner_job_cli.py`（`iqs-job/1`）调用 IQS；已退役独立旧 UI（`iqs-question-bank-ui-lab`）与实验性 `shared_company_engine`（`company_agent_lab`/`runtime_lab`）。
+  - `investment-dashboard` 是唯一保留的前端消费面，仅通过 `/api/product/*` HTTP 路由与 `scripts/owner_job_cli.py`（`iqs-job/1`）调用 IQS；已退役独立旧 UI（`iqs-question-bank-ui-lab`）与在线实验性 `shared_company_engine`（`company_agent_lab`/`runtime_lab`）。注：`scripts/iqs_scan/answers/answer_validation.py` 仅保留对只读归档仓 `iqs-company-agent-lab`（`iqs_company_agent_lab.api`）的惰性可选导入以兼容历史已保存出版物回读，不参与实盘扫描。
   - `StockQAbyLLM` 承担联网 LLM 执行、预算账本（`work.sqlite`）与模型降级，通过 `scripts/answer_validation.py`（`iqs.answer-validation-api/1.1.0`）读取 IQS 答案校验契约。
   - `StockWiki` 承担公司身份、名单与不可变观察库（`observations.sqlite` / `scan.sqlite`），主流程保持兼容。
 
