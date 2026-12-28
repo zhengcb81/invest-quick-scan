@@ -1,0 +1,646 @@
+{
+  "schema_version": "iqs.stockwiki_onboarding_handoff/1",
+  "source_schema_version": "v420-top85-live-retest/1",
+  "generated_at": "2026-12-28T13:17:02Z",
+  "batch_label": "Batch 2 (IQS v4.2.0 Live External-LLM Confirmed Core + Second-Tier Dark Horses)",
+  "verdicts_included": [
+    "confirmed_core",
+    "dark_horse_upgrade"
+  ],
+  "total_selected_unique": 31,
+  "already_tracked_count": 7,
+  "pending_onboarding_count": 24,
+  "already_tracked": [
+    {
+      "ticker": "000333.SZ",
+      "name": "美的集团(A)",
+      "market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 5,
+      "live_quality": 7.54,
+      "live_ai": 7.67,
+      "existing_request_id": "ONB_10275ed4-437d-4840-893f-49d986ea5161",
+      "existing_status": "needs_input"
+    },
+    {
+      "ticker": "MSFT",
+      "name": "微软(MSFT)",
+      "market": "US",
+      "verdict": "confirmed_core",
+      "live_rank": 7,
+      "live_quality": 7.34,
+      "live_ai": 7.17,
+      "existing_request_id": "ONB_6be7a935-6efc-4025-903d-2310659bb512",
+      "existing_status": "needs_input"
+    },
+    {
+      "ticker": "EUZ.DE",
+      "name": "Eckert & Ziegler",
+      "market": "EU",
+      "verdict": "confirmed_core",
+      "live_rank": 8,
+      "live_quality": 7.34,
+      "live_ai": 7.83,
+      "existing_request_id": "ONB_622343d0-2028-4df5-aa04-906d40e9f0f2",
+      "existing_status": "needs_input"
+    },
+    {
+      "ticker": "LSEG.L",
+      "name": "伦交所集团(LSEG)",
+      "market": "EU",
+      "verdict": "confirmed_core",
+      "live_rank": 14,
+      "live_quality": 7.07,
+      "live_ai": 7.67,
+      "existing_request_id": "ONB_69ba47ae-b5cc-4968-89a6-43903ebc1fae",
+      "existing_status": "needs_input"
+    },
+    {
+      "ticker": "601965.SH",
+      "name": "中国汽研",
+      "market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 15,
+      "live_quality": 7.07,
+      "live_ai": 7.83,
+      "existing_request_id": "ONB_371d23b9-1eb0-479f-b2d8-bb9d655036ef",
+      "existing_status": "needs_input"
+    },
+    {
+      "ticker": "01651.HK",
+      "name": "津上机床中国",
+      "market": "HK",
+      "verdict": "confirmed_core",
+      "live_rank": 26,
+      "live_quality": 6.9,
+      "live_ai": 8.33,
+      "existing_request_id": "ONB_e9403544-10be-419a-bf43-e7a1eaea3030",
+      "existing_status": "needs_input"
+    },
+    {
+      "ticker": "002003.SZ",
+      "name": "伟星股份",
+      "market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 33,
+      "live_quality": 6.81,
+      "live_ai": 7.17,
+      "existing_request_id": "ONB_637b0825-93ac-48b0-95ff-df0d53f3022a",
+      "existing_status": "needs_input"
+    }
+  ],
+  "pending_onboarding": [
+    {
+      "ticker": "SPGI",
+      "name": "标普全球(S&P Global)",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 1,
+      "live_quality": 7.8,
+      "live_attr": 7.34,
+      "live_ai": 7.33,
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-a06426a4760a292c",
+        "display_name": "标普全球(S&P Global)",
+        "market": "US",
+        "ticker": "SPGI",
+        "issuer": "标普全球(S&P Global)"
+      },
+      "submitted_request_id": "ONB_28534730-cdb1-4003-a1a9-dcdc4b59c0df",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "ISRG",
+      "name": "Intuitive Surgical",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 2,
+      "live_quality": 7.59,
+      "live_attr": 6.12,
+      "live_ai": 7.67,
+      "tracks": [
+        "track5_ai_frontier"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-10881ebcbd97118f",
+        "display_name": "Intuitive Surgical",
+        "market": "US",
+        "ticker": "ISRG",
+        "issuer": "Intuitive Surgical"
+      },
+      "submitted_request_id": "ONB_38c5f8d4-650a-41c1-9aee-42ef7c47ac23",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "03606.HK",
+      "name": "福耀玻璃(H)",
+      "market": "HK",
+      "orig_market": "HK",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 3,
+      "live_quality": 7.58,
+      "live_attr": 6.93,
+      "live_ai": 7.5,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-0d9017f08c1b7e64",
+        "display_name": "福耀玻璃(H)",
+        "market": "HK",
+        "ticker": "03606.HK",
+        "issuer": "福耀玻璃(H)"
+      },
+      "submitted_request_id": "ONB_2735086b-442d-486d-8582-e6ea64dbfda8",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "ICE",
+      "name": "洲际交易所(ICE)",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "confirmed_core",
+      "live_rank": 4,
+      "live_quality": 7.57,
+      "live_attr": 6.75,
+      "live_ai": 7.17,
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v410-7a03da279f7125dc",
+        "display_name": "洲际交易所(ICE)",
+        "market": "US",
+        "ticker": "ICE",
+        "issuer": "洲际交易所(ICE)"
+      },
+      "submitted_request_id": "ONB_0f1b7499-b383-406f-bc31-77f08d9a6eb7",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "688188.SH",
+      "name": "柏楚电子",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 9,
+      "live_quality": 7.33,
+      "live_attr": 6.56,
+      "live_ai": 7.5,
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-d641c15c14f7722d",
+        "display_name": "柏楚电子",
+        "market": "CN",
+        "ticker": "688188.SH",
+        "issuer": "柏楚电子"
+      },
+      "submitted_request_id": "ONB_85c8628b-2ac8-43dd-8555-05843d3c98ca",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "01681.HK",
+      "name": "康臣药业",
+      "market": "HK",
+      "orig_market": "HK",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 10,
+      "live_quality": 7.27,
+      "live_attr": 7.04,
+      "live_ai": 6.83,
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-7b2dc6a1e3520c4c",
+        "display_name": "康臣药业",
+        "market": "HK",
+        "ticker": "01681.HK",
+        "issuer": "康臣药业"
+      },
+      "submitted_request_id": "ONB_0d102112-f44b-4412-a30c-5a32713be134",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "09987.HK",
+      "name": "百胜中国",
+      "market": "HK",
+      "orig_market": "HK",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 11,
+      "live_quality": 7.21,
+      "live_attr": 7.14,
+      "live_ai": 6.83,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-47d28b9b5425b6c7",
+        "display_name": "百胜中国",
+        "market": "HK",
+        "ticker": "09987.HK",
+        "issuer": "百胜中国"
+      },
+      "submitted_request_id": "ONB_23904864-2d93-4355-9a04-5bf86ff9c26c",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "VRT",
+      "name": "Vertiv",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 12,
+      "live_quality": 7.18,
+      "live_attr": 6.51,
+      "live_ai": 8.67,
+      "tracks": [
+        "track5_ai_frontier"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-c8ac64706fae9a0e",
+        "display_name": "Vertiv",
+        "market": "US",
+        "ticker": "VRT",
+        "issuer": "Vertiv"
+      },
+      "submitted_request_id": "ONB_9fa7c863-6454-4be6-8535-d021b82a7124",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "002415.SZ",
+      "name": "海康威视",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 13,
+      "live_quality": 7.09,
+      "live_attr": 6.14,
+      "live_ai": 7.17,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-98a7ba96dc58d7b3",
+        "display_name": "海康威视",
+        "market": "CN",
+        "ticker": "002415.SZ",
+        "issuer": "海康威视"
+      },
+      "submitted_request_id": "ONB_b9e8f529-e566-41e6-bb48-b61fccdbdee0",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "00005.HK",
+      "name": "汇丰控股",
+      "market": "HK",
+      "orig_market": "HK",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 16,
+      "live_quality": 7.06,
+      "live_attr": 7.0,
+      "live_ai": 6.67,
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-c5e165c124ad4bb0",
+        "display_name": "汇丰控股",
+        "market": "HK",
+        "ticker": "00005.HK",
+        "issuer": "汇丰控股"
+      },
+      "submitted_request_id": "ONB_7f361cca-0e95-49d6-9b22-1fc14c314705",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "CHKP",
+      "name": "Check Point Software",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "confirmed_core",
+      "live_rank": 17,
+      "live_quality": 7.02,
+      "live_attr": 4.04,
+      "live_ai": 7.5,
+      "tracks": [
+        "track5_ai_frontier"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-221d59ba105a45a1",
+        "display_name": "Check Point Software",
+        "market": "US",
+        "ticker": "CHKP",
+        "issuer": "Check Point Software"
+      },
+      "submitted_request_id": "ONB_65f57562-35fc-4884-ac1d-08edce63c53c",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "RPRX",
+      "name": "Royalty Pharma",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 18,
+      "live_quality": 6.99,
+      "live_attr": 6.25,
+      "live_ai": 7.67,
+      "tracks": [
+        "aidd"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-57d0d21dddf0b500",
+        "display_name": "Royalty Pharma",
+        "market": "US",
+        "ticker": "RPRX",
+        "issuer": "Royalty Pharma"
+      },
+      "submitted_request_id": "ONB_ea9198bf-9b92-413d-ad1a-69ebdc92430e",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "DSY.PA",
+      "name": "达索系统(Dassault Systèmes)",
+      "market": "US",
+      "orig_market": "EU",
+      "verdict": "confirmed_core",
+      "live_rank": 19,
+      "live_quality": 6.95,
+      "live_attr": 5.38,
+      "live_ai": 7.0,
+      "tracks": [
+        "track5_ai_frontier"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-5d6672a0b28a3e8b",
+        "display_name": "达索系统(Dassault Systèmes)",
+        "market": "US",
+        "ticker": "DSY.PA",
+        "issuer": "达索系统(Dassault Systèmes)"
+      },
+      "submitted_request_id": "ONB_fd2bb837-6a4b-40d1-931e-ea01dd6440df",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "00270.HK",
+      "name": "粤海投资",
+      "market": "HK",
+      "orig_market": "HK",
+      "verdict": "dark_horse_upgrade",
+      "live_rank": 20,
+      "live_quality": 6.94,
+      "live_attr": 6.87,
+      "live_ai": 8.17,
+      "tracks": [
+        "shareholder_yield"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-799f26831b88faf4",
+        "display_name": "粤海投资",
+        "market": "HK",
+        "ticker": "00270.HK",
+        "issuer": "粤海投资"
+      },
+      "submitted_request_id": "ONB_3cc131c0-16b6-4e95-94bc-a4c85f70d3a6",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "V",
+      "name": "Visa",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "confirmed_core",
+      "live_rank": 21,
+      "live_quality": 6.93,
+      "live_attr": 7.14,
+      "live_ai": 7.83,
+      "tracks": [
+        "track5_ai_frontier"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-ea8655314cef5abe",
+        "display_name": "Visa",
+        "market": "US",
+        "ticker": "V",
+        "issuer": "Visa"
+      },
+      "submitted_request_id": "ONB_3845cdab-89ed-47c2-a26f-3fc5001ba434",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "600989.SH",
+      "name": "宝丰能源",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 24,
+      "live_quality": 6.91,
+      "live_attr": 5.46,
+      "live_ai": 7.0,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-488cf084aa2357e6",
+        "display_name": "宝丰能源",
+        "market": "CN",
+        "ticker": "600989.SH",
+        "issuer": "宝丰能源"
+      },
+      "submitted_request_id": "ONB_e556eafe-14d0-4e20-823a-84c0365fbcdf",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "002901.SZ",
+      "name": "大博医疗",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 25,
+      "live_quality": 6.91,
+      "live_attr": 5.81,
+      "live_ai": 7.0,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v410-6277e24adb1e6afe",
+        "display_name": "大博医疗",
+        "market": "CN",
+        "ticker": "002901.SZ",
+        "issuer": "大博医疗"
+      },
+      "submitted_request_id": "ONB_4897a080-398f-46c4-827d-fef9e9a80aaf",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "02268.HK",
+      "name": "药明合联",
+      "market": "HK",
+      "orig_market": "HK",
+      "verdict": "confirmed_core",
+      "live_rank": 28,
+      "live_quality": 6.9,
+      "live_attr": 6.32,
+      "live_ai": 7.67,
+      "tracks": [
+        "aidd"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v410-69767dcc4ce92606",
+        "display_name": "药明合联",
+        "market": "HK",
+        "ticker": "02268.HK",
+        "issuer": "药明合联"
+      },
+      "submitted_request_id": "ONB_06f869cd-3e1f-4660-aae2-0611da5cebab",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "WISE.L",
+      "name": "Wise",
+      "market": "US",
+      "orig_market": "EU",
+      "verdict": "confirmed_core",
+      "live_rank": 29,
+      "live_quality": 6.88,
+      "live_attr": 6.6,
+      "live_ai": 6.6,
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v410-79a3d4239b7c88f6",
+        "display_name": "Wise",
+        "market": "US",
+        "ticker": "WISE.L",
+        "issuer": "Wise"
+      },
+      "submitted_request_id": "ONB_165aaebe-c69e-46c1-8124-7c2275153794",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "ADYEN.AS",
+      "name": "Adyen",
+      "market": "US",
+      "orig_market": "EU",
+      "verdict": "confirmed_core",
+      "live_rank": 31,
+      "live_quality": 6.86,
+      "live_attr": 6.2,
+      "live_ai": 8.0,
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v410-ee902734f38502ec",
+        "display_name": "Adyen",
+        "market": "US",
+        "ticker": "ADYEN.AS",
+        "issuer": "Adyen"
+      },
+      "submitted_request_id": "ONB_4bcfcaac-26d5-403b-81a2-e6fa6c03c99f",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "SNPS",
+      "name": "新思科技(Synopsys)",
+      "market": "US",
+      "orig_market": "US",
+      "verdict": "confirmed_core",
+      "live_rank": 32,
+      "live_quality": 6.85,
+      "live_attr": 6.75,
+      "live_ai": 8.17,
+      "tracks": [
+        "ai_knowledge"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v410-21677460639e1e6a",
+        "display_name": "新思科技(Synopsys)",
+        "market": "US",
+        "ticker": "SNPS",
+        "issuer": "新思科技(Synopsys)"
+      },
+      "submitted_request_id": "ONB_76a5011e-e7d6-45e6-953a-5fb043bfd040",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "300573.SZ",
+      "name": "兴齐眼药",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 36,
+      "live_quality": 6.75,
+      "live_attr": 5.72,
+      "live_ai": 6.67,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-91e7185057742818",
+        "display_name": "兴齐眼药",
+        "market": "CN",
+        "ticker": "300573.SZ",
+        "issuer": "兴齐眼药"
+      },
+      "submitted_request_id": "ONB_43c8738d-76c3-4051-ac9d-a8ed3f9974d4",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "603871.SH",
+      "name": "嘉友国际",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 41,
+      "live_quality": 6.64,
+      "live_attr": 6.81,
+      "live_ai": 7.83,
+      "tracks": [
+        "flagship_ah"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-top85-b2-9e1e98736ab47917",
+        "display_name": "嘉友国际",
+        "market": "CN",
+        "ticker": "603871.SH",
+        "issuer": "嘉友国际"
+      },
+      "submitted_request_id": "ONB_8d6a2e7e-a1bd-4d9f-a955-591bcdb607d7",
+      "submitted_status": "needs_input"
+    },
+    {
+      "ticker": "002028.SZ",
+      "name": "思源电气",
+      "market": "CN",
+      "orig_market": "CN",
+      "verdict": "confirmed_core",
+      "live_rank": 42,
+      "live_quality": 6.64,
+      "live_attr": 5.94,
+      "live_ai": 7.5,
+      "tracks": [
+        "track5_ai_frontier"
+      ],
+      "onboarding_request": {
+        "idempotency_key": "iqs-handoff-v420-track5-0da1601fef650f51",
+        "display_name": "思源电气",
+        "market": "CN",
+        "ticker": "002028.SZ",
+        "issuer": "思源电气"
+      },
+      "submitted_request_id": "ONB_b9e93f57-7b33-4339-a375-49173ff42553",
+      "submitted_status": "needs_input"
+    }
+  ]
+}
