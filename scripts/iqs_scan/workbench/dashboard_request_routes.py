@@ -37,6 +37,11 @@ from .dashboard_membership_request import (
 from .dashboard_membership_request import (
     membership_request_read as read_membership_request,
 )
+from .dashboard_strategy_reports import (
+    get_strategy_report,
+    list_strategy_reports,
+    resolve_reports_root,
+)
 
 UNMATCHED = object()
 
@@ -246,6 +251,20 @@ def _read_results(request, path, query, raw_query):
         return result
     if path == 'coverage':
         return request.ports.owner.search().coverage()
+    if path == 'reports':
+        ro_config = request.context.readonly_config()
+        reports_root = resolve_reports_root(ro_config, fallback_iqs_root=Path(__file__).resolve().parents[3])
+        return list_strategy_reports(
+            reports_root,
+            category=query.get('category'),
+            query=query.get('query') if 'query' in query else query.get('q'),
+            version=query.get('version'),
+        )
+    report_match = re.fullmatch(r'reports/([A-Za-z0-9][A-Za-z0-9._-]{0,191})', path)
+    if report_match:
+        ro_config = request.context.readonly_config()
+        reports_root = resolve_reports_root(ro_config, fallback_iqs_root=Path(__file__).resolve().parents[3])
+        return get_strategy_report(reports_root, report_match[1])
     if path == 'leaderboard':
         try:
             limit = int(query.get('limit', '100'))

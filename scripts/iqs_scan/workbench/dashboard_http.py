@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 import time
 from urllib.parse import urlsplit
 
@@ -161,10 +162,41 @@ def product_handler(base_handler, service):
         def _is_api(self):
             return urlsplit(self.path).path.startswith('/api/')
 
+        def _reply_html_report(self, report_id):
+            diagnostic_root = self._request_diagnostic_root
+            try:
+                raw, sha256, _filename, diagnostic_root = service.read_strategy_report_html(report_id)
+            except Exception as exc:
+                status = getattr(exc, 'status', 500)
+                code = getattr(exc, 'code', 'internal_error')
+                message = getattr(exc, 'message', '无法读取策略报告 HTML。')
+                self._reply(status, {'ok': False, 'error': {'code': code, 'message': message, 'details': {}}},
+                            diagnostic_root=diagnostic_root)
+                return
+            try:
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8')
+                self.send_header('Content-Length', str(len(raw)))
+                self.send_header('ETag', f'"{sha256}"')
+                self.send_header('Cache-Control', 'private, max-age=60')
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Content-Security-Policy', 'sandbox allow-scripts')
+                self.end_headers()
+                if self.command != 'HEAD':
+                    self.wfile.write(raw)
+            except OSError as error:
+                self.close_connection = True
+                service.record_transport_delivery_failure(200, error=error, diagnostic_root=diagnostic_root)
+
         def do_GET(self):
             if not self._guard():
                 return
             if self._is_api():
+                clean_path = urlsplit(self.path).path.rstrip('/')
+                match = re.fullmatch(r'/api/product/reports/([A-Za-z0-9][A-Za-z0-9._-]{0,191})/html', clean_path)
+                if match:
+                    self._reply_html_report(match[1])
+                    return
                 self._respond('GET')
             else:
                 super().do_GET()

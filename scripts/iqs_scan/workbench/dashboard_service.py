@@ -34,6 +34,7 @@ from .dashboard_requests import (
     ResultSnapshots,
     setup_view,
 )
+from .dashboard_strategy_reports import read_strategy_report_html, resolve_reports_root
 from .workbench_store import WorkbenchStore
 
 __all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
@@ -317,6 +318,15 @@ class DashboardService:
         return record_operation_failure(error, "http.response", code="response_delivery_failed",
                                         directory=diagnostic_root, substep=f"status-{status}")
 
+
+    def read_strategy_report_html(self, report_id: str) -> tuple[bytes, str, str, Path]:
+        """Read one indexed strategy report HTML document without JSON-wrapping it."""
+        with self._lock:
+            ro_config = dict(self.__config)
+            diagnostic_root = self.__config["state_root"]
+        reports_root = resolve_reports_root(ro_config, fallback_iqs_root=self.root)
+        raw, sha256, filename = read_strategy_report_html(reports_root, report_id)
+        return raw, sha256, filename, diagnostic_root
 
     def dispatch(self, method, target, body=None):
         """Return the established status/envelope pair for non-HTTP callers."""
