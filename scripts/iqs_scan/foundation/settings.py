@@ -170,12 +170,12 @@ class IQSSettings:
     runtime_log_backup_count: int = 2
     runtime_log_lock_timeout_seconds: float = 5.0
 
-    thin_scan_source_summary_limit: int = 1200
+    thin_scan_source_summary_limit: int = 2400
     thin_scan_search_pool_size: int = 20
     thin_scan_search_sources_used: int = 5
-    thin_scan_source_total_limit: int = 6000
+    thin_scan_source_total_limit: int = 12000
     thin_scan_bank_max_tokens: int = 12000
-    thin_scan_flat_max_tokens: int = 2000
+    thin_scan_flat_max_tokens: int = 4096
     thin_scan_search_timeout_seconds: float = 30.0
 
     def __post_init__(self) -> None:

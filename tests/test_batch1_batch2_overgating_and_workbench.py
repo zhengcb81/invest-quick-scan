@@ -1033,3 +1033,70 @@ def test_item8c_execution_gateway_fingerprint_pair_and_preview_passthrough(tmp_p
     assert rec_fp == gw._fingerprint(bundle, execution=False)
     assert exec_fp == gw._fingerprint(bundle, execution=True)
 
+
+def test_r7_cleanup_preserves_thin_scan_summary_long_reason_and_tolerates_stderr_warnings(
+    tmp_path: Path, monkeypatch
+):
+    """R7 over-gate sweep: no 300-char summary chop, no 2000-char reason cap, no 16 KB stderr fail on rc=0."""
+    import subprocess
+
+    from iqs_scan.execution import thin_scan
+    from iqs_scan.foundation.settings import DEFAULT_SETTINGS
+    from iqs_scan.workbench import dashboard_membership_request as dmr
+    from iqs_scan.workbench import dashboard_owner as do
+
+    # 1. thin_scan.clean_answer keeps full rationale (>300 chars) while still verifying URLs.
+    source = {"url": "https://example.com/filing", "title": "Annual Report", "date": "2026-04-01"}
+    long_summary = ("Detailed moat evidence across segments. " * 20) + "SUMMARY_END_MARKER"
+    cleaned, problems = thin_scan.clean_answer(
+        {"status": "scored", "score": 8, "summary": long_summary, "evidence": [source["url"]]},
+        [source],
+    )
+    assert problems == []
+    assert cleaned["summary"] == long_summary
+    assert "SUMMARY_END_MARKER" in cleaned["summary"]
+    assert DEFAULT_SETTINGS.thin_scan_flat_max_tokens >= 4096
+    assert DEFAULT_SETTINGS.thin_scan_source_summary_limit >= 2400
+
+    # 2. Membership request accepts long (>2000-char) reasons while still requiring non-empty for add/remove/restore.
+    long_reason = "R" * 3500
+    parsed = dmr._request(
+        {
+            "action": "add",
+            "universe_id": "UNI_1",
+            "entity_id": "ENT_1",
+            "idempotency_key": "idem-long-reason",
+            "reason": long_reason,
+        }
+    )
+    assert parsed["reason"] == long_reason
+
+    # 3. StockWiki membership CLI returning rc=0 with >16 KB harmless stderr warnings succeeds.
+    sw_root = tmp_path / "sw"
+    sw_root.mkdir()
+    (sw_root / "dashboard_membership_request_cli.py").write_text("", encoding="utf-8")
+    py_bin = tmp_path / "python.exe"
+    py_bin.write_text("", encoding="utf-8")
+    ws = tmp_path / "ws"
+    ws.mkdir()
+
+    def fake_run(command, **kwargs):
+        return subprocess.CompletedProcess(
+            command,
+            0,
+            stdout=json.dumps({"protocol": do.MEMBERSHIP_REQUEST_PROTOCOL, "status": "not_found"}),
+            stderr="warning: benign diagnostic\n" * 1500,  # >32 KB stderr on success
+        )
+
+    monkeypatch.setattr(do, "run_background", fake_run)
+    owner = do.OwnerGateway(
+        {
+            "stockwiki_root": str(sw_root),
+            "stockwiki_python": str(py_bin),
+            "workspace_root": str(ws),
+            "timeout_seconds": 10,
+        }
+    )
+    result = owner._membership_request_command("lookup", {"request_id": "REQ_1"})
+    assert result["status"] == "not_found"
+

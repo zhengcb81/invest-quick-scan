@@ -366,7 +366,7 @@ def normalize_bank_answer(raw: dict) -> dict:
     }
 
 
-def ask_model(provider: dict, prompt: str, max_tokens: int = 1200) -> dict:
+def ask_model(provider: dict, prompt: str, max_tokens: int = 4096) -> dict:
     """Compatibility entry point; orchestration and experiments use the API."""
     return model_config.ask_model(provider, prompt, max_tokens, transport=post_json)
 
@@ -428,7 +428,7 @@ def clean_answer(raw: dict, sources: list[dict]) -> tuple[dict, list[str]]:
         if not summary:
             summary = "本次检索未提供可核验的结构性证据。"
     evidence = [{"url": s["url"], "title": s["title"], "date": s["date"]} for s in matched_sources]
-    return {"status": status, "score": score, "summary": str(summary)[:300], "evidence": evidence}, problems
+    return {"status": status, "score": score, "summary": str(summary), "evidence": evidence}, problems
 
 
 def render(company: str, answers: list[dict], meta: dict, out: Path) -> None:

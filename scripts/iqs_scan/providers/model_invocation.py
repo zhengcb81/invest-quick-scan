@@ -13,7 +13,7 @@ PUBLIC_API_EXPORTS = frozenset({
 })
 
 
-def ask_model(provider: dict, prompt: str, max_tokens: int = 1200, *, transport=None) -> dict:
+def ask_model(provider: dict, prompt: str, max_tokens: int = 4096, *, transport=None) -> dict:
     reasoning_effort = provider.get("reasoning_effort")
     thinking = provider.get("thinking")
     validate_reasoning_controls(reasoning_effort, thinking)

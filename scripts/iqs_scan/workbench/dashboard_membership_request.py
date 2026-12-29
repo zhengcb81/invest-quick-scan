@@ -56,8 +56,8 @@ def _request(payload: Any) -> dict[str, Any]:
     entity_id = _identifier(payload.get("entity_id"), "entity_id")
     key = _identifier(payload.get("idempotency_key"), "idempotency_key")
     reason = payload.get("reason", "")
-    if not isinstance(reason, str) or len(reason) > 2000:
-        _fail("invalid_payload", "reason must be text of at most 2000 characters")
+    if not isinstance(reason, str):
+        _fail("invalid_payload", "reason must be text")
     reason = reason.strip()
     if action in {"add", "remove", "restore"} and not reason:
         _fail("invalid_payload", "A nonempty reason is required for this action")

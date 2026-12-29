@@ -89,14 +89,37 @@ def parse_return_scope(return_to):
     return {"entity_id": entity_id, "listing_id": listing_id, "analysis_subject_id": subject_id}
 
 
+_HK_MARKETS = frozenset({"HK", "HKEX", "HKG"})
+_CN_MARKETS = frozenset({"CN", "CN-A", "CNA", "SH", "SZ", "BJ"})
+_CN_SUFFIXES = (".SH", ".SZ", ".SS", ".BJ")
+
+
+def _normalize_ticker(market: str, ticker: str) -> str:
+    text = ticker.strip().upper()
+    code = market.strip().upper()
+    if code in _HK_MARKETS and text.endswith(".HK") and text[:-3].isdigit():
+        return text[:-3].zfill(5)
+    if code in _CN_MARKETS:
+        for suffix in _CN_SUFFIXES:
+            if text.endswith(suffix) and text[: -len(suffix)].isdigit():
+                return text[: -len(suffix)].zfill(6)
+    if text.isdigit():
+        if code in _HK_MARKETS:
+            return text.zfill(5)
+        if code in _CN_MARKETS:
+            return text.zfill(6)
+    return text
+
+
 def _listing_coordinates(listing):
     """The comparable identity of one listing row, or None when incomplete."""
     if not isinstance(listing, dict):
         return None
     fields = tuple(listing.get(key) for key in ("market", "exchange_mic", "ticker", "currency"))
-    if any(not isinstance(field, str) or not field for field in fields):
+    if any(not isinstance(field, str) or not field.strip() for field in fields):
         return None
-    return fields
+    market, mic, ticker, currency = (field.strip().upper() for field in fields)
+    return (market, mic, _normalize_ticker(market, ticker), currency)
 
 
 def _active_coordinates(entity):

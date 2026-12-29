@@ -23,10 +23,10 @@ from .dashboard_configuration import ProductError
 CATALOG_SCHEMA_VERSION = "iqs-strategy-reports-catalog/1"
 DETAIL_SCHEMA_VERSION = "iqs-strategy-report-detail/1"
 
-_MAX_SCAN_DEPTH = 3
+_MAX_SCAN_DEPTH = 8
 _MAX_SCAN_FILES = 2_000
 _MAX_HTML_BYTES = 32 * 1024 * 1024
-_MAX_MARKDOWN_BYTES = 4 * 1024 * 1024
+_MAX_MARKDOWN_BYTES = 32 * 1024 * 1024
 _REPORT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,191}$")
 _DATE_PREFIX_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})[_-]")
 _HTML_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)

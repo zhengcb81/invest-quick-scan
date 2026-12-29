@@ -185,6 +185,30 @@ print(json.dumps(replies[entity]), flush=True)
     assert all(Path(item['executable']).samefile(windowless) and not item['has_console'] for item in launches)
 
 
+def test_verify_confirms_suffixed_and_unpadded_tickers_across_workspaces(tmp_path):
+    """Equivalent CN/HK ticker formats (688012 vs 688012.SH, 700.hk vs 00700) confirm."""
+    _write_cli_roots(tmp_path)
+    bridge, _ = _bridge(tmp_path, [
+        (0, json.dumps(_reply(AMEC_R25, '中微半导体设备(上海)股份有限公司', AMEC_R25_LISTING,
+                              ticker='688012.sh', market='cn', mic='xshg', currency='cny'), ensure_ascii=False)),
+        (0, json.dumps(_reply(AMEC_BUSINESS, '中微半导体设备（上海）股份有限公司', AMEC_BUSINESS_LISTING,
+                              ticker='688012', market='CN', mic='XSHG', currency='CNY'), ensure_ascii=False)),
+    ])
+    verdict = bridge.verify(AMEC_R25, RETURN_URL)
+    assert verdict['confirmed'] is True
+    assert verdict['detail']['confirmed_listing_coordinates'] == ['CN', 'XSHG', '688012', 'CNY']
+
+    hk_bridge, _ = _bridge(tmp_path, [
+        (0, json.dumps(_reply(AMEC_R25, '腾讯控股', AMEC_R25_LISTING,
+                              ticker='700.hk', market='HK', mic='XHKG', currency='HKD'), ensure_ascii=False)),
+        (0, json.dumps(_reply(AMEC_BUSINESS, '腾讯控股', AMEC_BUSINESS_LISTING,
+                              ticker='00700', market='HK', mic='XHKG', currency='HKD'), ensure_ascii=False)),
+    ])
+    hk_verdict = hk_bridge.verify(AMEC_R25, RETURN_URL)
+    assert hk_verdict['confirmed'] is True
+    assert hk_verdict['detail']['confirmed_listing_coordinates'] == ['HK', 'XHKG', '00700', 'HKD']
+
+
 def test_verify_refuses_mismatched_listing_coordinates(tmp_path):
     """A wrong listing (here: another exchange's ticker) never confirms."""
     _write_cli_roots(tmp_path)

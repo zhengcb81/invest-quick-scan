@@ -213,7 +213,9 @@ class OwnerGateway:
             raise DashboardOwnerError("owner_process_unavailable", "Cannot start StockWiki interpreter", 503) from error
         except UnicodeError as error:
             raise DashboardOwnerError("owner_response_invalid", "StockWiki returned invalid UTF-8", 502) from error
-        if len(result.stdout.encode("utf-8")) > OWNER_RESPONSE_LIMIT or len(result.stderr.encode("utf-8")) > 16_384:
+        if len(result.stdout.encode("utf-8")) > OWNER_RESPONSE_LIMIT or (
+            result.returncode != 0 and len(result.stderr.encode("utf-8")) > OWNER_RESPONSE_LIMIT
+        ):
             raise DashboardOwnerError("owner_response_too_large", "StockWiki response exceeded the dashboard limit", 502)
         try:
             if result.returncode == 0:
