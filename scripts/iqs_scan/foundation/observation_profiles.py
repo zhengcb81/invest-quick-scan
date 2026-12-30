@@ -25,12 +25,21 @@ PUBLIC_API_EXPORTS=frozenset({
 VENDOR_HTTP_IDENTITY='vendor-http-identity-v1'
 SUPPORTED_VERSIONS=frozenset({'1.0.0','1.1.0','1.2.0'})
 _BASE_RESOURCES=frozenset({'schemas/observation.schema.json','schemas/answer-content.schema.json','questions/metric-registry.json'})
+_PROFILE_CACHE_FILES=(
+    'schemas/observation-execution-profiles.json',
+    'schemas/observation-v1.2.schema.json',
+    'schemas/observation.schema.json',
+    'schemas/answer-content.schema.json',
+    'questions/metric-registry.json',
+)
+_SCHEMA_CACHE: dict[tuple, dict] = {}
+_DESCRIPTOR_CACHE: dict[tuple, dict] = {}
 def _canonical_sha(value):
     return hashlib.sha256(json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')).hexdigest()
 _MAX_PROFILE_RESOURCE_BYTES = 16 * 1024 * 1024
 
 
-def _read(relative):
+def _stat_checked(relative):
     p=ROOT/relative
     for component in (p,*p.parents):
         if component==ROOT.parent:break
@@ -38,6 +47,17 @@ def _read(relative):
         if component.is_symlink() or getattr(s,'st_file_attributes',0)&0x400:raise ValueError('execution_profile_path_redirected')
     s=p.stat()
     if not stat.S_ISREG(s.st_mode) or s.st_nlink!=1 or s.st_size>_MAX_PROFILE_RESOURCE_BYTES:raise ValueError('execution_profile_resource_invalid')
+    return p, (s.st_mtime_ns, s.st_size, s.st_ino, s.st_nlink)
+
+
+def _profile_cache_key(version):
+    root_str = str(ROOT)
+    sigs = tuple(_stat_checked(rel)[1] for rel in _PROFILE_CACHE_FILES)
+    return (version, root_str, sigs)
+
+
+def _read(relative):
+    p, _ = _stat_checked(relative)
     with p.open('rb') as f:raw=f.read(_MAX_PROFILE_RESOURCE_BYTES+1)
     if len(raw)>_MAX_PROFILE_RESOURCE_BYTES:raise ValueError('execution_profile_resource_too_large')
     return loads_strict_json(
@@ -48,7 +68,13 @@ def _read(relative):
 def schema_for(version, resources=None):
     """Select a profile using archived resources, or this deployment's resources."""
     if not isinstance(version,str) or version not in SUPPORTED_VERSIONS:raise ValueError('unsupported_observation_execution_profile')
+    cache_key = None
     if resources is None:
+        if version == '1.2.0':
+            cache_key = _profile_cache_key(version)
+            cached = _SCHEMA_CACHE.get(cache_key)
+            if cached is not None:
+                return copy.deepcopy(cached)
         resources = {path: _read(path) for path in _BASE_RESOURCES}
     if version in ('1.0.0','1.1.0'):return copy.deepcopy(resources['schemas/observation.schema.json'])
     catalog=_read('schemas/observation-execution-profiles.json')
@@ -88,11 +114,23 @@ def schema_for(version, resources=None):
     if _canonical_sha(schema)!=row['schema_sha256']:raise ValueError('execution_profile_schema_hash_mismatch')
     if schema['properties']['schema_version']!={'const':'1.2.0'}:raise ValueError('execution_profile_schema_version_mismatch')
     Draft202012Validator.check_schema(schema)
+    if cache_key is not None:
+        _SCHEMA_CACHE[cache_key] = copy.deepcopy(schema)
     return copy.deepcopy(schema)
 
 
 def profile_descriptor(resources=None):
     """Actual registered descriptor, never fields trusted from a request."""
+    if resources is None:
+        cache_key = _profile_cache_key('1.2.0')
+        cached = _DESCRIPTOR_CACHE.get(cache_key)
+        if cached is not None:
+            return copy.deepcopy(cached)
+        schema = schema_for('1.2.0')
+        descriptor = dict(profile_id=VENDOR_HTTP_IDENTITY, observation_schema_version='1.2.0',
+                          observation_schema_sha256=_canonical_sha(schema))
+        _DESCRIPTOR_CACHE[cache_key] = copy.deepcopy(descriptor)
+        return descriptor
     schema = schema_for('1.2.0', resources)
     return dict(profile_id=VENDOR_HTTP_IDENTITY, observation_schema_version='1.2.0',
                 observation_schema_sha256=_canonical_sha(schema))

@@ -167,14 +167,33 @@ def _read_original(row):
         raise ValueError('query_original_observation_invalid') from exc
 
 
+_PORTABLE_VALIDATOR_CACHE: dict[tuple[str, str], Draft202012Validator] = {}
+_METRIC_REGISTRY_CACHE: dict[tuple[str, int, int], dict] = {}
+
+
+def _cached_metric_registry():
+    path = ROOT / 'questions/metric-registry.json'
+    st = path.stat()
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    cached = _METRIC_REGISTRY_CACHE.get(key)
+    if cached is None:
+        cached = json.loads(path.read_bytes())
+        _METRIC_REGISTRY_CACHE[key] = cached
+    return cached
+
+
 def _original(row, *, select_observation_schema=None):
     obs = _read_original(row)
     validator = _ORIGINAL_VALIDATOR
     if select_observation_schema is not None:
         schema = select_observation_schema(obs.get('schema_version'), row.get('observation_wire_profile'))
         if schema is not None:
-            portable = _portable_schema(schema, 'urn:iqs:stockwiki-portable-observation:1.2')
-            validator = Draft202012Validator(portable, registry=_ANSWER_REGISTRY, format_checker=FormatChecker())
+            cache_key = (_digest(schema), 'urn:iqs:stockwiki-portable-observation:1.2')
+            validator = _PORTABLE_VALIDATOR_CACHE.get(cache_key)
+            if validator is None:
+                portable = _portable_schema(schema, 'urn:iqs:stockwiki-portable-observation:1.2')
+                validator = Draft202012Validator(portable, registry=_ANSWER_REGISTRY, format_checker=FormatChecker())
+                _PORTABLE_VALIDATOR_CACHE[cache_key] = validator
     try:
         payload_sha256 = _digest(obs)
         validator.validate(obs)
@@ -238,7 +257,7 @@ def validate_original_semantics(obs,*,row,owner_ref,request,watermark,subject_re
         question=contract
     else:
         question={'id':obs['question_id'],'response_kind':'score'}
-    registry=json.loads((ROOT/'questions/metric-registry.json').read_bytes())
+    registry=_cached_metric_registry()
     try:
         standard_answers.validate_answer_content(answer,question,obs['information_cutoff'],
             answer_schema=_ANSWER_SCHEMA,metric_registry=registry,research_only=research_only)

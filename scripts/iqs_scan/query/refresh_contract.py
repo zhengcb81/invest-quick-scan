@@ -111,6 +111,14 @@ _InspectionValidator = validators.extend(
 )
 
 
+_SHAPE_VALIDATOR_CACHE: dict[tuple[str, str, bool], Draft202012Validator] = {}
+_ORDERED_TARGETS_VALIDATOR = Draft202012Validator(
+    {"$ref": ORDERED_SCHEMA["$id"] + "#/$defs/OrderedRouteTargets"},
+    registry=REGISTRY,
+    format_checker=FormatChecker(),
+)
+
+
 def _shape(value, kind, *, request_protocol=None, max_bytes=MAX_BYTES):
     protocol = request_protocol
     if protocol is None and isinstance(value, dict):
@@ -122,12 +130,18 @@ def _shape(value, kind, *, request_protocol=None, max_bytes=MAX_BYTES):
     try:
         if max_bytes is not None and len(module_contract.canonical_bytes(value)) > max_bytes:
             raise ValueError("refresh_input_too_large")
-        validator = Draft202012Validator if max_bytes is not None else _InspectionValidator
-        validator(
-            {"$ref": schema["$id"] + "#/$defs/" + kind},
-            registry=REGISTRY,
-            format_checker=FormatChecker(),
-        ).validate(value)
+        use_inspection = max_bytes is None
+        cache_key = (schema["$id"], kind, use_inspection)
+        compiled = _SHAPE_VALIDATOR_CACHE.get(cache_key)
+        if compiled is None:
+            validator_cls = _InspectionValidator if use_inspection else Draft202012Validator
+            compiled = validator_cls(
+                {"$ref": schema["$id"] + "#/$defs/" + kind},
+                registry=REGISTRY,
+                format_checker=FormatChecker(),
+            )
+            _SHAPE_VALIDATOR_CACHE[cache_key] = compiled
+        compiled.validate(value)
     except (ValidationError, TypeError, ValueError, RecursionError) as error:
         raise ValueError("refresh_document_invalid") from error
 
@@ -167,10 +181,7 @@ def validate_request(request):
 def validate_route_targets(targets, *, provider=None, model=None):
     """Validate a frozen ordered choice, never authenticate or dispatch it."""
     try:
-        Draft202012Validator(
-            {"$ref": ORDERED_SCHEMA["$id"] + "#/$defs/OrderedRouteTargets"},
-            registry=REGISTRY, format_checker=FormatChecker(),
-        ).validate(targets)
+        _ORDERED_TARGETS_VALIDATOR.validate(targets)
     except (ValidationError, TypeError, ValueError, RecursionError) as error:
         raise ValueError("refresh_ordered_targets_invalid") from error
     ids, accounts = set(), set()
