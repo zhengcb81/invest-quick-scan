@@ -1237,6 +1237,12 @@ def cooled_down_entities(
                 events_by_entity.setdefault(entity_id, []).append((entry_ts, "success", ""))
             else:
                 kind = _classify_failure_cooldown(status, error_code)
+                if (
+                    kind == "none"
+                    and demote_recent_hours is not None
+                    and status == "delivery_pending"
+                ):
+                    kind = "demote_stalled"
                 if kind != "none":
                     events_by_entity.setdefault(entity_id, []).append((entry_ts, kind, error_code or ""))
 
