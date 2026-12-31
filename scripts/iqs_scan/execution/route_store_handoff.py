@@ -6,10 +6,13 @@ History validation never grants a new execution. No network or DB access.
 """
 
 import argparse
+import base64
+import binascii
 import copy
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
@@ -24,6 +27,7 @@ PROTOCOL = "iqs.route_store_validation/1.0.0"
 MAX_INPUT_BYTES = 8 * 1024 * 1024
 _ROUTE_ID = re.compile(r"^route_[a-f0-9]{64}$")
 DTO_SCHEMA = json.loads((ROOT / "schemas/quick_scan/route-store-validation.schema.json").read_bytes())
+_DTO_VALIDATOR = Draft202012Validator(DTO_SCHEMA, format_checker=FormatChecker())
 
 
 class RouteBundleError(ValueError):
@@ -34,16 +38,12 @@ class RouteBundleError(ValueError):
         super().__init__(f"{code}: {detail}" if detail else code)
 
 
-def _read(path, kind):
-    try:
-        with Path(path).open("rb") as handle:
-            raw = handle.read(MAX_INPUT_BYTES + 1)
-    except OSError as exc:
-        raise RouteBundleError(kind + "_unreadable", type(exc).__name__) from exc
-    if len(raw) > MAX_INPUT_BYTES:
+def _parse_raw(raw, kind):
+    if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_INPUT_BYTES:
         raise RouteBundleError(kind + "_too_large")
+    raw_bytes = bytes(raw)
     try:
-        document = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=module_contract.unique_json_object)
+        document = json.loads(raw_bytes.decode("utf-8-sig"), object_pairs_hook=module_contract.unique_json_object)
         if not isinstance(document, dict):
             raise ValueError("object required")
         # The existing strict serializer also rejects NaN/Infinity/1e400 at
@@ -51,17 +51,22 @@ def _read(path, kind):
         module_contract.canonical_bytes(document)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise RouteBundleError(kind + "_json_invalid", type(exc).__name__) from exc
-    return document, raw
+    return document, raw_bytes
 
 
-def validate_route_bundle(route_path, manifest_path, *, root=ROOT, expected_decision_id,
-                          validation_mode="history", now_utc=None):
-    """Validate exactly one released route/manifest pair without persisting it.
+def _read(path, kind):
+    try:
+        with Path(path).open("rb") as handle:
+            raw = handle.read(MAX_INPUT_BYTES + 1)
+    except OSError as exc:
+        raise RouteBundleError(kind + "_unreadable", type(exc).__name__) from exc
+    return _parse_raw(raw, kind)
 
-    Consumers must obtain this DTO from a trusted validator transport and
-    compare both input SHA256s before storage. They cannot authenticate a
-    DTO by accepting an arbitrary object that claims to use this protocol.
-    """
+
+def _validate_route_bundle_parsed(
+    route, route_raw, manifest, manifest_raw, *, root=ROOT, expected_decision_id,
+    validation_mode="history", now_utc=None
+):
     if not isinstance(expected_decision_id, str) or not _ROUTE_ID.fullmatch(expected_decision_id):
         raise RouteBundleError("independent_anchor_required")
     if validation_mode not in {"history", "execution"}:
@@ -70,12 +75,10 @@ def validate_route_bundle(route_path, manifest_path, *, root=ROOT, expected_deci
         raise RouteBundleError("execution_time_required")
     if validation_mode == "history" and now_utc is not None:
         raise RouteBundleError("unexpected_execution_time")
-    route, route_raw = _read(route_path, "route")
     if route.get("decision_id") != expected_decision_id:
         raise RouteBundleError("route_anchor_mismatch")
     if route.get("schema_version") != "2.0.0":
         raise RouteBundleError("route_schema_unsupported")
-    manifest, manifest_raw = _read(manifest_path, "manifest")
     if (manifest.get("route_decision") != route or
             manifest.get("route_decision_id") != expected_decision_id):
         raise RouteBundleError("route_manifest_binding_mismatch")
@@ -121,21 +124,126 @@ def validate_route_bundle(route_path, manifest_path, *, root=ROOT, expected_deci
     if "classification_confidence" in route:
         result["classification_confidence"] = copy.deepcopy(route["classification_confidence"])
     try:
-        Draft202012Validator(DTO_SCHEMA, format_checker=FormatChecker()).validate(result)
+        _DTO_VALIDATOR.validate(result)
     except ValidationError as exc:
         raise RouteBundleError("validator_output_invalid") from exc
     return result
 
 
+def validate_route_bundle(route_path, manifest_path, *, root=ROOT, expected_decision_id,
+                          validation_mode="history", now_utc=None):
+    """Validate exactly one released route/manifest pair without persisting it.
+
+    Consumers must obtain this DTO from a trusted validator transport and
+    compare both input SHA256s before storage. They cannot authenticate a
+    DTO by accepting an arbitrary object that claims to use this protocol.
+    """
+    if not isinstance(expected_decision_id, str) or not _ROUTE_ID.fullmatch(expected_decision_id):
+        raise RouteBundleError("independent_anchor_required")
+    if validation_mode not in {"history", "execution"}:
+        raise RouteBundleError("validation_mode_invalid")
+    if validation_mode == "execution" and now_utc is None:
+        raise RouteBundleError("execution_time_required")
+    if validation_mode == "history" and now_utc is not None:
+        raise RouteBundleError("unexpected_execution_time")
+    route, route_raw = _read(route_path, "route")
+    manifest, manifest_raw = _read(manifest_path, "manifest")
+    return _validate_route_bundle_parsed(
+        route, route_raw, manifest, manifest_raw,
+        root=root, expected_decision_id=expected_decision_id,
+        validation_mode=validation_mode, now_utc=now_utc,
+    )
+
+
+def validate_route_bundle_bytes(route_raw, manifest_raw, *, root=ROOT, expected_decision_id,
+                                validation_mode="history", now_utc=None):
+    """Validate one released route/manifest pair directly from raw UTF-8 bytes."""
+    if not isinstance(expected_decision_id, str) or not _ROUTE_ID.fullmatch(expected_decision_id):
+        raise RouteBundleError("independent_anchor_required")
+    if validation_mode not in {"history", "execution"}:
+        raise RouteBundleError("validation_mode_invalid")
+    if validation_mode == "execution" and now_utc is None:
+        raise RouteBundleError("execution_time_required")
+    if validation_mode == "history" and now_utc is not None:
+        raise RouteBundleError("unexpected_execution_time")
+    route, route_bytes = _parse_raw(route_raw, "route")
+    manifest, manifest_bytes = _parse_raw(manifest_raw, "manifest")
+    return _validate_route_bundle_parsed(
+        route, route_bytes, manifest, manifest_bytes,
+        root=root, expected_decision_id=expected_decision_id,
+        validation_mode=validation_mode, now_utc=now_utc,
+    )
+
+
+def _serve_ndjson(*, default_root: Path) -> int:
+    for raw_line in sys.stdin.buffer:
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(
+                line.decode("utf-8"), object_pairs_hook=module_contract.unique_json_object
+            )
+            if not isinstance(req, dict):
+                raise RouteBundleError("route_input_invalid")
+            route_b64 = req.get("route_b64")
+            manifest_b64 = req.get("manifest_b64")
+            if not isinstance(route_b64, str) or not isinstance(manifest_b64, str):
+                raise RouteBundleError("route_input_invalid")
+            try:
+                route_raw = base64.b64decode(route_b64.encode("ascii"), validate=True)
+                manifest_raw = base64.b64decode(manifest_b64.encode("ascii"), validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise RouteBundleError("route_input_invalid") from exc
+            req_root = (
+                Path(req["root"])
+                if isinstance(req.get("root"), str) and req["root"]
+                else default_root
+            )
+            result = validate_route_bundle_bytes(
+                route_raw,
+                manifest_raw,
+                root=req_root,
+                expected_decision_id=req.get("expected_decision_id"),
+                validation_mode=req.get("validation_mode", "history"),
+                now_utc=req.get("now_utc"),
+            )
+            envelope = {"returncode": 0, "output": result}
+        except RouteBundleError as exc:
+            envelope = {
+                "returncode": 2,
+                "output": {"protocol": PROTOCOL, "status": "rejected", "error_code": exc.code},
+            }
+        except (UnicodeDecodeError, ValueError, TypeError, RecursionError):
+            envelope = {
+                "returncode": 2,
+                "output": {
+                    "protocol": PROTOCOL,
+                    "status": "rejected",
+                    "error_code": "route_input_invalid",
+                },
+            }
+        sys.stdout.write(
+            json.dumps(envelope, ensure_ascii=False, sort_keys=True, allow_nan=False) + "\n"
+        )
+        sys.stdout.flush()
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
-    parser.add_argument("--route", type=Path, required=True)
-    parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--expected-decision-id", required=True)
+    parser.add_argument("--route", type=Path)
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--expected-decision-id")
     parser.add_argument("--validation-mode", choices=("history", "execution"), default="history")
     parser.add_argument("--now-utc")
+    parser.add_argument("--serve-ndjson", action="store_true")
     args = parser.parse_args(argv)
+    if args.serve_ndjson:
+        return _serve_ndjson(default_root=args.root)
+    if args.route is None or args.manifest is None or not args.expected_decision_id:
+        parser.error("--route, --manifest, and --expected-decision-id are required unless --serve-ndjson is set")
     try:
         result = validate_route_bundle(args.route, args.manifest, root=args.root,
                                        expected_decision_id=args.expected_decision_id,

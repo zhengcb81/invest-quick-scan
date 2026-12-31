@@ -1462,6 +1462,19 @@ def _bundle_matches_exportable_scopes(
     return any(eid == entity_id for eid, _, _ in exportable_scopes)
 
 
+def _bundle_scope_key(bundle: Mapping[str, Any]) -> tuple[str, str, str] | None:
+    entity_id = bundle.get("entity_id")
+    if not isinstance(entity_id, str) or not entity_id:
+        return None
+    scope = bundle.get("scope")
+    scope_id = bundle.get("scope_id")
+    if isinstance(scope, str) and scope and isinstance(scope_id, str) and scope_id:
+        return (entity_id, scope, scope_id)
+    if isinstance(bundle.get("security_scope_id"), str) and bundle["security_scope_id"]:
+        return (entity_id, "security", bundle["security_scope_id"])
+    return None
+
+
 def _deliver_finished_undelivered_bundles(
     *,
     config: Mapping[str, Any],
@@ -1483,6 +1496,7 @@ def _deliver_finished_undelivered_bundles(
     if exportable_scopes is not None and not exportable_scopes:
         return []
 
+    delivered_scopes: set[tuple[str, str, str]] = set()
     outcomes: list[dict[str, Any]] = []
     for bundle_id in sorted(bundles):
         if tick_seconds - (monotonic_fn() - started_mono) <= 0:
@@ -1492,6 +1506,9 @@ def _deliver_finished_undelivered_bundles(
             continue
         entity_id = bundle.get("entity_id")
         if isinstance(entity_id, str) and entity_id in skip_entities:
+            continue
+        scope_key = _bundle_scope_key(bundle)
+        if scope_key is not None and scope_key in delivered_scopes:
             continue
         if exportable_scopes is not None and not _bundle_matches_exportable_scopes(
             bundle, exportable_scopes
@@ -1521,6 +1538,8 @@ def _deliver_finished_undelivered_bundles(
                 diagnostic_root=state_root,
             )
             delivery_status = str((delivery or {}).get("status") or "unknown")
+            if delivery_status == "delivered" and scope_key is not None:
+                delivered_scopes.add(scope_key)
             outcomes.append({
                 "bundle_id": bundle_id,
                 "entity_id": entity_id,
