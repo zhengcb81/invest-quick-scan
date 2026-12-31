@@ -1,12 +1,16 @@
 """IQS client for StockWiki's public dashboard owner commands."""
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
+import tempfile
+import threading
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +19,9 @@ from ..foundation.api import DEFAULT_SETTINGS, record_operation_failure
 from ._background_process import run_background
 from .dashboard_company_projection import ProjectionError, read_company_assessment
 from .dashboard_json import decode_owner_json
+
+_ORIG_RUN_BACKGROUND = run_background
+_REAL_SUBPROCESS_POPEN = subprocess.Popen
 
 PROTOCOL = "iqs.dashboard.owner/1.0.0"
 REQUEST_PROTOCOL = "stockwiki.quick_scan_dashboard_request/1.0.0"
@@ -80,6 +87,34 @@ class OwnerGateway:
             raise DashboardOwnerError("deployment_invalid", "Owner deployment must be an object", 503)
         self.config = copy.deepcopy(config)
         self.__environment = dict(child_environment) if child_environment is not None else None
+        self._ndjson_session: _DashboardOwnerNdjsonSession | None = None
+
+    @contextlib.contextmanager
+    def import_session(self):
+        """Reuse one warm StockWiki dashboard CLI across a multi-bundle import batch."""
+        if (
+            self._ndjson_session is not None
+            or run_background is not _ORIG_RUN_BACKGROUND
+            or subprocess.Popen is not _REAL_SUBPROCESS_POPEN
+        ):
+            yield self
+            return
+        try:
+            config = self._deployment()
+        except DashboardOwnerError:
+            yield self
+            return
+        bundles = config.get("bundles")
+        if not isinstance(bundles, dict) or not bundles or not config.get("iqs_root"):
+            yield self
+            return
+        session = _DashboardOwnerNdjsonSession(config, self._child_environment())
+        self._ndjson_session = session
+        try:
+            yield self
+        finally:
+            self._ndjson_session = None
+            session.close()
 
     def _child_environment(self):
         return owner_environment() if self.__environment is None else owner_environment(self.__environment)
@@ -126,40 +161,12 @@ class OwnerGateway:
             _require_entity_records(reply, payload["entity_id"])
         return reply
 
-    def _owner_command(self, config, operation, payload):
-        code = Path(config["stockwiki_root"])
-        if not (code / "stockwiki/quick_scan_dashboard_cli.py").is_file():
-            raise DashboardOwnerError("owner_code_missing", "StockWiki dashboard command is missing", 503)
-        command = [config["stockwiki_python"], "-B", "-X", "utf8", "-m", OWNER_COMMAND,
-                   "--root", config["workspace_root"]]
-        for key in ("universe_id", "workspace_kind"):
-            if config.get(key):
-                command.extend(("--" + key.replace("_", "-"), config[key]))
-        if operation in {"import_preview", "import_apply"}:
-            command.extend(_bundle_arguments(config, payload.get("bundle_id")))
-        request = {"protocol": REQUEST_PROTOCOL, "operation": operation, "payload": payload}
+    def _decode_owner_reply(self, operation, returncode, response):
         try:
-            wire = json.dumps(request, ensure_ascii=False, allow_nan=False)
-        except (ValueError, TypeError, RecursionError) as error:
-            raise DashboardOwnerError("invalid_payload", "Expected a serializable JSON object") from error
-        try:
-            result = run_background(command, cwd=code, input=wire,
-                                    text=True, encoding="utf-8", errors="strict", capture_output=True,
-                                    timeout=config.get("timeout_seconds", 30), env=self._child_environment())
-        except subprocess.TimeoutExpired as error:
-            raise DashboardOwnerError("owner_timeout", "StockWiki owner request timed out", 504) from error
-        except OSError as error:
-            raise DashboardOwnerError("owner_process_unavailable", "Cannot start StockWiki interpreter", 503) from error
-        except UnicodeError as error:
-            raise DashboardOwnerError("owner_response_invalid", "StockWiki returned invalid UTF-8", 502) from error
-        if len(result.stdout.encode("utf-8")) > OWNER_RESPONSE_LIMIT:
-            raise DashboardOwnerError("owner_response_too_large", "StockWiki response exceeded the dashboard limit", 502)
-        try:
-            response = decode_owner_json(result.stdout)
             if (not isinstance(response, dict) or response.get("protocol") != REPLY_PROTOCOL
                 or response.get("operation") != operation):
                 raise ValueError("invalid_owner_envelope")
-            key = "result" if result.returncode == 0 else "error"
+            key = "result" if returncode == 0 else "error"
             if set(response) != {"protocol", "operation", key} or not isinstance(response[key], dict):
                 raise ValueError("invalid_owner_envelope")
             if key == "error":
@@ -174,6 +181,46 @@ class OwnerGateway:
             value = response["error"]
             raise DashboardOwnerError(value["code"], value["message"], value["status"], value.get("details"))
         return response["result"]
+
+    def _owner_command(self, config, operation, payload):
+        code = Path(config["stockwiki_root"])
+        if not (code / "stockwiki/quick_scan_dashboard_cli.py").is_file():
+            raise DashboardOwnerError("owner_code_missing", "StockWiki dashboard command is missing", 503)
+        request = {"protocol": REQUEST_PROTOCOL, "operation": operation, "payload": payload}
+        try:
+            wire = json.dumps(request, ensure_ascii=False, allow_nan=False)
+        except (ValueError, TypeError, RecursionError) as error:
+            raise DashboardOwnerError("invalid_payload", "Expected a serializable JSON object") from error
+        session = self._ndjson_session
+        if session is not None and not session.disabled:
+            reply_pair = session.call(wire)
+            if reply_pair is not None:
+                rc, resp = reply_pair
+                return self._decode_owner_reply(operation, rc, resp)
+        command = [config["stockwiki_python"], "-B", "-X", "utf8", "-m", OWNER_COMMAND,
+                   "--root", config["workspace_root"]]
+        for key in ("universe_id", "workspace_kind"):
+            if config.get(key):
+                command.extend(("--" + key.replace("_", "-"), config[key]))
+        if operation in {"import_preview", "import_apply"}:
+            command.extend(_bundle_arguments(config, payload.get("bundle_id")))
+        try:
+            result = run_background(command, cwd=code, input=wire,
+                                    text=True, encoding="utf-8", errors="strict", capture_output=True,
+                                    timeout=config.get("timeout_seconds", 30), env=self._child_environment())
+        except subprocess.TimeoutExpired as error:
+            raise DashboardOwnerError("owner_timeout", "StockWiki owner request timed out", 504) from error
+        except OSError as error:
+            raise DashboardOwnerError("owner_process_unavailable", "Cannot start StockWiki interpreter", 503) from error
+        except UnicodeError as error:
+            raise DashboardOwnerError("owner_response_invalid", "StockWiki returned invalid UTF-8", 502) from error
+        if len(result.stdout.encode("utf-8")) > OWNER_RESPONSE_LIMIT:
+            raise DashboardOwnerError("owner_response_too_large", "StockWiki response exceeded the dashboard limit", 502)
+        try:
+            response = decode_owner_json(result.stdout)
+        except (ValueError, RecursionError) as error:
+            raise DashboardOwnerError("owner_response_invalid", "StockWiki worker returned an invalid response", 502) from error
+        return self._decode_owner_reply(operation, result.returncode, response)
 
     def _membership_request_command(self, operation, payload):
         """Use StockWiki's fixed public membership-request CLI only.
@@ -347,6 +394,195 @@ class OwnerGateway:
 
     def import_apply(self, payload):
         return self._call("import_apply", _payload(payload, {"bundle_id", "preview_token"}))
+
+
+class _DashboardOwnerNdjsonSession:
+    """Persistent StockWiki dashboard CLI session for multi-bundle import batches."""
+
+    def __init__(self, config: dict, env: Mapping[str, str]) -> None:
+        self._config = config
+        self._env = dict(env)
+        self._timeout = float(config.get("timeout_seconds", 30))
+        self._lock = threading.Lock()
+        self._temp_dir: tempfile.TemporaryDirectory[str] | None = None
+        self._proc: subprocess.Popen[bytes] | None = None
+        self._lines: queue.Queue[bytes | None] | None = None
+        self._stderr_chunks: list[bytes] = []
+        self.disabled = False
+
+    def _start_locked(self) -> bool:
+        if self._proc is not None and self._proc.poll() is None:
+            return True
+        self._stop_locked()
+        bundles = self._config.get("bundles") or {}
+        manifest_doc: dict[str, dict[str, object]] = {}
+        for bid, rec in bundles.items():
+            if not isinstance(rec, dict) or not rec.get("package") or not rec.get("release"):
+                continue
+            manifest_doc[bid] = {
+                "package": str(Path(rec["package"]).expanduser().resolve()),
+                "release": str(Path(rec["release"]).expanduser().resolve()),
+                "package_sha256": rec.get("package_sha256"),
+                "release_sha256": rec.get("release_sha256"),
+            }
+        if not manifest_doc:
+            self.disabled = True
+            return False
+        self._temp_dir = tempfile.TemporaryDirectory(prefix="iqs-owner-ndjson-")
+        manifest_path = Path(self._temp_dir.name) / "bundles.json"
+        manifest_path.write_text(
+            json.dumps(manifest_doc, ensure_ascii=False, allow_nan=False), encoding="utf-8"
+        )
+        command = [
+            self._config["stockwiki_python"],
+            "-B",
+            "-X",
+            "utf8",
+            "-m",
+            OWNER_COMMAND,
+            "--root",
+            self._config["workspace_root"],
+            "--iqs-code-root",
+            str(Path(self._config["iqs_root"]).expanduser().resolve()),
+            "--bundles-manifest",
+            str(manifest_path),
+            "--serve-ndjson",
+        ]
+        if self._config.get("iqs_release_root"):
+            command.extend(
+                (
+                    "--iqs-release-root",
+                    str(Path(self._config["iqs_release_root"]).expanduser().resolve()),
+                )
+            )
+        for key in ("universe_id", "workspace_kind"):
+            if self._config.get(key):
+                command.extend(("--" + key.replace("_", "-"), self._config[key]))
+        self._stderr_chunks = []
+        try:
+            proc = subprocess.Popen(
+                command,
+                cwd=str(Path(self._config["stockwiki_root"])),
+                env=self._env,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:
+            self.disabled = True
+            self._stop_locked()
+            return False
+        lines: queue.Queue[bytes | None] = queue.Queue()
+
+        def _read_stdout() -> None:
+            assert proc.stdout is not None
+            try:
+                while True:
+                    line = proc.stdout.readline()
+                    if not line:
+                        break
+                    lines.put(line)
+            except OSError:
+                pass
+            finally:
+                lines.put(None)
+
+        def _read_stderr() -> None:
+            assert proc.stderr is not None
+            total = 0
+            try:
+                while True:
+                    chunk = proc.stderr.read(4096)
+                    if not chunk:
+                        break
+                    if total < 65536:
+                        self._stderr_chunks.append(chunk)
+                        total += len(chunk)
+            except OSError:
+                pass
+
+        threading.Thread(target=_read_stdout, daemon=True).start()
+        threading.Thread(target=_read_stderr, daemon=True).start()
+        self._proc = proc
+        self._lines = lines
+        return True
+
+    def _stop_locked(self) -> None:
+        proc = self._proc
+        self._proc = None
+        self._lines = None
+        if proc is not None:
+            try:
+                if proc.stdin is not None and not proc.stdin.closed:
+                    proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                if proc.poll() is None:
+                    proc.wait(timeout=2.0)
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    proc.terminate()
+                    proc.wait(timeout=2.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    try:
+                        proc.kill()
+                        proc.wait(timeout=1.0)
+                    except OSError:
+                        pass
+            for stream in (proc.stdout, proc.stderr):
+                try:
+                    if stream is not None and not stream.closed:
+                        stream.close()
+                except OSError:
+                    pass
+        if self._temp_dir is not None:
+            try:
+                self._temp_dir.cleanup()
+            except OSError:
+                pass
+            self._temp_dir = None
+
+    def close(self) -> None:
+        with self._lock:
+            self._stop_locked()
+
+    def call(self, wire_json: str) -> tuple[int, dict] | None:
+        encoded = (wire_json + "\n").encode("utf-8")
+        with self._lock:
+            if self.disabled or not self._start_locked():
+                return None
+            proc = self._proc
+            lines = self._lines
+            assert proc is not None and proc.stdin is not None and lines is not None
+            try:
+                proc.stdin.write(encoded)
+                proc.stdin.flush()
+                raw_line = lines.get(timeout=self._timeout)
+            except (OSError, queue.Empty):
+                self._stop_locked()
+                self.disabled = True
+                return None
+            if raw_line is None or len(raw_line) > OWNER_RESPONSE_LIMIT:
+                self._stop_locked()
+                self.disabled = True
+                return None
+            try:
+                envelope = decode_owner_json(raw_line.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError, RecursionError):
+                self._stop_locked()
+                self.disabled = True
+                return None
+            if (
+                not isinstance(envelope, dict)
+                or type(envelope.get("returncode")) is not int
+                or not isinstance(envelope.get("response"), dict)
+            ):
+                self._stop_locked()
+                self.disabled = True
+                return None
+            return envelope["returncode"], envelope["response"]
 
 
 def _bundle_arguments(config, bundle_id):

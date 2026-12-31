@@ -1,5 +1,6 @@
 """Apply an import using the exact receiver and original execution owners."""
 
+import contextlib
 import logging
 from functools import partial
 
@@ -15,7 +16,17 @@ def record_partial_failure(error, stage, directory):
     return {"recorded": failure["recorded"], "details_ref": failure.get("details_ref")}
 
 
-def apply_import(owner, bundle, body, *, execution, workspace, record_failure, automatic=False):
+def apply_import(
+    owner,
+    bundle,
+    body,
+    *,
+    execution,
+    workspace,
+    record_failure,
+    automatic=False,
+    owner_status=None,
+):
     mapped = bool(bundle.get('work_store') and bundle.get('work_item_ids'))
     if mapped or automatic:
         preview=owner.import_preview({'bundle_id':body.get('bundle_id')})
@@ -24,7 +35,7 @@ def apply_import(owner, bundle, body, *, execution, workspace, record_failure, a
         if body.get('preview_token') != preview.get('preview_token'):
             raise ProductError('preview_stale','请重新预览原接收目标再导入。',409)
     if mapped:
-        status=owner.status()
+        status = owner_status if isinstance(owner_status, dict) else owner.status()
         if not status.get('available') or not status.get('store_id'):
             raise ProductError('receiver_unavailable','无法核实原StockWiki接收目标。',409)
         target={'component':'StockWiki','namespace':'quick_scan','store_id':status['store_id']}
@@ -49,6 +60,7 @@ def deliver_scope(bundle_id, *, execution, receiver, workspace, diagnostic_root)
     log_failure = partial(record_partial_failure, directory=diagnostic_root)
     outcomes, recovered, referenced = [], set(), []
     original = []
+    cached_status = None
 
     # Read accepted ACKs first. The receiver may have committed before a
     # process interruption or loss of the optional UI release archive.
@@ -59,6 +71,8 @@ def deliver_scope(bundle_id, *, execution, receiver, workspace, diagnostic_root)
             original = snapshot.get("consumers", [])
             owner = receiver({})
             status = owner.status()
+            if isinstance(status, dict) and status.get("available") and status.get("store_id"):
+                cached_status = status
             target = {"component": "StockWiki", "namespace": "quick_scan", "store_id": status.get("store_id")}
             groups = {}
             for row in original:
@@ -101,20 +115,40 @@ def deliver_scope(bundle_id, *, execution, receiver, workspace, diagnostic_root)
                          "failure_diagnostic": log_failure(error, "delivery.export")})
         return {**result, "status": "partial"}
 
-    for name, bundle in exported["import_bundles"].items():
-        if bundle.get("work_item_ids") and set(bundle["work_item_ids"].values()) <= recovered:
-            continue
-        try:
-            imported = apply_import(receiver({name: bundle}), bundle, {"bundle_id": name}, execution=execution,
-                                    workspace=workspace, record_failure=log_failure, automatic=True)
-            outcomes.append({"bundle_id": name, "status": imported.get("status"),
-                             "package_id": imported.get("receipt", {}).get("package_id"),
-                             "ack_reconciliation": imported.get("ack_reconciliation")})
-        except Exception as error:
-            _LOGGER.debug("Delivery import failed for bundle %s", name, exc_info=True)
-            outcomes.append({"bundle_id": name, "status": "pending",
-                             "error_code": getattr(error, "code", "delivery_interrupted"),
-                             "failure_diagnostic": log_failure(error, "delivery.import")})
+    import_bundles = exported.get("import_bundles") or {}
+    pending_bundles = {
+        name: bundle
+        for name, bundle in import_bundles.items()
+        if not (bundle.get("work_item_ids") and set(bundle["work_item_ids"].values()) <= recovered)
+    }
+    bulk_owner = receiver(pending_bundles) if len(pending_bundles) > 1 else None
+    session_cm = (
+        bulk_owner.import_session()
+        if bulk_owner is not None and callable(getattr(bulk_owner, "import_session", None))
+        else contextlib.nullcontext()
+    )
+    with session_cm:
+        for name, bundle in pending_bundles.items():
+            try:
+                item_owner = bulk_owner if bulk_owner is not None else receiver({name: bundle})
+                imported = apply_import(
+                    item_owner,
+                    bundle,
+                    {"bundle_id": name},
+                    execution=execution,
+                    workspace=workspace,
+                    record_failure=log_failure,
+                    automatic=True,
+                    owner_status=cached_status,
+                )
+                outcomes.append({"bundle_id": name, "status": imported.get("status"),
+                                 "package_id": imported.get("receipt", {}).get("package_id"),
+                                 "ack_reconciliation": imported.get("ack_reconciliation")})
+            except Exception as error:
+                _LOGGER.debug("Delivery import failed for bundle %s", name, exc_info=True)
+                outcomes.append({"bundle_id": name, "status": "pending",
+                                 "error_code": getattr(error, "code", "delivery_interrupted"),
+                                 "failure_diagnostic": log_failure(error, "delivery.import")})
 
     referenced = exported.get("referenced_question_ids", [])
     reference_only = (bool(referenced) and not exported["import_bundles"]
