@@ -13,6 +13,7 @@ import hashlib
 import json
 import re
 import sys
+from collections import OrderedDict
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
@@ -65,7 +66,7 @@ def _read(path, kind):
 
 def _validate_route_bundle_parsed(
     route, route_raw, manifest, manifest_raw, *, root=ROOT, expected_decision_id,
-    validation_mode="history", now_utc=None
+    validation_mode="history", now_utc=None, _immutable_cache=None
 ):
     if not isinstance(expected_decision_id, str) or not _ROUTE_ID.fullmatch(expected_decision_id):
         raise RouteBundleError("independent_anchor_required")
@@ -87,16 +88,30 @@ def _validate_route_bundle_parsed(
         # Older readers can retain legacy snapshots; this new adapter must
         # never fall through the legacy validator's intentional None result.
         raise RouteBundleError("published_manifest_required")
-    try:
-        routing.validate_route_snapshot(route, root=Path(root))
-    except (ValueError, ValidationError, KeyError, TypeError, OSError) as exc:
-        raise RouteBundleError("route_invalid", type(exc).__name__) from exc
-    try:
-        mappings = question_manifest.validate_manifest_metric_contract(manifest, root=Path(root))
-    except (ValueError, ValidationError, KeyError, TypeError, OSError) as exc:
-        raise RouteBundleError("manifest_invalid", type(exc).__name__) from exc
-    if mappings is None:
-        raise RouteBundleError("published_manifest_required")
+    route_sha = hashlib.sha256(route_raw).hexdigest()
+    manifest_sha = hashlib.sha256(manifest_raw).hexdigest()
+    cache_key = (
+        (str(Path(root).resolve()), route_sha, manifest_sha, expected_decision_id)
+        if _immutable_cache is not None
+        else None
+    )
+    if cache_key is not None and cache_key in _immutable_cache:
+        _immutable_cache.move_to_end(cache_key)
+    else:
+        try:
+            routing.validate_route_snapshot(route, root=Path(root))
+        except (ValueError, ValidationError, KeyError, TypeError, OSError) as exc:
+            raise RouteBundleError("route_invalid", type(exc).__name__) from exc
+        try:
+            mappings = question_manifest.validate_manifest_metric_contract(manifest, root=Path(root))
+        except (ValueError, ValidationError, KeyError, TypeError, OSError) as exc:
+            raise RouteBundleError("manifest_invalid", type(exc).__name__) from exc
+        if mappings is None:
+            raise RouteBundleError("published_manifest_required")
+        if cache_key is not None:
+            _immutable_cache[cache_key] = True
+            while len(_immutable_cache) > 64:
+                _immutable_cache.popitem(last=False)
     if validation_mode == "execution":
         try:
             routing.validate_route_for_execution(route, root=Path(root), now_utc=now_utc,
@@ -108,8 +123,8 @@ def _validate_route_bundle_parsed(
         "validation_mode": validation_mode, "expected_decision_id": expected_decision_id,
         "decision_id": route["decision_id"], "entity_id": route["entity_id"],
         "scope": route["scope"], "segment_id": route["segment_id"],
-        "route_raw_sha256": hashlib.sha256(route_raw).hexdigest(),
-        "manifest_raw_sha256": hashlib.sha256(manifest_raw).hexdigest(),
+        "route_raw_sha256": route_sha,
+        "manifest_raw_sha256": manifest_sha,
         "module_package_id": manifest["module_package_id"],
         "module_release_id": manifest["module_release_id"], "router_version": route["router_version"],
         "method_id": manifest["method_id"], "question_count": manifest["question_count"],
@@ -156,7 +171,7 @@ def validate_route_bundle(route_path, manifest_path, *, root=ROOT, expected_deci
 
 
 def validate_route_bundle_bytes(route_raw, manifest_raw, *, root=ROOT, expected_decision_id,
-                                validation_mode="history", now_utc=None):
+                                validation_mode="history", now_utc=None, _immutable_cache=None):
     """Validate one released route/manifest pair directly from raw UTF-8 bytes."""
     if not isinstance(expected_decision_id, str) or not _ROUTE_ID.fullmatch(expected_decision_id):
         raise RouteBundleError("independent_anchor_required")
@@ -172,10 +187,12 @@ def validate_route_bundle_bytes(route_raw, manifest_raw, *, root=ROOT, expected_
         route, route_bytes, manifest, manifest_bytes,
         root=root, expected_decision_id=expected_decision_id,
         validation_mode=validation_mode, now_utc=now_utc,
+        _immutable_cache=_immutable_cache,
     )
 
 
 def _serve_ndjson(*, default_root: Path) -> int:
+    immutable_cache: OrderedDict[tuple[str, str, str, str], bool] = OrderedDict()
     for raw_line in sys.stdin.buffer:
         line = raw_line.strip()
         if not line:
@@ -207,6 +224,7 @@ def _serve_ndjson(*, default_root: Path) -> int:
                 expected_decision_id=req.get("expected_decision_id"),
                 validation_mode=req.get("validation_mode", "history"),
                 now_utc=req.get("now_utc"),
+                _immutable_cache=immutable_cache,
             )
             envelope = {"returncode": 0, "output": result}
         except RouteBundleError as exc:

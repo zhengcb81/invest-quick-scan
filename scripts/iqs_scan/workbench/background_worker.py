@@ -11,6 +11,7 @@ receipts.
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import contextlib
 import copy
 import json
@@ -1652,7 +1653,7 @@ def _select_canonical_subject_key(subjects: Any) -> str | None:
     return candidates[0][2]
 
 
-def _prepare_company(
+def _preview_company(
     preparer: Any,
     *,
     entity_id: str,
@@ -1661,7 +1662,7 @@ def _prepare_company(
     profile_id: str | None = None,
     question_ids: Sequence[str] | None = None,
     enabled_lenses: Sequence[str] | None = None,
-) -> tuple[dict[str, Any], dict[str, Any] | None]:
+) -> dict[str, Any]:
     request: dict[str, Any] = {"entity_id": entity_id, "as_of": as_of, "mode": mode}
     if isinstance(profile_id, str) and profile_id.strip():
         request["profile_id"] = profile_id.strip()
@@ -1712,16 +1713,44 @@ def _prepare_company(
             if not isinstance(preview, dict):
                 raise ValueError("prepare_preview_invalid")
 
-    if not preview.get("can_apply", preview.get("can_prepare", False)):
-        return preview, None
+    return preview
 
+
+def _apply_preview(
+    preparer: Any,
+    preview: dict[str, Any],
+) -> dict[str, Any] | None:
+    if not preview.get("can_apply", preview.get("can_prepare", False)):
+        return None
     apply_result = preparer.apply({
         "preview_id": preview["preview_id"],
         "preview_token": preview["preview_token"],
     })
     if not isinstance(apply_result, dict):
         raise ValueError("prepare_apply_invalid")
-    return preview, apply_result
+    return apply_result
+
+
+def _prepare_company(
+    preparer: Any,
+    *,
+    entity_id: str,
+    as_of: str,
+    mode: str,
+    profile_id: str | None = None,
+    question_ids: Sequence[str] | None = None,
+    enabled_lenses: Sequence[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    preview = _preview_company(
+        preparer,
+        entity_id=entity_id,
+        as_of=as_of,
+        mode=mode,
+        profile_id=profile_id,
+        question_ids=question_ids,
+        enabled_lenses=enabled_lenses,
+    )
+    return preview, _apply_preview(preparer, preview)
 
 
 def _load_validated_config(
@@ -2378,17 +2407,202 @@ def run_iqs_background_tick(
             stop_new_launches = False
             prepare_failures = 0
             max_prepare_failures = max(15, eff_max_companies * 3)
+            use_parallel_preview = eff_max_concurrent > 1 and isinstance(preparer, PrepareGateway)
+            preview_pool: concurrent.futures.ThreadPoolExecutor | None = (
+                concurrent.futures.ThreadPoolExecutor(
+                    max_workers=min(eff_max_concurrent, 6),
+                    thread_name_prefix="iqs-preview",
+                )
+                if use_parallel_preview
+                else None
+            )
+            pending_previews: dict[
+                concurrent.futures.Future[dict[str, Any]], dict[str, Any]
+            ] = {}
+
+            def _activate_preview_result(
+                plan: dict[str, Any],
+                company_started_mono: float,
+                preview: dict[str, Any],
+            ) -> None:
+                nonlocal executed_companies, stop_new_launches, stop_reason, prepare_failures
+                entity_id = plan["entity_id"]
+                bundle_ids: list[str] = []
+                try:
+                    apply_result = _apply_preview(preparer, preview)
+                    if apply_result is None:
+                        gaps_out = _safe_codes(preview.get("gaps"))
+                        err = gaps_out[0] if gaps_out else "preparation_blocked"
+                        companies_out.append(
+                            _make_receipt(
+                                plan=plan,
+                                company_started_mono=company_started_mono,
+                                bundle_ids=[],
+                                company_status="prepare_blocked",
+                                delivered_all=False,
+                                error_code=err,
+                                gaps_out=gaps_out,
+                            )
+                        )
+                        prepare_failures += 1
+                        return
+                    if apply_result.get("status") == "cached":
+                        companies_out.append(
+                            _make_receipt(
+                                plan=plan,
+                                company_started_mono=company_started_mono,
+                                bundle_ids=[],
+                                company_status="cached",
+                                delivered_all=True,
+                            )
+                        )
+                        return
+
+                    svc = _get_service()
+                    svc_config = svc.config
+                    deployment = {
+                        k: v
+                        for k, v in svc_config.items()
+                        if k not in {"execution_bundles", "import_bundles"}
+                    }
+                    registered = svc._register_prepared(apply_result, deployment)
+                    bundle_ids = list(registered.get("bundle_ids") or [])
+                    if hasattr(execution, "replace_registered_bundles"):
+                        execution.replace_registered_bundles(svc.config["execution_bundles"])
+
+                    if not bundle_ids:
+                        companies_out.append(
+                            _make_receipt(
+                                plan=plan,
+                                company_started_mono=company_started_mono,
+                                bundle_ids=[],
+                                company_status="prepare_failed",
+                                delivered_all=False,
+                                error_code="no_prepared_bundles",
+                            )
+                        )
+                        prepare_failures += 1
+                        return
+                except Exception as error:
+                    _LOGGER.debug(
+                        "Company background preparation failed for %s",
+                        entity_id,
+                        exc_info=True,
+                    )
+                    companies_out.append(
+                        _make_receipt(
+                            plan=plan,
+                            company_started_mono=company_started_mono,
+                            bundle_ids=bundle_ids,
+                            company_status="failed",
+                            delivered_all=False,
+                            error_code=_safe_error_code(error, "company_execution_failed"),
+                        )
+                    )
+                    prepare_failures += 1
+                    return
+
+                executed_companies += 1
+                slot: dict[str, Any] = {
+                    "plan": plan,
+                    "started_mono": company_started_mono,
+                    "bundle_ids": bundle_ids,
+                    "bundle_index": 0,
+                    "current_bundle_id": None,
+                    "run": None,
+                    "run_id": None,
+                    "timed_out": False,
+                    "budget_exhausted": False,
+                    "all_bundle_delivered": True,
+                    "any_failed": False,
+                    "error_code": None,
+                }
+                if _advance_slot_bundles(slot):
+                    active_slots.append(slot)
+                else:
+                    final_status = _finalize_slot(slot)
+                    if final_status == "timed_out":
+                        stop_reason = "tick_time_budget_reached"
+                        stop_new_launches = True
+                    elif final_status == "daily_budget_cap_reached":
+                        stop_reason = "daily_budget_cap_reached"
+                        stop_new_launches = True
+
+            def _drain_ready_previews(*, block_timeout: float | None = None) -> None:
+                nonlocal stop_new_launches, stop_reason, prepare_failures
+                if not pending_previews:
+                    return
+                if block_timeout is not None:
+                    done_set, _ = concurrent.futures.wait(
+                        list(pending_previews),
+                        timeout=max(0.0, block_timeout),
+                        return_when=concurrent.futures.FIRST_COMPLETED,
+                    )
+                    ready = list(done_set)
+                else:
+                    ready = [fut for fut in list(pending_previews) if fut.done()]
+                for fut in ready:
+                    meta = pending_previews.pop(fut)
+                    plan = meta["plan"]
+                    company_started_mono = meta["started_mono"]
+                    if stop_new_launches:
+                        continue
+                    if executed_companies >= eff_max_companies:
+                        stop_reason = "max_companies_reached"
+                        stop_new_launches = True
+                        continue
+                    if prepare_failures >= max_prepare_failures:
+                        stop_reason = "prepare_failures_limit_reached"
+                        stop_new_launches = True
+                        continue
+                    if _daily_budget_exhausted(_today_spend(), daily_cap_micros, min_reserve_micros):
+                        stop_reason = "daily_budget_cap_reached"
+                        stop_new_launches = True
+                        continue
+                    rem_now = eff_tick_seconds - (monotonic_fn() - started_mono)
+                    if rem_now <= 0 or rem_now < eff_min_remaining:
+                        stop_reason = "tick_time_budget_reached"
+                        stop_new_launches = True
+                        continue
+                    try:
+                        preview = fut.result()
+                    except Exception as error:
+                        _LOGGER.debug(
+                            "Company background preview failed for %s",
+                            plan["entity_id"],
+                            exc_info=True,
+                        )
+                        companies_out.append(
+                            _make_receipt(
+                                plan=plan,
+                                company_started_mono=company_started_mono,
+                                bundle_ids=[],
+                                company_status="failed",
+                                delivered_all=False,
+                                error_code=_safe_error_code(error, "company_execution_failed"),
+                            )
+                        )
+                        prepare_failures += 1
+                        continue
+                    _activate_preview_result(plan, company_started_mono, preview)
 
             def _fill_slots() -> None:
                 nonlocal executed_companies, plan_index, stop_new_launches, stop_reason, prepare_failures
+                if preview_pool is not None:
+                    _drain_ready_previews(block_timeout=None)
                 while (
                     not stop_new_launches
-                    and len(active_slots) < eff_max_concurrent
+                    and (len(active_slots) + len(pending_previews)) < eff_max_concurrent
                     and plan_index < len(eligible_plans)
                 ):
                     if executed_companies >= eff_max_companies:
                         stop_reason = "max_companies_reached"
                         stop_new_launches = True
+                        break
+                    if (
+                        preview_pool is not None
+                        and (executed_companies + len(pending_previews)) >= eff_max_companies
+                    ):
                         break
                     if prepare_failures >= max_prepare_failures:
                         stop_reason = "prepare_failures_limit_reached"
@@ -2415,10 +2629,10 @@ def run_iqs_background_tick(
                     plan_question_ids = plan["question_ids"]
                     entity_as_of = unfinished_cutoffs.get(entity_id) or cutoff_date
                     company_started_mono = monotonic_fn()
-                    bundle_ids: list[str] = []
 
-                    try:
-                        preview, apply_result = _prepare_company(
+                    if preview_pool is not None:
+                        fut = preview_pool.submit(
+                            _preview_company,
                             preparer,
                             entity_id=entity_id,
                             as_of=entity_as_of,
@@ -2427,59 +2641,22 @@ def run_iqs_background_tick(
                             question_ids=plan_question_ids,
                             enabled_lenses=plan.get("enabled_lenses"),
                         )
-                        if apply_result is None:
-                            gaps_out = _safe_codes(preview.get("gaps"))
-                            err = gaps_out[0] if gaps_out else "preparation_blocked"
-                            companies_out.append(
-                                _make_receipt(
-                                    plan=plan,
-                                    company_started_mono=company_started_mono,
-                                    bundle_ids=[],
-                                    company_status="prepare_blocked",
-                                    delivered_all=False,
-                                    error_code=err,
-                                    gaps_out=gaps_out,
-                                )
-                            )
-                            prepare_failures += 1
-                            continue
-                        if apply_result.get("status") == "cached":
-                            companies_out.append(
-                                _make_receipt(
-                                    plan=plan,
-                                    company_started_mono=company_started_mono,
-                                    bundle_ids=[],
-                                    company_status="cached",
-                                    delivered_all=True,
-                                )
-                            )
-                            continue
-
-                        svc = _get_service()
-                        svc_config = svc.config
-                        deployment = {
-                            k: v
-                            for k, v in svc_config.items()
-                            if k not in {"execution_bundles", "import_bundles"}
+                        pending_previews[fut] = {
+                            "plan": plan,
+                            "started_mono": company_started_mono,
                         }
-                        registered = svc._register_prepared(apply_result, deployment)
-                        bundle_ids = list(registered.get("bundle_ids") or [])
-                        if hasattr(execution, "replace_registered_bundles"):
-                            execution.replace_registered_bundles(svc.config["execution_bundles"])
+                        continue
 
-                        if not bundle_ids:
-                            companies_out.append(
-                                _make_receipt(
-                                    plan=plan,
-                                    company_started_mono=company_started_mono,
-                                    bundle_ids=[],
-                                    company_status="prepare_failed",
-                                    delivered_all=False,
-                                    error_code="no_prepared_bundles",
-                                )
-                            )
-                            prepare_failures += 1
-                            continue
+                    try:
+                        preview = _preview_company(
+                            preparer,
+                            entity_id=entity_id,
+                            as_of=entity_as_of,
+                            mode=plan_mode,
+                            profile_id=plan_profile_id,
+                            question_ids=plan_question_ids,
+                            enabled_lenses=plan.get("enabled_lenses"),
+                        )
                     except Exception as error:
                         _LOGGER.debug(
                             "Company background preparation failed for %s",
@@ -2490,7 +2667,7 @@ def run_iqs_background_tick(
                             _make_receipt(
                                 plan=plan,
                                 company_started_mono=company_started_mono,
-                                bundle_ids=bundle_ids,
+                                bundle_ids=[],
                                 company_status="failed",
                                 delivered_all=False,
                                 error_code=_safe_error_code(error, "company_execution_failed"),
@@ -2498,138 +2675,133 @@ def run_iqs_background_tick(
                         )
                         prepare_failures += 1
                         continue
+                    _activate_preview_result(plan, company_started_mono, preview)
 
-                    executed_companies += 1
-                    slot: dict[str, Any] = {
-                        "plan": plan,
-                        "started_mono": company_started_mono,
-                        "bundle_ids": bundle_ids,
-                        "bundle_index": 0,
-                        "current_bundle_id": None,
-                        "run": None,
-                        "run_id": None,
-                        "timed_out": False,
-                        "budget_exhausted": False,
-                        "all_bundle_delivered": True,
-                        "any_failed": False,
-                        "error_code": None,
-                    }
-                    if _advance_slot_bundles(slot):
-                        active_slots.append(slot)
-                    else:
-                        final_status = _finalize_slot(slot)
-                        if final_status == "timed_out":
-                            stop_reason = "tick_time_budget_reached"
-                            stop_new_launches = True
-                        elif final_status == "daily_budget_cap_reached":
-                            stop_reason = "daily_budget_cap_reached"
-                            stop_new_launches = True
-
-            _fill_slots()
-            while active_slots:
-                rem = eff_tick_seconds - (monotonic_fn() - started_mono)
-                if rem <= 0:
-                    for slot in active_slots:
-                        run_id = slot.get("run_id")
-                        if run_id and callable(getattr(execution, "control", None)):
-                            try:
-                                execution.control(run_id, "pause")
-                            except Exception:
-                                _LOGGER.debug(
-                                    "Pause control failed for %s during drain",
-                                    run_id,
-                                    exc_info=True,
-                                )
-                    drain_deadline = monotonic_fn() + eff_drain_grace
-                    while any(not _is_run_terminal(slot["run"]) for slot in active_slots):
-                        drain_rem = drain_deadline - monotonic_fn()
-                        if drain_rem <= 0:
-                            break
-                        sleep_fn(min(eff_poll_interval, max(0.0, drain_rem)))
+            try:
+                _fill_slots()
+                while active_slots or pending_previews:
+                    rem = eff_tick_seconds - (monotonic_fn() - started_mono)
+                    if rem <= 0:
+                        for fut in list(pending_previews):
+                            fut.cancel()
+                        pending_previews.clear()
                         for slot in active_slots:
-                            if not _is_run_terminal(slot["run"]):
-                                slot["run"] = _poll_run(
-                                    execution,
-                                    run_id=slot["run_id"],
-                                    bundle_id=slot["current_bundle_id"],
-                                    default=slot["run"],
-                                )
-                    for slot in active_slots:
-                        slot["timed_out"] = True
-                        if slot["run"].get("process_state") in {"process_exited", "observed_stopped"}:
-                            try:
-                                drained_delivery = deliver(
-                                    slot["current_bundle_id"],
-                                    execution=execution,
-                                    receiver=_receiver_factory,
-                                    workspace=config.get("workspace_root", ""),
-                                    diagnostic_root=state_root,
-                                )
-                                if str((drained_delivery or {}).get("status") or "") != "delivered":
+                            run_id = slot.get("run_id")
+                            if run_id and callable(getattr(execution, "control", None)):
+                                try:
+                                    execution.control(run_id, "pause")
+                                except Exception:
+                                    _LOGGER.debug(
+                                        "Pause control failed for %s during drain",
+                                        run_id,
+                                        exc_info=True,
+                                    )
+                        drain_deadline = monotonic_fn() + eff_drain_grace
+                        while any(not _is_run_terminal(slot["run"]) for slot in active_slots):
+                            drain_rem = drain_deadline - monotonic_fn()
+                            if drain_rem <= 0:
+                                break
+                            sleep_fn(min(eff_poll_interval, max(0.0, drain_rem)))
+                            for slot in active_slots:
+                                if not _is_run_terminal(slot["run"]):
+                                    slot["run"] = _poll_run(
+                                        execution,
+                                        run_id=slot["run_id"],
+                                        bundle_id=slot["current_bundle_id"],
+                                        default=slot["run"],
+                                    )
+                        for slot in active_slots:
+                            slot["timed_out"] = True
+                            if slot["run"].get("process_state") in {"process_exited", "observed_stopped"}:
+                                try:
+                                    drained_delivery = deliver(
+                                        slot["current_bundle_id"],
+                                        execution=execution,
+                                        receiver=_receiver_factory,
+                                        workspace=config.get("workspace_root", ""),
+                                        diagnostic_root=state_root,
+                                    )
+                                    if str((drained_delivery or {}).get("status") or "") != "delivered":
+                                        slot["all_bundle_delivered"] = False
+                                except Exception:
                                     slot["all_bundle_delivered"] = False
-                            except Exception:
+                            else:
                                 slot["all_bundle_delivered"] = False
-                        else:
-                            slot["all_bundle_delivered"] = False
-                        if slot["bundle_index"] + 1 < len(slot["bundle_ids"]):
-                            slot["all_bundle_delivered"] = False
-                        _finalize_slot(slot)
-                    active_slots.clear()
-                    stop_reason = "tick_time_budget_reached"
-                    stop_new_launches = True
-                    break
+                            if slot["bundle_index"] + 1 < len(slot["bundle_ids"]):
+                                slot["all_bundle_delivered"] = False
+                            _finalize_slot(slot)
+                        active_slots.clear()
+                        stop_reason = "tick_time_budget_reached"
+                        stop_new_launches = True
+                        break
 
-                sleep_fn(min(eff_poll_interval, max(0.0, rem)))
-                now_poll_mono = monotonic_fn()
-                if (
-                    not dry_run
-                    and now_poll_mono - last_stale_reconcile_mono
-                    >= _STALE_BUDGET_RECONCILE_INTERVAL_SECONDS
-                ):
-                    last_stale_reconcile_mono = now_poll_mono
-                    reconciled_stale_budget.extend(
-                        reconcile_stale_work_db_budget_attempts(
-                            resolved_work_db,
-                            stockqa_root=config.get("stockqa_root"),
-                            now_epoch=now_fn().timestamp(),
+                    if active_slots:
+                        sleep_fn(min(eff_poll_interval, max(0.0, rem)))
+                    elif pending_previews:
+                        _drain_ready_previews(block_timeout=min(eff_poll_interval, max(0.0, rem)))
+
+                    now_poll_mono = monotonic_fn()
+                    if (
+                        not dry_run
+                        and now_poll_mono - last_stale_reconcile_mono
+                        >= _STALE_BUDGET_RECONCILE_INTERVAL_SECONDS
+                    ):
+                        last_stale_reconcile_mono = now_poll_mono
+                        reconciled_stale_budget.extend(
+                            reconcile_stale_work_db_budget_attempts(
+                                resolved_work_db,
+                                stockqa_root=config.get("stockqa_root"),
+                                now_epoch=now_fn().timestamp(),
+                            )
                         )
-                    )
-                next_active: list[dict[str, Any]] = []
-                for slot in active_slots:
-                    slot["run"] = _poll_run(
-                        execution,
-                        run_id=slot["run_id"],
-                        bundle_id=slot["current_bundle_id"],
-                        default=slot["run"],
-                    )
-                    if not _is_run_terminal(slot["run"]):
-                        next_active.append(slot)
-                        continue
-                    try:
-                        keep_going = _handle_terminal_run(slot)
-                    except Exception as error:
-                        _LOGGER.debug(
-                            "Company background delivery failed for %s",
-                            slot["plan"]["entity_id"],
-                            exc_info=True,
+                    next_active: list[dict[str, Any]] = []
+                    for slot in active_slots:
+                        slot["run"] = _poll_run(
+                            execution,
+                            run_id=slot["run_id"],
+                            bundle_id=slot["current_bundle_id"],
+                            default=slot["run"],
                         )
-                        slot["any_failed"] = True
-                        slot["all_bundle_delivered"] = False
-                        slot["error_code"] = _safe_error_code(error, "company_execution_failed")
-                        keep_going = False
-                    if keep_going and _advance_slot_bundles(slot):
-                        next_active.append(slot)
-                    else:
-                        final_status = _finalize_slot(slot)
-                        if final_status == "timed_out":
-                            stop_reason = "tick_time_budget_reached"
-                            stop_new_launches = True
-                        elif final_status == "daily_budget_cap_reached":
-                            stop_reason = "daily_budget_cap_reached"
-                            stop_new_launches = True
-                active_slots = next_active
-                if not stop_new_launches:
-                    _fill_slots()
+                        if not _is_run_terminal(slot["run"]):
+                            next_active.append(slot)
+                            continue
+                        try:
+                            keep_going = _handle_terminal_run(slot)
+                        except Exception as error:
+                            _LOGGER.debug(
+                                "Company background delivery failed for %s",
+                                slot["plan"]["entity_id"],
+                                exc_info=True,
+                            )
+                            slot["any_failed"] = True
+                            slot["all_bundle_delivered"] = False
+                            slot["error_code"] = _safe_error_code(error, "company_execution_failed")
+                            keep_going = False
+                        if keep_going and _advance_slot_bundles(slot):
+                            next_active.append(slot)
+                        else:
+                            final_status = _finalize_slot(slot)
+                            if final_status == "timed_out":
+                                stop_reason = "tick_time_budget_reached"
+                                stop_new_launches = True
+                            elif final_status == "daily_budget_cap_reached":
+                                stop_reason = "daily_budget_cap_reached"
+                                stop_new_launches = True
+                    active_slots = next_active
+                    if preview_pool is not None:
+                        _drain_ready_previews(block_timeout=None)
+                        if stop_new_launches:
+                            for fut in list(pending_previews):
+                                fut.cancel()
+                            pending_previews.clear()
+                    if not stop_new_launches:
+                        _fill_slots()
+            finally:
+                for fut in list(pending_previews):
+                    fut.cancel()
+                pending_previews.clear()
+                if preview_pool is not None:
+                    preview_pool.shutdown(wait=False, cancel_futures=True)
 
             if not stop_new_launches and executed_companies < eff_max_companies and plan_index >= len(eligible_plans):
                 stop_reason = "queue_empty"
