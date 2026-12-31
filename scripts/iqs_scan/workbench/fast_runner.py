@@ -1551,7 +1551,7 @@ def run_iqs_fast_tick(
             if rid:
                 resp_id = rid
             if http_status == 429 and provider_name == "glm":
-                cooldown = float(retry_after or 60)
+                cooldown = float(retry_after or 15)
                 with state_lock:
                     glm_cooldown_until[0] = max(glm_cooldown_until[0], monotonic_fn() + cooldown)
         finally:
@@ -1613,17 +1613,22 @@ def run_iqs_fast_tick(
             used_resp_id = ""
             last_err = "llm_call_failed"
 
-            # Route selection: GLM-5.4 primary (4 slots); MiniMax-M4 only on GLM cooldown/failure or explicit overflow.
-            use_minimax_first = False
-            with state_lock:
-                glm_cooling = monotonic_fn() < glm_cooldown_until[0]
-            if glm_cooling and (mm_key or llm_fn is not None):
-                use_minimax_first = True
+            def _maybe_flush_status() -> None:
+                with state_lock:
+                    now_m = monotonic_fn()
+                    should_flush = now_m - last_status_flush[0] >= 15.0
+                    if should_flush:
+                        last_status_flush[0] = now_m
+                if should_flush:
+                    with contextlib.suppress(OSError, sqlite3.Error):
+                        _write_status_snapshot(final=False, stop_reason=None)
 
             for attempt_idx in range(2):
                 if budget_stop.is_set() or monotonic_fn() >= deadline_mono:
                     break
-                pick_minimax = use_minimax_first or (
+                with state_lock:
+                    glm_cooling = monotonic_fn() < glm_cooldown_until[0]
+                pick_minimax = (glm_cooling and (mm_key or llm_fn is not None)) or (
                     attempt_idx == 1 and (mm_key or llm_fn is not None) and last_err in {"http_429", "http_5xx", "transport_error"}
                 )
                 if not pick_minimax and overflow_minimax and (mm_key or llm_fn is not None):
@@ -1711,6 +1716,7 @@ def run_iqs_fast_tick(
                     )
                     rec["failed"] += 1
                     rec["last_error"] = last_err
+                _maybe_flush_status()
                 return
 
             answered_iso = _iso_utc(now_fn())
@@ -1769,6 +1775,26 @@ def run_iqs_fast_tick(
                     eid, {"stage": task["stage"], "succeeded": 0, "failed": 0, "last_error": None}
                 )
                 rec["succeeded"] += 1
+            _maybe_flush_status()
+        except DailyBudgetCapError:
+            budget_stop.set()
+            stop_event.set()
+        except Exception as exc:
+            err_msg = str(exc).strip()
+            safe_err = (
+                err_msg[:80]
+                if err_msg.startswith(("stockwiki_ingest_rejected:", "fast_ingest_", "api_key_missing:"))
+                else type(exc).__name__
+            )
+            _LOGGER.warning("Fast runner question failed (%s/%s): %s", eid, qid, safe_err)
+            with state_lock:
+                stats["failed"] += 1
+                rec = per_company.setdefault(
+                    eid, {"stage": task["stage"], "succeeded": 0, "failed": 0, "last_error": None}
+                )
+                rec["failed"] += 1
+                rec["last_error"] = safe_err
+            with state_lock:
                 now_m = monotonic_fn()
                 should_flush = now_m - last_status_flush[0] >= 15.0
                 if should_flush:
@@ -1776,18 +1802,6 @@ def run_iqs_fast_tick(
             if should_flush:
                 with contextlib.suppress(OSError, sqlite3.Error):
                     _write_status_snapshot(final=False, stop_reason=None)
-        except DailyBudgetCapError:
-            budget_stop.set()
-            stop_event.set()
-        except Exception as exc:
-            _LOGGER.warning("Fast runner question failed (%s/%s): %s", eid, qid, type(exc).__name__)
-            with state_lock:
-                stats["failed"] += 1
-                rec = per_company.setdefault(
-                    eid, {"stage": task["stage"], "succeeded": 0, "failed": 0, "last_error": None}
-                )
-                rec["failed"] += 1
-                rec["last_error"] = type(exc).__name__
 
     stop_reason = "queue_empty"
     try:
