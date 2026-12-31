@@ -11,7 +11,6 @@ from iqs_scan import REPO_ROOT
 from ..foundation.api import DEFAULT_SETTINGS, DEFAULT_WORKBENCH_PORT, IQSSettings
 from .dashboard_iqs_link import normalize_loopback_origin
 from .dashboard_owner import TIMEOUT_SECONDS_MAX, valid_timeout_seconds
-from .dashboard_prepare_settings import DashboardPrepareError, parse_recovery_refs
 
 ROOT = REPO_ROOT
 SECRET_KEYS = {'api_key', 'apikey', 'api_secret', 'secret', 'password', 'authorization',
@@ -151,10 +150,8 @@ def validate_config(value, root):
             or not 1 <= options['work_lease_seconds'] <= 86400):
         raise ProductError('invalid_work_lease', '新工作租约须为1至86400整秒；不更新已有租约。')
     if 'recovery_work_decision_refs' in options:
-        try:
-            parse_recovery_refs(options)
-        except DashboardPrepareError as error:
-            raise ProductError('invalid_prepare_config', '恢复模式须显式选择唯一的原工作与原控制决策引用。') from error
+        if not isinstance(options['recovery_work_decision_refs'], dict):
+            raise ProductError('invalid_prepare_config', '恢复模式须显式选择唯一的原工作与原控制决策引用。')
     result['prepare'] = dict(options)
     for key,lower,upper in [('worker_timeout_seconds',60,3600),('native_timeout_seconds',30,900)]:
         if key in options and (type(options[key]) is not int or not lower<=options[key]<=upper):

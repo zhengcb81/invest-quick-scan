@@ -70,7 +70,7 @@ def test_rollover_durability_r01_through_r05(tmp_path):
         sys.executable,
         "-X",
         "utf8",
-        str(ROOT / "scripts" / "query_contract_cli.py"),
+        str(ROOT / "scripts" / "open_dashboard.py"),
         "--unknown-rollover-probe",
     ]
 

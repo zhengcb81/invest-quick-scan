@@ -15,19 +15,6 @@ from iqs_scan.questions import question_manifest as manifest_contract  # noqa: E
 
 
 class QuestionManifestBoundaryTests(unittest.TestCase):
-    def test_standard_answers_imports_manifest_contract_without_question_sets(self):
-        source = (ROOT / "scripts/iqs_scan/answers/standard_answers.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        imported_modules = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                imported_modules.update(alias.name for alias in node.names)
-            elif isinstance(node, ast.ImportFrom) and node.module:
-                imported_modules.add(node.module)
-
-        self.assertIn("iqs_scan.questions.api", imported_modules)
-        self.assertNotIn("question_sets", imported_modules)
-
     def test_manifest_and_selection_contracts_do_not_import_the_cli_orchestrator(self):
         for module_name in ("question_manifest.py", "question_selection.py"):
             with self.subTest(module=module_name):

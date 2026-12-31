@@ -71,7 +71,7 @@ def test_owner_job_cli_logs_runtime_errors_and_never_prints_raw_secret_to_stdout
     # Inject a ValueError containing an Authorization secret through the active owner_job_cli.
     code = (
         "import sys; sys.path.insert(0, 'scripts'); "
-        "from iqs_scan.execution import owner_job_cli; "
+        "import owner_job_cli; "
         f"owner_job_cli._request = lambda *_a, **_k: (_ for _ in ()).throw("
         f"ValueError('Authorization: Bearer {secret}')); "
         "raise SystemExit(owner_job_cli.main("

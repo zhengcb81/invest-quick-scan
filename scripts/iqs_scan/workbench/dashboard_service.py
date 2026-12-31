@@ -1,19 +1,34 @@
-"""Configuration and native owner lifecycle for the local workbench."""
+"""Slim, direct local HTTP product service for InvestQuickScan.
 
+Replaces the 15-file prepare/execution/delivery/batch/workbench_store ceremony
+with one clean dispatcher serving every ``/api/product/*`` endpoint required by
+``investment-dashboard``:
+  * Read-only StockWiki identity/universe/history/assessment views
+  * Direct SQLite IQS insights (leaderboard, background monitor, company answers)
+  * Strategy reports (list, detail, HTML)
+  * Direct ``fast_runner`` job submission & status (``/api/product/jobs/*``)
+"""
 from __future__ import annotations
 
+import hashlib
 import json
-import logging
 import os
+import re
 import secrets
-import sqlite3
 import threading
 import time
 from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlsplit
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
-from ..foundation.api import operation_state_root, record_operation_failure
+from ..foundation.api import (
+    operation_state_root,
+    record_operation_failure,
+    redact_diagnostic_text,
+)
+from .dashboard_assessment_views import AssessmentViews, pin_company_result_route
 from .dashboard_configuration import (
     ROOT,
     ProductError,
@@ -21,437 +36,599 @@ from .dashboard_configuration import (
     redact,
     validate_config,
 )
-from .dashboard_configuration_file import (
-    ConfigurationRevision,
-    DashboardConfigurationFile,
+from .dashboard_configuration_file import DashboardConfigurationFile
+from .dashboard_iqs_insights import (
+    read_background_monitor,
+    read_company_answers,
+    read_leaderboard,
 )
-from .dashboard_deployment import DashboardDeployment
 from .dashboard_iqs_link import normalize_loopback_origin
-from .dashboard_request_context import ObservedResponse, RequestContext
-from .dashboard_requests import (
-    DashboardRequest,
-    EntityReadCache,
-    ResultSnapshots,
-    setup_view,
+from .dashboard_membership_request import (
+    apply_keyed_membership,
+    preview_keyed_membership,
 )
-from .dashboard_strategy_reports import read_strategy_report_html, resolve_reports_root
-from .workbench_store import WorkbenchStore
+from .dashboard_membership_request import (
+    membership_history as read_membership_history,
+)
+from .dashboard_membership_request import (
+    membership_request_read as read_membership_request,
+)
+from .dashboard_owner import OwnerGateway
+from .dashboard_return_bridge import ReturnBridge
+from .dashboard_strategy_reports import (
+    get_strategy_report,
+    list_strategy_reports,
+    read_strategy_report_html,
+    resolve_reports_root,
+)
+from .fast_jobs import (
+    MAPPING_VERSION,
+    OWNER_JOB_ID_PATTERN,
+    WIRE_PROTOCOL,
+    FastJobManager,
+)
 
-__all__ = ["DashboardService", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
+__all__ = ["DashboardService", "ObservedResponse", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
 
-_LOGGER = logging.getLogger(__name__)
-_UNSET_STAT = object()
+
+@dataclass(frozen=True)
+class ObservedResponse:
+    status: int
+    payload: dict[str, Any]
+    diagnostic_root: Path | None = None
+
+
+class _ResultSnapshots:
+    def __init__(self, max_entries: int = 32) -> None:
+        self._max = max_entries
+        self._lock = threading.Lock()
+        self._store: dict[str, tuple[str, str, dict[str, Any]]] = {}
+
+    def read(self, token: str | None, fingerprint: str, revision: str) -> dict[str, Any] | None:
+        if not token:
+            return None
+        with self._lock:
+            entry = self._store.get(token)
+            if entry is None or entry[0] != fingerprint or entry[1] != revision:
+                return None
+            return deepcopy(entry[2])
+
+    def retain(self, token: str | None, snapshot: dict[str, Any], fingerprint: str, revision: str) -> str:
+        tok = token or f"snap_{secrets.token_hex(12)}"
+        with self._lock:
+            if len(self._store) >= self._max and tok not in self._store:
+                self._store.pop(next(iter(self._store)), None)
+            self._store[tok] = (fingerprint, revision, deepcopy(snapshot))
+        return tok
+
+
+class _EntityCache:
+    def __init__(self, ttl_seconds: float = 15.0) -> None:
+        self._ttl = ttl_seconds
+        self._lock = threading.Lock()
+        self._items: dict[tuple[str, str, str, object], tuple[float, dict[str, Any]]] = {}
+
+    @staticmethod
+    def _db_stamp(workspace_root: str) -> object:
+        try:
+            st = os.stat(Path(workspace_root) / "data" / "quick_scan" / "scan.sqlite")
+            return (st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
+
+    def get_or_load(self, workspace_root: str, revision: str, entity_id: str, loader: Any) -> dict[str, Any]:
+        key = (workspace_root, revision, entity_id, self._db_stamp(workspace_root))
+        now = time.monotonic()
+        with self._lock:
+            hit = self._items.get(key)
+            if hit is not None and now - hit[0] < self._ttl:
+                return deepcopy(hit[1])
+        val = loader()
+        with self._lock:
+            if len(self._items) >= 256:
+                self._items.clear()
+            self._items[key] = (time.monotonic(), deepcopy(val))
+        return val
+
+    def clear(self) -> None:
+        with self._lock:
+            self._items.clear()
 
 
 class DashboardService:
-    def __init__(self, root=ROOT, config_path=None, owner_factory=None, execution_factory=None, prepare_factory=None,
-                 return_bridge_factory=None, *, ui_served=True):
-        self.root = Path(root).resolve()
-        self.config_path = Path(config_path or self.root/'config/dashboard.local.json').resolve()
-        self.csrf_token = secrets.token_urlsafe(32)
-        self._lock = threading.RLock()
-        self._commands_in_flight = 0
-        self._owner_factory, self._execution_factory = owner_factory, execution_factory
-        self._prepare_factory = prepare_factory
-        self._return_bridge_factory = return_bridge_factory
-        self._ui_served = bool(ui_served)
-        self.__config = None
-        self._config_json = None
-        self._config_revision = None
-        self._config_stat_key = _UNSET_STAT
-        self._workbench_fingerprint = _UNSET_STAT
-        self.__config_persisted = False
-        self._deployment = None
-        self._runtime_origin = None
-        self._entity_cache = EntityReadCache(ttl_seconds=15.0)
-        self._status_cache_lock = threading.Lock()
-        self._status_cache = None
-        self._status_cache_ttl_seconds = 5.0
-        try:
-            self.__settings_file = DashboardConfigurationFile(self.config_path)
-            self._load()
-        except (ProductError, OSError) as error:
-            code = error.code if isinstance(error, ProductError) else "dashboard_config_unreadable"
-            record_operation_failure(error, "dashboard.config", code=code,
-                                     refusal=isinstance(error, ProductError) and error.status < 500,
-                                     directory=operation_state_root(self.root / "runs"))
-            raise
+    """Slim product API service over StockWiki, direct SQLite insights, and fast_runner."""
 
-    def _stat_config_file(self):
-        """Return an O(1) file-identity tuple for `self.config_path` + `workbench.sqlite`."""
+    def __init__(
+        self,
+        root: Path | str = ROOT,
+        config_path: Path | str | None = None,
+        owner_factory: Any = None,
+        execution_factory: Any = None,
+        prepare_factory: Any = None,
+        return_bridge_factory: Any = None,
+        job_manager: FastJobManager | None = None,
+        *,
+        ui_served: bool = False,
+    ) -> None:
+        del prepare_factory
+        self.root = Path(root).resolve()
+        self.config_path = Path(config_path or self.root / "config" / "dashboard.local.json").resolve()
+        self.csrf_token = secrets.token_urlsafe(32)
+        self._ui_served = bool(ui_served)
+        self._runtime_origin: str | None = None
+        self._owner_factory = owner_factory
+        self._execution_factory = execution_factory
+        self._return_bridge_factory = return_bridge_factory
+        self._custom_job_manager = job_manager
+        self._lock = threading.RLock()
+        self._snapshots = _ResultSnapshots()
+        self._entity_cache = _EntityCache()
+        self._settings_file = DashboardConfigurationFile(self.config_path)
+        self.__config: dict[str, Any] = {}
+        self._config_revision = ""
+        self._config_stat: object = None
+        self._status_cache: tuple[float, dict[str, Any], dict[str, Any]] | None = None
+        self._load()
+
+    def _stat_key(self) -> object:
         try:
             st = os.stat(self.config_path)
-            cfg_tok = (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
+            return (st.st_ino, st.st_mtime_ns, st.st_ctime_ns, st.st_size)
         except OSError:
-            cfg_tok = None
-        wb_tok = None
-        if isinstance(self.__config, dict) and self.__config.get("state_root"):
-            wb_tok = WorkbenchStore(self.__config["state_root"]).file_fingerprint()
-        return (cfg_tok, wb_tok)
+            return None
 
-    def _merge_workbench_bundles(self, config: dict, *, config_sha256: str) -> tuple[dict, object]:
-        state_root = Path(config["state_root"])
-        store = WorkbenchStore(state_root)
-        json_bundles = config.get("execution_bundles") or {}
+    def _load(self) -> None:
+        st_key = self._stat_key()
+        if self.__config and st_key == self._config_stat:
+            return
+        snap = self._settings_file.read()
+        self._config_stat = self._stat_key()
+        if snap.sha256 == self._config_revision and self.__config:
+            return
         try:
-            if store.exists():
-                if json_bundles:
-                    store.import_bundles_if_needed(json_bundles, config_sha256=config_sha256)
-                db_bundles = store.list_bundles()
-                if db_bundles:
-                    merged = {**json_bundles, **db_bundles}
-                    if merged != json_bundles:
-                        config = {**config, "execution_bundles": merged}
-            elif json_bundles and state_root.is_dir():
-                store.import_bundles_if_needed(json_bundles, config_sha256=config_sha256)
-        except (OSError, sqlite3.Error) as error:
-            _LOGGER.debug("WorkbenchStore sync unavailable for %s: %s", state_root, error)
-        return config, store.file_fingerprint()
+            raw = snap.document()
+        except (ValueError, UnicodeError) as exc:
+            raise ProductError("config_invalid_json", "连接配置不是有效UTF-8 JSON。") from exc
+        self.__config = validate_config(raw, self.root)
+        self._config_revision = snap.sha256
+        self._entity_cache.clear()
+        self._status_cache = None
+        self._owner_instance: Any = None
+        self._assessment_reader: Any = None
+        self._return_bridge: Any = None
+        self._jobs_instance: FastJobManager | None = self._custom_job_manager
 
     @property
     def ui_served(self) -> bool:
         return self._ui_served
 
     @property
-    def config(self):
-        """A detached view for callers composing a new configuration."""
+    def setup_file_byte_budget(self) -> int:
+        return 4 * 1024 * 1024
+
+    @property
+    def config(self) -> dict[str, Any]:
         with self._lock:
             return deepcopy(self.__config)
 
-    def _load(self, *, inactive_checked_config=None, keep_active_revision=False,
-              snapshot: ConfigurationRevision | None = None):
-        snapshot_supplied = snapshot is not None
-        if not snapshot_supplied and keep_active_revision and self._config_stat_key is not _UNSET_STAT:
-            stat_key = self._stat_config_file()
-            if stat_key == self._config_stat_key:
-                return
-        stat_before = None if snapshot_supplied else self._stat_config_file()
-        active_snapshot: ConfigurationRevision = (
-            self.__settings_file.read() if snapshot is None else snapshot
-        )
-        revision = active_snapshot.sha256
-        current_wb_fp = (
-            WorkbenchStore(self.__config["state_root"]).file_fingerprint()
-            if isinstance(self.__config, dict) and self.__config.get("state_root")
-            else None
-        )
-        if (
-            revision == self._config_revision
-            and active_snapshot.exists == self.__config_persisted
-            and current_wb_fp == self._workbench_fingerprint
-        ):
-            stat_after = None if snapshot_supplied else self._stat_config_file()
-            if not snapshot_supplied and stat_before == stat_after:
-                self._config_stat_key = stat_after
-            elif snapshot_supplied:
-                self._config_stat_key = _UNSET_STAT
-            return
-        try:
-            supplied = active_snapshot.document()
-        except (ValueError, UnicodeError) as exc:
-            raise ProductError('config_invalid_json', '连接配置不是有效UTF-8 JSON。') from exc
-        config = validate_config(supplied, self.root)
-        config, wb_fp = self._merge_workbench_bundles(config, config_sha256=revision)
-        registry_extension = self._deployment.with_added_bundles(config) if self._deployment is not None else None
-        if self._deployment is not None and registry_extension is None:
-            if keep_active_revision and self._commands_in_flight:
-                return
-            if config != inactive_checked_config:
-                self._assert_inactive(next_config=config)
-            self._deployment.close_batch()
-        self._deployment = registry_extension or DashboardDeployment.create(
-            self.root, config, owner_factory=self._owner_factory,
-            execution_factory=self._execution_factory, prepare_factory=self._prepare_factory,
-            return_bridge_factory=self._return_bridge_factory, on_prepared=self._register_prepared,
-        )
-        self.__config = config
-        self._config_json = json.dumps(config, ensure_ascii=False)
-        self._config_revision = revision
-        self._workbench_fingerprint = wb_fp
-        self.__config_persisted = active_snapshot.exists
-        stat_after = None if snapshot_supplied else self._stat_config_file()
-        self._config_stat_key = (
-            stat_after if (not snapshot_supplied and stat_before == stat_after) else _UNSET_STAT
-        )
-        self._snapshots = ResultSnapshots()
-        self._entity_cache.clear()
-        with self._status_cache_lock:
-            self._status_cache = None
-
-    def _assert_inactive(self, *, next_config=None):
-        if self._commands_in_flight:
-            raise ProductError('execution_active', '原操作正在处理，请等当前操作结束再切换工作区。', 409)
-        self._deployment.assert_inactive(next_config)
-
-    def _gateway(self, kind):
-        return self._deployment.gateway(kind)
-
-    def _preparer(self):
-        return self._deployment.preparer()
-
-    def _preparation_jobs(self):
-        return self._deployment.preparation_jobs()
-
-    def _delivery_jobs(self):
-        return self._deployment.delivery_jobs()
-
-    def _register_prepared(self, result, deployment):
-        with self._lock:
-            self._load()
-            if deployment != {k:v for k,v in self.__config.items() if k not in {'execution_bundles','import_bundles'}}:
-                raise ProductError('preparation_target_changed', '原准备已保留，但工作区或策略已变化，不能登记到新目标。', 409)
-            rows = result.get('execution_bundles')
-            cached=result.get('cached_scopes',[])
-            count=result.get('cached_question_count',0)
-            if result.get('status')=='cached':
-                valid_scopes=(isinstance(cached,list) and bool(cached) and all(isinstance(scope,dict)
-                    and isinstance(scope.get('items'),list) and isinstance(scope.get('subject_ref'),dict)
-                    and type(scope.get('question_count')) is int and scope['question_count']==len(scope['items']) for scope in cached))
-                items=[item for scope in cached for item in scope['items']] if valid_scopes else []
-                ids=[item.get('question_id') for item in items if isinstance(item,dict)]
-                if (rows!=[] or not cached or type(count) is not int or count<=0 or len(items)!=count
-                    or type(result.get('question_count_total')) is not int or result['question_count_total']!=count or len(ids)!=count
-                    or any(not isinstance(q,str) or not q for q in ids)
-                    or len(set(ids))!=count
-                    or any(not isinstance(item.get('observation_id'),str) or not item['observation_id'] for item in items)):
-                    raise ProductError('preparation_result_invalid','缓存完成需要逐题原观察引用，空范围不能算成功。',409)
-                return {'bundle_ids':[],'question_count_total':count,'cached_question_count':count,'API_requests':0}
-            if result.get('status') != 'prepared' or not isinstance(rows, list) or not rows:
-                raise ProductError('preparation_result_invalid', '原准备没有完整的执行范围集合。', 409)
-            existing_bundles = dict(self.__config['execution_bundles'])
-            new_bundles = {}
-            ids = []
-            for row in rows:
-                name, bundle = row['bundle_id'], row['execution_bundle']
-                if name in ids or name in existing_bundles and existing_bundles[name] != bundle:
-                    raise ProductError('prepared_bundle_conflict', '同ID原执行包已存在且内容不同。', 409)
-                ids.append(name)
-                new_bundles[name] = bundle
-            # Validate only the new bundles in O(1) without rewriting dashboard.local.json.
-            validated_probe = validate_config(
-                {**{k: v for k, v in self.__config.items() if k != 'execution_bundles'},
-                 'execution_bundles': new_bundles},
-                self.root,
-            )
-            validated_new = validated_probe['execution_bundles']
-            if len(existing_bundles) + len(set(validated_new) - set(existing_bundles)) > 5000:
-                raise ProductError('invalid_bundles', 'execution_bundles最多可登记5000个输入包。')
-            store = WorkbenchStore(Path(self.__config['state_root']))
-            try:
-                store.put_bundles(validated_new, source='prepare', seed_existing=existing_bundles)
-            except ValueError as error:
-                if str(error) == 'prepared_bundle_conflict':
-                    raise ProductError('prepared_bundle_conflict', '同ID原执行包已存在且内容不同。', 409) from error
-                raise ProductError('invalid_bundle', '输入包注册失败。', 400) from error
-            merged_bundles = {**existing_bundles, **validated_new}
-            config = {**self.__config, 'execution_bundles': merged_bundles}
-            registry_extension = self._deployment.with_added_bundles(config) if self._deployment is not None else None
-            if registry_extension is not None:
-                self._deployment = registry_extension
-            self.__config = config
-            self._config_json = json.dumps(config, ensure_ascii=False)
-            self._workbench_fingerprint = store.file_fingerprint()
-            self._config_stat_key = self._stat_config_file()
-            with self._status_cache_lock:
-                self._status_cache = None
-            return {'bundle_ids':ids, 'question_count_total':result.get('question_count_total'),
-                **({'cached_question_count':count} if count else {}),'API_requests':0}
-
-    def _save_config(self, config, *, inactive_checked=False):
-        written = self.__settings_file.commit(config, expected_sha256=self._config_revision)
-        try:
-            store = WorkbenchStore(Path(config["state_root"]))
-            if store.exists():
-                store.replace_bundles(config.get("execution_bundles") or {}, source="setup")
-        except (OSError, sqlite3.Error) as error:
-            _LOGGER.debug("Optional workbench.sqlite setup sync skipped: %s", error)
-        self._load(snapshot=written, inactive_checked_config=config if inactive_checked else None)
-
-    def bind_runtime_origin(self, origin):
-        """G-IQS-01: record the address this process actually bound.
-
-        The launcher only knows the port after `find_free_port`, so the origin
-        cannot come from configuration alone. An explicit `dashboard_origin`
-        still wins: a deliberately fixed deployment address must never be
-        replaced by discovery. An unusable value is ignored rather than stored.
-        When running with `ui_served=False` (`--api-only`), no UI origin is bound.
-        """
+    def bind_runtime_origin(self, origin: str | None) -> str | None:
         if not self._ui_served:
             self._runtime_origin = None
             return None
-        value = normalize_loopback_origin(origin)
-        self._runtime_origin = value
-        return value
+        self._runtime_origin = normalize_loopback_origin(origin) if origin else None
+        return self._runtime_origin
 
-    def _setup(self, body=None):
-        if body is None:
-            return setup_view(self.__config, self._config_revision, self.config_path)
-        if set(body) != {'config', 'revision_sha256'}:
-            raise ProductError('invalid_setup_request', '提交config与revision_sha256。')
-        if body['revision_sha256'] != self._config_revision:
-            raise ProductError('stale_setup', '连接配置已变化，请刷新后再保存。', 409)
-        config = validate_config(body['config'], self.root)
-        if self.__config_persisted and config == self.__config:
-            if self.__settings_file.read().sha256 != self._config_revision:
-                raise ProductError('stale_setup', '连接配置已变化，请刷新后再保存。', 409)
-            return self._setup()  # The existing deployment is still current.
-        self._gateway('execution')  # Include persisted references on first access.
-        self._assert_inactive(next_config=config)
-        self._save_config(config, inactive_checked=True)
-        return self._setup()
+    def transport_diagnostic_root(self) -> Path:
+        sr = self.__config.get("state_root")
+        return operation_state_root(Path(sr) if sr else (self.root / "runs"))
 
-    @property
-    def setup_file_byte_budget(self):
-        """Optional local byte budget for the complete settings document."""
-        return self.__settings_file.max_bytes
+    def record_transport_refusal(self, code: str, *, error: Any = None, diagnostic_root: Path | None = None) -> None:
+        record_operation_failure(error, "dashboard.http", code=code, refusal=True, directory=diagnostic_root)
 
-    def transport_diagnostic_root(self):
-        """Capture early transport ownership without loading a new deployment."""
-        with self._lock:
-            return self.__config["state_root"]
+    def record_transport_delivery_failure(self, status: int, *, error: Any = None, diagnostic_root: Path | None = None) -> None:
+        record_operation_failure(error, f"dashboard.http.delivery.{status}", code="delivery_failed", directory=diagnostic_root)
 
-    def record_transport_refusal(self, code, *, error=None, diagnostic_root):
-        return record_operation_failure(error, "http.transport", code=code, refusal=True,
-                                        directory=diagnostic_root)
+    def _owner(self) -> Any:
+        if self._owner_instance is None:
+            cfg = self.__config
+            if self._owner_factory is not None:
+                self._owner_instance = self._owner_factory(cfg)
+            else:
+                self._owner_instance = OwnerGateway(cfg)
+        return self._owner_instance
 
-    def record_transport_delivery_failure(self, status, *, error, diagnostic_root):
-        return record_operation_failure(error, "http.response", code="response_delivery_failed",
-                                        directory=diagnostic_root, substep=f"status-{status}")
+    def _company_results(self) -> Any:
+        return self._owner()
 
+    def _bridge(self) -> Any:
+        if self._return_bridge is None:
+            cfg = self.__config
+            if self._return_bridge_factory is not None:
+                self._return_bridge = self._return_bridge_factory(cfg)
+            else:
+                self._return_bridge = ReturnBridge(cfg)
+        return self._return_bridge
+
+    def _jobs(self) -> FastJobManager:
+        if self._jobs_instance is None:
+            self._jobs_instance = FastJobManager(
+                self.__config["state_root"],
+                config_path=self.config_path,
+                iqs_root=self.root,
+            )
+        return self._jobs_instance
+
+    def _assessments(self) -> AssessmentViews:
+        origin = self.__config.get("dashboard_origin") or self._runtime_origin
+        return AssessmentViews(
+            owner=self._owner,
+            company_results=self._company_results,
+            return_bridge=self._bridge,
+            origin=origin,
+            record_failure=lambda err, stage: record_operation_failure(
+                err, stage, directory=self.transport_diagnostic_root()
+            ),
+            ui_served=self._ui_served,
+        )
 
     def read_strategy_report_html(self, report_id: str) -> tuple[bytes, str, str, Path]:
-        """Read one indexed strategy report HTML document without JSON-wrapping it."""
         with self._lock:
-            ro_config = dict(self.__config)
-            diagnostic_root = self.__config["state_root"]
-        reports_root = resolve_reports_root(ro_config, fallback_iqs_root=self.root)
-        raw, sha256, filename = read_strategy_report_html(reports_root, report_id)
-        return raw, sha256, filename, diagnostic_root
+            self._load()
+            diag = self.transport_diagnostic_root()
+            reports_root = resolve_reports_root(self.__config, fallback_iqs_root=self.root)
+            raw, sha, fname = read_strategy_report_html(reports_root, report_id)
+            return raw, sha, fname, diag
 
-    def dispatch(self, method, target, body=None):
-        """Return the established status/envelope pair for non-HTTP callers."""
-        response = self.respond(method, target, body)
-        return response.status, response.payload
-
-    def _setup_port(self):
-        """The service-owned reconfiguration entry exposed as a typed port."""
-        return _ServiceSetupPort(self)
-
-    def respond(self, method, target, body=None) -> ObservedResponse:
-        """Capture the response owner together with the public status and body."""
-        started = time.monotonic()
-        registered = False
-        body = {} if body is None else body
-        path = urlsplit(target).path.rstrip('/')
-        # The setup PUT re-loads the active configuration under the service
-        # lock, so it must not count itself as an in-flight business command.
-        setup_write = method == 'PUT' and path == '/api/product/setup'
-        diagnostic_root = self.__config["state_root"]
+    def _safe_status_pair(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        now = time.monotonic()
+        if self._status_cache is not None and now - self._status_cache[0] < 5.0:
+            return deepcopy(self._status_cache[1]), deepcopy(self._status_cache[2])
         try:
-            if method == 'GET' and path == '/api/product/health':
-                if not isinstance(body, dict):
-                    raise ProductError('invalid_body', '请求内容必须是JSON对象。')
-                payload = {
-                    "ok": True,
-                    "data": {
-                        "status": "ok",
-                        "api_only": not self._ui_served,
-                        "ui_served": self._ui_served,
-                    },
-                    "elapsed_ms": round((time.monotonic() - started) * 1000),
-                }
-                return ObservedResponse(200, payload, diagnostic_root)
-            with self._lock:
-                diagnostic_root = self.__config["state_root"]
-                self._load(keep_active_revision=method == 'GET')
-                diagnostic_root = self.__config["state_root"]
-                status_cache_key = (self._config_revision, self._config_stat_key, self._ui_served)
-                context = RequestContext.capture(
-                    self.__config, self._config_revision, self.config_path,
-                    self.csrf_token, self._runtime_origin,
-                    serialized_config=self._config_json,
-                    ui_served=self._ui_served,
-                )
-                ports = self._deployment.request_ports(self._setup_port)
-                snapshots = self._snapshots
-                entity_cache = self._entity_cache
-                read_only_post = method == 'POST' and path.removeprefix('/api/product/') in {
-                    'prepare/preview', 'tasks/preview', 'batches/preview', 'universe/preview',
-                    'import/preview'}
-                if method != 'GET' and not read_only_post and not setup_write:
-                    self._commands_in_flight += 1
-                    registered = True
-            is_status_get = method == 'GET' and path == '/api/product/status' and isinstance(body, dict)
-            if is_status_get:
-                with self._status_cache_lock:
-                    cached_status = self._status_cache
-                    if (
-                        cached_status is not None
-                        and cached_status["key"] == status_cache_key
-                        and (time.monotonic() - cached_status["time"]) < self._status_cache_ttl_seconds
-                    ):
-                        payload = {
-                            "ok": True,
-                            "data": deepcopy(cached_status["data"]),
-                            "elapsed_ms": round((time.monotonic() - started) * 1000),
-                        }
-                        return ObservedResponse(200, payload, diagnostic_root)
-            request = DashboardRequest(context, ports, snapshots, entity_cache=entity_cache)
-            result = request.dispatch(method, target, body)
-            if setup_write:
-                # A successful setup may have moved the state root; report the
-                # root that now owns the response.
-                with self._lock:
-                    diagnostic_root = self.__config["state_root"]
-            redacted = redact(result)
-            if is_status_get:
-                with self._lock:
-                    still_current = (
-                        (self._config_revision, self._config_stat_key, self._ui_served)
-                        == status_cache_key
-                    )
-                if still_current:
-                    with self._status_cache_lock:
-                        self._status_cache = {
-                            "key": status_cache_key,
-                            "data": deepcopy(redacted),
-                            "time": time.monotonic(),
-                        }
-            payload = {"ok": True, "data": redacted, "elapsed_ms": round((time.monotonic()-started)*1000)}
-            return ObservedResponse(200, payload, diagnostic_root)
+            st = self._owner().status()
+            owner_val = st if isinstance(st, dict) else {"available": False}
         except Exception as exc:
-            known = isinstance(exc, ProductError) or hasattr(exc, "code")
-            status = getattr(exc, "status", 500) if known else 500
+            owner_val = {"available": False, "error": {"code": getattr(exc, "code", type(exc).__name__)}}
+        if self._execution_factory is not None:
+            try:
+                est = self._execution_factory(self.__config).status()
+                exec_val = est if isinstance(est, dict) else {"available": True, "engine": "fast_direct"}
+            except Exception as exc:
+                exec_val = {"available": False, "error": {"code": getattr(exc, "code", type(exc).__name__)}}
+        else:
+            exec_val = {"available": True, "engine": "fast_direct"}
+        self._status_cache = (now, deepcopy(owner_val), deepcopy(exec_val))
+        return owner_val, exec_val
+
+    def _safe_owner_status(self) -> dict[str, Any]:
+        owner_val, _ = self._safe_status_pair()
+        return owner_val
+
+    def dispatch(self, method: str, target: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+        resp = self.respond(method, target, body)
+        return resp.status, resp.payload
+
+    def respond(self, method: str, target: str, body: dict[str, Any] | None = None) -> ObservedResponse:
+        if method == "GET" and urlsplit(target).path.rstrip("/") == "/api/product/health":
+            return ObservedResponse(
+                200,
+                {"ok": True, "data": {"status": "ok", "api_only": not self._ui_served, "ui_served": self._ui_served}},
+                diagnostic_root=self.transport_diagnostic_root(),
+            )
+        with self._lock:
+            self._load()
+            diag = self.transport_diagnostic_root()
+        try:
+            data = self._dispatch(method, target, {} if body is None else body)
+            return ObservedResponse(200, {"ok": True, "data": data}, diagnostic_root=diag)
+        except ProductError as exc:
+            return ObservedResponse(
+                exc.status,
+                {"ok": False, "error": {"code": exc.code, "message": str(exc), "details": exc.details}},
+                diagnostic_root=diag,
+            )
+        except Exception as exc:
             code = getattr(exc, "code", "internal_error")
-            details = dict(getattr(exc, "details", {}) or {})
-            source = details.get("failure_diagnostic")
-            if not isinstance(source, dict) or not source.get("recorded"):
-                source = record_operation_failure(exc, "http.request", code=code, refusal=status < 500,
-                                                  directory=diagnostic_root)
-            details["failure_diagnostic"] = {"recorded": source["recorded"], "details_ref": source.get("details_ref")}
-            payload = {"ok": False, "error": {
-                "code": code, "message": str(exc)[:500] if known else "本地组件处理失败，请检查doctor与组件状态。",
-                "details": redact(details)}}
-            return ObservedResponse(status, payload, diagnostic_root)
-        finally:
-            if registered:
-                with self._lock:
-                    self._commands_in_flight -= 1
+            status = getattr(exc, "status", 500)
+            if not isinstance(status, int) or not 400 <= status <= 599:
+                status = 500
+            record_operation_failure(exc, "dashboard.dispatch", code=str(code), directory=diag)
+            return ObservedResponse(
+                status,
+                {
+                    "ok": False,
+                    "error": {
+                        "code": str(code),
+                        "message": redact_diagnostic_text(str(exc))[:300],
+                        "details": {},
+                    },
+                },
+                diagnostic_root=diag,
+            )
 
+    def _dispatch(self, method: str, target: str, body: dict[str, Any]) -> Any:
+        parsed = urlsplit(target)
+        if not parsed.path.startswith("/api/product/"):
+            raise ProductError("not_found", "未找到接口。", 404)
+        path = parsed.path.removeprefix("/api/product/").rstrip("/")
+        query = {k: vals[-1] for k, vals in parse_qs(parsed.query).items()}
+        raw_query = parse_qs(parsed.query, keep_blank_values=True)
+        cfg = self.config
 
-class _ServiceSetupPort:
-    """The service-owned reconfiguration write, bound to one request.
+        if method == "GET":
+            return self._dispatch_get(path, query, raw_query, cfg)
+        if method == "PUT":
+            if path == "setup":
+                if set(body) != {"config", "revision_sha256"}:
+                    raise ProductError("invalid_setup_request", "提交config与revision_sha256。")
+                if body["revision_sha256"] != self._config_revision:
+                    raise ProductError("stale_setup", "连接配置已变化，请刷新后再保存。", 409)
+                validated = validate_config(body["config"], self.root)
+                self._settings_file.commit(validated, expected_sha256=self._config_revision)
+                self._load()
+                return {
+                    "config": self.config,
+                    "revision_sha256": self._config_revision,
+                    "editable": True,
+                    "config_path": str(self.config_path),
+                    "credential_values_returned": False,
+                }
+            raise ProductError("method_or_route_not_allowed", "该接口或方法不支持。", 405)
+        if method == "POST":
+            return self._dispatch_post(path, body, cfg)
+        raise ProductError("method_or_route_not_allowed", "该接口或方法不支持。", 405)
 
-    The port re-acquires the service lock and re-loads the active
-    configuration before applying the body, exactly as the previous
-    service-level interception did.
-    """
+    def _dispatch_get(self, path: str, query: dict[str, str], raw_query: dict[str, list[str]], cfg: dict[str, Any]) -> Any:
+        if path == "health":
+            return {"status": "ok", "api_only": not self._ui_served, "ui_served": self._ui_served}
+        if path == "status":
+            owner, execution = self._safe_status_pair()
+            return {
+                "api_version": "1.0.0",
+                "csrf_token": self.csrf_token,
+                "ui_served": self._ui_served,
+                "api_only": not self._ui_served,
+                "owner": owner,
+                "execution": execution,
+                "data": {
+                    "workspace_kind": cfg["workspace_kind"],
+                    "workspace_label": cfg["workspace_label"],
+                    "workspace_root": cfg["workspace_root"],
+                },
+                "read_has_model_calls": False,
+                "owner_job_facade": {
+                    "wire_protocol": WIRE_PROTOCOL,
+                    "mapping_version": MAPPING_VERSION,
+                    "routes": {
+                        "submit": "POST jobs/submit",
+                        "status": "GET jobs/{owner_job_id}",
+                        "actions": "GET jobs/{owner_job_id} via job_view.allowed_actions",
+                        "act": "POST jobs/{owner_job_id}/{cancel|resume|retry|reconcile}",
+                        "list": "GET jobs?cursor&limit",
+                        "command_binding": "GET jobs/commands/{command_id}",
+                    },
+                    "limits_ref_registry": [],
+                    "job_id_kinds": ["run"],
+                },
+            }
+        if path == "setup":
+            return {
+                "config": cfg,
+                "revision_sha256": self._config_revision,
+                "editable": True,
+                "config_path": str(self.config_path),
+                "credential_values_returned": False,
+            }
+        if path == "doctor":
+            owner = self._safe_owner_status()
+            return {
+                "owner": owner,
+                "execution": {"available": True, "engine": "fast_direct"},
+                "ready": bool(owner.get("available")),
+                "environment_presence": {
+                    "ZAI_API_KEY": bool(os.environ.get("ZAI_API_KEY")),
+                    "MINIMAX_API_KEY": bool(os.environ.get("MINIMAX_API_KEY")),
+                    "DEEPSEEK_API_KEY": bool(os.environ.get("DEEPSEEK_API_KEY")),
+                },
+                "API_requests": 0,
+                "network_calls": 0,
+            }
+        if path == "background/status":
+            try:
+                cap = float(query.get("daily_usd_cap", "2.0"))
+            except ValueError as exc:
+                raise ProductError("invalid_query", "每日预算参数无效。") from exc
+            return read_background_monitor(self.config_path, cfg, iqs_root=self.root, daily_usd_cap=cap)
+        if path == "leaderboard":
+            return self._read_leaderboard(query, cfg)
+        if path == "reports":
+            return list_strategy_reports(
+                resolve_reports_root(cfg, fallback_iqs_root=self.root),
+                category=query.get("category"),
+                query=query.get("query") if "query" in query else query.get("q"),
+                version=query.get("version"),
+            )
+        m = re.fullmatch(r"reports/([A-Za-z0-9][A-Za-z0-9._-]{0,191})", path)
+        if m:
+            return get_strategy_report(resolve_reports_root(cfg, fallback_iqs_root=self.root), m[1])
+        if path == "jobs":
+            return self._jobs().list_jobs(cursor=query.get("cursor"), limit=query.get("limit", "50"))
+        m = re.fullmatch(r"jobs/commands/([A-Za-z0-9][A-Za-z0-9._:\-]{0,127})", path)
+        if m:
+            return self._jobs().get_command(m[1])
+        m = re.fullmatch(r"jobs/([A-Za-z0-9][A-Za-z0-9._:\-]{0,127})", path)
+        if m:
+            return self._jobs().get_status(m[1])
+        if path == "results":
+            return self._read_results(query)
+        if path == "coverage":
+            return self._owner().coverage()
+        if path in {"entity", "entity-view", "history", "facts"}:
+            eid = query.get("id", query.get("entity_id", ""))
+            if not eid:
+                raise ProductError("entity_required", "请选择已注册公司。")
+            if path == "entity":
+                res = self._entity_cache.get_or_load(
+                    cfg["workspace_root"], self._config_revision, eid, lambda: self._owner().entity(eid)
+                )
+                res["iqs_link"] = self._assessments().iqs_link(eid, query.get("return"))
+                return res
+            if path == "entity-view":
+                res = self._owner().entity_view(eid)
+                if isinstance(res, dict):
+                    res["iqs_link"] = self._assessments().iqs_link(eid, query.get("return"))
+                return res
+            return getattr(self._owner(), path)(eid)
+        if path == "link":
+            eid = query.get("id", query.get("entity_id", ""))
+            pin_list = raw_query.get("result") or raw_query.get("result_id") or []
+            pin_id: str | None = pin_list[0] if pin_list else None
+            assessments = self._assessments()
+            link = assessments.iqs_link(eid, query.get("return"))
+            if pin_id:
+                pin_data = assessments.read_company_result(eid, pin_id)
+                link = pin_company_result_route(link, pin_data["company_result"])
+            return link
+        if path == "company/result":
+            eid = query.get("id", query.get("entity_id", ""))
+            if not eid:
+                raise ProductError("entity_required", "请选择已注册公司。")
+            rid_list = raw_query.get("result_id") or []
+            rid: str | None = rid_list[0] if rid_list else None
+            return self._assessments().company_assessment_result(eid, rid, query.get("return"))
+        if path == "company/history":
+            eid = query.get("id", query.get("entity_id", ""))
+            if not eid:
+                raise ProductError("entity_required", "请选择已注册公司。")
+            try:
+                lim, off = int(query.get("limit", "20")), int(query.get("offset", "0"))
+                if lim < 1 or off < 0:
+                    raise ValueError
+            except ValueError as exc:
+                raise ProductError("invalid_query", "公司结果分页无效。") from exc
+            return self._assessments().company_assessment_history(eid, lim, off)
+        if path == "company/answers":
+            eid = query.get("id", query.get("entity_id", ""))
+            if not eid:
+                raise ProductError("entity_required", "请选择已注册公司。")
+            inc = query.get("include_history", "").lower() in {"1", "true", "yes"}
+            return read_company_answers(cfg, eid, iqs_root=self.root, include_history=inc)
+        if path == "universe":
+            return self._owner().universe_list(query.get("universe_id", cfg["universe_id"]))
+        if path == "universe/request":
+            payload = {k: query[k] for k in ("universe_id", "idempotency_key", "request_id") if k in query}
+            return read_membership_request(self._owner(), payload)
+        if path == "universe/history":
+            try:
+                lim = int(query.get("limit", "50"))
+                after_ver: int | None = int(query["after_version"]) if "after_version" in query else None
+                pin_ver: int | None = int(query["version_pin"]) if "version_pin" in query else None
+            except ValueError as exc:
+                raise ProductError("invalid_query", "成员历史参数无效。") from exc
+            return read_membership_history(
+                self._owner(),
+                {
+                    "universe_id": query.get("universe_id", cfg["universe_id"]),
+                    "entity_id": query.get("entity_id"),
+                    "limit": lim,
+                    "after_version": after_ver,
+                    "version_pin": pin_ver,
+                },
+            )
+        raise ProductError("method_or_route_not_allowed", "该接口或方法不支持。", 405)
 
-    def __init__(self, service: DashboardService):
-        self.__service = service
+    def _dispatch_post(self, path: str, body: dict[str, Any], cfg: dict[str, Any]) -> Any:
+        del cfg
+        if path == "jobs/submit":
+            return self._jobs().submit_run_scan(body)
+        m = re.fullmatch(rf"jobs/({OWNER_JOB_ID_PATTERN})/(cancel|resume|retry|reconcile)", path)
+        if m:
+            if not isinstance(body, dict) or set(body) != {"idempotency_key"} or not isinstance(body.get("idempotency_key"), str):
+                raise ProductError("invalid_body", "job动作体必须是{idempotency_key}。")
+            return self._jobs().act(m[1], {"action": m[2], "idempotency_key": body["idempotency_key"]})
+        if path == "universe/preview":
+            if body.get("idempotency_key") is not None:
+                return preview_keyed_membership(self._owner(), body)
+            return self._owner().universe_preview(body)
+        if path == "universe/apply":
+            if body.get("idempotency_key") is not None:
+                return apply_keyed_membership(self._owner(), body)
+            return self._owner().universe_apply(body)
+        raise ProductError("method_or_route_not_allowed", "该接口或方法不支持。", 405)
 
-    def write(self, body):
-        if not isinstance(body, dict):
-            raise ProductError('invalid_body', '请求内容必须是JSON对象。')
-        with self.__service._lock:
-            return self.__service._setup(body)
+    def _read_results(self, query: dict[str, str]) -> dict[str, Any]:
+        try:
+            lim, off = int(query.get("limit", "50")), int(query.get("offset", "0"))
+            filters = json.loads(query.get("filters", "{}"))
+            conditions = json.loads(query.get("conditions", "[]"))
+            combine = query.get("condition_combine", "all")
+            if not isinstance(filters, dict) or not isinstance(conditions, list) or combine not in {"all", "any"} or lim < 1 or off < 0:
+                raise ValueError
+        except (ValueError, TypeError) as exc:
+            raise ProductError("invalid_query", "分页或筛选条件无效。") from exc
+        sel = {
+            "query": query.get("query", ""),
+            "filters": filters,
+            "conditions": conditions,
+            "condition_combine": combine,
+            "view": query.get("view", "all_relevant"),
+            "limit": lim,
+        }
+        fp = hashlib.sha256(json.dumps(sel, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        tok = query.get("snapshot_token")
+        snap = self._snapshots.read(tok, fp, self._config_revision)
+        res = self._owner().search(
+            sel["query"],
+            lim,
+            off,
+            filters=filters,
+            conditions=conditions or None,
+            condition_combine=combine,
+            view=sel["view"],
+            snapshot=snap,
+        )
+        if isinstance(res, dict) and isinstance(res.get("snapshot"), dict):
+            out_tok = self._snapshots.retain(tok if snap is not None else None, res["snapshot"], fp, self._config_revision)
+            res["snapshot_token"] = out_tok
+            res["snapshot_refreshed"] = bool(tok or off) and out_tok != tok
+        return res
+
+    def _read_leaderboard(self, query: dict[str, str], cfg: dict[str, Any]) -> dict[str, Any]:
+        def _opt_float(k: str) -> float | None:
+            raw = query.get(k)
+            return float(raw) if isinstance(raw, str) and raw else None
+
+        def _opt_int(k: str) -> int | None:
+            raw = query.get(k)
+            return int(raw) if isinstance(raw, str) and raw else None
+
+        try:
+            search_q = query["query"] if "query" in query else query.get("q", "")
+            return read_leaderboard(
+                cfg,
+                iqs_root=self.root,
+                universe_id=query.get("universe_id") or cfg.get("universe_id"),
+                query=str(search_q),
+                market=query.get("market", ""),
+                sector=query.get("sector", ""),
+                status=query.get("status", "all"),
+                min_avg_score=_opt_float("min_avg_score"),
+                min_quality_score=_opt_float("min_quality_score"),
+                min_attractiveness_score=_opt_float("min_attractiveness_score"),
+                min_reversal_score=_opt_float("min_reversal_score"),
+                reversal_status=query.get("reversal_status", ""),
+                exclude_vetoed=str(query.get("exclude_vetoed", "")).strip().lower() in {"1", "true", "yes"},
+                exclude_lens_alerts=str(query.get("exclude_lens_alerts", "")).strip().lower() in {"1", "true", "yes"},
+                moat_archetype=query.get("moat_archetype", ""),
+                min_archetype_score=_opt_float("min_archetype_score"),
+                min_scored=_opt_int("min_scored"),
+                dimension=query.get("dimension", ""),
+                min_dimension_score=_opt_float("min_dimension_score"),
+                question_id=query.get("question_id", ""),
+                min_question_score=_opt_float("min_question_score"),
+                sort_by=query.get("sort_by", "avg_score"),
+                sort_dir=query.get("sort_dir", "desc"),
+                limit=int(query.get("limit", "100")),
+                offset=int(query.get("offset", "0")),
+            )
+        except ValueError as exc:
+            raise ProductError("invalid_query", "排行榜筛选参数无效。") from exc

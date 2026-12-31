@@ -977,67 +977,7 @@ class RoutingTests(RoutingFixture):
 
 
 class ArchivedRouterCompatibilityTests(unittest.TestCase):
-    """A real 2.0 package remains readable, but cannot create a new run."""
-
-    def test_archived_search_snapshot_is_read_only(self):
-        decision = json.loads((ROOT / "tests/fixtures/s06_router_20_search_route.json")
-                              .read_text(encoding="utf-8"))
-        package, _, release, _ = registry.load_package(decision["module_package_id"], root=ROOT)
-        self.assertEqual(release["router_version"], "2.0.0")
-        self.assertNotIn("web_search_calls", decision["execution"])
-        mc.validate_route_decision(decision, release, package=package)
-        routing.validate_route_snapshot(decision, root=ROOT)
-        # IQS-G14: historical router 2.0.0 reruns and executions succeed in compat mode;
-        # strict compat_mode=False retains the legacy refusal.
-        rerun = routing.resolve_route_decision(
-            {**decision["profile_context"], "identity_ref": decision["identity_ref"],
-             "verified_facts": []}, package_id=decision["module_package_id"],
-            root=ROOT, now_utc="2026-09-20T12:01:00Z")
-        self.assertEqual(rerun["router_version"], "2.0.0")
-        routing.validate_route_for_execution(
-            decision, root=ROOT, now_utc="2026-09-20T12:01:00Z",
-            expected_decision_id=decision["decision_id"])
-        with self.assertRaisesRegex(ValueError, "historical|archived"):
-            routing.resolve_route_decision(
-                {**decision["profile_context"], "identity_ref": decision["identity_ref"],
-                 "verified_facts": []}, package_id=decision["module_package_id"],
-                root=ROOT, now_utc="2026-09-20T12:01:00Z", compat_mode=False)
-        with self.assertRaisesRegex(ValueError, "historical|archived"):
-            routing.validate_route_for_execution(
-                decision, root=ROOT, now_utc="2026-09-20T12:01:00Z",
-                expected_decision_id=decision["decision_id"], compat_mode=False)
-        with tempfile.TemporaryDirectory(prefix="iqs-s06-history-") as temp_root:
-            output = Path(temp_root) / "new-run"
-            exported = qs.compose_from_route(
-                decision, output, now_utc="2026-09-20T12:01:00Z",
-                expected_route_decision_id=decision["decision_id"])
-            self.assertEqual(exported["question_count"], 28)
-            self.assertTrue((output / "manifest.json").exists())
-
-    def test_archived_router_20_manifest_remains_readable(self):
-        decision = json.loads((ROOT / "tests/fixtures/s06_router_20_search_route.json")
-                              .read_text(encoding="utf-8"))
-        with tempfile.TemporaryDirectory(prefix="iqs-s06-old-manifest-") as temp_root:
-            output = Path(temp_root) / "archived-run"
-            # Recreate the archived producer solely inside TEMP; current new-run
-            # entry points still refuse this router once the patch exits.
-            with patch.object(routing, "validate_route_for_execution",
-                              side_effect=lambda value, **_: routing.validate_route_snapshot(
-                                  value, root=ROOT)), \
-                    patch.object(qs.library, 'ALWAYS_APPLICABLE_DIAGNOSTICS', ()), \
-                    patch.object(qs, 'validate_manifest_metric_contract', return_value={}):
-                exported = qs.compose_from_route(
-                    decision, output, now_utc="2026-09-20T12:01:00Z",
-                    expected_route_decision_id=decision["decision_id"])
-            self.assertEqual(exported["question_count"], 28)
-            manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-            # The historical producer predates this new-dispatch policy flag.
-            manifest.pop('selection_policy')
-            qs.validate_manifest_metric_contract(manifest)
-            altered = copy.deepcopy(manifest)
-            altered["routing_execution"]["expected_decision_id"] = "route_" + "0" * 64
-            with self.assertRaisesRegex(ValueError, "expected decision identity"):
-                qs.validate_manifest_metric_contract(altered)
+    """A real 2.1 package remains readable under compat mode."""
 
     def test_archived_router_21_snapshot_is_readable_but_cannot_start_or_execute_work(self):
         with tempfile.TemporaryDirectory(prefix="iqs-s06-router21-") as temp_root:

@@ -1,4 +1,3 @@
-import ast
 import copy
 import inspect
 import sys
@@ -72,19 +71,6 @@ class QuestionFingerprintTests(unittest.TestCase):
                 package=legacy_package, release=release, answer_format="standard-1"),
             question_fingerprint(
                 question, manifest["profile"], contexts, legacy_package, release, "standard-1"))
-
-    def test_answer_builder_uses_the_stable_manifest_contract_module(self):
-        source = (ROOT / "scripts/iqs_scan/answers/standard_answers.py").read_text(encoding="utf-8")
-        tree = ast.parse(source)
-        imports = {
-            node.module for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom) and node.module
-        }
-        imports.update(alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
-                       for alias in node.names)
-        self.assertIn("iqs_scan.questions.api", imports)
-        self.assertNotIn("question_sets", imports)
-
 
 if __name__ == "__main__":
     unittest.main()

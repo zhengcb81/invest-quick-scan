@@ -37,19 +37,13 @@ jobs:
         run: ruff check scripts tests
       - name: Type check (mypy)
         run: mypy --platform linux scripts
-      - name: Secret and redaction checks (runtime_feedback)
+      - name: Secret and redaction checks
         run: >-
           python -B -m pytest --strict-markers
           tests/contract/test_redaction_compliance.py
           tests/contract/test_rollover_durability.py
-          tests/test_runtime_failure_diagnostics.py
           -m "not live and not owner_assets and not windows_only"
       - name: Run offline pytest suite
         shell: bash
         run: |
-          XDIST_ARGS=""
-          if python -B -c "import xdist" 2>/dev/null; then
-            XDIST_ARGS="-n auto"
-          fi
-          python -B -m pytest $XDIST_ARGS --strict-markers --ignore=tests/e2e -m "not live and not owner_assets and not windows_only" tests
-          python -B -m pytest -q --strict-markers -m "not live and not owner_assets and not windows_only" tests/e2e
+          python -B -m pytest --strict-markers -m "not live and not owner_assets and not windows_only" tests

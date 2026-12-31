@@ -1181,6 +1181,7 @@ def run_iqs_fast_tick(
     stage: str = "auto",
     ttl_hours: int | None = None,
     as_of: str | None = None,
+    entity_ids: Sequence[str] | None = None,
     overflow_minimax: bool = False,
     dry_run: bool = False,
     iqs_root: Path | str | None = None,
@@ -1226,6 +1227,9 @@ def run_iqs_fast_tick(
     work_db = resolve_work_db_path(config) or (state_root / "work.sqlite")
 
     companies = _read_universe_directory(scan_db, universe_id)
+    if entity_ids is not None:
+        wanted = {str(eid).strip() for eid in entity_ids if str(eid).strip()}
+        companies = [c for c in companies if c["entity_id"] in wanted]
     observations_by_entity = read_latest_entity_observations_cached(obs_db) or {}
     tasks, queue_summary = _build_question_queue(
         companies=companies,
