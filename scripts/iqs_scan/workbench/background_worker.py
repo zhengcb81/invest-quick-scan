@@ -3144,6 +3144,9 @@ def render_windows_task_xml(
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float | None = None,
     cooldown_days: int | None = None,
+    engine: str = "legacy",
+    glm_concurrency: int | None = None,
+    search_concurrency: int | None = None,
     working_directory: Path | str | None = None,
     start_boundary: str | None = None,
     user_id: str | None = None,
@@ -3225,12 +3228,13 @@ def render_windows_task_xml(
     actions = _xml_node(task, "Actions", Context="Author")
     exec_action = _xml_node(actions, "Exec")
     _xml_node(exec_action, "Command", str(launcher))
+    subcommand = "fast-tick" if engine == "fast" else "tick"
     arg_list = [
         "-B",
         "-X",
         "utf8",
         str(resolved_script),
-        "tick",
+        subcommand,
         "--config",
         str(resolved_config),
         "--daily-usd-cap",
@@ -3240,12 +3244,18 @@ def render_windows_task_xml(
         "--tick-seconds",
         f"{eff_tick_seconds:g}",
     ]
-    if eff_max_concurrent is not None:
-        arg_list.extend(["--max-concurrent-companies", str(eff_max_concurrent)])
-    if eff_min_remaining is not None:
-        arg_list.extend(["--min-company-remaining-seconds", f"{eff_min_remaining:g}"])
-    if eff_cooldown_days is not None:
-        arg_list.extend(["--cooldown-days", str(eff_cooldown_days)])
+    if engine == "fast":
+        if glm_concurrency is not None:
+            arg_list.extend(["--glm-concurrency", str(_positive_int(glm_concurrency, "glm_concurrency"))])
+        if search_concurrency is not None:
+            arg_list.extend(["--search-concurrency", str(_positive_int(search_concurrency, "search_concurrency"))])
+    else:
+        if eff_max_concurrent is not None:
+            arg_list.extend(["--max-concurrent-companies", str(eff_max_concurrent)])
+        if eff_min_remaining is not None:
+            arg_list.extend(["--min-company-remaining-seconds", f"{eff_min_remaining:g}"])
+        if eff_cooldown_days is not None:
+            arg_list.extend(["--cooldown-days", str(eff_cooldown_days)])
     arguments = subprocess.list2cmdline(arg_list)
     _xml_node(exec_action, "Arguments", arguments)
     _xml_node(exec_action, "WorkingDirectory", str(work_dir))
@@ -3267,6 +3277,9 @@ def install_windows_task(
     tick_seconds: float = 1200.0,
     min_company_remaining_seconds: float | None = None,
     cooldown_days: int | None = None,
+    engine: str = "legacy",
+    glm_concurrency: int | None = None,
+    search_concurrency: int | None = None,
     working_directory: Path | str | None = None,
 ) -> dict[str, Any]:
     """Create or replace the current user's Windows Scheduled Task via ``schtasks``."""
@@ -3285,6 +3298,9 @@ def install_windows_task(
         tick_seconds=tick_seconds,
         min_company_remaining_seconds=min_company_remaining_seconds,
         cooldown_days=cooldown_days,
+        engine=engine,
+        glm_concurrency=glm_concurrency,
+        search_concurrency=search_concurrency,
         working_directory=working_directory,
         user_id=sid,
     )
@@ -3357,6 +3373,22 @@ def _build_parser() -> argparse.ArgumentParser:
     tick.add_argument("--as-of", default=None)
     tick.add_argument("--dry-run", action="store_true")
 
+    fast_tick = sub.add_parser(
+        "fast-tick",
+        help="Run one direct high-concurrency background scan tick (zero prepare/admission ceremony)",
+    )
+    fast_tick.add_argument("--config", type=Path, default=Path("config/dashboard.local.json"))
+    fast_tick.add_argument("--daily-usd-cap", type=float, default=2.00)
+    fast_tick.add_argument("--max-companies", type=int, default=30)
+    fast_tick.add_argument("--glm-concurrency", type=int, default=4)
+    fast_tick.add_argument("--search-concurrency", type=int, default=4)
+    fast_tick.add_argument("--tick-seconds", type=float, default=2400.0)
+    fast_tick.add_argument("--stage", choices=VALID_STAGES, default=DEFAULT_STAGE)
+    fast_tick.add_argument("--ttl-hours", type=int, default=None)
+    fast_tick.add_argument("--as-of", default=None)
+    fast_tick.add_argument("--overflow-minimax", action="store_true")
+    fast_tick.add_argument("--dry-run", action="store_true")
+
     status = sub.add_parser("status", help="Read-only background scan queue & budget status")
     status.add_argument("--config", type=Path, default=Path("config/dashboard.local.json"))
     status.add_argument("--daily-usd-cap", type=float, default=2.00)
@@ -3380,6 +3412,9 @@ def _build_parser() -> argparse.ArgumentParser:
     install.add_argument("--tick-seconds", type=float, default=1200.0)
     install.add_argument("--min-company-remaining-seconds", type=float, default=None)
     install.add_argument("--cooldown-days", type=int, default=None)
+    install.add_argument("--engine", choices=("legacy", "fast"), default="legacy")
+    install.add_argument("--glm-concurrency", type=int, default=None)
+    install.add_argument("--search-concurrency", type=int, default=None)
     install.add_argument("--print-xml-only", action="store_true")
 
     uninstall = sub.add_parser(
@@ -3423,6 +3458,25 @@ def main(
         print(json.dumps(result, ensure_ascii=False))
         return 0 if result.get("status") in CLEAN_EXIT_STATUSES else 1
 
+    if args.command == "fast-tick":
+        from .fast_runner import run_iqs_fast_tick
+
+        result = run_iqs_fast_tick(
+            _resolve_repo_path(args.config),
+            daily_usd_cap=args.daily_usd_cap,
+            max_companies=args.max_companies,
+            glm_concurrency=args.glm_concurrency,
+            search_concurrency=args.search_concurrency,
+            tick_seconds=args.tick_seconds,
+            stage=args.stage,
+            ttl_hours=args.ttl_hours,
+            as_of=args.as_of,
+            overflow_minimax=args.overflow_minimax,
+            dry_run=args.dry_run,
+        )
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result.get("status") in CLEAN_EXIT_STATUSES else 1
+
     if args.command == "status":
         report = read_iqs_background_status(
             _resolve_repo_path(args.config),
@@ -3456,6 +3510,9 @@ def main(
                 tick_seconds=args.tick_seconds,
                 min_company_remaining_seconds=args.min_company_remaining_seconds,
                 cooldown_days=args.cooldown_days,
+                engine=args.engine,
+                glm_concurrency=args.glm_concurrency,
+                search_concurrency=args.search_concurrency,
                 working_directory=REPO_ROOT,
             )
             print(xml_text)
@@ -3472,6 +3529,9 @@ def main(
             tick_seconds=args.tick_seconds,
             min_company_remaining_seconds=args.min_company_remaining_seconds,
             cooldown_days=args.cooldown_days,
+            engine=args.engine,
+            glm_concurrency=args.glm_concurrency,
+            search_concurrency=args.search_concurrency,
             working_directory=REPO_ROOT,
         )
         print(json.dumps(installed, ensure_ascii=False))
