@@ -121,6 +121,32 @@ def test_indexes_markdown_only_report_cleanly(tmp_path: Path) -> None:
     assert "官方一手年报核验" in (detail["markdown"] or "")
 
 
+def test_html_primary_report_sorts_ahead_of_markdown_only_addendum_same_day(tmp_path: Path) -> None:
+    reports = tmp_path / "reports"
+    d = reports / "2026-12-28_v420_top85_live_retest"
+    d.mkdir(parents=True)
+    (d / "p3_veto_primary_adjudication.md").write_text(
+        "# IQS v4.2.0 P3 投委会排雷裁决书\n\n仅 Markdown 补充裁决书。\n",
+        encoding="utf-8",
+    )
+    (d / "v420_top85_live_llm_retest.html").write_text(
+        "<!doctype html><html><head><title>IQS v4.2.0 投委会85家实测报告</title></head><body>ok</body></html>",
+        encoding="utf-8",
+    )
+    (d / "v420_top85_live_llm_retest.md").write_text(
+        "# IQS v4.2.0 投委会85家实测报告\n\n配套摘要。\n",
+        encoding="utf-8",
+    )
+
+    catalog = list_strategy_reports(reports)
+    assert [item["slug"] for item in catalog["items"]] == [
+        "v420_top85_live_llm_retest",
+        "p3_veto_primary_adjudication",
+    ]
+    assert catalog["items"][0]["has_html"] is True
+    assert catalog["items"][1]["has_html"] is False
+
+
 def test_indexes_real_repo_reports_cleanly() -> None:
     real_reports = REPO_ROOT / "reports"
     if not real_reports.is_dir():

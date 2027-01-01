@@ -414,21 +414,14 @@ def list_strategy_reports(
     version: str | None = None,
 ) -> dict[str, Any]:
     records, revision = _load_index(reports_root)
-    ordered = sorted(
-        records.values(),
-        key=lambda r: (
-            r.report_date,
-            -_CATEGORY_PRIORITY.get(r.category, 99),
-            r.report_id,
-        ),
-        reverse=True,
-    )
-    # Re-sort cleanly: report_date DESC, then category priority ASC, then report_id ASC.
+    # Sort cleanly: report_date DESC, category priority ASC, HTML-backed primary
+    # reports ahead of Markdown-only companion addenda, then report_id ASC.
     ordered = sorted(
         records.values(),
         key=lambda r: (
             -int(r.report_date.replace("-", "") or "0"),
             _CATEGORY_PRIORITY.get(r.category, 99),
+            0 if r.has_html else 1,
             r.report_id,
         ),
     )
