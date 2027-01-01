@@ -22,6 +22,9 @@ from .dashboard_configuration import ProductError
 
 CATALOG_SCHEMA_VERSION = "iqs-strategy-reports-catalog/1"
 DETAIL_SCHEMA_VERSION = "iqs-strategy-report-detail/1"
+MANIFEST_SCHEMA_VERSION = "iqs-report-manifest/1"
+MANIFEST_FILENAME = "report_manifest.json"
+_ROLE_PRIORITY: dict[str, int] = {"primary": 0, "addendum": 1}
 
 _MAX_SCAN_DEPTH = 8
 _MAX_SCAN_FILES = 2_000
@@ -85,6 +88,7 @@ class _IndexedReport:
     content_sha256: str
     html_path: Path | None
     markdown_path: Path | None
+    role: str = "primary"
 
     def to_public_summary(self) -> dict[str, Any]:
         return {
@@ -281,7 +285,11 @@ def _scan_signature(reports_root: Path) -> tuple[tuple[str, int, int], ...]:
         dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d != "__pycache__")
         for fn in sorted(filenames):
             lower = fn.lower()
-            if not (lower.endswith((".html", ".md")) or lower.startswith("stockwiki_onboarding_handoff")):
+            if not (
+                lower.endswith((".html", ".md"))
+                or lower == MANIFEST_FILENAME
+                or lower.startswith("stockwiki_onboarding_handoff")
+            ):
                 continue
             seen += 1
             if seen > _MAX_SCAN_FILES:
@@ -299,15 +307,79 @@ def _scan_signature(reports_root: Path) -> tuple[tuple[str, int, int], ...]:
     return tuple(entries)
 
 
+def _load_run_manifest(run_dir: Path) -> dict[str, dict[str, Any]]:
+    """Read optional declarative ``report_manifest.json`` safely inside ``run_dir``.
+
+    Unknown/corrupt manifests degrade cleanly to heuristic discovery (R7), and
+    any relative file reference escaping ``run_dir`` is ignored.
+    """
+    manifest_path = run_dir / MANIFEST_FILENAME
+    if not manifest_path.is_file():
+        return {}
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(payload, Mapping) or payload.get("schema_version") != MANIFEST_SCHEMA_VERSION:
+        return {}
+    raw_reports = payload.get("reports")
+    if not isinstance(raw_reports, list):
+        return {}
+    resolved_dir = run_dir.resolve()
+    entries: dict[str, dict[str, Any]] = {}
+    for item in raw_reports:
+        if not isinstance(item, Mapping):
+            continue
+        slug = str(item.get("slug") or "").strip()
+        if not slug or "/" in slug or "\\" in slug or ".." in slug:
+            continue
+        entry: dict[str, Any] = {}
+        for key in ("title", "summary", "report_date", "iqs_version", "category", "role"):
+            val = item.get(key)
+            if isinstance(val, str) and val.strip():
+                entry[key] = _sanitize_text(val.strip())
+        if isinstance(item.get("tags"), list):
+            entry["tags"] = [_sanitize_text(str(t).strip()) for t in item["tags"] if isinstance(t, str) and t.strip()][:6]
+        for file_key in ("html_file", "markdown_file"):
+            rel_name = item.get(file_key)
+            if isinstance(rel_name, str) and rel_name.strip() and ".." not in rel_name:
+                candidate = (run_dir / rel_name.strip()).resolve()
+                try:
+                    candidate.relative_to(resolved_dir)
+                except ValueError:
+                    continue
+                if candidate.is_file():
+                    entry[file_key] = candidate
+        entries[slug] = entry
+    return entries
+
+
+def write_report_manifest(run_dir: Path, reports: list[Mapping[str, Any]]) -> Path:
+    """Write a canonical ``report_manifest.json`` for a strategy report run directory."""
+    run_dir.mkdir(parents=True, exist_ok=True)
+    target = run_dir / MANIFEST_FILENAME
+    payload = {
+        "schema_version": MANIFEST_SCHEMA_VERSION,
+        "reports": [dict(entry) for entry in reports],
+    }
+    target.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
 def _build_index(reports_root: Path, signature: tuple[tuple[str, int, int], ...]) -> dict[str, _IndexedReport]:
     grouped: dict[tuple[str, str], dict[str, Path]] = {}
+    manifest_by_run: dict[str, dict[str, dict[str, Any]]] = {}
     for rel, _mtime, _size in signature:
         lower = rel.lower()
+        rel_path = Path(rel)
+        run_id = rel_path.parts[0] if len(rel_path.parts) > 1 else "."
+        if lower.endswith(f"/{MANIFEST_FILENAME}") or lower == MANIFEST_FILENAME:
+            run_dir = reports_root / run_id if run_id != "." else reports_root
+            manifest_by_run[run_id] = _load_run_manifest(run_dir)
+            continue
         if not lower.endswith((".html", ".md")):
             continue
         p = reports_root / rel
-        rel_path = Path(rel)
-        run_id = rel_path.parts[0] if len(rel_path.parts) > 1 else "."
         stem = rel_path.stem
         slot = grouped.setdefault((run_id, stem), {})
         if lower.endswith(".html"):
@@ -319,8 +391,9 @@ def _build_index(reports_root: Path, signature: tuple[tuple[str, int, int], ...]
     records: dict[str, _IndexedReport] = {}
 
     for (run_id, stem), files in sorted(grouped.items()):
-        html_path = files.get("html")
-        md_path = files.get("md")
+        declared = manifest_by_run.get(run_id, {}).get(stem, {})
+        html_path = declared.get("html_file") or files.get("html")
+        md_path = declared.get("markdown_file") or files.get("md")
         primary = html_path or md_path
         if primary is None:
             continue
@@ -328,26 +401,40 @@ def _build_index(reports_root: Path, signature: tuple[tuple[str, int, int], ...]
         md_bytes = md_path.stat().st_size if md_path and md_path.is_file() else None
         html_title = _extract_html_title(html_path) if html_path else None
         md_title, md_summary = _extract_markdown_meta(md_path) if md_path else (None, "")
-        title = html_title or md_title or stem.replace("_", " ")
-        summary = md_summary or title
+        title = declared.get("title") or html_title or md_title or stem.replace("_", " ")
+        summary = declared.get("summary") or md_summary or title
 
         date_match = _DATE_PREFIX_RE.match(run_id)
         latest_mtime = max(
             p.stat().st_mtime for p in (html_path, md_path) if p is not None and p.is_file()
         )
         updated_dt = datetime.fromtimestamp(latest_mtime, tz=timezone.utc)
-        report_date = date_match.group(1) if date_match else updated_dt.strftime("%Y-%m-%d")
+        report_date = declared.get("report_date") or (
+            date_match.group(1) if date_match else updated_dt.strftime("%Y-%m-%d")
+        )
         updated_at = updated_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        version = _extract_version(title, stem, run_id)
-        category = _classify_category(run_id, stem, title)
+        version = declared.get("iqs_version") or _extract_version(title, stem, run_id)
+        declared_cat = declared.get("category")
+        category = (
+            declared_cat
+            if isinstance(declared_cat, str) and declared_cat in CATEGORY_LABELS
+            else _classify_category(run_id, stem, title)
+        )
         category_label = CATEGORY_LABELS.get(category, CATEGORY_LABELS["general"])
+        role = declared.get("role") if declared.get("role") in _ROLE_PRIORITY else (
+            "primary" if html_path is not None else "addendum"
+        )
 
         if run_id != "." and run_id not in handoff_cache:
             handoff_cache[run_id] = _read_handoff_counts(reports_root / run_id)
         has_handoff, pending_cnt, tracked_cnt = handoff_cache.get(run_id, (False, None, None))
 
-        tags = _extract_tags(title, summary, version, has_handoff)
+        tags = (
+            tuple(declared["tags"])
+            if declared.get("tags")
+            else _extract_tags(title, summary, version, has_handoff)
+        )
         report_id = _make_report_id(run_id, stem)
         content_sha256 = _file_sha256(primary)
 
@@ -373,6 +460,7 @@ def _build_index(reports_root: Path, signature: tuple[tuple[str, int, int], ...]
             content_sha256=content_sha256,
             html_path=html_path,
             markdown_path=md_path,
+            role=role,
         )
     return records
 
@@ -414,13 +502,14 @@ def list_strategy_reports(
     version: str | None = None,
 ) -> dict[str, Any]:
     records, revision = _load_index(reports_root)
-    # Sort cleanly: report_date DESC, category priority ASC, HTML-backed primary
-    # reports ahead of Markdown-only companion addenda, then report_id ASC.
+    # Sort cleanly: report_date DESC, category priority ASC, declared role
+    # (primary before addendum), HTML-backed reports ahead of MD-only, then id.
     ordered = sorted(
         records.values(),
         key=lambda r: (
             -int(r.report_date.replace("-", "") or "0"),
             _CATEGORY_PRIORITY.get(r.category, 99),
+            _ROLE_PRIORITY.get(r.role, 1),
             0 if r.has_html else 1,
             r.report_id,
         ),

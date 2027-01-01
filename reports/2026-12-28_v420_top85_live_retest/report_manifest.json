@@ -1,0 +1,24 @@
+{
+  "schema_version": "iqs-report-manifest/1",
+  "reports": [
+    {
+      "slug": "v420_top85_live_llm_retest",
+      "title": "IQS v4.2.0 投委会85家最优与次优标的 · 真实外部LLM补测与压缩校准审计报告",
+      "report_date": "2026-12-28",
+      "iqs_version": "v4.2.0",
+      "category": "ic_book",
+      "role": "primary",
+      "html_file": "v420_top85_live_llm_retest.html",
+      "markdown_file": "v420_top85_live_llm_retest.md"
+    },
+    {
+      "slug": "p3_veto_primary_adjudication",
+      "title": "IQS v4.2.0 P3 排雷/封顶标的（原最优 6 家）一手官方财报原件核验与投委会裁决书",
+      "report_date": "2026-12-28",
+      "iqs_version": "v4.2.0",
+      "category": "ic_book",
+      "role": "addendum",
+      "markdown_file": "p3_veto_primary_adjudication.md"
+    }
+  ]
+}

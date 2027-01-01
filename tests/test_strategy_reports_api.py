@@ -19,6 +19,7 @@ from iqs_scan.workbench.dashboard_strategy_reports import (  # noqa: E402
     get_strategy_report,
     list_strategy_reports,
     read_strategy_report_html,
+    write_report_manifest,
 )
 
 
@@ -145,6 +146,60 @@ def test_html_primary_report_sorts_ahead_of_markdown_only_addendum_same_day(tmp_
     ]
     assert catalog["items"][0]["has_html"] is True
     assert catalog["items"][1]["has_html"] is False
+
+
+def test_declarative_report_manifest_overrides_metadata_role_and_degrades_on_corrupt_json(
+    tmp_path: Path,
+) -> None:
+    reports = tmp_path / "reports"
+    d = reports / "2026-12-29_custom_pack"
+    d.mkdir(parents=True)
+    (d / "alpha_notes.html").write_text(
+        "<!doctype html><html><head><title>Alpha Notes</title></head><body>notes</body></html>",
+        encoding="utf-8",
+    )
+    (d / "zeta_main.html").write_text(
+        "<!doctype html><html><head><title>Zeta Raw</title></head><body>main</body></html>",
+        encoding="utf-8",
+    )
+    write_report_manifest(
+        d,
+        [
+            {
+                "slug": "zeta_main",
+                "title": "显式清单主报告标题",
+                "summary": "来自 report_manifest.json 的显式摘要。",
+                "report_date": "2026-12-29",
+                "iqs_version": "v4.2.0",
+                "category": "ic_book",
+                "role": "primary",
+                "html_file": "zeta_main.html",
+                "tags": ["显式标签"],
+            },
+            {
+                "slug": "alpha_notes",
+                "title": "附属说明",
+                "report_date": "2026-12-29",
+                "category": "ic_book",
+                "role": "addendum",
+                "html_file": "../escape.html",
+            },
+        ],
+    )
+
+    catalog = list_strategy_reports(reports)
+    assert [item["slug"] for item in catalog["items"]] == ["zeta_main", "alpha_notes"]
+    primary = catalog["items"][0]
+    assert primary["title"] == "显式清单主报告标题"
+    assert primary["summary"] == "来自 report_manifest.json 的显式摘要。"
+    assert primary["tags"] == ["显式标签"]
+    # Path-escaping html_file in manifest was ignored while local alpha_notes.html still works.
+    assert catalog["items"][1]["has_html"] is True
+
+    # Corrupt manifest degrades cleanly back to heuristic scan (R7).
+    (d / "report_manifest.json").write_text("{corrupt json", encoding="utf-8")
+    degraded = list_strategy_reports(reports)
+    assert degraded["total"] == 2
 
 
 def test_indexes_real_repo_reports_cleanly() -> None:
