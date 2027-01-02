@@ -67,6 +67,7 @@ from .fast_jobs import (
     WIRE_PROTOCOL,
     FastJobManager,
 )
+from .llm_telemetry import read_iqs_llm_telemetry
 
 __all__ = ["DashboardService", "ObservedResponse", "ProductError", "ROOT", "defaults", "redact", "validate_config"]
 
@@ -438,6 +439,17 @@ class DashboardService:
             except ValueError as exc:
                 raise ProductError("invalid_query", "每日预算参数无效。") from exc
             return read_background_monitor(self.config_path, cfg, iqs_root=self.root, daily_usd_cap=cap)
+        if path == "llm-telemetry":
+            window = query.get("window", "today")
+            if window not in {"today", "7d", "30d"}:
+                raise ProductError("invalid_query", "时间窗口参数无效，仅支持 today / 7d / 30d。")
+            try:
+                cap = float(query.get("daily_usd_cap", "2.0"))
+            except ValueError as exc:
+                raise ProductError("invalid_query", "每日预算参数无效。") from exc
+            return read_iqs_llm_telemetry(
+                cfg, iqs_root=self.root, window=window, daily_usd_cap=cap
+            )
         if path == "leaderboard":
             return self._read_leaderboard(query, cfg)
         if path == "reports":

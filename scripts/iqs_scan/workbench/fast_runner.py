@@ -47,6 +47,7 @@ from ..questions import question_prompts as _question_prompts
 from .dashboard_configuration_file import DashboardConfigurationFile
 from .dashboard_locks import ControlBusyError, control_lock
 from .iqs_queries import read_latest_entity_observations_cached
+from .model_switches import is_provider_disabled
 from .worker_catalog import (
     DEFAULT_DIMENSION_TTL_HOURS,
     DEFAULT_TTL_HOURS,
@@ -1353,6 +1354,7 @@ def run_iqs_fast_tick(
     minimax_sem = threading.Semaphore(DEFAULT_MINIMAX_CONCURRENCY)
     stop_event = threading.Event()
     budget_stop = threading.Event()
+    user_paused = threading.Event()
     state_lock = threading.Lock()
     glm_cooldown_until = [0.0]
     search_cache: dict[tuple[str, str], tuple[list[dict[str, Any]], str]] = {}
@@ -1411,9 +1413,13 @@ def run_iqs_fast_tick(
             "started_at": _iso_utc(started_dt),
             "finished_at": _iso_utc(now_fn()) if final else None,
             "status": (
-                "ok"
-                if (final and run_stats["succeeded"] > 0)
-                else ("running" if not final else ("budget_exhausted" if budget_stop.is_set() else "ok"))
+                "paused_by_user"
+                if (final and user_paused.is_set())
+                else (
+                    "ok"
+                    if (final and run_stats["succeeded"] > 0)
+                    else ("running" if not final else ("budget_exhausted" if budget_stop.is_set() else "ok"))
+                )
             ),
             "stop_reason": stop_reason,
             "universe_id": universe_id,
@@ -1455,6 +1461,8 @@ def run_iqs_fast_tick(
             cached = search_cache.get(cache_key)
         if cached is not None:
             return cached
+        if is_provider_disabled("deepseek_search", worker="invest_quick_scan"):
+            return [], "search_disabled_by_user"
         if search_fn is None and not search_key:
             return [], "search_key_missing"
 
@@ -1627,19 +1635,37 @@ def run_iqs_fast_tick(
                     with contextlib.suppress(OSError, sqlite3.Error):
                         _write_status_snapshot(final=False, stop_reason=None)
 
+            paused_before_answer = False
             for attempt_idx in range(2):
-                if budget_stop.is_set() or monotonic_fn() >= deadline_mono:
+                if budget_stop.is_set() or stop_event.is_set() or monotonic_fn() >= deadline_mono:
+                    break
+                glm_disabled = is_provider_disabled("glm", worker="invest_quick_scan")
+                mm_disabled = is_provider_disabled("minimax", worker="invest_quick_scan")
+                glm_available = (bool(glm_key) or llm_fn is not None) and not glm_disabled
+                mm_available = (bool(mm_key) or llm_fn is not None) and not mm_disabled
+                if not glm_available and not mm_available:
+                    if glm_disabled or mm_disabled:
+                        user_paused.set()
+                        stop_event.set()
+                        paused_before_answer = True
+                    else:
+                        last_err = "api_key_missing"
                     break
                 with state_lock:
                     glm_cooling = monotonic_fn() < glm_cooldown_until[0]
-                pick_minimax = (glm_cooling and (mm_key or llm_fn is not None)) or (
-                    attempt_idx == 1 and (mm_key or llm_fn is not None) and last_err in {"http_429", "http_5xx", "transport_error"}
-                )
-                if not pick_minimax and overflow_minimax and (mm_key or llm_fn is not None):
-                    if not glm_sem.acquire(blocking=False):
-                        pick_minimax = True
-                    else:
-                        glm_sem.release()
+                if not glm_available and mm_available:
+                    pick_minimax = True
+                elif glm_available and not mm_available:
+                    pick_minimax = False
+                else:
+                    pick_minimax = glm_cooling or (
+                        attempt_idx == 1 and last_err in {"http_429", "http_5xx", "transport_error"}
+                    )
+                    if not pick_minimax and overflow_minimax:
+                        if not glm_sem.acquire(blocking=False):
+                            pick_minimax = True
+                        else:
+                            glm_sem.release()
 
                 if pick_minimax:
                     sem = minimax_sem
@@ -1713,6 +1739,8 @@ def run_iqs_fast_tick(
                 )
 
             if answer_doc is None:
+                if paused_before_answer or user_paused.is_set():
+                    return
                 with state_lock:
                     stats["failed"] += 1
                     rec = per_company.setdefault(
@@ -1809,6 +1837,13 @@ def run_iqs_fast_tick(
 
     stop_reason = "queue_empty"
     try:
+        glm_disabled_init = is_provider_disabled("glm", worker="invest_quick_scan")
+        mm_disabled_init = is_provider_disabled("minimax", worker="invest_quick_scan")
+        glm_avail_init = (bool(glm_key) or llm_fn is not None) and not glm_disabled_init
+        mm_avail_init = (bool(mm_key) or llm_fn is not None) and not mm_disabled_init
+        if not glm_avail_init and not mm_avail_init and (glm_disabled_init or mm_disabled_init):
+            user_paused.set()
+            return _write_status_snapshot(final=True, stop_reason="all_models_disabled_by_user")
         _write_status_snapshot(final=False, stop_reason=None)
         if tasks:
             # Prefetch 1 worker ahead of GLM slots so GLM never waits on 1.2s search!
@@ -1838,6 +1873,8 @@ def run_iqs_fast_tick(
                         fut.result(timeout=300.0)
         if budget_stop.is_set():
             stop_reason = "daily_budget_cap_reached"
+        elif user_paused.is_set():
+            stop_reason = "all_models_disabled_by_user"
         elif monotonic_fn() >= deadline_mono and stop_reason == "queue_empty":
             stop_reason = "tick_time_budget_reached"
         return _write_status_snapshot(final=True, stop_reason=stop_reason)
